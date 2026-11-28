@@ -20,6 +20,8 @@ struct MacTaskDetailView: View {
     @StateObject private var listService = ListService.shared
     @ObservedObject private var appModel = MacAppModel.shared
     @Environment(\.openWindow) private var openWindow
+    /// Subtask checkboxes grow with the text beside them (ADEV-406).
+    @Environment(\.macTextScale) private var textScale
     @State private var shareURL: URL?
     @State private var generatingShare = false
 
@@ -205,7 +207,7 @@ struct MacTaskDetailView: View {
                         // did not look like the others.
                         Button { toggleSubtask(st) } label: {
                             MacTaskCheckbox(completed: st.completed, priority: st.priority,
-                                            size: MacSubtaskRow.checkboxSize,
+                                            size: MacSubtaskRow.checkboxSize(scale: textScale),
                                             repeating: MacCheckboxAsset.isRepeating(st.repeating ?? .never))
                         }
                         .buttonStyle(.plain)
@@ -229,7 +231,7 @@ struct MacTaskDetailView: View {
                     MacTaskCheckbox(completed: false,
                                     priority: MacSubtaskRow.placeholderPriority(
                                         for: task, lists: listService.listsById),
-                                    size: MacSubtaskRow.checkboxSize)
+                                    size: MacSubtaskRow.checkboxSize(scale: textScale))
                         .opacity(MacSubtaskRow.placeholderOpacity)
                         .accessibilityHidden(true)
                     TextField(NSLocalizedString("mac.add_subtask", comment: ""), text: $newSubtask)

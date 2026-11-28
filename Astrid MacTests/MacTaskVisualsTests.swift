@@ -92,4 +92,19 @@ extension MacTaskVisualsTests {
         XCTAssertGreaterThan(MacTaskVisuals.detailCheckboxSize, MacTaskVisuals.rowCheckboxSize,
                              "The detail's checkbox stays a step larger, as before")
     }
+
+    /// ADEV-406: View ▸ Bigger grew the title beside the box but left the box at 17pt, so at 200%
+    /// a 26pt title sat next to a checkbox smaller than its own text. Web's box scales with zoom.
+    @MainActor
+    func testADEV406_rowCheckboxGrowsWithTextSize() {
+        XCTAssertEqual(MacTaskVisuals.rowCheckboxSize(scale: 1), MacTaskVisuals.rowCheckboxSize,
+                       "100% is exactly the size it always was")
+        XCTAssertEqual(MacTaskVisuals.rowCheckboxSize(scale: 2), MacTaskVisuals.rowCheckboxSize * 2,
+                       "it grows in step with the text")
+        XCTAssertLessThan(MacTaskVisuals.rowCheckboxSize(scale: 0.85), MacTaskVisuals.rowCheckboxSize)
+        for (smaller, bigger) in zip(MacTextSize.steps, MacTextSize.steps.dropFirst()) {
+            XCTAssertLessThan(MacTaskVisuals.rowCheckboxSize(scale: smaller),
+                              MacTaskVisuals.rowCheckboxSize(scale: bigger))
+        }
+    }
 }
