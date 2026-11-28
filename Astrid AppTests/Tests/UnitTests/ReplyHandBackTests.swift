@@ -139,8 +139,31 @@ final class ReplyHandBackTests: XCTestCase {
         let target = ReplyHandBack.target(assigneeId: me, currentUserId: me, completed: false,
                                           comments: [asked, comment("a", by: me, at: 10)])
         XCTAssertEqual(target, .init(userId: "ai-agent-claude", name: "Claude Agent", isAgent: true))
-        XCTAssertEqual(ReplyHandBack.handbackMailbox("x\nAGENT-HANDBACK:  codex \n"), "codex")
-        XCTAssertNil(ReplyHandBack.handbackMailbox("AGENT-HANDBACK:  "))
+    }
+
+    // ADEV-399: the rule moved into astrid-core (`replyHandBack`), so iOS and web stop keeping
+    // copies. The core answers the same as this type does, untimed rows sort first, and a tie
+    // between the assignment and the newest comment goes to the assignment.
+    func testADEV399_theTargetIsAstridCoresAnswer() throws {
+        struct Ask: Encodable {
+            let kind = "replyHandBack"
+            let assigneeId = "me", currentUserId = "me", completed = false
+            let comments: [[String: String]]
+        }
+        struct Answer: Decodable, Equatable { let userId: String; let name: String; let isAgent: Bool }
+        let core = try CoreRules.ask(
+            Ask(comments: [["authorId": "sam", "authorName": "Sam", "content": "?"]]), as: Answer?.self)
+        XCTAssertEqual(core, Answer(userId: "sam", name: "Sam", isAgent: false))
+
+        var untimed = comment("u", by: "sam", name: "Sam", at: 0)
+        untimed.createdAt = nil
+        XCTAssertEqual(ReplyHandBack.target(assigneeId: me, currentUserId: me, completed: false,
+                                            comments: [comment("a", by: "ana", name: "Ana", at: 0), untimed])?.userId,
+                       "ana", "an untimed comment sorts before the timed ones")
+        XCTAssertEqual(ReplyHandBack.target(assigneeId: me, currentUserId: me, completed: false,
+                                            comments: [comment("q", by: "sam", name: "Sam", at: 10)],
+                                            assignedBy: claude, assignedAt: t0.addingTimeInterval(10))?.userId,
+                       "ai-agent-claude", "a tie goes to the assignment")
     }
 
     func testADEV393_aTaskCarriesWhoAssignedItAndWhen() throws {

@@ -1,3 +1,4 @@
+import AstridCore
 import Foundation
 
 /// "Hand back": the quick way to return a task to whoever asked you something on it (ADEV-360).
@@ -28,58 +29,62 @@ enum ReplyHandBack {
     /// - `assignedBy`/`assignedAt`: who gave the task its current assignee and when (the server's
     ///   `TaskEvent` trail, ADEV-393). An agent that assigns you a task without a word is still
     ///   the one to hand it back to.
+    ///
+    /// The rule itself lives in astrid-core (`astrid_rules::reply_hand_back`, ADEV-399), shared
+    /// with web through the fixture `hand-back.json`; this only resolves display names and asks.
     static func target(assigneeId: String?, currentUserId: String?, completed: Bool,
                        comments: [Comment], assignedBy: User? = nil, assignedAt: Date? = nil) -> Target? {
+        // Not yours, or done: nothing to ask.
         guard !completed, let me = currentUserId, !me.isEmpty, assigneeId == me else { return nil }
-        // Oldest first by time; the core's order breaks ties, so an untimed row keeps its place.
-        let ordered = comments.enumerated().sorted { a, b in
-            let ta = a.element.createdAt ?? .distantPast, tb = b.element.createdAt ?? .distantPast
-            return ta == tb ? a.offset < b.offset : ta < tb
-        }.map(\.element)
-        var asked: (target: Target, at: Date)?
-        for comment in ordered.reversed() {
-            if let found = asker(of: comment, me: me) {
-                asked = (found, comment.createdAt ?? .distantPast)
-                break
-            }
+        let request = CoreRequest(
+            assigneeId: assigneeId, currentUserId: me, completed: completed,
+            comments: comments.map {
+                CoreComment(authorId: $0.authorId, authorName: $0.author?.displayName ?? $0.authorDisplayName,
+                            authorIsAgent: $0.author?.isAIAgent == true, content: $0.content,
+                            createdAt: $0.createdAt)
+            },
+            assignedBy: assignedBy.map {
+                CoreAssigner(id: $0.id, name: $0.displayName, isAIAgent: $0.isAIAgent == true)
+            },
+            assignedAt: assignedAt)
+        do {
+            guard let answer = try CoreRules.ask(request, as: CoreTarget?.self) else { return nil }
+            return Target(userId: answer.userId, name: answer.name, isAgent: answer.isAgent)
+        } catch {
+            // The core answers every well-formed request; offering no button is the safe miss.
+            AppLog.debug("⚠️ [ReplyHandBack] astrid-core refused replyHandBack: \(error)")
+            return nil
         }
-        // The assignment, when someone else made it, and it is at least as new as that comment.
-        if let by = assignedBy, !by.id.isEmpty, by.id != me {
-            let at = assignedAt ?? .distantPast
-            if asked == nil || at >= asked!.at {
-                return Target(userId: by.id, name: by.displayName, isAgent: by.isAIAgent == true)
-            }
-        }
-        return asked?.target
     }
 
-    /// Who a comment counts as asking: an agent's `AGENT-HANDBACK: <mailbox>` line names it
-    /// whoever the comment is signed as (an agent posting with its owner's credentials signs as
-    /// them, ADEV-393); otherwise its author, unless that is you or nobody (a system line).
-    private static func asker(of comment: Comment, me: String) -> Target? {
-        if let mailbox = handbackMailbox(comment.content) {
-            let id = "ai-agent-\(mailbox)"
-            if id == me { return nil }
-            let name = comment.authorId == id
-                ? (comment.author?.displayName ?? comment.authorDisplayName ?? id)
-                : mailbox.prefix(1).uppercased() + mailbox.dropFirst() + " Agent"
-            return Target(userId: id, name: name, isAgent: true)
-        }
-        guard let author = comment.authorId, !author.isEmpty, author != me else { return nil }
-        return Target(userId: author,
-                      name: comment.author?.displayName ?? comment.authorDisplayName ?? author,
-                      isAgent: comment.author?.isAIAgent == true)
+    private struct CoreRequest: Encodable {
+        let kind = "replyHandBack"
+        let assigneeId: String?
+        let currentUserId: String
+        let completed: Bool
+        let comments: [CoreComment]
+        let assignedBy: CoreAssigner?
+        let assignedAt: Date?
     }
 
-    /// The mailbox an `AGENT-HANDBACK: <mailbox>` line names (astrid-core `questions::marker_mailbox`).
-    static func handbackMailbox(_ content: String) -> String? {
-        for line in content.split(whereSeparator: \.isNewline) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard trimmed.hasPrefix("AGENT-HANDBACK:") else { continue }
-            let mailbox = trimmed.dropFirst("AGENT-HANDBACK:".count).trimmingCharacters(in: .whitespaces)
-            if !mailbox.isEmpty { return mailbox }
-        }
-        return nil
+    private struct CoreComment: Encodable {
+        let authorId: String?
+        let authorName: String?
+        let authorIsAgent: Bool
+        let content: String
+        let createdAt: Date?
+    }
+
+    private struct CoreAssigner: Encodable {
+        let id: String
+        let name: String
+        let isAIAgent: Bool
+    }
+
+    private struct CoreTarget: Decodable {
+        let userId: String
+        let name: String
+        let isAgent: Bool
     }
 
     /// The words on the one blue button (Jon: "like Gmail's Send & Archive"): what a tap does,
