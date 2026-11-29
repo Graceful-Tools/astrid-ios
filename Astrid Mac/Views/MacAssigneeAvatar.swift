@@ -20,9 +20,12 @@ enum MacAssignee {
     static func showsAvatar(assigneeId: String?,
                             currentUserId: String?,
                             completed: Bool) -> Bool {
+        // A list row's answer: `MacTaskRow` is the only caller. The board card asks through
+        // `MacLeadingControlButton` with its own surface (ADEV-455).
         if case .avatar = TaskLeadingControl.kind(assigneeId: assigneeId,
                                                   currentUserId: currentUserId,
-                                                  completed: completed) { return true }
+                                                  completed: completed,
+                                                  surface: .listRow) { return true }
         return false
     }
 }

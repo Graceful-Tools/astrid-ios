@@ -196,7 +196,8 @@ struct TaskDetailLeadingControl: View {
     private var leadingKind: TaskLeadingControl {
         TaskLeadingControl.kind(assigneeId: assigneeId,
                                 currentUserId: AuthManager.shared.currentUser?.id,
-                                completed: isCompleted)
+                                completed: isCompleted,
+                                surface: .detail)
     }
 
     /// What tapping does here: complete, open the picker, or ask first.

@@ -24,20 +24,24 @@ enum TaskLeadingControl: Equatable {
     /// Your own task is the checkbox, because the checkbox is how you complete it. Someone
     /// else's shows their photo; nobody's shows the "U".
     ///
-    /// There used to be a second answer for your own task — your photo — in the Project task
-    /// layout (task 132d7b3f). That layout is gone from every client (ADEV-70, web ADEV-56).
+    /// EXCEPT ON A BOARD CARD (ADEV-455, core/web ADEV-457): there your own open task is your
+    /// photo, like anyone else's. Jon: "Should not have 'regular checkbox' and other user on
+    /// same list." A card never completes on a tap anyway, so the checkbox there promised
+    /// something it did not do. The surface is required, not defaulted, so no call site can
+    /// quietly get the list row's answer — `kind` hardcoded `listRow` until ADEV-455.
     ///
-    /// Asked of astrid-core (`rows::LeadingControl::for_task`, AITD-622), which shares the rule
-    /// with web and Windows. The surface does not change the mark, only what tapping it does.
+    /// Asked of astrid-core (`rows::LeadingControl::for_row`, AITD-622), which shares the rule
+    /// with web and Windows.
     ///
     /// A COMPLETED task is the checked box whoever holds it (ADEV-147, core `rows`): "done" is
     /// the thing to see on a finished task, and someone else's photo hid it. Only the mark
     /// changes — what tapping does is still asked by whose it is (`action(surface:assigneeId:…)`).
     static func kind(assigneeId: String?,
                      currentUserId: String?,
-                     completed: Bool) -> TaskLeadingControl {
+                     completed: Bool,
+                     surface: TaskLeadingControlSurface) -> TaskLeadingControl {
         let answer = CoreRules.leadingControl(assigneeId: assigneeId, currentUserId: currentUserId,
-                                              surface: "listRow", completed: completed)
+                                              surface: surface.wireValue, completed: completed)
         switch answer?.kind {
         case .checkbox: return .checkbox
         case .avatar(let id): return .avatar(id)

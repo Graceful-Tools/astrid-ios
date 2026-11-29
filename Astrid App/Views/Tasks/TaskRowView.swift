@@ -12,7 +12,8 @@ struct TaskRowView: View {
     private var leadingKind: TaskLeadingControl {
         TaskLeadingControl.kind(assigneeId: task.assigneeId,
                                 currentUserId: authManager.currentUser?.id,
-                                completed: task.completed)
+                                completed: task.completed,
+                                surface: surface)
     }
 
     /// Whether the leading control is a face rather than a checkbox or the unassigned mark.
