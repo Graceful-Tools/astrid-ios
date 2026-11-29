@@ -114,12 +114,7 @@ struct TaskDetailLeadingControl: View {
         CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
             image.resizable().aspectRatio(contentMode: .fill)
         } placeholder: {
-            ZStack {
-                Rectangle().fill(Theme.accent)
-                Text(assignee.initials)
-                    .font(.system(size: initialsSize, weight: .semibold))
-                    .foregroundColor(.white)
-            }
+            InitialsAvatar(initials: assignee.initials, shape: Rectangle(), font: .system(size: initialsSize, weight: .semibold))
         }
     }
 

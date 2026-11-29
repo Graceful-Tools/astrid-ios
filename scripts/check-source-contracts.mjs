@@ -139,6 +139,30 @@ export const rules = [
     },
   },
   {
+    id: 'initials-in-accent-text',
+    why: 'astrid-core DS38 (ADEV-404, ADEV-426): the initials standing in for a photo sit on the accent in `Theme.accentText`, the ink a brand pairs with its accent. `.white` ignores a partner whose accent needs dark ink. Draw them with `InitialsAvatar`.',
+    run(ctx) {
+      const dirs = ['Astrid App/Views']
+      const violations = []
+      for (const file of ctx.files(dirs)) {
+        const lines = ctx.read(file).split('\n')
+        lines.forEach((line, i) => {
+          if (line.trim().startsWith('//') || !/\bText\([^)]*[iI]nitials/.test(line)) return
+          // The Text's own modifiers: this line and the few that follow, up to the next view.
+          const tail = [line]
+          for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
+            if (!lines[j].trim().startsWith('.')) break
+            tail.push(lines[j])
+          }
+          if (tail.some((l) => /\.(foregroundColor|foregroundStyle)\((Color)?\.white\)/.test(l))) {
+            violations.push({ file, line: i + 1, message: 'draws initials in .white — use InitialsAvatar (Theme.accentText on Theme.accent)' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, dirs), ...violations]
+    },
+  },
+  {
     id: 'ui-calls-a-service',
     why: 'ASTRID.md §0 rule 1: UI and utility code reach the backend through the service layer, on both targets (AITD-319). Widened from six audited views to every view.',
     run(ctx) {

@@ -75,25 +75,13 @@ struct EditProfileView: View {
                             .resizable()
                             .scaledToFill()
                     } placeholder: {
-                        Circle()
-                            .fill(Theme.accent)
-                            .overlay {
-                                Text(viewModel.initials)
-                                    .foregroundColor(.white)
-                                    .font(.system(size: 48, weight: .bold))
-                            }
+                        InitialsAvatar(initials: viewModel.initials, shape: Circle(), font: .system(size: 48, weight: .bold))
                     }
                     .frame(width: 120, height: 120)
                     .clipShape(Circle())
                 } else {
-                    Circle()
-                        .fill(Theme.accent)
+                    InitialsAvatar(initials: viewModel.initials, shape: Circle(), font: .system(size: 48, weight: .bold))
                         .frame(width: 120, height: 120)
-                        .overlay {
-                            Text(viewModel.initials)
-                                .foregroundColor(.white)
-                                .font(.system(size: 48, weight: .bold))
-                        }
                 }
 
                 // Edit button

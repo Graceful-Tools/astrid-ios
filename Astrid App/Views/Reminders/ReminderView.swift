@@ -121,14 +121,9 @@ struct ReminderView: View {
                 // Collaborator avatars (overlapping circles)
                 HStack(spacing: -8) {
                     ForEach(sharedListMembers) { member in
-                        Circle()
-                            .fill(Theme.accent)
+                        InitialsAvatar(initials: getInitials(from: member), shape: Circle(),
+                                       font: .system(size: 12, weight: .semibold))
                             .frame(width: 32, height: 32)
-                            .overlay(
-                                Text(getInitials(from: member))
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.white)
-                            )
                             .overlay(
                                 Circle()
                                     .stroke(Color.white, lineWidth: 2)

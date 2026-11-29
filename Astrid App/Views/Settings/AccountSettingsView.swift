@@ -202,14 +202,10 @@ struct AccountSettingsView: View {
         .overlay(Circle().stroke(Theme.accent, lineWidth: 2))
     }
 
+    /// DS38 like every other initials avatar (ADEV-426): it drew accent initials on a 20%
+    /// accent tint, the one place that did.
     private var initialsView: some View {
-        ZStack {
-            Circle()
-                .fill(Theme.accent.opacity(0.2))
-            Text(viewModel.initials)
-                .font(Theme.Typography.headline())
-                .foregroundColor(Theme.accent)
-        }
+        InitialsAvatar(initials: viewModel.initials, shape: Circle(), font: Theme.Typography.headline())
     }
 
     // MARK: - Email Verification Section

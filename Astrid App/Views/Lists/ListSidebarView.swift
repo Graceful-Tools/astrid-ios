@@ -185,29 +185,15 @@ struct ListSidebarView: View {
                                 .resizable()
                                 .scaledToFill()
                         } placeholder: {
-                            Circle()
-                                .fill(Theme.accent)
-                                .overlay {
-                                    if let user = authManager.currentUser {
-                                        Text(user.initials)
-                                            .foregroundColor(.white)
-                                            .font(Theme.Typography.body())
-                                    }
-                                }
+                            InitialsAvatar(initials: authManager.currentUser?.initials ?? "",
+                                           shape: Circle(), font: Theme.Typography.body())
                         }
                         .frame(width: 40, height: 40)
                         .clipShape(Circle())
                     } else {
-                        Circle()
-                            .fill(Theme.accent)
+                        InitialsAvatar(initials: authManager.currentUser?.initials ?? "",
+                                       shape: Circle(), font: Theme.Typography.body())
                             .frame(width: 40, height: 40)
-                            .overlay {
-                                if let user = authManager.currentUser {
-                                    Text(user.initials)
-                                        .foregroundColor(.white)
-                                        .font(Theme.Typography.body())
-                                }
-                            }
                     }
 
                     // User info

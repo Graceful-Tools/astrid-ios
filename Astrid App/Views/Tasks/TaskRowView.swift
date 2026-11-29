@@ -498,13 +498,7 @@ struct TaskRowView: View {
                 .aspectRatio(contentMode: .fill)
         } placeholder: {
             // Show initials placeholder for loading or failed states
-            ZStack {
-                Rectangle()
-                    .fill(Theme.accent)
-                Text(assignee.initials)
-                    .font(.system(size: initialsSize, weight: .semibold))
-                    .foregroundColor(.white)
-            }
+            InitialsAvatar(initials: assignee.initials, shape: Rectangle(), font: .system(size: initialsSize, weight: .semibold))
         }
         // Keyed on the person: CachedAsyncImage keeps its loaded image while its identity
         // holds, so without this a reassignment could keep the old face (AITD-442).

@@ -148,12 +148,7 @@ struct InlineAssigneePicker: View {
                     CachedAsyncImage(url: user?.cachedImageURL.flatMap { URL(string: $0) }) { image in
                         image.resizable().aspectRatio(contentMode: .fill)
                     } placeholder: {
-                        ZStack {
-                            Circle().fill(Theme.accent)
-                            Text(user?.initials ?? "")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
+                        InitialsAvatar(initials: user?.initials ?? "", shape: Circle(), font: .system(size: 10, weight: .semibold))
                     }
                     .frame(width: 22, height: 22)
                     .clipShape(Circle())
@@ -449,12 +444,7 @@ struct InlineAssigneePicker: View {
                                     CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
                                         image.resizable().aspectRatio(contentMode: .fill)
                                     } placeholder: {
-                                        ZStack {
-                                            Circle().fill(Theme.accent)
-                                            Text(assignee.initials)
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .foregroundColor(.white)
-                                        }
+                                        InitialsAvatar(initials: assignee.initials, shape: Circle(), font: .system(size: 11, weight: .semibold))
                                     }
                                     .frame(width: 26, height: 26)
                                     .clipShape(Circle())
@@ -494,13 +484,7 @@ struct InlineAssigneePicker: View {
                                         .resizable()
                                         .aspectRatio(contentMode: .fill)
                                 } placeholder: {
-                                    ZStack {
-                                        Circle()
-                                            .fill(Theme.accent)
-                                        Text(assignee.initials)
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundColor(.white)
-                                    }
+                                    InitialsAvatar(initials: assignee.initials, shape: Circle(), font: .system(size: 12, weight: .semibold))
                                 }
                                 .frame(width: 24, height: 24)
                                 .clipShape(Circle())

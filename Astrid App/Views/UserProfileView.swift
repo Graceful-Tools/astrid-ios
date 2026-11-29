@@ -172,25 +172,13 @@ struct UserProfileView: View {
                                 .resizable()
                                 .scaledToFill()
                         } placeholder: {
-                            Circle()
-                                .fill(Theme.accent)
-                                .overlay {
-                                    Text(user.initials)
-                                        .foregroundColor(.white)
-                                        .font(.system(size: 32, weight: .bold))
-                                }
+                            InitialsAvatar(initials: user.initials, shape: Circle(), font: .system(size: 32, weight: .bold))
                         }
                         .frame(width: 80, height: 80)
                         .clipShape(Circle())
                     } else {
-                        Circle()
-                            .fill(Theme.accent)
+                        InitialsAvatar(initials: user.initials, shape: Circle(), font: .system(size: 32, weight: .bold))
                             .frame(width: 80, height: 80)
-                            .overlay {
-                                Text(user.initials)
-                                    .foregroundColor(.white)
-                                    .font(.system(size: 32, weight: .bold))
-                            }
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
