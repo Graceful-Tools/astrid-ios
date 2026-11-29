@@ -1,146 +1,51 @@
 //  ConnectionsScreen.swift
-//  Everything that can act as this account, with a way to stop each one — written once for
-//  iOS and Mac, like the Agent Hub sub-screens (AITD-405).
+//  The connection pieces of the one Agents & Connections screen (ADEV-442), written once for
+//  iOS and Mac like the Agent Hub sub-screens (AITD-405).
 //
-//  Native twin of astrid-web components/connections-list.tsx over the same endpoint.
+//  There used to be a Connections screen of its own beside AI Agents. Web merged the two into
+//  Agents & Connections (astrid-web `docs/specs/AGENTS_AND_CONNECTIONS.md`), and Jon asked for the
+//  same on every interface (2026-11-29). Now each connection is drawn in exactly one place on the
+//  agents screen, decided by astrid-core (`AgentConnectionsLayout`): on the agent row it works as,
+//  under "Can access Astrid", or under "Astrid can access".
 //
-//  Grouped by `category` — Apps, Access tokens, Webhook server — rather than by `kind`, which
-//  drew five peer sections where there are three types (AITD-420). The three app kinds are one
-//  credential with three owners, so an app row wears its owner as a badge instead of a heading
-//  of its own. Against a server that predates the facets the old per-kind sections still draw.
-//
-//  The list was once the whole screen, on the reasoning that a scope matrix is not a phone-sized
-//  decision. AITD-419 reversed that: making a connection and fixing a redirect URI are the two
-//  things people actually came here to do, and sending them to a laptop to do either is worse
-//  than a long list of toggles. What stays on the web is the rest of the developer console — the
-//  API tester, secret regeneration, scope groups — still reachable from the footer.
+//  Making a connection and fixing a redirect URI stay here on the phone (AITD-419). The rest of
+//  the developer console (API tester, secret regeneration, scope groups) is on the web, reachable
+//  from the "Can access" section.
 
+import AstridCore
 import SwiftUI
 
-// MARK: - The list
+// MARK: - Words and rules
 
-struct ConnectionsScreen: View {
-    static var title: String { NSLocalizedString("settings.connections.title", comment: "") }
+enum AgentConnectionsCopy {
+    static var title: String { NSLocalizedString("settings.agents_connections.title", comment: "") }
+    static var canAccessAstrid: String {
+        String(format: NSLocalizedString("settings.agents_connections.can_access_app", comment: ""), Brand.appName)
+    }
+    static var astridCanAccess: String {
+        String(format: NSLocalizedString("settings.agents_connections.app_can_access", comment: ""), Brand.appName)
+    }
 
-    @Environment(\.openURL) private var openURL
-    @StateObject private var model = ConnectionsModel()
-    @State private var pendingRevoke: Connection?
-    @State private var editorMode: OAuthClientEditorModel.Mode?
+    /// Core's status word ("Connected" / "Not connected"), in the person's language.
+    static func status(_ status: AgentRowStatus) -> String {
+        NSLocalizedString(status.statusKey, comment: "")
+    }
 
-    var body: some View {
-        Form {
-            Section {
-                Text(NSLocalizedString("settings.connections.subtitle", comment: ""))
-                    .font(Theme.Typography.caption1())
-                    .foregroundStyle(.secondary)
-            }
-
-            if model.isLoading {
-                Section {
-                    HStack { ProgressView(); Text(NSLocalizedString("settings.agents.loading", comment: "")) }
-                }
-            } else {
-                if let errorMessage = model.errorMessage {
-                    Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(Theme.Typography.caption1())
-                            .foregroundStyle(.red)
-                        if model.requiresWebSession {
-                            WebSessionRequiredRow()
-                        }
-                    }
-                }
-
-                if model.connections.isEmpty {
-                    Section {
-                        Text(NSLocalizedString("settings.connections.empty", comment: ""))
-                            .font(Theme.Typography.caption1())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                ForEach(model.sections) { section in
-                    Section(section.localizedTitle) {
-                        ForEach(section.rows) { row in
-                            ConnectionRow(
-                                connection: row,
-                                ownerBadge: section.showsOwnerBadges ? row.ownerLabel : nil,
-                                isRevoking: model.revokingIDs.contains(row.id),
-                                onEdit: Self.editableClientId(row).map { clientId in
-                                    { editorMode = .edit(clientId: clientId) }
-                                },
-                                onRevoke: { pendingRevoke = row }
-                            )
-                        }
-                    }
-                }
-            }
-
-            Section {
-                if let web = AgentHubLinks.webConnections(origin: Constants.API.baseURL) {
-                    Button {
-                        openURL(web)
-                    } label: {
-                        Label(NSLocalizedString("settings.connections.developer_web", comment: ""), systemImage: "safari")
-                    }
-                }
-            }
-        }
-        .agentHubScreenChrome(Self.title)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    editorMode = .create
-                } label: {
-                    Label(NSLocalizedString("settings.connections.new", comment: ""), systemImage: "plus")
-                }
-            }
-        }
-        .sheet(item: $editorMode) { mode in
-            OAuthClientEditorScreen(mode: mode) {
-                editorMode = nil
-                _Concurrency.Task { await model.load() }
-            } onCancel: {
-                editorMode = nil
-            }
-        }
-        .task { await model.load() }
-        .refreshable { await model.load() }
-        .confirmationDialog(
-            NSLocalizedString("settings.connections.revoke", comment: ""),
-            isPresented: Binding(
-                get: { pendingRevoke != nil },
-                set: { if !$0 { pendingRevoke = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: pendingRevoke
-        ) { row in
-            Button(NSLocalizedString("settings.connections.revoke", comment: ""), role: .destructive) {
-                _Concurrency.Task { await model.revoke(row) }
-            }
-        } message: { row in
-            Text(String(
-                format: NSLocalizedString(
-                    row.kind == .customAgent
-                        ? "settings.connections.remove_agent_confirm"
-                        : "settings.connections.revoke_confirm",
-                    comment: ""
-                ),
-                row.name
-            ))
-        }
+    /// "Last seen <date>", or nil when never seen.
+    static func lastSeen(_ status: AgentRowStatus) -> String? {
+        guard status.lastSeen != nil else { return nil }
+        return String(format: NSLocalizedString("settings.connections.last_used", comment: ""),
+                      ConnectionDates.display(status.lastSeen))
     }
 }
 
-// MARK: - One row
-
-extension ConnectionsScreen {
+enum ConnectionEditing {
     /// The client id an Edit button would write to, or nil when this row is not one to edit here.
     ///
-    /// Three conditions, each for its own reason: only an `oauthClient` has redirect URIs to
-    /// change; a row `manageIn: "agents"` is a transport the Agent Hub owns, and editing it from
-    /// two screens is how the two screens come to disagree; and a row whose `detail.clientId` the
-    /// server did not send is one this build cannot address.
+    /// Two conditions, each for its own reason: only an `oauthClient` has redirect URIs to change,
+    /// and a row whose `detail.clientId` the server did not send is one this build cannot address.
+    /// A row `manageIn: "agents"` is a transport the agent row's own editor owns (the webhook
+    /// screen), and editing it from two places is how the two come to disagree.
     static func editableClientId(_ connection: Connection) -> String? {
         guard connection.kind == .oauthClient, !connection.managedOnAgentsPage else { return nil }
         guard let clientId = connection.detail?.clientId, !clientId.isEmpty else { return nil }
@@ -148,9 +53,150 @@ extension ConnectionsScreen {
     }
 }
 
+// MARK: - The status on an agent row
+
+/// Connected / Not connected, told apart by shape as well as colour (design spec), and when the
+/// agent was last seen.
+struct AgentStatusBadge: View {
+    let status: AgentRowStatus
+
+    var body: some View {
+        HStack(spacing: Theme.spacing4) {
+            Image(systemName: status.connected ? "checkmark.circle.fill" : "circle.dashed")
+                .foregroundStyle(status.connected ? Theme.successInk : Color.secondary)
+            Text(AgentConnectionsCopy.status(status))
+                .foregroundStyle(status.connected ? Theme.successInk : Color.secondary)
+            if let lastSeen = AgentConnectionsCopy.lastSeen(status) {
+                Text("· \(lastSeen)").foregroundStyle(.secondary)
+            }
+        }
+        .font(Theme.Typography.caption2())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Rows
+
+/// Connections as rows with their Edit and Revoke, for an agent row or one of the two sections.
+struct ConnectionRows: View {
+    let connections: [Connection]
+    @ObservedObject var model: ConnectionsModel
+
+    var body: some View {
+        ForEach(connections) { row in
+            ConnectionRow(
+                connection: row,
+                ownerBadge: row.kind == .oauthClient || row.kind == .authorizedApp ? row.ownerLabel : nil,
+                isRevoking: model.revokingIDs.contains(row.id),
+                onEdit: ConnectionEditing.editableClientId(row).map { clientId in
+                    { model.editorMode = .edit(clientId: clientId) }
+                },
+                onRevoke: { model.pendingRevoke = row }
+            )
+        }
+    }
+}
+
+/// "Can access Astrid" and "Astrid can access", the two sections under the agents.
+struct AgentConnectionsSections: View {
+    let layout: AgentConnectionsLayout
+    @ObservedObject var model: ConnectionsModel
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let errorMessage = model.errorMessage {
+            Section {
+                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    .font(Theme.Typography.caption1())
+                    .foregroundStyle(.red)
+                if model.requiresWebSession {
+                    WebSessionRequiredRow()
+                }
+            }
+        }
+
+        Section {
+            if layout.accessAstrid.isEmpty && !model.isLoading {
+                Text(NSLocalizedString("settings.connections.empty", comment: ""))
+                    .font(Theme.Typography.caption1())
+                    .foregroundStyle(.secondary)
+            }
+            ConnectionRows(connections: layout.accessAstrid, model: model)
+            Button {
+                model.editorMode = .create
+            } label: {
+                Label(NSLocalizedString("settings.connections.new", comment: ""), systemImage: "plus")
+            }
+            if let web = AgentHubLinks.webConnections(origin: Constants.API.baseURL) {
+                Button {
+                    openURL(web)
+                } label: {
+                    Label(NSLocalizedString("settings.connections.developer_web", comment: ""), systemImage: "safari")
+                }
+            }
+        } header: {
+            Text(AgentConnectionsCopy.canAccessAstrid)
+        }
+
+        if !layout.astridAccesses.isEmpty {
+            Section(AgentConnectionsCopy.astridCanAccess) {
+                ConnectionRows(connections: layout.astridAccesses, model: model)
+            }
+        }
+    }
+}
+
+// MARK: - Edit and revoke
+
+extension View {
+    /// The new/edit sheet and the revoke confirmation, for every `ConnectionRows` on the screen.
+    func connectionActions(_ model: ConnectionsModel) -> some View {
+        modifier(ConnectionActions(model: model))
+    }
+}
+
+private struct ConnectionActions: ViewModifier {
+    @ObservedObject var model: ConnectionsModel
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $model.editorMode) { mode in
+                OAuthClientEditorScreen(mode: mode) {
+                    model.editorMode = nil
+                    _Concurrency.Task { await model.load() }
+                } onCancel: {
+                    model.editorMode = nil
+                }
+            }
+            .confirmationDialog(
+                NSLocalizedString("settings.connections.revoke", comment: ""),
+                isPresented: Binding(
+                    get: { model.pendingRevoke != nil },
+                    set: { if !$0 { model.pendingRevoke = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: model.pendingRevoke
+            ) { row in
+                Button(NSLocalizedString("settings.connections.revoke", comment: ""), role: .destructive) {
+                    _Concurrency.Task { await model.revoke(row) }
+                }
+            } message: { row in
+                Text(String(
+                    format: NSLocalizedString(
+                        row.kind == .customAgent
+                            ? "settings.connections.remove_agent_confirm"
+                            : "settings.connections.revoke_confirm",
+                        comment: ""
+                    ),
+                    row.name
+                ))
+            }
+    }
+}
+
 // MARK: - One row
 
-private struct ConnectionRow: View {
+struct ConnectionRow: View {
     let connection: Connection
     /// Whose app this is, when the section is grouped by category and the row is an app —
     /// "Yours" / "Third-party" / "Agent". nil draws nothing; see `ConnectionSection`.
@@ -200,11 +246,6 @@ private struct ConnectionRow: View {
                 .foregroundStyle(.secondary)
 
             HStack {
-                if connection.managedOnAgentsPage {
-                    Text(NSLocalizedString("settings.connections.manage_in_agents", comment: ""))
-                        .font(Theme.Typography.caption2())
-                        .foregroundStyle(.secondary)
-                }
                 Spacer()
                 if isRevoking {
                     ProgressView().controlSize(.small)

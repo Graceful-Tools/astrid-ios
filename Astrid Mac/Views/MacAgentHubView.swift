@@ -4,8 +4,11 @@
 //  MacAISettingsView + MacAIKeysView (Task f8687dfb): ownership first, transport under
 //  "I run it", provider keys inline, Copilot OAuth, webhook editor, Custom Agents, the
 //  assistant's model, and the GitHub App presented as server-run-only.
+//  Since ADEV-442 it is Agents & Connections, as on web and iOS: each connection is drawn once,
+//  on the agent row it works as or under one of the two sections below (core decides which).
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
@@ -13,17 +16,19 @@ import UniformTypeIdentifiers
 struct MacAgentHubView: View {
     @StateObject private var model = AgentHubModel()
     @StateObject private var capabilities = ServerCapabilityService.shared
+    @StateObject private var connections = ConnectionsModel()
     @State private var keyDrafts: [String: String] = [:]
     @State private var showWebhook = false
     @State private var showCustomAgents = false
     @State private var showCopilotCloud = false
-    @State private var showConnections = false
-    /// A Connections deep link asks for the sheet through this (AITD-458).
+    /// A Connections deep link asked for a sheet through this (AITD-458). The connections are on
+    /// this screen now (ADEV-442), so the request only needs clearing.
     @AppStorage(MacSettingsTab.connectionsRequestKey) private var connectionsRequested = false
 
     private var origin: String { Constants.API.baseURL }
 
     var body: some View {
+        let layout = connections.layout
         Form {
             Section(NSLocalizedString("settings.agents.your_agents", comment: "")) {
                 Text(String(format: NSLocalizedString("settings.agents.description", comment: ""), Brand.appName))
@@ -54,7 +59,7 @@ struct MacAgentHubView: View {
                 if let message = model.actionErrorMessage ?? model.setupErrorMessage {
                     Section { Text(message).macFont(.caption).foregroundStyle(Theme.errorInk) }
                 }
-                ForEach(model.rows) { row in agentSection(row) }
+                ForEach(model.rows) { row in agentSection(row, layout: layout) }
 
                 if capabilities.capabilities.integrations.customAgents {
                     Section(NSLocalizedString("settings.agents.custom.title", comment: "")) {
@@ -64,17 +69,12 @@ struct MacAgentHubView: View {
                             Spacer()
                             Button(NSLocalizedString("mac.manage", comment: "")) { showCustomAgents = true }
                         }
+                        ConnectionRows(connections: layout.attached(to: CoreRules.customAgentsRowKey),
+                                       model: connections)
                     }
                 }
 
-                Section(NSLocalizedString("settings.connections.title", comment: "")) {
-                    HStack {
-                        Text(NSLocalizedString("settings.connections.subtitle", comment: ""))
-                            .macFont(.caption).foregroundStyle(Theme.textMuted)
-                        Spacer()
-                        Button(NSLocalizedString("mac.manage", comment: "")) { showConnections = true }
-                    }
-                }
+                AgentConnectionsSections(layout: layout, model: connections)
 
                 MacAssistantModelSection()
                 GitHubConnectionSection()
@@ -82,6 +82,8 @@ struct MacAgentHubView: View {
         }
         .formStyle(.grouped).macThemedSurface()
         .task { await model.load() }
+        .task { await connections.load() }
+        .connectionActions(connections)
         .sheet(isPresented: $showWebhook) {
             MacAgentHubSheet(title: WebhookSettingsScreen.title) { WebhookSettingsScreen() }
         }
@@ -91,13 +93,9 @@ struct MacAgentHubView: View {
         .sheet(isPresented: $showCopilotCloud) {
             MacAgentHubSheet(title: CopilotCloudAgentScreen.title, height: 480) { CopilotCloudAgentScreen() }
         }
-        .sheet(isPresented: $showConnections) {
-            MacAgentHubSheet(title: ConnectionsScreen.title, height: 560) { ConnectionsScreen() }
-        }
         .onChange(of: connectionsRequested, initial: true) { _, requested in
             guard requested else { return }
             connectionsRequested = false
-            showConnections = true
         }
         // OAuth completes in the browser; re-poll on focus so a new Copilot grant shows up.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -109,22 +107,20 @@ struct MacAgentHubView: View {
     // MARK: - One provider row
 
     @ViewBuilder
-    private func agentSection(_ row: AgentRuntimeRow) -> some View {
+    private func agentSection(_ row: AgentRuntimeRow, layout: AgentConnectionsLayout) -> some View {
         let mode = model.mode(for: row)
         let ownership = mode.ownership
+        let attached = layout.attached(to: row.id)
+        let status = model.status(for: row, attached: attached, webhookActive: layout.webhookActive)
 
         Section {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(row.label).foregroundStyle(Theme.textPrimary)
-                        if !model.isConfigured(row) && mode != .off {
-                            Text(NSLocalizedString("settings.agents.needs_setup", comment: ""))
-                                .macFont(.caption).foregroundStyle(Theme.warning)
-                        }
-                    }
+                    Text(row.label).foregroundStyle(Theme.textPrimary)
                     Text("\(row.identityMailbox(for: mode))@\(Brand.agentEmailDomain)")
                         .macFont(.caption).foregroundStyle(Theme.textMuted)
+                    // Core's one rule (ADEV-437), the same word web and iOS show.
+                    if let status { AgentStatusBadge(status: status) }
                 }
                 Spacer()
                 if model.savingRowID == row.id { ProgressView().controlSize(.small) }
@@ -163,6 +159,9 @@ struct MacAgentHubView: View {
             }
 
             modeContent(mode, row: row)
+
+            // The connections that work as this agent: here and nowhere else (ADEV-442).
+            ConnectionRows(connections: attached, model: connections)
         }
         .opacity(mode == .off ? 0.65 : 1)
     }

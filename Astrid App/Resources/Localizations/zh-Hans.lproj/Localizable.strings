@@ -1961,3 +1961,10 @@
 "comments.reassign" = "重新分配";
 "comments.hand_back_to" = "给 %@";
 "lists.details" = "详细信息";
+
+/* Agents & Connections, one screen (ADEV-442). The status words are astrid-core's (core ADEV-441). */
+"settings.agents_connections.title" = "代理与连接";
+"settings.agents_connections.can_access_app" = "可访问 %@";
+"settings.agents_connections.app_can_access" = "%@ 可访问";
+"agents.status.connected" = "已连接";
+"agents.status.not_connected" = "未连接";

@@ -5,6 +5,7 @@
 //  a revoke is optimistic and rolls back, the revoke path comes from the row, and a session-only
 //  refusal from the server is surfaced as "open this on the web" rather than a bare error.
 
+import AstridCore
 import Foundation
 import Combine
 
@@ -60,6 +61,46 @@ struct ConnectionSection: Identifiable, Equatable {
     }
 }
 
+// MARK: - Agents & Connections (ADEV-442)
+
+/// Every connection in exactly one place on the one Agents & Connections screen: on an agent's
+/// row, under "Can access Astrid", or under "Astrid can access". Where each goes is astrid-core's
+/// `agentSection` (core ADEV-441), the rule web's page asks, so a connection cannot be listed
+/// twice or on different rows per platform.
+struct AgentConnectionsLayout: Equatable {
+    var byAgentRow: [String: [Connection]] = [:]
+    var accessAstrid: [Connection] = []
+    var astridAccesses: [Connection] = []
+
+    init(connections: [Connection], agentDomain: String = Brand.agentEmailDomain) {
+        for connection in connections {
+            // A core that cannot answer files it under "Can access Astrid": shown once, revocable.
+            let section = CoreRules.agentSection(connectionKind: connection.kind.rawValue,
+                                                 actsAs: connection.actsAs,
+                                                 agentDomain: agentDomain) ?? .accessAstrid
+            switch section {
+            case .agent(let rowKey): byAgentRow[rowKey, default: []].append(connection)
+            case .accessAstrid: accessAstrid.append(connection)
+            case .astridAccesses: astridAccesses.append(connection)
+            }
+        }
+    }
+
+    func attached(to rowKey: String) -> [Connection] { byAgentRow[rowKey] ?? [] }
+
+    /// What webhook mode reads: is the webhook server connection live?
+    var webhookActive: Bool {
+        astridAccesses.contains { $0.kind == .webhook && $0.status == .active }
+    }
+}
+
+extension Connection {
+    /// The two fields core's row status reads.
+    var attachedForStatus: AgentAttachedConnection {
+        AgentAttachedConnection(status: status.rawValue, lastUsedAt: lastUsedAt)
+    }
+}
+
 // MARK: - The list
 
 @MainActor
@@ -69,6 +110,13 @@ final class ConnectionsModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var requiresWebSession = false
     @Published var revokingIDs: Set<String> = []
+    /// The row whose Revoke is being confirmed, and the new/edit sheet: shared by every place the
+    /// Agents & Connections screen draws connections (ADEV-442).
+    @Published var pendingRevoke: Connection?
+    @Published var editorMode: OAuthClientEditorModel.Mode?
+
+    /// Each connection's one place on the screen, from core.
+    var layout: AgentConnectionsLayout { AgentConnectionsLayout(connections: connections) }
 
     private let service: ConnectionsServicing
 

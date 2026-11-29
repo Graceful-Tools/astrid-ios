@@ -180,6 +180,9 @@ enum BuiltInModel: String, CaseIterable {
         let agents: [AgentModeAgent]
         let modes: [String: AgentExecutionMode]
         let meta: AgentModesMeta?
+        /// When a connection of the user last worked as each agent, keyed by the agent's full
+        /// address (ADEV-437). Read by core's row status (ADEV-442); absent from older servers.
+        var lastWorkedAt: [String: String]? = nil
     }
 
     struct UpdateAgentModeRequest: Codable, Equatable {

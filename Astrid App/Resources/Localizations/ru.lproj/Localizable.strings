@@ -1961,3 +1961,10 @@
 "comments.reassign" = "Переназначить";
 "comments.hand_back_to" = "для %@";
 "lists.details" = "Подробности";
+
+/* Agents & Connections, one screen (ADEV-442). The status words are astrid-core's (core ADEV-441). */
+"settings.agents_connections.title" = "Агенты и подключения";
+"settings.agents_connections.can_access_app" = "Есть доступ к %@";
+"settings.agents_connections.app_can_access" = "%@ имеет доступ к";
+"agents.status.connected" = "Подключён";
+"agents.status.not_connected" = "Не подключён";

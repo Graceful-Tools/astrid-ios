@@ -6,6 +6,7 @@
 //  lives here where AgentHubTests can pin it. Service access goes through a protocol so the
 //  rollback path is testable without the network.
 
+import AstridCore
 import Foundation
 import Combine
 
@@ -55,6 +56,8 @@ final class AgentHubModel: ObservableObject {
     @Published var savingRowID: String?
     @Published var keyOperationService: String?
     @Published var isPollingCopilot = false
+    /// When a connection last worked as each agent, by full address (ADEV-437, ADEV-442).
+    @Published var lastWorkedAt: [String: String] = [:]
 
     let rows = AgentRuntimeRow.all
     private let service: AgentHubServicing
@@ -85,6 +88,27 @@ final class AgentHubModel: ObservableObject {
         return keyStatuses[row.service]?.hasKey == true
     }
 
+    /// Connected or not, and last seen, for one agent row — core's rule (ADEV-437), the same
+    /// answer web's Agents & Connections page and the pickers give (ADEV-442). `attached` is the
+    /// connections core filed on this row; `webhookActive` whether the webhook server is live.
+    ///
+    /// Nil only when the core could not answer; the row then shows no status word rather than
+    /// a guessed one.
+    func status(for row: AgentRuntimeRow, attached: [Connection], webhookActive: Bool,
+                now: Date = Date()) -> AgentRowStatus? {
+        let mode = AgentConnectionMode(rawValue: mode(for: row).rawValue) ?? .off
+        let credentialConfigured = row.usesOAuth
+            ? copilotConnected
+            : keyStatuses[row.service]?.hasKey == true
+        // The latest work across every mailbox the row can answer as (the Codex row has two).
+        let worked = Set([row.modeMailbox, row.pollMailbox])
+            .compactMap { lastWorkedAt["\($0)@\(Brand.agentEmailDomain)"] }
+            .max()
+        return CoreRules.agentRowStatus(mode: mode, credentialConfigured: credentialConfigured,
+                                        attached: attached.map(\.attachedForStatus),
+                                        webhookActive: webhookActive, lastWorkedAt: worked, now: now)
+    }
+
     // MARK: Loading
 
     func load() async {
@@ -95,7 +119,9 @@ final class AgentHubModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            modes = try await service.getAgentModes().modes
+            let response = try await service.getAgentModes()
+            modes = response.modes
+            lastWorkedAt = response.lastWorkedAt ?? [:]
         } catch {
             loadErrorMessage = String(
                 format: NSLocalizedString("settings.agents.load_failed", comment: ""),
