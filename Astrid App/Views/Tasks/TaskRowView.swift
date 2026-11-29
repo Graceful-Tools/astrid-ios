@@ -117,7 +117,8 @@ struct TaskRowView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.spacing12) {
+        // Control | gap | text: the text column the list header's title shares (ADEV-454).
+        HStack(alignment: .center, spacing: RowTextColumn.gap) {
             // Where the quick picker opens (AITD-397: "Arrow on Right of popover, pointing Left
             // at the checkbox" — the third report on this arrow).
             //
@@ -291,7 +292,7 @@ struct TaskRowView: View {
         // (LazyVStack padding in BoardColumnView) so the checkbox stays
         // put while the card itself gets narrower. List view: 14 / 16.
         .padding(.vertical, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingY : 14)
-        .padding(.horizontal, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingX : Theme.spacing16)
+        .padding(.horizontal, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingX : RowTextColumn.paddingX)
         .frame(minHeight: 76)  // Min height: title(~22pt) + spacing(6pt) + metadata(~18pt) + padding(28pt)
         .background(
             // Main card background. Suppressed when embedded in a board card — the host
