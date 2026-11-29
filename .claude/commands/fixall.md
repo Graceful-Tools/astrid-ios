@@ -101,6 +101,31 @@ away from: parallel runs are good, sharing one checkout is not.
 Release when the run ends — the same command with `release --pid $PPID` — and `status` says who
 holds the tree and whether they are still alive.
 
+**Then, still before claiming anything, start the lease sidecar** (ADEV-470). Claims carry a
+15-minute lease (web ADEV-449), and the server returns a task to Ready once its lease lapses.
+A session that works longer than that without renewing loses its own task mid-run. On
+2026-11-29 an interactive run lost ADEV-455 and ADEV-442 this way, twice each:
+
+```bash
+cd ../astrid-web && npx tsx scripts/heartbeat-held-claims.ts --loop --agent claude \
+  --list aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36 --until-pid $PPID
+```
+
+Run it in the background. It exits with the session (`--until-pid`). It renews **only leases
+taken after it started**, so a claim made before it started is never renewed. If you claimed
+first, claim again once it runs, or restart it with `ASTRID_RUN_STARTED_AT` set to before the
+claim. The scheduled loop starts this sidecar itself, so skip it when
+`ASTRID_FIXALL_LOCK_HELD=1`.
+
+There is no 180-minute stale-Doing sweep any more. A dead run's claim lapses by lease. Leases
+are per claim, so they can't release another device's live task the way the board-wide sweep
+could.
+
+**The scheduled loop also takes a per-machine lock** (`acquire --machine`, ADEV-471) before the
+tree lock and before reading any queue, so this Mac runs one unattended job at a time. The
+weekly monkey waits on the same lock. Interactive sessions take only the tree lock, as above.
+`npm run fixall:status` shows both.
+
 **Unless `ASTRID_FIXALL_LOCK_HELD=1` — then the lock is already yours; do not acquire or
 release it.** The scheduled runner (`scripts/fixall-loop.sh`) takes the lock with its own pid
 *before* starting Claude, so it can skip a busy tree without paying for a session to find out.

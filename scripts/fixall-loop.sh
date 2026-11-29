@@ -188,6 +188,25 @@ if [ ! -x "$TSX" ]; then
   exit 1
 fi
 
+# ── Guard 0: one unattended run per MACHINE (ADEV-471, web ADEV-450) ────────
+# The tree lock below is per checkout, so this Mac could run the iOS loop, the weekly monkey
+# and a web-board run at once, in three checkouts. That load is what took predeploy from
+# ~135s to 776–1200s. The machine lock is taken first, before any queue is read; exit 2 is
+# another unattended run on this host, a healthy skip. Interactive sessions never take it.
+"$TSX" "$WEB/scripts/fixall-session.ts" acquire --machine --pid $$ --harness claude-code
+MACHINE_STATUS=$?
+if [ "$MACHINE_STATUS" -eq 2 ]; then
+  echo "RESULT: SKIPPED — another unattended run holds this machine"
+  exit 0
+elif [ "$MACHINE_STATUS" -ne 0 ]; then
+  echo "RESULT: FAILED — could not take the machine lock (exit $MACHINE_STATUS)"
+  exit 1
+fi
+release_machine() {
+  "$TSX" "$WEB/scripts/fixall-session.ts" release --machine --pid $$ >/dev/null 2>&1
+}
+trap release_machine EXIT
+
 "$TSX" "$WEB/scripts/fixall-session.ts" acquire --pid $$ --harness claude-code --scheduled
 LOCK_STATUS=$?
 if [ "$LOCK_STATUS" -eq 2 ]; then
@@ -199,7 +218,10 @@ elif [ "$LOCK_STATUS" -ne 0 ]; then
 fi
 
 release_lock() {
+  # The lease sidecar, if this run started one, stops with the run (ADEV-470).
+  [ -z "${HEARTBEAT_PID:-}" ] || kill "$HEARTBEAT_PID" 2>/dev/null
   "$TSX" "$WEB/scripts/fixall-session.ts" release --pid $$ >/dev/null 2>&1
+  release_machine
 }
 trap release_lock EXIT
 
@@ -253,7 +275,7 @@ $(echo "$pr_out" | grep 'PR: FAILED')"
   rm -f "$ACTIVE_RUN/claims" "$ACTIVE_RUN/keys" "$ACTIVE_RUN/outcome" "$ACTIVE_RUN/run.out" \
     "$ACTIVE_RUN/child.pid" "$ACTIVE_RUN/child.started" "$ACTIVE_RUN/guard-clean" "$ACTIVE_RUN/prs-done" \
     "$ACTIVE_RUN/claims-released" "$ACTIVE_RUN/wake-recorded" "$ACTIVE_RUN/watchdog-fired" \
-    "$ACTIVE_RUN/saved-branch" "$ACTIVE_RUN/permission-settings.json" || return 1
+    "$ACTIVE_RUN/saved-branch" "$ACTIVE_RUN/permission-settings.json" "$ACTIVE_RUN/heartbeat.log" || return 1
   rmdir "$ACTIVE_RUN"
 }
 
@@ -401,14 +423,13 @@ if [ "$GUARDS_CONFIRMED_CLEAN" -eq 1 ] && [ "${FIXALL_SELF_UPDATED:-0}" != "1" ]
 fi
 
 # ── Doing must not be a dead end ─────────────────────────────────────────────
-# The queue never takes Doing, so a claim whose session died sat there forever
-# (astrid-web, 2026-09-28: three tasks, work on pushed branches, "not in Ready"
-# every tick). A claim idle for FIXALL_STALE_DOING_MINUTES (default 180, well past
-# the watchdog) goes back to Ready naming its branch; a second release hands it
-# back to a human. Before guard 3, so a released task is work for this tick. Runs
-# from astrid-web like every other board script; never fatal.
-( cd "$WEB" && "$TSX" scripts/release-stuck-doing.ts --agent claude --list "$IOS_LIST_ID" \
-    --stale-minutes "${FIXALL_STALE_DOING_MINUTES:-180}" --repo "$REPO" 2>&1 ) | sed 's/^/ /'
+# The queue never takes Doing, so a claim whose session died used to sit there forever
+# (astrid-web, 2026-09-28). This tick used to sweep the board for claims idle 180 minutes
+# (release-stuck-doing.ts --list). That sweep was keyed by mailbox and board, so a second
+# device on the iOS board could release this Mac's live task. Claims now carry a 15-minute
+# lease (web ADEV-449): the run below renews it with the heartbeat sidecar, and a run that
+# dies stops renewing, so its task returns to Ready by lease expiry on the server. What
+# stays here is the release of THIS run's own claims after it (finalize_run), ADEV-470.
 
 # ── Guard 3: is there actually any work? ─────────────────────────────────────
 # THE expensive question, asked the cheap way. Without this a quiet tick still
@@ -535,6 +556,15 @@ for dir in "$WEB" "$CORE_DIR" "$CORE_TREES"; do
   [ -d "$dir" ] && ADD_DIR_ARGS+=(--add-dir "${dir:A}")
 done
 
+# Claims carry a 15-minute lease (web ADEV-449). This sidecar renews the leases for as long as
+# this script lives, so a task that takes longer than the lease is not handed to another
+# device mid-run, and a killed run's task comes back by lease expiry. Started BEFORE the
+# session claims anything: it renews only leases taken after it started (ADEV-470). Same
+# sidecar as astrid-web's scripts/fixall-mac-loop.sh; it exits with --until-pid.
+( cd "$WEB" && exec "$TSX" scripts/heartbeat-held-claims.ts --loop --agent claude \
+    --list "$IOS_LIST_ID" --until-pid $$ ) > "$ACTIVE_RUN/heartbeat.log" 2>&1 &
+HEARTBEAT_PID=$!
+
 echo "→ /fixall ($MODEL, watchdog ${MAX_MINUTES}m${MAX_USD:+, cap \$$MAX_USD})"
 trap interrupt_run INT TERM
 "$CLAUDE" -p "/fixall" \
@@ -593,6 +623,9 @@ trap 'exit 143' INT TERM
 if [ -n "$CAFFEINATE_PID" ]; then
   kill "$CAFFEINATE_PID" 2>/dev/null || true
 fi
+# The session is over: stop renewing before its claims are released below (ADEV-470).
+kill "$HEARTBEAT_PID" 2>/dev/null || true
+HEARTBEAT_PID=""
 if [ ! -f "$ACTIVE_RUN/watchdog-fired" ]; then
   kill "$WATCHDOG_PID" 2>/dev/null
 fi

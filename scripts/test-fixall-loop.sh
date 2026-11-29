@@ -48,6 +48,7 @@ cat > "$TMP/bin/tsx" <<'STUB'
 #!/bin/bash
 echo "$*" >> "$CALLS"
 case "$*" in
+  *fixall-session.ts*acquire*--machine*) exit "${STUB_MACHINE_EXIT:-0}" ;;
   *fixall-session.ts*)      exit 0 ;;
   *fixall-pause.ts*yield*)
     # 2 = someone is working this Mac, 1 = state unreadable, 0 = go.
@@ -116,6 +117,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_CAFFEINATE="$TMP/bin/caffeinate" \
   STUB_CLAUDE_SLEEP="${STUB_CLAUDE_SLEEP:-0}" \
   STUB_YIELD_EXIT="${STUB_YIELD_EXIT:-0}" \
+  STUB_MACHINE_EXIT="${STUB_MACHINE_EXIT:-0}" \
   FIXALL_STALL_STATE="$TMP/stall.state" \
   FIXALL_RUN_STATE="$TMP/run-state" \
   FIXALL_FORCE=1 \
@@ -181,6 +183,28 @@ else bad "caffeinate names the run's OWN pid — as a wrapper it would take the 
 if grep '^caffeinate ' "$CALLS" | grep -q -- ' -d'; then
   bad "no -d: the display may sleep, nobody is watching" "$(grep '^caffeinate ' "$CALLS")"
 else ok; fi
+
+# --- One unattended run per machine (ADEV-471) --------------------------------------
+called "ADEV-471: the loop takes the machine lock" "fixall-session.ts" "acquire" "--machine"
+MACHINE_LINE=$(grep -n "fixall-session.ts acquire --machine" "$CALLS" | head -1 | cut -d: -f1)
+TREE_LINE=$(grep -n "fixall-session.ts acquire --pid" "$CALLS" | head -1 | cut -d: -f1)
+FIRST_QUEUE_LINE=$(grep -n "agent-queue-status.ts" "$CALLS" | head -1 | cut -d: -f1)
+if [ -n "$MACHINE_LINE" ] && [ -n "$TREE_LINE" ] && [ -n "$FIRST_QUEUE_LINE" ] \
+   && [ "$MACHINE_LINE" -lt "$TREE_LINE" ] && [ "$MACHINE_LINE" -lt "$FIRST_QUEUE_LINE" ]; then ok
+else bad "ADEV-471: the machine lock is taken before the tree lock and before any queue read" "$(cat "$CALLS")"; fi
+called "ADEV-471: …and released when the run ends" "fixall-session.ts" "release" "--machine"
+
+# A second unattended tick on this Mac, from another checkout, finds the machine held (exit 2).
+STUB_MACHINE_EXIT=2 run 0 0
+if echo "$OUT" | tail -1 | grep -q '^RESULT: SKIPPED — another unattended run holds this machine'; then ok
+else bad "ADEV-471: a tick that finds the machine held skips quietly" "$OUT"; fi
+not_called "agent-queue-status.ts" "ADEV-471: a skipped tick reads no queue"
+not_called "fixall-session.ts acquire --pid" "ADEV-471: …and takes no tree lock"
+not_called "^claude " "ADEV-471: …and starts no session"
+STUB_MACHINE_EXIT=1 run 0 0
+if echo "$OUT" | tail -1 | grep -q '^RESULT: FAILED — could not take the machine lock'; then ok
+else bad "ADEV-471: an unreadable machine lock fails loudly" "$OUT"; fi
+run 0 0
 
 # --- Stand down while someone is working this Mac (AITD-489) -----------------------
 called "the loop asks whether to stand down, about OTHER sessions not itself" \
@@ -558,9 +582,15 @@ STALE_LINE=$(grep -n "release-stuck-doing.ts --agent claude --list aa41c1a3" "$C
 QUEUE_LINE=$(grep -n "agent-queue-status.ts" "$CALLS" | grep -v mark-seen | head -1 | cut -d: -f1)
 CLAUDE_LINE=$(grep -n "^claude CLAIMS=" "$CALLS" | head -1 | cut -d: -f1)
 CLAIMS_LINE=$(grep -n "release-stuck-doing.ts --agent claude --claims-file" "$CALLS" | head -1 | cut -d: -f1)
-if [ -n "$STALE_LINE" ] && [ -n "$QUEUE_LINE" ] && [ "$STALE_LINE" -lt "$QUEUE_LINE" ] \
-   && grep "release-stuck-doing.ts --agent claude --list" "$CALLS" | grep -q -- "--stale-minutes 180"; then ok
-else bad "abandoned Doing claims are released at tick start, before the queue check" "$(cat "$CALLS")"; fi
+# ADEV-470: no 180-minute board sweep any more. It was keyed by mailbox and board, so another
+# device on the iOS board could release this Mac's live task; a dead run's claim now lapses by
+# lease. The run's leases are renewed by the heartbeat sidecar, started before the session.
+if [ -z "$STALE_LINE" ]; then ok
+else bad "ADEV-470: the tick no longer sweeps the board for idle Doing claims" "$(cat "$CALLS")"; fi
+HEARTBEAT_LINE=$(grep -n "heartbeat-held-claims.ts --loop --agent claude --list aa41c1a3" "$CALLS" | head -1 | cut -d: -f1)
+if [ -n "$HEARTBEAT_LINE" ] && [ -n "$CLAUDE_LINE" ] && [ "$HEARTBEAT_LINE" -lt "$CLAUDE_LINE" ] \
+   && grep "heartbeat-held-claims.ts" "$CALLS" | grep -q -- "--until-pid [0-9]"; then ok
+else bad "ADEV-470: the lease sidecar starts before the session claims, and exits with the loop" "$(cat "$CALLS")"; fi
 if grep -q "^claude CLAIMS=/" "$CALLS"; then ok
 else bad "the session is given a claims file to record into" "$(cat "$CALLS")"; fi
 if [ -n "$CLAIMS_LINE" ] && [ -n "$CLAUDE_LINE" ] && [ "$CLAIMS_LINE" -gt "$CLAUDE_LINE" ]; then ok

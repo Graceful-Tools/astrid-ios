@@ -29,6 +29,8 @@ git_() { git -c core.fsmonitor=false "$@"; }
 
 section "Tree"
 if [ -x "$TSX" ]; then
+  # Both locks: this checkout's tree lock and the per-machine lock unattended runs take
+  # (ADEV-471). `status` prints the two.
   "$TSX" "$WEB/scripts/fixall-session.ts" status 2>&1 | indent
 else
   print -r -- "  lock: cannot tell (no tsx at $TSX)"
