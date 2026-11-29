@@ -13,7 +13,8 @@
 #   ./scripts/monkey-test.sh ios --actions 400 --seed 7
 #
 # Every run ends with one line starting `RESULT:`. Findings land in build/monkey/.
-#   RESULT: OK       exit 0 — the app survived
+#   RESULT: OK       exit 0 — the app survived. An iOS run whose session mint failed says
+#                    `RESULT: OK (OFFLINE — signed-in paths not stressed)`: it never reached them.
 #   RESULT: FAILED   exit 1 — the app did not survive, or nothing was stressed
 #   RESULT: HARNESS  exit 3 — the machine could not run a UI test (locked screen, app never
 #                    reached the foreground). Says nothing about the app either way.
@@ -43,6 +44,24 @@ classify() {
     # "Test Case '-[Astrid_AppUITests.MonkeyUITests ...]' passed" without it.
     VERDICT="failed"
     VERDICT_WHY="xcodebuild exited 0 but no monkey test reported passing, so nothing was stressed"
+  elif grep -qE "MONKEY_SUMMARY .*windows=0( |$)" "$log" 2>/dev/null; then
+    # The Mac app ended with no window (ADEV-447, AITD-296 part B). Clicks and typing land on
+    # nothing without one, so most of the run stressed nothing; the summary used to log it and
+    # the run still said OK.
+    VERDICT="failed"
+    VERDICT_WHY="${SCHEME:-the app} ended the run with no window, so most actions landed on nothing"
+  fi
+}
+
+# The word after `RESULT:` on a surviving run (ADEV-447, AITD-293). An iOS run whose session mint
+# failed runs offline and never touches the signed-in paths — sync, chat, members — so a plain OK
+# would claim coverage it did not have. The Mac suite is hermetic, so offline is its normal state.
+ok_label() {
+  local target="$1" mode="$2"
+  if [ "$target" = "ios" ] && [ "$mode" = "offline" ]; then
+    echo "OK (OFFLINE — signed-in paths not stressed)"
+  else
+    echo "OK"
   fi
 }
 
@@ -68,6 +87,11 @@ capture_level() {
        echo info ;;
   esac
 }
+
+if [ "${1:-}" = "--ok-label" ]; then
+  ok_label "${2:?target}" "${3:?mode}"
+  exit 0
+fi
 
 if [ "${1:-}" = "--capture-level" ]; then
   capture_level
@@ -196,8 +220,10 @@ stop_log_capture() {
 trap stop_log_capture EXIT INT TERM
 
 # iOS needs the shared test account; the Mac suite is hermetic and runs offline.
+RUN_MODE="offline"
 if [ "$TARGET" = "ios" ]; then
   SESSION_PLIST="$ROOT/Astrid AppUITests/UITestSession.plist"
+  [ -f "$SESSION_PLIST" ] && RUN_MODE="signed-in"
   if [ ! -f "$SESSION_PLIST" ] && [ -d "$ROOT/../astrid-web" ]; then
     echo "  Minting a session for uitest@astrid.cc..."
     # --env-file is not optional: tsx does not load .env.local on its own, so without it the
@@ -206,6 +232,7 @@ if [ "$TARGET" = "ios" ]; then
     case "$COOKIE" in *"❌"*|"") COOKIE="" ;; esac
     if [ -n "$COOKIE" ]; then
       /usr/libexec/PlistBuddy -c "Add :sessionCookie string $COOKIE" "$SESSION_PLIST" >/dev/null 2>&1 || true
+      [ -f "$SESSION_PLIST" ] && RUN_MODE="signed-in"
       echo "  Signed-in run"
     else
       echo "  No session could be minted — the monkey will run OFFLINE instead of skipping."
@@ -312,7 +339,7 @@ echo "  Full app log: $OUT/system-$TARGET.log ($(wc -l < "$OUT/system-$TARGET.lo
 
 echo ""
 if [ "$VERDICT" = "ok" ]; then
-  echo "RESULT: OK — $SCHEME survived $ACTIONS random actions. Log findings counted in $FINDINGS"
+  echo "RESULT: $(ok_label "$TARGET" "$RUN_MODE") — $SCHEME survived $ACTIONS random actions. Log findings counted in $FINDINGS"
   exit 0
 fi
 if [ "$VERDICT" = "harness" ]; then

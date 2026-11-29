@@ -22,6 +22,12 @@
 # posts but files nothing: it is a fact about the machine, not the app. For four weeks the
 # digests landed in build/monkey/ and nobody read them. ASTRID_MONKEY_NO_POST=1 keeps a run local.
 #
+# Each platform's last successful run is kept in build/monkey/last-success-<target>.txt (ADEV-447,
+# AITD-295). A run that fails or cannot run says since when — "Mac monkey has not run successfully
+# since …" — in the terminal, the digest, the board post and a macOS notification. The Mac half
+# needs developer mode and automation mode (docs/XCODE_SETUP.md); when either lapsed it failed
+# week after week and each digest read like a one-off.
+#
 # The seed varies by week ON PURPOSE. A fixed seed would walk the same path every time and stop
 # finding anything new after the first run; the week number is written into the digest so any
 # run can be replayed exactly with `--seed`.
@@ -29,6 +35,32 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+
+# Record one platform's outcome in <dir>: a pass (rc 0) stamps last-success-<target>.txt and prints
+# nothing; anything else — a failure or a HARNESS exit — prints the note naming the last success.
+# `monkey-weekly.sh --record <ios|mac> <rc> <dir>` runs only this, for scripts/test-monkey-verdict.sh.
+record_run() {
+  local target="$1" rc="$2" dir="$3" name stamp
+  local file="$dir/last-success-$target.txt"
+  if [ "$rc" -eq 0 ]; then
+    date -u +"%Y-%m-%dT%H:%M:%SZ" > "$file"
+    return 0
+  fi
+  case "$target" in ios) name="iOS" ;; mac) name="Mac" ;; *) name="$target" ;; esac
+  if [ -s "$file" ]; then
+    stamp=$(cat "$file")
+    echo "$name monkey has not run successfully since $stamp."
+  else
+    echo "$name monkey has not run successfully since this schedule began (no successful run recorded)."
+  fi
+}
+
+if [ "${1:-}" = "--record" ]; then
+  mkdir -p "${4:?dir}"
+  record_run "${2:?target}" "${3:?rc}" "$4"
+  exit 0
+fi
+
 ACTIONS=200
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -66,16 +98,28 @@ OVERALL="ok"
 for target in ios mac; do
   echo "=== $target ==="
   set +e
-  ./scripts/monkey-test.sh "$target" --actions "$ACTIONS" --seed "$SEED" 2>&1 | tail -40
+  ./scripts/monkey-test.sh "$target" --actions "$ACTIONS" --seed "$SEED" 2>&1 \
+    | tee "$ROOT/build/monkey/weekly-run-$target.log" | tail -40
   rc=${PIPESTATUS[0]}
   set -e
   case "$rc" in
-    0) status="Survived $ACTIONS random actions." ;;
+    0) status="Survived $ACTIONS random actions."
+       # An iOS run that could not sign in survived only the signed-out app (ADEV-447).
+       if grep -q "^RESULT: OK (OFFLINE" "$ROOT/build/monkey/weekly-run-$target.log" 2>/dev/null; then
+         status="Survived $ACTIONS random actions **OFFLINE** — the signed-in paths were not stressed."
+       fi ;;
     3) status="**HARNESS** — could not run (locked screen?); says nothing about the app."
        [ "$OVERALL" = "failed" ] || OVERALL="harness" ;;
     *) status="**FAILED** — see \`build/monkey/monkey-$target.log\`."
        OVERALL="failed" ;;
   esac
+
+  since=$(record_run "$target" "$rc" "$ROOT/build/monkey")
+  if [ -n "$since" ]; then
+    status+=" **$since**"
+    echo "WARNING: $since"
+    osascript -e "display notification \"$since\" with title \"Astrid weekly monkey\"" >/dev/null 2>&1 || true
+  fi
 
   # A HARNESS exit stops before the sweep, so its findings file is last week's: leave it out.
   excerpt=""

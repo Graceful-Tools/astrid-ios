@@ -183,23 +183,26 @@ struct iPadTaskManagerView: View {
         GeometryReader { geometry in
             // Use geometry to detect landscape (width > height) since iPad has .regular size class in both orientations
             let isLandscapeOrientation = geometry.size.width > geometry.size.height
+            // Clamped once, here: mid keyboard or resize the reader can report a zero, negative
+            // or non-finite width, and every `.frame(width:)` below is derived from it (ADEV-447).
+            let width = iPadPaneLayout.frameDimension(geometry.size.width)
 
             if isLandscapeOrientation {
                 if landscapeColumns == 2 {
                     // Landscape 2-column: sliding sidebar (like portrait)
-                    threeColumnPortraitLayout(width: geometry.size.width, isLandscape: true)
+                    threeColumnPortraitLayout(width: width, isLandscape: true)
                 } else {
                     // Landscape 3-column: sidebar permanently visible | tasks | details
-                    threeColumnLandscapeLayout(width: geometry.size.width)
+                    threeColumnLandscapeLayout(width: width)
                 }
             } else {
                 if portraitMode == "iPhone" {
                     // Portrait single-column is now handled by MainTabView using iPhoneLayout.
                     // This branch is a fallback — use portrait 2-column layout.
-                    threeColumnPortraitLayout(width: geometry.size.width, isLandscape: false)
+                    threeColumnPortraitLayout(width: width, isLandscape: false)
                 } else {
                     // Portrait 2-column: sliding sidebar
-                    threeColumnPortraitLayout(width: geometry.size.width, isLandscape: false)
+                    threeColumnPortraitLayout(width: width, isLandscape: false)
                 }
             }
         }
@@ -317,11 +320,11 @@ struct iPadTaskManagerView: View {
                             messagesPane(listId: listId, width: panes.messages)
                         }
                     }
-                    .frame(width: width - panes.sidebar)
+                    .frame(width: panes.list + panes.messages)
 
-                    placedDetailPanel(width: width - panes.sidebar, detailWidth: detailWidth)
+                    placedDetailPanel(width: panes.list + panes.messages, detailWidth: detailWidth)
                 }
-                .frame(width: width - panes.sidebar)
+                .frame(width: panes.list + panes.messages)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
                 // Slide the detail overlay + board scroll room in/out on selection.
                 .animation(Self.panelAnimation, value: selectedTask?.id)

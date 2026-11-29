@@ -264,6 +264,49 @@ final class iPadPaneLayoutTests: XCTestCase {
         XCTAssertEqual(nextRotatorSegment(after: .list, hasBoard: true, includesMessages: true),
                        .messages)
     }
+
+    // MARK: transient geometry (ADEV-447, redoing AITD-292)
+
+    /// ADEV-447 / AITD-292: while the keyboard moves or a window resizes, GeometryReader can hand
+    /// the layout a zero, negative or non-finite width for a frame. None of that may reach a
+    /// `.frame(width:)` — SwiftUI logs "Invalid frame dimension (negative or non-finite)" and
+    /// lays the pane out with garbage. Includes a tiny window, where the hidden-messages rail
+    /// alone is wider than what is left for the list.
+    func testADEV_447PaneDimensionsStayFiniteAndNonNegative() {
+        let totals: [CGFloat] = [0, -1, -800, 10, .nan, .infinity, -.infinity]
+        for total in totals {
+            for columns in [2, 3] {
+                for (hidden, beside) in [(false, false), (true, false), (false, true)] {
+                    let panes = iPadPaneLayout.widths(total: total, columns: columns,
+                                                      showsMessages: true, boardFullScreen: false,
+                                                      messagesHidden: hidden, besideBoard: beside)
+                    for dimension in [panes.sidebar, panes.list, panes.messages] {
+                        XCTAssertTrue(dimension.isFinite, "total=\(total) columns=\(columns) hidden=\(hidden)")
+                        XCTAssertGreaterThanOrEqual(dimension, 0, "total=\(total) columns=\(columns) hidden=\(hidden)")
+                    }
+                    for fullScreen in [false, true] {
+                        let detail = iPadPaneLayout.detailWidth(total: total, columns: columns,
+                                                                showsMessages: true, isFullScreen: fullScreen,
+                                                                messagesHidden: hidden, besideBoard: beside)
+                        XCTAssertTrue(detail.isFinite, "total=\(total) columns=\(columns)")
+                        XCTAssertGreaterThanOrEqual(detail, 0, "total=\(total) columns=\(columns)")
+                    }
+                }
+            }
+            let full = iPadPaneLayout.widths(total: total, columns: 3, showsMessages: false, boardFullScreen: true)
+            XCTAssertTrue(full.list.isFinite && full.list >= 0, "full screen, total=\(total)")
+            let safe = iPadPaneLayout.frameDimension(total)
+            XCTAssertTrue(safe.isFinite && safe >= 0, "frameDimension(\(total))")
+        }
+    }
+
+    /// The panes still add up to the window when it is a real size: clamping must not change a
+    /// normal layout.
+    func testADEV_447ClampingLeavesANormalWindowAlone() {
+        let panes = iPadPaneLayout.widths(total: width, columns: 3, showsMessages: true, boardFullScreen: false)
+        XCTAssertEqual(panes.sidebar + panes.list + panes.messages, width, accuracy: 0.001)
+        XCTAssertEqual(iPadPaneLayout.frameDimension(width), width)
+    }
 }
 
 // MARK: - Foldable phones get the iPad split layout (AITD-521)
@@ -292,4 +335,5 @@ final class SplitLayoutEligibilityTests: XCTestCase {
         // Regular width but COMPACT height: a big phone turned sideways, not a tablet.
         XCTAssertFalse(iPadPaneLayout.usesSplitLayout(isPad: false, horizontalRegular: true, verticalRegular: false))
     }
+
 }

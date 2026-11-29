@@ -84,9 +84,21 @@ enum iPadPaneLayout {
         columns < 3 || boardFullScreen
     }
 
+    /// A width that is safe to hand `.frame(width:)`: finite and never negative (ADEV-447).
+    ///
+    /// While the keyboard moves or a window resizes, GeometryReader can report a zero, negative
+    /// or non-finite size for a frame. Passed through, SwiftUI logs "Invalid frame dimension
+    /// (negative or non-finite)" and lays the pane out with garbage. `widths` and `detailWidth`
+    /// clamp their input and output with this; the view clamps the geometry it reads once.
+    static func frameDimension(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return 0 }
+        return max(0, value)
+    }
+
     static func widths(total: CGFloat, columns: Int,
                        showsMessages: Bool, boardFullScreen: Bool,
                        messagesHidden: Bool = false, besideBoard: Bool = false) -> Panes {
+        let total = frameDimension(total)
         if boardFullScreen {
             return Panes(sidebar: 0, list: total, messages: 0)
         }
@@ -97,8 +109,10 @@ enum iPadPaneLayout {
             return Panes(sidebar: sidebar, list: remaining, messages: 0)
         }
         let share = remaining * messagesShare
-        let messages = messagesHidden ? messagesRailWidth
-            : besideBoard ? min(messagesWidthBesideBoard, share) : share
+        // In a window narrower than the rail, the rail takes it all and the list gets nothing,
+        // rather than a negative width.
+        let messages = min(remaining, messagesHidden ? messagesRailWidth
+            : besideBoard ? min(messagesWidthBesideBoard, share) : share)
         return Panes(sidebar: sidebar, list: remaining - messages, messages: messages)
     }
 
@@ -119,6 +133,7 @@ enum iPadPaneLayout {
     static func detailWidth(total: CGFloat, columns: Int, showsMessages: Bool,
                             isFullScreen: Bool = false,
                             messagesHidden: Bool = false, besideBoard: Bool = false) -> CGFloat {
+        let total = frameDimension(total)
         if isFullScreen {
             return total - (columns >= 3 ? total * sidebarShare : 0)
         }
