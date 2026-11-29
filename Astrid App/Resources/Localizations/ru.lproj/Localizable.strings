@@ -1960,3 +1960,4 @@
 "comments.reply_reassign" = "Ответить и переназначить";
 "comments.reassign" = "Переназначить";
 "comments.hand_back_to" = "для %@";
+"lists.details" = "Подробности";

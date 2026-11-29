@@ -1960,3 +1960,4 @@
 "comments.reply_reassign" = "返信・再割り当て";
 "comments.reassign" = "再割り当て";
 "comments.hand_back_to" = "%@ へ";
+"lists.details" = "詳細";

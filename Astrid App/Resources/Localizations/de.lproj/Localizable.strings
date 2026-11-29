@@ -1960,3 +1960,4 @@
 "comments.reply_reassign" = "Antworten & zuweisen";
 "comments.reassign" = "Zuweisen";
 "comments.hand_back_to" = "an %@";
+"lists.details" = "Details";

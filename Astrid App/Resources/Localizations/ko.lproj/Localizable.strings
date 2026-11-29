@@ -1962,3 +1962,4 @@
 "comments.reply_reassign" = "답장 및 재할당";
 "comments.reassign" = "재할당";
 "comments.hand_back_to" = "%@에게";
+"lists.details" = "세부 정보";

@@ -143,13 +143,7 @@ struct ListMembershipTab: View {
                                     .resizable()
                                     .aspectRatio(contentMode: .fill)
                             } placeholder: {
-                                ZStack {
-                                    Circle()
-                                        .fill(Theme.accent)
-                                    Text(owner.initials)
-                                        .font(Theme.Typography.caption1())
-                                        .foregroundColor(.white)
-                                }
+                                InitialsAvatar(initials: owner.initials, shape: Circle(), font: Theme.Typography.caption1())
                             }
                             .frame(width: 32, height: 32)
                             .clipShape(Circle())
@@ -193,13 +187,7 @@ struct ListMembershipTab: View {
                                             .resizable()
                                             .aspectRatio(contentMode: .fill)
                                     } placeholder: {
-                                        ZStack {
-                                            Circle()
-                                                .fill(Theme.accent)
-                                            Text(user.initials)
-                                                .font(Theme.Typography.caption1())
-                                                .foregroundColor(.white)
-                                        }
+                                        InitialsAvatar(initials: user.initials, shape: Circle(), font: Theme.Typography.caption1())
                                     }
                                     .frame(width: 32, height: 32)
                                     .clipShape(Circle())

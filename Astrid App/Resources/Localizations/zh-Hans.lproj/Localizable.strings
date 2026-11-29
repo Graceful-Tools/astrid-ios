@@ -1960,3 +1960,4 @@
 "comments.reply_reassign" = "回复并重新分配";
 "comments.reassign" = "重新分配";
 "comments.hand_back_to" = "给 %@";
+"lists.details" = "详细信息";

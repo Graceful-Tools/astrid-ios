@@ -70,6 +70,16 @@ const trips = {
     'Astrid App/Views/V.swift': '// URLSession.shared is wrong, says this comment\n',
     'Astrid App/Utilities/U.swift': '', 'Astrid App/ViewModels/M.swift': '', 'Astrid Mac/M.swift': '',
   }),
+  'initials-in-accent-text': () => fixture({
+    'Astrid App/Views/Row.swift': [
+      'Text(assignee.initials)',
+      '    .font(.caption)',
+      '    .foregroundColor(.white)',
+      'Text(user.initials).foregroundStyle(Theme.accentText)',
+      'Text(name).foregroundColor(.white) // not initials',
+      '// Text(user.initials).foregroundColor(.white) in a comment',
+    ].join('\n') + '\n',
+  }),
   'ui-calls-a-service': () => fixture({
     'Astrid App/Views/V.swift': 'let x = AstridAPIClient.shared\n', 'Astrid App/ViewModels/M.swift': '',
     'Astrid App/Utilities/U.swift': '', 'Astrid Mac/App/A.swift': '', 'Astrid Mac/Views/W.swift': '',
@@ -230,6 +240,11 @@ for (const [id, build] of Object.entries(trips)) {
 test('shared-url-session ignores comments and the networking layer itself', () => {
   const found = violations(trips['shared-url-session'](), 'shared-url-session')
   assert.deepEqual(found.map((v) => v.file), ['Astrid App/Core/Services/Thing.swift'])
+})
+
+test('initials-in-accent-text trips on white initials and leaves accent-text initials, other white text and comments alone', () => {
+  const found = violations(trips['initials-in-accent-text'](), 'initials-in-accent-text')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Row.swift:1'])
 })
 
 test('photo-library-uses-system-picker leaves the camera picker\'s simulator fallback alone (AITD-675)', () => {

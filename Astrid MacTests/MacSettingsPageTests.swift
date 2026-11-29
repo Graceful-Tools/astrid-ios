@@ -48,5 +48,58 @@ final class MacSettingsPageTests: XCTestCase {
     func testADEV395_theNewLabelIsLocalized() {
         XCTAssertNotEqual(NSLocalizedString("projects.details", comment: ""), "projects.details")
     }
+
+    // MARK: - ADEV-398: step 2, every Mac settings surface on the same cards
+
+    /// The Settings window (⌘,) opened at a fixed 500×380 while List Settings and Edit Project
+    /// sized themselves to the screen; now all three are one size.
+    func testADEV398_theSettingsWindowIsSizedLikeEverySettingsSurface() {
+        for screen in [CGSize(width: 1280, height: 800), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1440)] {
+            XCTAssertEqual(MacSettingsView.size(screen: screen), MacSettingsLayout.windowSize(screen: screen))
+            XCTAssertEqual(MacSettingsView.size(screen: screen), MacListChrome.settingsPopoverSize(screen: screen))
+        }
+    }
+
+    /// A card that destroys or leaves is drawn as one: its own tone, not a plain card.
+    func testADEV398_aDangerCardHasItsOwnTone() {
+        XCTAssertNotEqual(MacSettingsCardTone.danger, MacSettingsCardTone.standard)
+    }
+
+    /// The panels that save as you change them sit in the bare column, at every text size.
+    @MainActor
+    func testADEV398_theSettingsPanelsBuildAtEveryTextSize() {
+        for scale in MacTextSize.steps {
+            for panel in [AnyView(MacGeneralSettingsView()), AnyView(MacReminderSettingsView()),
+                          AnyView(MacLanguageSettingsView()), AnyView(MacConnectionSettingsView())] {
+                let host = NSHostingView(rootView: panel.environment(\.macTextScale, scale).frame(width: 640, height: 480))
+                host.layoutSubtreeIfNeeded()
+                XCTAssertGreaterThan(host.fittingSize.height, 0)
+            }
+        }
+    }
+
+    /// The bare column: no header, no action bar, the same readable width.
+    @MainActor
+    func testADEV398_theColumnBuildsWithoutHeaderOrActions() {
+        let column = MacSettingsColumn {
+            MacSettingsCard(title: "Danger Zone", tone: .danger) { Button("Delete") {} }
+        }
+        let host = NSHostingView(rootView: column.frame(width: 640, height: 480))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(host.fittingSize.height, 0)
+    }
+
+    /// List Settings' Admin tab draws its Project card only when it has something in it.
+    func testADEV398_theProjectCardShowsOnlyWithSomethingInIt() {
+        XCTAssertFalse(MacListAdminTab.showsProjectCard(projectRow: false, goals: false, boardSwitch: false),
+                       "Project Mode on but nothing to move, no goals and no board switch: no empty card")
+        XCTAssertTrue(MacListAdminTab.showsProjectCard(projectRow: true, goals: false, boardSwitch: false))
+        XCTAssertTrue(MacListAdminTab.showsProjectCard(projectRow: false, goals: true, boardSwitch: false))
+        XCTAssertTrue(MacListAdminTab.showsProjectCard(projectRow: false, goals: false, boardSwitch: true))
+    }
+
+    func testADEV398_theNewLabelIsLocalized() {
+        XCTAssertNotEqual(NSLocalizedString("lists.details", comment: ""), "lists.details")
+    }
 }
 #endif

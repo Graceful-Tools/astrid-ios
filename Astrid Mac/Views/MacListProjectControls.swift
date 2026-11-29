@@ -25,13 +25,24 @@ struct MacListProjectRow: View {
     @StateObject private var listService = ListService.shared
     @State private var confirmingLeave = false
 
+    /// Whether the row draws anything: Project Mode is on and the core offers a move, or shows
+    /// the project read-only. List Settings asks it too, so its Project card is never empty.
+    static func shows(list: TaskList) -> Bool {
+        let picker = MacListProjectControl.picker(
+            list: list,
+            moves: ListService.shared.projectMoves(listId: list.id),
+            projects: ProjectService.shared.projects,
+            canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId))
+        return MacListProjectControl.isOffered && (picker.readOnly || !picker.options.isEmpty)
+    }
+
     var body: some View {
         let picker = MacListProjectControl.picker(
             list: list,
             moves: listService.projectMoves(listId: list.id),
             projects: projectService.projects,
             canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId))
-        if MacListProjectControl.isOffered, picker.readOnly || !picker.options.isEmpty {
+        if Self.shows(list: list) {
             HStack {
                 Text(NSLocalizedString("projects.project", comment: ""))
                     .foregroundStyle(Theme.textPrimary)
@@ -51,7 +62,6 @@ struct MacListProjectRow: View {
                     .accessibilityIdentifier("listSettings.project")
                 }
             }
-            .padding(.horizontal, 4)
             .confirmationDialog(
                 String(format: NSLocalizedString("projects.leave_confirm", comment: ""),
                        list.name, label(picker.current)),

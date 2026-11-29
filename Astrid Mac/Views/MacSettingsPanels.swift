@@ -1,6 +1,8 @@
 //  MacSettingsPanels.swift
 //  Astrid for Mac — settings panels over the shared services (gap closure):
-//  full reminders, language, sync providers, connection. Native Mac forms.
+//  full reminders, language, sync providers, connection. Settings cards in web's readable
+//  column (ADEV-398, `MacSettingsPage.swift`), so they follow View ▸ Bigger like every other
+//  settings surface.
 
 #if os(macOS)
 import SwiftUI
@@ -13,29 +15,32 @@ struct MacReminderSettingsView: View {
     @StateObject private var s = ReminderSettings.shared
 
     var body: some View {
-        Form {
-            Section(NSLocalizedString("Notifications", comment: "")) {
+        MacSettingsColumn {
+            MacSettingsCard(systemImage: "bell", title: NSLocalizedString("Notifications", comment: "")) {
                 Toggle(NSLocalizedString("mac.push_reminders", comment: ""), isOn: $s.pushEnabled)
                 Toggle(NSLocalizedString("mac.email_reminders", comment: ""), isOn: $s.emailEnabled)
                 Picker(NSLocalizedString("mac.default_reminder", comment: ""), selection: $s.defaultReminderOffset) {
                     ForEach(ReminderOffset.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
+                .fixedSize()
             }
-            Section(NSLocalizedString("settings.reminders.daily_digest", comment: "")) {
+            MacSettingsCard(systemImage: "sun.max", title: NSLocalizedString("settings.reminders.daily_digest", comment: "")) {
                 Toggle(NSLocalizedString("mac.enabled", comment: ""), isOn: $s.dailyDigestEnabled)
                 if s.dailyDigestEnabled {
                     DatePicker(NSLocalizedString("mac.time", comment: ""), selection: $s.dailyDigestTime, displayedComponents: .hourAndMinute)
+                        .fixedSize()
                 }
             }
-            Section(NSLocalizedString("settings.reminders.quiet_hours", comment: "")) {
+            MacSettingsCard(systemImage: "moon", title: NSLocalizedString("settings.reminders.quiet_hours", comment: "")) {
                 Toggle(NSLocalizedString("mac.enabled", comment: ""), isOn: $s.quietHoursEnabled)
                 if s.quietHoursEnabled {
                     DatePicker(NSLocalizedString("mac.from", comment: ""), selection: $s.quietHoursStart, displayedComponents: .hourAndMinute)
+                        .fixedSize()
                     DatePicker(NSLocalizedString("mac.to", comment: ""), selection: $s.quietHoursEnd, displayedComponents: .hourAndMinute)
+                        .fixedSize()
                 }
             }
         }
-        .formStyle(.grouped).macThemedSurface()
         .onChange(of: s.pushEnabled) { save() }
         .onChange(of: s.emailEnabled) { save() }
         .onChange(of: s.defaultReminderOffset) { save() }
@@ -56,22 +61,23 @@ struct MacLanguageSettingsView: View {
     private var codes: [String] { Constants.Localization.supportedLanguages }
 
     var body: some View {
-        Form {
-            Section(NSLocalizedString("language", comment: "")) {
+        MacSettingsColumn {
+            MacSettingsCard(systemImage: "globe", title: NSLocalizedString("language", comment: "")) {
                 Picker(NSLocalizedString("mac.app_language", comment: ""), selection: $language) {
                     ForEach(codes, id: \.self) { code in
                         Text(Locale.current.localizedString(forLanguageCode: code)?.capitalized ?? code).tag(code)
                     }
                 }
+                .fixedSize()
                 .onChange(of: language) {
                     LocalizationManager.shared.setLanguage(language)
                     ServerLocaleSync.shared.languageChanged()  // emails follow (AITD-663)
                 }
                 Text(NSLocalizedString("mac.relaunch_note", comment: ""))
                     .macFont(.caption).foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .formStyle(.grouped).macThemedSurface()
     }
 }
 
@@ -82,8 +88,8 @@ struct MacConnectionSettingsView: View {
     @State private var confirmingSwitchBack = false
 
     var body: some View {
-        Form {
-            Section(NSLocalizedString("Connection", comment: "")) {
+        MacSettingsColumn {
+            MacSettingsCard(systemImage: "network", title: NSLocalizedString("Connection", comment: "")) {
                 LabeledContent(NSLocalizedString("sync.mode", comment: ""), value: conn.currentMode.displayName)
                 LabeledContent(NSLocalizedString("mac.server", comment: ""), value: Constants.API.baseURL)
                 // Someone else's server (ADEV-118): the way back signs out first.
@@ -93,7 +99,6 @@ struct MacConnectionSettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped).macThemedSurface()
         .alert(String(format: NSLocalizedString("server.switch_back_confirm", comment: ""), Brand.appName),
                isPresented: $confirmingSwitchBack) {
             Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
@@ -120,7 +125,7 @@ struct MacSyncSettingsView: View {
     @State private var connecting: String?          // provider whose connection we're polling for
 
     var body: some View {
-        Form {
+        MacSettingsColumn {
             // Google Tasks is behind a remote rollout / kill switch (Task b0048881) —
             // hide it entirely when the flag is off, matching iOS SettingsView.
             if featureFlags.isEnabled(.googleTasks) {
@@ -154,7 +159,7 @@ struct MacSyncSettingsView: View {
                             disconnect: { await github.disconnect() },
                             refresh: { await github.refreshStatus() },
                             manage: { showGitHubLinks = true })
-            Section(NSLocalizedString("apple_reminders", comment: "")) {
+            MacSettingsCard(systemImage: "checklist", title: NSLocalizedString("apple_reminders", comment: "")) {
                 HStack {
                     Circle().fill(MacRemindersStatus.isGranted(apple.authorizationStatus) ? Theme.success : Theme.textMuted)
                         .frame(width: 8, height: 8)
@@ -166,7 +171,6 @@ struct MacSyncSettingsView: View {
                 if let d = apple.lastSyncDate { LabeledContent(NSLocalizedString("last_sync", comment: "")) { Text(d, style: .relative) } }
             }
         }
-        .formStyle(.grouped).macThemedSurface()
         .sheet(isPresented: $showReminders) { MacAppleRemindersView() }
         .sheet(isPresented: $showGoogleLinks) { MacGoogleTasksLinksView() }
         .sheet(isPresented: $showGitHubLinks) { MacGitHubLinksView() }
@@ -194,7 +198,7 @@ struct MacSyncSettingsView: View {
                                  disconnect: @escaping () async -> Void,
                                  refresh: (() async -> Void)? = nil,
                                  manage: (() -> Void)? = nil) -> some View {
-        Section(title) {
+        MacSettingsCard(systemImage: "arrow.triangle.2.circlepath", title: title) {
             HStack {
                 Circle().fill(connected ? Theme.success : Theme.textMuted).frame(width: 8, height: 8)
                 Text(connected ? (account ?? NSLocalizedString("sync.connected", comment: ""))

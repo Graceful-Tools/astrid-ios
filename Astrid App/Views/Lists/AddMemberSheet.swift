@@ -213,14 +213,23 @@ struct AddMemberSheet: View {
                 .frame(width: 32, height: 32)
                 .clipShape(Circle())
             } else {
-                Circle()
-                    .fill(contact.isAstridUser ? Theme.accent : Color.gray.opacity(0.3))
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Text(initials(for: contact.displayName))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(.white)
+                // An Astrid user's initials are DS38's; a contact not on Astrid keeps its grey,
+                // which is not the accent and so not the accent's ink either.
+                Group {
+                    if contact.isAstridUser {
+                        InitialsAvatar(initials: initials(for: contact.displayName), shape: Circle(),
+                                       font: Theme.Typography.caption1())
+                    } else {
+                        Circle()
+                            .fill(Color.gray.opacity(0.3))
+                            .overlay {
+                                Text(initials(for: contact.displayName))
+                                    .font(Theme.Typography.caption1())
+                                    .foregroundStyle(palette.textPrimary)
+                            }
                     }
+                }
+                .frame(width: 32, height: 32)
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -255,14 +264,9 @@ struct AddMemberSheet: View {
                 .frame(width: 32, height: 32)
                 .clipShape(Circle())
             } else {
-                Circle()
-                    .fill(Theme.accent)
+                InitialsAvatar(initials: initials(for: collaborator.displayName), shape: Circle(),
+                               font: Theme.Typography.caption1())
                     .frame(width: 32, height: 32)
-                    .overlay {
-                        Text(initials(for: collaborator.displayName))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(.white)
-                    }
             }
 
             VStack(alignment: .leading, spacing: 2) {
