@@ -439,10 +439,12 @@ struct TaskListView: View {
     /// Standard (non-search) floating header
     private var standardHeader: some View {
         HStack(spacing: 0) {
-            // Leading: Hamburger menu icon (visual only, tap target is overlay)
+            // Leading: Hamburger menu icon (visual only, tap target is overlay). Centred over the
+            // rows' checkboxes, with the title starting where the task titles start (ADEV-454).
+            let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
             HamburgerMenuIcon()
-                .padding(.leading, 22)  // Align with task row checkboxes
-                .padding(.trailing, 10)  // Space to align title with task titles
+                .padding(.leading, menuPadding.leading)
+                .padding(.trailing, menuPadding.trailing)
 
             // Title (with colored priority indicators for My Tasks filters, including ○)
             navigationTitleView

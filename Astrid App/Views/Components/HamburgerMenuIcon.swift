@@ -2,6 +2,9 @@ import SwiftUI
 
 /// Custom hamburger menu icon with 2 horizontal lines at 80% width
 struct HamburgerMenuIcon: View {
+    /// The glyph's square, matching a standard SF Symbol. `RowTextColumn` centres it.
+    static let size: CGFloat = 24
+
     @ThemedPalette private var palette
 
     var body: some View {
@@ -16,7 +19,7 @@ struct HamburgerMenuIcon: View {
                 .fill(palette.textPrimary)
                 .frame(width: 19.2, height: 2)
         }
-        .frame(width: 24, height: 24) // Match standard SF Symbol size
+        .frame(width: Self.size, height: Self.size)
     }
 }
 
