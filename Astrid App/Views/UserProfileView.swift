@@ -2,10 +2,12 @@ import SwiftUI
 import Combine
 
 struct UserProfileView: View {
-    @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel: UserProfileViewModel
     @EnvironmentObject var authManager: AuthManager
+    /// The live tasks, so a row completed here shows as completed here (AITD-668).
+    @ObservedObject private var taskService = TaskService.shared
     @State private var showEditProfile = false
     @State private var accountDataForEdit: AccountData?
 
@@ -83,7 +85,7 @@ struct UserProfileView: View {
                 .scaleEffect(1.2)
             Text(NSLocalizedString("profile.loading", comment: ""))
                 .font(Theme.Typography.body())
-                .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                .foregroundColor(palette.textMuted)
         }
     }
 
@@ -93,11 +95,11 @@ struct UserProfileView: View {
         VStack(spacing: Theme.spacing24) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 48))
-                .foregroundColor(Theme.error)
+                .foregroundColor(palette.errorInk)
 
             Text(message)
                 .font(Theme.Typography.headline())
-                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                .foregroundColor(palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Theme.spacing32)
 
@@ -109,10 +111,10 @@ struct UserProfileView: View {
                     Text(NSLocalizedString("profile.go_back", comment: ""))
                 }
                 .font(Theme.Typography.body())
-                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                .foregroundColor(palette.textPrimary)
                 .padding(.horizontal, Theme.spacing24)
                 .padding(.vertical, Theme.spacing12)
-                .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
+                .background(palette.bgSecondary)
                 .cornerRadius(Theme.radiusMedium)
             }
         }
@@ -140,7 +142,7 @@ struct UserProfileView: View {
             ScrollView {
                 VStack(spacing: Theme.spacing16) {
                     // User info card
-                    userInfoCard(user: profile.user)
+                    userInfoCard(user: profile.user.showing(authManager.currentUser))
 
                     // Statistics cards
                     statsGrid(stats: profile.stats)
@@ -170,25 +172,13 @@ struct UserProfileView: View {
                                 .resizable()
                                 .scaledToFill()
                         } placeholder: {
-                            Circle()
-                                .fill(Theme.accent)
-                                .overlay {
-                                    Text(user.initials)
-                                        .foregroundColor(.white)
-                                        .font(.system(size: 32, weight: .bold))
-                                }
+                            InitialsAvatar(initials: user.initials, shape: Circle(), font: .system(size: 32, weight: .bold))
                         }
                         .frame(width: 80, height: 80)
                         .clipShape(Circle())
                     } else {
-                        Circle()
-                            .fill(Theme.accent)
+                        InitialsAvatar(initials: user.initials, shape: Circle(), font: .system(size: 32, weight: .bold))
                             .frame(width: 80, height: 80)
-                            .overlay {
-                                Text(user.initials)
-                                    .foregroundColor(.white)
-                                    .font(.system(size: 32, weight: .bold))
-                            }
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -215,7 +205,7 @@ struct UserProfileView: View {
                     HStack(spacing: Theme.spacing8) {
                         Text(user.displayName)
                             .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                            .foregroundColor(palette.textPrimary)
                             .onTapGesture {
                                 if isOwnProfile {
                                     loadAccountDataAndShowEdit()
@@ -235,7 +225,7 @@ struct UserProfileView: View {
 
                     Text(user.email)
                         .font(Theme.Typography.caption1())
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                        .foregroundColor(palette.textMuted)
 
                     HStack(spacing: Theme.spacing8) {
                         Image(systemName: "calendar")
@@ -243,18 +233,18 @@ struct UserProfileView: View {
                         Text(String(format: NSLocalizedString("profile.joined", comment: ""), monthYearFormatter.string(from: user.createdAt)))
                             .font(Theme.Typography.caption1())
                     }
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                    .foregroundColor(palette.textMuted)
                 }
 
                 Spacer()
             }
         }
         .padding(Theme.spacing16)
-        .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
+        .background(palette.bgSecondary)
         .cornerRadius(Theme.radiusMedium)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                .stroke(colorScheme == .dark ? Theme.Dark.border : Theme.border, lineWidth: 1)
+                .stroke(palette.border, lineWidth: 1)
         )
     }
 
@@ -308,26 +298,26 @@ struct UserProfileView: View {
                 HStack(spacing: 6) {
                     Text("\(value)")
                         .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                        .foregroundColor(palette.textPrimary)
                     Text(label)
                         .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                        .foregroundColor(palette.textPrimary)
                 }
 
                 // Second line: "Getting it done!" (no label prefix)
                 Text(tagline)
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                    .foregroundColor(palette.textMuted)
             }
 
             Spacer()
         }
         .padding(Theme.spacing16)
-        .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
+        .background(palette.bgSecondary)
         .cornerRadius(Theme.radiusMedium)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                .stroke(colorScheme == .dark ? Theme.Dark.border : Theme.border, lineWidth: 1)
+                .stroke(palette.border, lineWidth: 1)
         )
     }
 
@@ -338,43 +328,59 @@ struct UserProfileView: View {
             // Section header
             HStack {
                 Image(systemName: "checklist")
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                    .foregroundColor(palette.textMuted)
                 Text(isOwnProfile ? NSLocalizedString("profile.your_tasks", comment: "") : String(format: NSLocalizedString("profile.shared_tasks_with", comment: ""), user.displayName))
                     .font(Theme.Typography.headline())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
 
                 Spacer()
 
                 Text("\(tasks.count)")
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
                     .padding(.horizontal, Theme.spacing8)
                     .padding(.vertical, Theme.spacing4)
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                            .stroke(colorScheme == .dark ? Theme.Dark.border : Theme.border, lineWidth: 1)
+                            .stroke(palette.border, lineWidth: 1)
                     )
             }
             .padding(.horizontal, Theme.spacing16)
             .padding(.top, Theme.spacing16)
 
-            // Tasks list
+            // The same row as every task list (AITD-668): it used to be the reminder card
+            // `CompactTaskRow`, with a different title size and a checkbox that did nothing.
             VStack(spacing: Theme.spacing8) {
-                ForEach(tasks) { task in
-                    CompactTaskRow(task: task, onToggle: {
-                        // Read-only profile view - no toggle action
+                ForEach(Self.sharedTaskRows(profileTasks: tasks, liveTasks: taskService.tasks)) { task in
+                    TaskRowView(task: task, onToggle: {
+                        _Concurrency.Task {
+                            do {
+                                _ = try await taskService.completeTask(id: task.id, completed: !task.completed, task: task)
+                            } catch {
+                                // Completion errors surface via the service's own state.
+                            }
+                        }
                     })
+                    .environmentObject(authManager)
                     .padding(.horizontal, Theme.spacing8)
                 }
             }
             .padding(.bottom, Theme.spacing16)
         }
-        .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
+        .background(palette.bgSecondary)
         .cornerRadius(Theme.radiusMedium)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                .stroke(colorScheme == .dark ? Theme.Dark.border : Theme.border, lineWidth: 1)
+                .stroke(palette.border, lineWidth: 1)
         )
+    }
+
+    /// The profile's tasks are a server snapshot taken when it loaded. Each row shows the live copy
+    /// of its task when `TaskService` has one, so completing (or editing) a task shows on the
+    /// profile at once; the profile still decides which tasks appear and in what order.
+    static func sharedTaskRows(profileTasks: [Task], liveTasks: [Task]) -> [Task] {
+        let live = Dictionary(liveTasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return profileTasks.map { live[$0.id] ?? $0 }
     }
 
     // MARK: - Date Formatter
@@ -479,6 +485,14 @@ class UserProfileViewModel: ObservableObject {
 // MARK: - Helper Extensions
 
 extension UserProfileData {
+    /// Your own card shows the name and photo you just saved, not the profile loaded before the
+    /// edit (AITD-669). Anyone else's card is unchanged.
+    func showing(_ current: User?) -> UserProfileData {
+        guard let current, current.id == id, current.name != name || current.image != image else { return self }
+        return UserProfileData(id: id, name: current.name, email: email, image: current.image,
+                               createdAt: createdAt, isAIAgent: isAIAgent, aiAgentType: aiAgentType)
+    }
+
     var displayName: String {
         name ?? email.split(separator: "@").first.map(String.init) ?? "Unknown User"
     }

@@ -243,23 +243,6 @@ class AstridAPIClient {
         }
     }
 
-    // MARK: - Shortcode Operations
-
-    struct ShortcodeResolution: Codable {
-        let targetType: String
-        let targetId: String
-    }
-
-    /// Resolve a shortcode to its target task or list
-    /// - Parameter code: The shortcode to resolve
-    /// - Returns: Resolution object containing targetType and targetId
-    func resolveShortcode(_ code: String) async throws -> ShortcodeResolution {
-        return try await request(
-            method: "GET",
-            path: "/api/v1/shortcodes/\(code)"
-        )
-    }
-
     // MARK: - App Version (AITD-383)
 
     /// The latest shipped version for a platform.
@@ -274,194 +257,29 @@ class AstridAPIClient {
         )
     }
 
+    /// The hi-fi empathy-state art manifest (ADEV-127; served since astrid-web ADEV-142).
+    /// Public and cacheable; the frames it names are fetched by `EmpathyArtService`.
+    func getEmpathyArtManifest() async throws -> EmpathyArtManifest {
+        return try await request(method: "GET", path: "/api/v1/empathy-art")
+    }
+
+    // MARK: - Project goals and guardrails (ADEV-183, web ADEV-179)
+
+    /// A project's goals and guardrails, and whether this person may edit them. Called only by
+    /// `ProjectGoalsService`.
+    func getProjectGoals(projectId: String) async throws -> ProjectGoals {
+        try await request(method: "GET", path: "/api/v1/projects/\(projectId)/goals")
+    }
+
+    /// Replace a project's goals and guardrails (owner or admin). The server normalises.
+    func putProjectGoals(projectId: String, _ update: ProjectGoalsUpdate) async throws -> ProjectGoals {
+        try await request(method: "PUT", path: "/api/v1/projects/\(projectId)/goals", body: update)
+    }
+
     // MARK: - Task Operations
 
-    /// Get tasks with pagination support
-    /// - Parameters:
-    ///   - listId: Optional list ID to filter by
-    ///   - completed: Optional completion status filter
-    ///   - limit: Max results per page (default: 1000, API max is 1000)
-    ///   - offset: Pagination offset (default: 0)
-    /// - Returns: Tuple of (tasks, total count)
-    func getTasks(listId: String? = nil, completed: Bool? = nil, limit: Int = 1000, offset: Int = 0, leanListMembers: Bool = true) async throws -> (tasks: [Task], total: Int) {
-        var queryItems: [URLQueryItem] = []
-        if let listId = listId {
-            queryItems.append(URLQueryItem(name: "listId", value: listId))
-        }
-        // Opt out of the per-task embedded listMembers (permission checks resolve membership from
-        // ListService). Never `omit=description`: these rows are what the detail view opens (AITD-498).
-        if leanListMembers {
-            queryItems.append(URLQueryItem(name: "leanListMembers", value: "1"))
-        }
-        if let completed = completed {
-            queryItems.append(URLQueryItem(name: "completed", value: String(completed)))
-        }
-        queryItems.append(URLQueryItem(name: "limit", value: String(limit)))
-        queryItems.append(URLQueryItem(name: "offset", value: String(offset)))
-
-        let response: TasksResponse = try await request(
-            method: "GET",
-            path: "/api/v1/tasks",
-            queryItems: queryItems
-        )
-        try response.requireOnlyOmitted(leanListMembers ? ["listMembers"] : [])
-        return (response.tasks, response.meta?.total ?? response.tasks.count)
-    }
-
-    /// Get all tasks with automatic pagination (for full sync).
-    ///
-    /// Stops on a SHORT page (`items.count < limit`) or an empty page —
-    /// NOT on `meta.total`. The server's count can disagree with its
-    /// actual result set under complex `OR` where-clauses, which would
-    /// silently drop tasks for users with large libraries. See
-    /// `paginatedFetchAllItems` and `PaginatedFetchTests`.
-    func getAllTasks(listId: String? = nil, completed: Bool? = nil) async throws -> [Task] {
-        let limit = 1000
-        let allTasks = try await paginatedFetchAllItems(limit: limit) { pageLimit, pageOffset in
-            let (tasks, total) = try await self.getTasks(
-                listId: listId,
-                completed: completed,
-                limit: pageLimit,
-                offset: pageOffset
-            )
-            AppLog.debug("📥 [AstridAPI] Fetched \(tasks.count) tasks (offset: \(pageOffset), serverTotal: \(total))")
-            return PaginatedPage(items: tasks, total: total)
-        }
-        AppLog.debug("📥 [AstridAPI] Total tasks fetched: \(allTasks.count)")
-        return allTasks
-    }
-
-    /// Update a task
-    func updateTask(id: String, updates: UpdateTaskRequest) async throws -> Task {
-        let response: TaskResponse = try await request(
-            method: "PUT",
-            path: "/api/v1/tasks/\(id)",
-            body: updates
-        )
-        return response.task
-    }
-
-    // MARK: - Shortcode Operations
-
-    /// Create a shortcode for sharing a task or list
-    func createShortcode(targetType: String, targetId: String) async throws -> ShortcodeResponse {
-        let body = CreateShortcodeRequest(
-            targetType: targetType,
-            targetId: targetId
-        )
-
-        let response: ShortcodeResponse = try await request(
-            method: "POST",
-            path: "/api/v1/shortcodes",
-            body: body
-        )
-        return response
-    }
-
-    // MARK: - List Operations
-
-    /// Get all lists
-    func getLists() async throws -> [TaskList] {
-        let response: ListsResponse = try await request(
-            method: "GET",
-            path: "/api/v1/lists"
-        )
-        return response.lists
-    }
-
-    /// Create a new list
-    func createList(name: String, description: String? = nil, color: String? = nil, privacy: String = "PRIVATE") async throws -> TaskList {
-        let body = CreateListRequest(
-            name: name,
-            description: description,
-            color: color,
-            imageUrl: nil,
-            privacy: privacy,
-            adminIds: nil,
-            memberIds: nil,
-            memberEmails: nil,
-            defaultAssigneeId: nil,
-            defaultPriority: nil,
-            defaultRepeating: nil,
-            defaultIsPrivate: nil,
-            defaultDueDate: nil
-        )
-
-        let response: ListResponse = try await request(
-            method: "POST",
-            path: "/api/v1/lists",
-            body: body
-        )
-        return response.list
-    }
-
-    /// Update a list
-    func updateList(id: String, updates: UpdateListRequest) async throws -> TaskList {
-        let response: ListResponse = try await request(
-            method: "PUT",
-            path: "/api/v1/lists/\(id)",
-            body: updates
-        )
-        return response.list
-    }
-
-    /// Delete a list
-    func deleteList(id: String) async throws {
-        struct EmptyResponse: Codable {}
-        let _: EmptyResponse = try await request(
-            method: "DELETE",
-            path: "/api/v1/lists/\(id)"
-        )
-    }
-
-    /// Leave a shared list
-    func leaveList(id: String) async throws {
-        struct EmptyResponse: Codable {}
-        let _: EmptyResponse = try await request(
-            method: "POST",
-            path: "/api/v1/lists/\(id)/leave"
-        )
-    }
-
-    // MARK: - Project (Status Board) Operations
-    //
-    // Mirrors /api/v1/projects on astrid-web. Each project seeds three
-    // status lists on the server (Ready / Doing / Waiting); Inbox + Done
-    // remain virtual columns derived from task state. See
-    // docs/product/project-status-board.md in astrid-web for the spec.
-
-    /// Create a project + seed Ready/Doing/Waiting status lists.
-    /// Requires the `projects:write` OAuth scope.
-    func createProject(
-        name: String,
-        description: String? = nil,
-        color: String? = nil,
-        imageUrl: String? = nil
-    ) async throws -> Project {
-        let body = CreateProjectRequest(
-            name: name,
-            description: description,
-            color: color,
-            imageUrl: imageUrl
-        )
-        let response: ProjectResponse = try await request(
-            method: "POST",
-            path: "/api/v1/projects",
-            body: body
-        )
-        return response.project
-    }
-
-    /// Delete a project (owner only). Detaches domain lists, cascade-deletes
-    /// the project + its status lists. Requires the `projects:delete` scope.
-    @discardableResult
-    func deleteProject(id: String) async throws -> DeleteProjectResponse {
-        let response: DeleteProjectResponse = try await request(
-            method: "DELETE",
-            path: "/api/v1/projects/\(id)"
-        )
-        return response
-    }
+    // A public list's tasks were the last read of `/api/v1/tasks`; they come from the core's
+    // `featuredRows` now (AITD-634), so `getTasks`/`getAllTasks` went with them.
 
     // MARK: - GitHub Integration
 
@@ -490,58 +308,6 @@ class AstridAPIClient {
         )
     }
 
-    // MARK: - Comment Operations
-
-    /// Create a new comment on a task.
-    /// - Parameter clientRequestId: Idempotency key — when iOS replays a queued
-    ///   create after a network reconnect, the server returns the same row
-    ///   instead of inserting a duplicate. Pass the optimistic temp ID so the
-    ///   key is stable across all retry attempts (it's already persisted in
-    ///   CDComment.id).
-    func createComment(
-        taskId: String,
-        content: String,
-        type: Comment.CommentType = .TEXT,
-        fileId: String? = nil,
-        parentCommentId: String? = nil,
-        createdAt: Date? = nil,
-        clientRequestId: String? = nil
-    ) async throws -> CommentResponse {
-        let body = CreateCommentRequest(
-            content: content,
-            type: type.rawValue,
-            fileId: fileId,
-            parentCommentId: parentCommentId,
-            createdAt: createdAt,
-            clientRequestId: clientRequestId
-        )
-
-        return try await request(
-            method: "POST",
-            path: "/api/v1/tasks/\(taskId)/comments",
-            body: body
-        )
-    }
-
-    /// Update a comment
-    func updateComment(commentId: String, content: String) async throws -> CommentResponse {
-        let body = UpdateCommentRequest(content: content)
-
-        return try await request(
-            method: "PUT",
-            path: "/api/v1/comments/\(commentId)",
-            body: body
-        )
-    }
-
-    /// Delete a comment
-    func deleteComment(commentId: String) async throws -> DeleteResponse {
-        return try await request(
-            method: "DELETE",
-            path: "/api/v1/comments/\(commentId)"
-        )
-    }
-
     // MARK: - User Settings
 
     /// Get current user's settings
@@ -552,315 +318,15 @@ class AstridAPIClient {
         )
     }
 
-    // MARK: - User Preferences (app-level settings)
-    //
-    // These target `/api/v1/users/me/smart-tasks` and
-    // `/api/v1/users/me/my-tasks-preferences`, distinct from
-    // `/api/v1/users/me/settings` above (used for reminder settings). Do not
-    // merge them — they hold different fields. Keep iOS and web aligned by
-    // using the same Codable shape the web returns.
-
-    /// Fetch the user's "smart task" settings (smart creation, email-to-task,
-    /// default due offset, default due time).
-    func getSmartTaskSettings() async throws -> UserSettings {
-        return try await request(
-            method: "GET",
-            path: "/api/v1/users/me/smart-tasks"
-        )
-    }
-
-    /// Patch the user's smart-task settings. Accepts the merged struct; only
-    /// non-nil fields are sent by virtue of Codable optional encoding rules.
-    func updateSmartTaskSettings(_ settings: UserSettings) async throws {
-        struct EmptyResponse: Codable {}
-        let _: EmptyResponse = try await request(
-            method: "PATCH",
-            path: "/api/v1/users/me/smart-tasks",
-            body: settings
-        )
-    }
-
-    // MARK: - User Search
-
-    /// Search for users with AI agents included (based on user's configured API keys)
-    /// - Parameters:
-    ///   - query: Search query string (can be empty to get all AI agents)
-    ///   - taskId: Optional task ID to filter by task's lists
-    ///   - listIds: Optional list IDs to filter members
-    /// - Returns: Array of User objects including AI agents with profile photos
-    func searchUsersWithAIAgents(query: String, taskId: String?, listIds: [String]?) async throws -> [User] {
-        var queryItems: [URLQueryItem] = [
-            URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "includeAIAgents", value: "true")
-        ]
-
-        if let taskId = taskId {
-            queryItems.append(URLQueryItem(name: "taskId", value: taskId))
-        }
-
-        if let listIds = listIds, !listIds.isEmpty {
-            queryItems.append(URLQueryItem(name: "listIds", value: listIds.joined(separator: ",")))
-        }
-
-        let response: UserSearchResponse = try await request(
-            method: "GET",
-            path: "/api/v1/users/search",
-            queryItems: queryItems
-        )
-
-        return response.users
-    }
-
-    // MARK: - Public Lists
-
-    /// Get public lists
-    func getPublicLists(limit: Int = 50, sortBy: String = "popular") async throws -> PublicListsResponse {
-        let queryItems = [
-            URLQueryItem(name: "limit", value: String(limit)),
-            URLQueryItem(name: "sortBy", value: sortBy)
-        ]
-
-        return try await request(
-            method: "GET",
-            path: "/api/v1/public/lists",
-            queryItems: queryItems
-        )
-    }
-
-    /// Copy a public list to your account
-    func copyList(listId: String, includeTasks: Bool = true) async throws -> CopyListResponse {
-        struct CopyListRequest: Codable {
-            let includeTasks: Bool
-        }
-
-        let body = CopyListRequest(includeTasks: includeTasks)
-
-        return try await request(
-            method: "POST",
-            path: "/api/v1/lists/\(listId)/copy",
-            body: body
-        )
-    }
-
-    // MARK: - Contacts (Address Book)
-
-    /// Upload/sync contacts from device address book
-    func uploadContacts(contacts: [DeviceContact], replaceAll: Bool = true) async throws -> ContactSyncResult {
-        struct UploadContactsRequest: Codable {
-            let contacts: [DeviceContact]
-            let replaceAll: Bool
-        }
-
-        let body = UploadContactsRequest(contacts: contacts, replaceAll: replaceAll)
-
-        return try await request(
-            method: "POST",
-            path: "/api/v1/contacts",
-            body: body
-        )
-    }
-
-    /// Get current contact sync status (count of synced contacts)
-    func getContactStatus() async throws -> ContactStatusResponse {
-        return try await request(
-            method: "GET",
-            path: "/api/v1/contacts",
-            queryItems: [URLQueryItem(name: "limit", value: "1")] // Only need the count, not all contacts
-        )
-    }
-
-    /// Search contacts for autocomplete when adding list members
-    func searchContacts(query: String, excludeListId: String? = nil, limit: Int = 10) async throws -> [ContactSearchResult] {
-        var queryItems = [
-            URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "limit", value: String(limit))
-        ]
-
-        if let excludeListId = excludeListId {
-            queryItems.append(URLQueryItem(name: "excludeListId", value: excludeListId))
-        }
-
-        let response: ContactSearchResponse = try await request(
-            method: "GET",
-            path: "/api/v1/contacts/search",
-            queryItems: queryItems
-        )
-        return response.results
-    }
-
-    /// A list's activity over the last `days` days, bucketed in `timeZone` (AITD-545).
-    func getListInsights(listId: String, days: Int, timeZone: String) async throws -> ListInsights {
-        let response: ListInsightsResponse = try await request(
-            method: "GET",
-            path: "/api/v1/lists/\(listId)/insights",
-            queryItems: [URLQueryItem(name: "days", value: String(days)),
-                         URLQueryItem(name: "tz", value: timeZone)]
-        )
-        return response.insights
-    }
-
-    /// Get recommended collaborators based on mutual address book presence
-    func getRecommendedCollaborators(excludeListId: String? = nil, limit: Int = 20) async throws -> [RecommendedCollaborator] {
-        var queryItems = [URLQueryItem(name: "limit", value: String(limit))]
-
-        if let excludeListId = excludeListId {
-            queryItems.append(URLQueryItem(name: "excludeListId", value: excludeListId))
-        }
-
-        let response: RecommendedCollaboratorsResponse = try await request(
-            method: "GET",
-            path: "/api/v1/contacts/recommended",
-            queryItems: queryItems
-        )
-        return response.recommended
-    }
-
-    // MARK: - AI API Key Management
-
-    func getAgentModes() async throws -> AgentModesResponse {
-        try await request(
-            method: "GET",
-            path: "/api/v1/users/me/agent-modes"
-        )
-    }
-
-    func updateAgentMode(agent: String, mode: AgentExecutionMode) async throws -> AgentModesResponse {
+    /// Tell the server which language the user reads, for pushes and reminder emails (AITD-663,
+    /// astrid-web AWTD-1592). A top-level `locale` beside `reminderSettings`, which this sends
+    /// alone so it changes nothing else. `null` would forget it; the app never sends that.
+    func updateUserLocale(_ locale: String) async throws -> UserSettingsResponse {
         try await request(
             method: "PUT",
-            path: "/api/v1/users/me/agent-modes",
-            body: UpdateAgentModeRequest(agent: agent, mode: mode)
+            path: "/api/v1/users/me/settings",
+            body: UpdateUserLocaleRequest(locale: locale)
         )
-    }
-
-    func getCopilotIntegrationStatus() async throws -> CopilotIntegrationStatus {
-        try await request(
-            method: "GET",
-            path: "/api/v1/integrations/copilot/status"
-        )
-    }
-
-    func getCopilotAuthorization() async throws -> CopilotAuthorizationResponse {
-        try await request(
-            method: "GET",
-            path: "/api/v1/integrations/copilot/authorize"
-        )
-    }
-
-    func disconnectCopilot() async throws -> CopilotIntegrationStatus {
-        try await request(
-            method: "DELETE",
-            path: "/api/v1/integrations/copilot/status"
-        )
-    }
-
-    /// Get user's AI API keys status (without revealing actual keys)
-    func getAIAPIKeys() async throws -> AIAPIKeysResponse {
-        return try await request(
-            method: "GET",
-            path: "/api/v1/users/me/ai-credentials"
-        )
-    }
-
-    /// Save an AI API key for a service
-    func saveAIAPIKey(serviceId: String, apiKey: String) async throws -> SaveAPIKeyResponse {
-        struct SaveAPIKeyRequest: Codable {
-            let serviceId: String
-            let apiKey: String
-        }
-
-        let body = SaveAPIKeyRequest(serviceId: serviceId, apiKey: apiKey)
-
-        return try await request(
-            method: "PUT",
-            path: "/api/v1/users/me/ai-credentials",
-            body: body
-        )
-    }
-
-    /// Test an AI API key
-    func testAIAPIKey(serviceId: String) async throws -> TestAPIKeyResponse {
-        struct TestAPIKeyRequest: Codable {
-            let serviceId: String
-        }
-
-        let body = TestAPIKeyRequest(serviceId: serviceId)
-
-        return try await request(
-            method: "POST",
-            path: "/api/v1/users/me/ai-credentials/test",
-            body: body
-        )
-    }
-
-    /// Delete an AI API key
-    func deleteAIAPIKey(serviceId: String) async throws -> DeleteAPIKeyResponse {
-        struct DeleteAPIKeyRequest: Codable {
-            let serviceId: String
-        }
-
-        let body = DeleteAPIKeyRequest(serviceId: serviceId)
-
-        return try await request(
-            method: "DELETE",
-            path: "/api/v1/users/me/ai-credentials",
-            body: body
-        )
-    }
-
-    // MARK: - Custom Agents
-
-    /// The user's registered Custom Agents. The old `openclaw` paths are legacy aliases of these.
-    func getCustomAgents() async throws -> [CustomAgent] {
-        let response: CustomAgentsResponse = try await request(
-            method: "GET",
-            path: "/api/v1/custom-agents/agents"
-        )
-        return response.agents
-    }
-
-    /// Register a Custom Agent. The answer carries one-time OAuth client credentials.
-    func registerCustomAgent(name: String, listIds: [String]? = nil) async throws -> CustomAgentRegistrationResult {
-        try await request(
-            method: "POST",
-            path: "/api/v1/custom-agents/register",
-            body: RegisterCustomAgentRequest(agentName: name, listIds: listIds)
-        )
-    }
-
-    /// Update a Custom Agent's profile (its photo is the editable field).
-    func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse {
-        try await request(
-            method: "PATCH",
-            path: "/api/v1/custom-agents/agents/\(id)",
-            body: UpdateCustomAgentRequest(image: image)
-        )
-    }
-
-    /// Delete a Custom Agent and revoke its OAuth client.
-    func deleteCustomAgent(id: String) async throws {
-        let _: CustomAgentDeleteResponse = try await request(
-            method: "DELETE",
-            path: "/api/v1/custom-agents/agents/\(id)"
-        )
-    }
-
-    // MARK: - Webhook transport
-
-    func getWebhookSettings() async throws -> WebhookSettings {
-        try await request(method: "GET", path: "/api/v1/users/me/webhook-settings")
-    }
-
-    func updateWebhookSettings(_ settings: UpdateWebhookSettingsRequest) async throws -> WebhookSettingsSaveResponse {
-        try await request(method: "PUT", path: "/api/v1/users/me/webhook-settings", body: settings)
-    }
-
-    func deleteWebhookSettings() async throws -> WebhookDeleteResponse {
-        try await request(method: "DELETE", path: "/api/v1/users/me/webhook-settings")
-    }
-
-    /// Fire a `test.ping` at the configured URL.
-    func testWebhook() async throws -> WebhookTestResult {
-        try await request(method: "POST", path: "/api/v1/users/me/webhook-settings")
     }
 
     // MARK: - Copilot cloud agent token
@@ -871,106 +337,7 @@ class AstridAPIClient {
         try await request(method: "POST", path: "/api/mcp/user-tokens", body: MCPUserTokenRequest.copilotCloudAgent)
     }
 
-    // MARK: - Chat Channels
-
-    // MARK: - Chat Messages
-
-    /// Send a message to a channel
-    func sendChatMessage(
-        channelId: String,
-        content: String,
-        type: Comment.CommentType = .TEXT,
-        fileId: String? = nil,
-        attachmentUrl: String? = nil,
-        attachmentName: String? = nil,
-        attachmentType: String? = nil,
-        attachmentSize: Int? = nil,
-        replyToId: String? = nil,
-        clientRequestId: String? = nil
-    ) async throws -> ChatMessage {
-        let body = CreateChatMessageRequest(
-            content: content,
-            type: type.rawValue,
-            fileId: fileId,
-            attachmentUrl: attachmentUrl,
-            attachmentName: attachmentName,
-            attachmentType: attachmentType,
-            attachmentSize: attachmentSize,
-            replyToId: replyToId,
-            clientRequestId: clientRequestId
-        )
-        let response: ChatMessageResponse = try await request(
-            method: "POST",
-            path: "/api/v1/chat/channels/\(channelId)/messages",
-            body: body
-        )
-        return response.message
-    }
-
-    // MARK: - On-Device Agent Response
-
-    /// Post a response from the on-device AI model as Astrid
-    func postAgentResponse(channelId: String, content: String) async throws {
-        struct AgentResponseBody: Encodable {
-            let content: String
-        }
-        let _: ChatMessageResponse = try await request(
-            method: "POST",
-            path: "/api/v1/chat/channels/\(channelId)/agent-response",
-            body: AgentResponseBody(content: content)
-        )
-    }
-
-    /// Ask the SERVER to answer as Astrid, for a message this device cannot answer (task 9dce4c73).
-    ///
-    /// Distinct from `postAgentResponse`, which delivers an answer we already produced. This one
-    /// asks for an answer, and is only ever called when the on-device model is not the selected
-    /// agent or is unavailable — so the server can dispatch Astrid without risking a second reply.
-    ///
-    /// `messageId` is the idempotency key: a retry on a flaky network must not produce two replies.
-    func requestServerAstridResponse(channelId: String, messageId: String?, content: String) async throws {
-        struct AstridRequestBody: Encodable {
-            let messageId: String?
-            let content: String
-            enum CodingKeys: String, CodingKey {
-                case messageId = "message_id"
-                case content
-            }
-        }
-        let _: ChatMessageResponse = try await request(
-            method: "POST",
-            path: "/api/v1/chat/channels/\(channelId)/astrid-response",
-            body: AstridRequestBody(messageId: messageId, content: content)
-        )
-    }
-
     // MARK: - AI Agent Settings
-
-    /// What the connected deployment offers (task 97208a72).
-    ///
-    /// Unauthenticated on the server, so this works before sign-in — which is when the
-    /// app needs to know which sign-in methods to show.
-    func getServerCapabilities() async throws -> ServerCapabilities {
-        try await request(method: "GET", path: "/api/v1/capabilities")
-    }
-
-    /// Get available AI agents for the current user.
-    ///
-    /// `serverRunOnly` narrows to what the server can execute — api-mode built-ins with a
-    /// credential, plus Custom Agents — which is what can power the default assistant. The
-    /// unfiltered list is for assignee pickers and includes polling agents that cannot (AITD-297).
-    func getAvailableAgents(serverRunOnly: Bool = false) async throws -> [AvailableAgent] {
-        let response: AvailableAgentsResponse = try await request(
-            method: "GET",
-            path: "/api/v1/users/me/available-agents",
-            queryItems: Self.availableAgentsQueryItems(serverRunOnly: serverRunOnly)
-        )
-        return response.agents
-    }
-
-    nonisolated static func availableAgentsQueryItems(serverRunOnly: Bool) -> [URLQueryItem]? {
-        serverRunOnly ? [URLQueryItem(name: "serverRun", value: "true")] : nil
-    }
 
     /// Get current user's AI assistant settings
     func getAIAssistantSettings() async throws -> AIAssistantSettings {
@@ -1003,116 +370,6 @@ class AstridAPIClient {
             preferredService: response.preferredService
         )
     }
-
-    // MARK: - Account Management
-
-    /// Export account data
-    /// - Parameter format: "json" or "csv"
-    /// - Returns: Raw data of the export file
-    func exportAccountData(format: String) async throws -> Data {
-        // Build URL with query parameters
-        var urlComponents = URLComponents(url: baseURL.appendingPathComponent("/api/v1/users/me/export"), resolvingAgainstBaseURL: false)
-        urlComponents?.queryItems = [URLQueryItem(name: "format", value: format)]
-
-        guard let url = urlComponents?.url else {
-            throw AstridAPIError.invalidURL
-        }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue(AnalyticsPlatformHeader.current,
-                         forHTTPHeaderField: AnalyticsPlatformHeader.headerName)
-
-        // Use session cookie authentication
-        if let sessionCookie = try? KeychainService.shared.getSessionCookie() {
-            request.setValue(sessionCookie, forHTTPHeaderField: "Cookie")
-        }
-
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw AstridAPIError.invalidResponse
-        }
-
-        if httpResponse.statusCode == 401 {
-            throw AstridAPIError.unauthorized
-        }
-
-        if httpResponse.statusCode >= 400 {
-            let responseString = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw AstridAPIError.httpError(statusCode: httpResponse.statusCode, message: responseString)
-        }
-
-        return data
-    }
-}
-
-// MARK: - Contacts Response Types
-
-struct ContactSearchResponse: Codable {
-    let results: [ContactSearchResult]
-    let meta: MetaInfo
-}
-
-struct RecommendedCollaboratorsResponse: Codable {
-    let recommended: [RecommendedCollaborator]
-    let stats: RecommendedCollaboratorsStats?
-    let message: String?
-    let meta: MetaInfo
-}
-
-struct RecommendedCollaboratorsStats: Codable {
-    let mutual: Int
-    let nonMutual: Int
-    let total: Int
-}
-
-/// Response from GET /api/v1/contacts
-struct ContactStatusResponse: Codable {
-    let pagination: ContactPagination
-}
-
-struct ContactPagination: Codable {
-    let total: Int
-    let limit: Int
-    let offset: Int
-    let hasMore: Bool
-}
-
-// MARK: - Response DTOs (Non-duplicates only - others in APIModels.swift)
-
-struct TaskResponse: Codable {
-    let task: Task
-}
-
-struct ListResponse: Codable {
-    let list: TaskList
-}
-
-struct UpdateCommentRequest: Codable {
-    let content: String
-}
-
-// MARK: - User Settings Types
-
-struct UserSettingsResponse: Codable {
-    let settings: UserSettingsData
-    let meta: MetaInfo
-}
-
-struct UserSettingsData: Codable {
-    let reminderSettings: ReminderSettingsData
-}
-
-struct ReminderSettingsData: Codable {
-    let enablePushReminders: Bool
-    let enableEmailReminders: Bool
-    let defaultReminderTime: Int
-    let enableDailyDigest: Bool
-    let dailyDigestTime: String
-    let dailyDigestTimezone: String
-    let quietHoursStart: String?
-    let quietHoursEnd: String?
 }
 
 // MARK: - List Member Types
@@ -1146,25 +403,25 @@ struct ListMemberData: Codable {
 
 // MARK: - Public List Types
 
-struct PublicListsResponse: Codable {
-    let lists: [PublicListData]
-    let meta: PublicListMeta
-}
-
+/// One row of the public-list catalogue, as astrid-core answers `publicLists`
+/// (`services/list.rs` `PublicListSummary`, AITD-620). The core reads no `privacy`, dates or
+/// `admins` from the server, and its owner has no photo; they stay optional here so the older,
+/// fuller rows still decode.
 struct PublicListData: Codable {
     let id: String
     let name: String
     let description: String?
     let color: String?
-    let privacy: String
+    /// Absent from the core's row: every row of the catalogue is public.
+    let privacy: String?
     let publicListType: String?
     let imageUrl: String?
-    let createdAt: Date
-    let updatedAt: Date
-    let owner: UserData
+    let createdAt: Date?
+    let updatedAt: Date?
+    let owner: UserData?
     let admins: [UserData]?
-    let taskCount: Int
-    let memberCount: Int
+    let taskCount: Int?
+    let memberCount: Int?
 }
 
 struct UserData: Codable {
@@ -1172,42 +429,6 @@ struct UserData: Codable {
     let name: String?
     let email: String?  // Optional: admins in public lists may not include email
     let image: String?
-}
-
-struct PublicListMeta: Codable {
-    let apiVersion: String?
-    let authSource: String?
-    let count: Int
-    let sortBy: String
-}
-
-struct CopyListResponse: Codable {
-    let message: String
-    let list: TaskList
-    let copiedTasksCount: Int
-    let meta: MetaInfo
-}
-
-// MARK: - Shortcode Types
-
-struct CreateShortcodeRequest: Codable {
-    let targetType: String  // "task" or "list"
-    let targetId: String
-}
-
-struct ShortcodeData: Codable {
-    let id: String
-    let code: String
-    let targetType: String
-    let targetId: String
-    let userId: String
-    let createdAt: Date
-    let expiresAt: Date?
-}
-
-struct ShortcodeResponse: Codable {
-    let shortcode: ShortcodeData
-    let url: String
 }
 
 // Note: MetaInfo is defined in CommentService.swift
@@ -1226,17 +447,30 @@ struct AIAPIKeyStatus: Codable {
     let error: String?
 }
 
-struct SaveAPIKeyResponse: Codable {
-    let success: Bool
-}
-
-struct TestAPIKeyResponse: Codable {
+struct TestAPIKeyResponse: Codable, Equatable {
     let success: Bool
     let error: String?
-}
 
-struct DeleteAPIKeyResponse: Codable {
-    let success: Bool
+    init(success: Bool, error: String?) {
+        self.success = success
+        self.error = error
+    }
+
+    private enum CodingKeys: String, CodingKey { case success, works, error }
+
+    /// astrid-core's `testAgentCredential` answers `{ works, error }`; the route said `success`.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        success = try container.decodeIfPresent(Bool.self, forKey: .works)
+            ?? container.decode(Bool.self, forKey: .success)
+        error = try container.decodeIfPresent(String.self, forKey: .error)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(success, forKey: .success)
+        try container.encodeIfPresent(error, forKey: .error)
+    }
 }
 
 // MARK: - Client Error Type

@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Custom button style that provides press feedback without blocking scroll gestures
 struct ListRowButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) var colorScheme
     let isSelected: Bool
+    /// Handed in by the row, which already resolves the theme (AITD-611).
+    let palette: AstridTokens.Palette
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -11,19 +12,20 @@ struct ListRowButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: Theme.radiusMedium)
                     .fill(
                         configuration.isPressed
-                            ? (colorScheme == .dark ? Theme.Dark.bgTertiary.opacity(0.5) : Color.gray.opacity(0.2))
+                            ? palette.bgActive
                             : (isSelected
-                                ? (colorScheme == .dark ? Theme.Dark.bgTertiary : Color.blue.opacity(0.1))
+                                ? palette.bgSelected
                                 : Color.clear)
                     )
             )
             .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
-            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+            .animation(.easeInOut(duration: AstridTokens.Motion.pressDuration), value: configuration.isPressed)
     }
 }
 
 struct ListRowView: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @StateObject private var listService = ListService.shared
 
     let list: TaskList
@@ -42,6 +44,34 @@ struct ListRowView: View {
     static func accessibilityIdentifier(for listId: String) -> String { "sidebar.list.\(listId)" }
 
     var body: some View {
+        // With somewhere to move this list (AITD-682), long-press opens a menu — Favorite plus
+        // the core's project moves; without, long-press toggles Favorite as it always has.
+        let choices = ListProjectControl.menuChoices(
+            offered: ListProjectControl.isOffered,
+            moves: listService.projectMoves(listId: list.id),
+            projects: ProjectService.shared.projects)
+        if choices.isEmpty {
+            row.onLongPressGesture(minimumDuration: 0.5) {
+                toggleFavorite()
+            }
+        } else {
+            row
+                .contextMenu {
+                    Button(action: toggleFavorite) {
+                        Label(NSLocalizedString(list.isFavorite == true ? "mac.remove_favorite" : "lists.favorite",
+                                                comment: ""),
+                              systemImage: list.isFavorite == true ? "star.slash" : "star")
+                    }
+                    ListProjectMenu(list: list)
+                }
+                // iPad: drag the row onto a sidebar project to move it there.
+                .modifier(ListRowProjectDrag(listId: list.id,
+                                             enabled: UIDevice.current.userInterfaceIdiom == .pad
+                                                && list.isVirtual != true))
+        }
+    }
+
+    private var row: some View {
         Button(action: {
             // Haptic feedback on tap
             let impact = UIImpactFeedbackGenerator(style: .light)
@@ -59,26 +89,24 @@ struct ListRowView: View {
                 // List name
                 Text(list.name)
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
                     .lineLimit(1)
 
                 Spacer()
 
                 // Privacy indicator
-                if let privacy = list.privacy {
-                    privacyIcon(privacy)
-                }
+                ListPrivacyGlyph(privacy: list.privacy)
 
                 // Task count badge (always show, even when 0)
                 if let count = taskCount {
                     Text("\(count)")
                         .font(Theme.Typography.callout())  // A step under the name (AITD-502)
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                        .foregroundColor(palette.textSecondary)
                         .padding(.horizontal, Theme.spacing4)
                         .padding(.vertical, Theme.spacing4)
                         .background(
                             Capsule()
-                                .fill(colorScheme == .dark ? Theme.Dark.bgTertiary : Color.gray.opacity(0.1))
+                                .fill(palette.bgTertiary)
                         )
                 }
             }
@@ -86,29 +114,8 @@ struct ListRowView: View {
             .padding(.trailing, Theme.spacing4)  // The count sits near the edge (AITD-502)
             .contentShape(Rectangle())  // Make entire row area tappable
         }
-        .buttonStyle(ListRowButtonStyle(isSelected: isSelected))
+        .buttonStyle(ListRowButtonStyle(isSelected: isSelected, palette: palette))
         .accessibilityIdentifier(Self.accessibilityIdentifier(for: list.id))
-        .onLongPressGesture(minimumDuration: 0.5) {
-            toggleFavorite()
-        }
-    }
-
-    @ViewBuilder
-    private func privacyIcon(_ privacy: TaskList.Privacy) -> some View {
-        Group {
-            switch privacy {
-            case .PUBLIC:
-                Image(systemName: "globe")
-                    .font(.caption)
-                    .foregroundColor(Theme.accent)
-            case .SHARED:
-                Image(systemName: "person.2.fill")
-                    .font(.caption)
-                    .foregroundColor(.green)
-            case .PRIVATE:
-                EmptyView()
-            }
-        }
     }
 
     private func toggleFavorite() {
@@ -125,6 +132,20 @@ struct ListRowView: View {
             } catch {
                 AppLog.debug("❌ [ListRowView] Failed to toggle favorite: \(error)")
             }
+        }
+    }
+}
+
+/// A sidebar list row as a drag source for a project row (AITD-682); off, the row is unchanged.
+private struct ListRowProjectDrag: ViewModifier {
+    let listId: String
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.draggable(ProjectBoardListDrag.payload(listId: listId))
+        } else {
+            content
         }
     }
 }

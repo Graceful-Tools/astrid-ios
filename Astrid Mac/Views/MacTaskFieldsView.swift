@@ -21,9 +21,6 @@ struct MacTaskFieldsView: View {
 
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
-    /// Which layout to draw (task 729a190e). Observed rather than read once, so switching the
-    /// setting in Appearance redraws an open detail instead of waiting for it to be reopened.
-    @StateObject private var userSettings = UserSettingsService.shared
     /// One editor at a time, one save rule (55010e29).
     @StateObject private var editing = EditingSession()
     private static let titleEditor: EditorID = "mac.fields.title"
@@ -52,30 +49,28 @@ struct MacTaskFieldsView: View {
     /// The description reads as text until clicked (iOS/web parity).
     @State private var editingNotes = false
 
-    /// Resolved through `TaskDisplayMode(stored:)` rather than compared as a string, so a
-    /// null (every row written before the column existed) and an unknown value from a newer
-    /// build both land on the usable layout instead of an empty one.
-    private var displayMode: TaskDisplayMode {
-        TaskDisplayMode(stored: userSettings.settings.taskDisplayMode)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: density.rowSpacing) {
             ForEach(Array(MacTaskFields.rows(showsTitle: showsTitle,
-                                             displayMode: displayMode,
                                              isInProject: isInProject,
                                              hasOccurrenceLinks: !occurrenceLinks.isEmpty,
                                              refused: TaskCapabilities.refused(
-                                                listIds: task.listIds ?? [], lists: listService.lists),
-                                             showsTaskId: showsTaskId).enumerated()),
+                                                listIds: task.listIds ?? [], lists: listService.lists)).enumerated()),
                     id: \.offset) { _, row in
                 fieldRow(row)
             }
             // A GitHub board's project fields, one row each; none off a board (AITD-491).
             MacTaskProjectFieldsRows(task: task)
+            // Goals, estimate and Pending results; nothing where the project has none (ADEV-323).
+            MacTaskGoalSignalsRows(task: task)
         }
         .macTextSelection()
         .task(id: task.id) { await load() }
+        // A description written elsewhere — the decision composer appends to it (ADEV-243) — shows
+        // here unless you are mid-edit.
+        .onChange(of: task.description) { _, description in
+            if !editingNotes { notes = description }
+        }
         .onDisappear { saveNotes() }
         // Field-focus bare keys (d/i/s/c) for the fields this view owns (9a60b697).
         .onChange(of: MacAppModel.shared.shortcutRequest) { _, req in
@@ -103,10 +98,6 @@ struct MacTaskFieldsView: View {
         case .lists:
             labeled(icon: "list.bullet",
                     NSLocalizedString("navigation.lists", comment: "Lists")) { listsRow }
-        case .taskId:
-            // Only reached when `showsTaskId` holds — on a board, with an id (AITD-505).
-            labeled(icon: TaskIdentifiers.symbolName,
-                    NSLocalizedString("tasks.taskId.label", comment: "")) { taskIdRow }
         case .description:
             descriptionRow
         case .priority:
@@ -135,26 +126,6 @@ struct MacTaskFieldsView: View {
                 MacTaskOccurrencesRow(links: occurrenceLinks)
             }
         }
-    }
-
-    /// The task id in the detail panel only: the open board card's editor sits under a face that
-    /// already shows it. Whether it shows at all is iOS's rule, not restated here (AITD-505).
-    private var showsTaskId: Bool {
-        showsTitle && TaskIdentifiers.shows(task, lists: listService.lists, on: .details)
-    }
-
-    /// Muted, like iOS's row; right-click copies it, the same "Copy task id" the row menu offers.
-    private var taskIdRow: some View {
-        Text(task.identifier ?? "")
-            .macFont(MacTypography.detailBody)
-            .foregroundStyle(Theme.textMuted)
-            .contextMenu {
-                Button(NSLocalizedString("tasks.taskId.copy", comment: "")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(task.identifier ?? "", forType: .string)
-                }
-            }
-            .accessibilityIdentifier("taskDetail.taskId")
     }
 
     /// The occurrences on either side of this task, by the rule iOS shares.
@@ -272,7 +243,7 @@ struct MacTaskFieldsView: View {
     private var listDefaultTimeOfDay: (hour: Int, minute: Int)? {
         (task.listIds ?? [])
             .compactMap { listService.listsById[$0]?.defaultDueTime }
-            .compactMap { NewTaskDefaults.timeOfDay($0) }
+            .compactMap { ListQuickAddDefaults.timeOfDay($0) }
             .first
     }
 
@@ -283,7 +254,7 @@ struct MacTaskFieldsView: View {
                 if let newValue {
                     // FIRST date on this task: the time comes from the LIST's default,
                     // not the clock. `due` starts at Date(), so dating a task at 4pm
-                    // was making it due at 4pm — the shared NewTaskDefaults is what
+                    // was making it due at 4pm — the shared ListQuickAddDefaults is what
                     // iOS resolves this from.
                     if !hasDue, let time = listDefaultTimeOfDay {
                         let day = isAllDay ? MacWhenDate.localDay(ofAllDay: newValue) : newValue
@@ -364,33 +335,40 @@ struct MacTaskFieldsView: View {
                     }
                 }
             } else {
-                Button {
-                    editingNotes = true
-                    notesFocused = true
-                } label: {
-                    Group {
-                        switch MacTaskFields.descriptionDisplay(notes) {
-                        case .body(let text):
-                            // Rendered when you are LOOKING at it; the editor above stays
-                            // plain text, because what you edit has to be the characters you
-                            // typed (task f5520874).
-                            MacMarkdownText(source: text)
-                                .textSelection(.enabled)
-                        case .placeholder:
-                            Text(NSLocalizedString("mac.click_add_description", comment: ""))
-                                .macFont(MacTypography.detailBody)
-                                .foregroundStyle(Theme.textMuted)
-                        }
+                // A click anywhere starts editing — but not as a Button: a traffic-light grid in
+                // the description has controls of its own (Full screen) and scrolls sideways, and
+                // a Button's label swallows its children's clicks. A tap gesture yields to them
+                // (AITD-659); it is still a button to VoiceOver.
+                Group {
+                    switch MacTaskFields.descriptionDisplay(notes) {
+                    case .body(let text):
+                        // Rendered when you are LOOKING at it; the editor above stays
+                        // plain text, because what you edit has to be the characters you
+                        // typed (task f5520874).
+                        MacMarkdownText(source: text)
+                            .textSelection(.enabled)
+                    case .placeholder:
+                        Text(NSLocalizedString("mac.click_add_description", comment: ""))
+                            .macFont(MacTypography.detailBody)
+                            .foregroundStyle(Theme.textMuted)
                     }
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: beginEditingNotes)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { beginEditingNotes() }
                 .macPointingHand()
             }
         }
+    }
+
+    private func beginEditingNotes() {
+        editingNotes = true
+        notesFocused = true
     }
 
     // MARK: - Row chrome

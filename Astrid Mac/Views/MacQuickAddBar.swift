@@ -9,6 +9,7 @@
 //  now serves both; a board column passes its column, and the card is born in it.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 
 struct MacQuickAddBar: View {
@@ -37,6 +38,8 @@ struct MacQuickAddBar: View {
 
     @ObservedObject private var auth = AuthManager.shared
     @ObservedObject private var memberService = ListMemberService.shared
+    /// The add row's control grows with the text, in step with the rows above it (ADEV-406).
+    @Environment(\.macTextScale) private var textScale
     @State private var draftTitle = ""
     /// Priority the user picked on the checkbox for the NEXT task. nil = follow the list's default
     /// (iOS behaves the same: the checkbox shows the default and can override it).
@@ -60,10 +63,11 @@ struct MacQuickAddBar: View {
             Group {
                 if let assignee = draftAssignee {
                     MacAssigneeAvatar(user: assignee, priority: draftPriority,
-                                      size: MacTaskVisuals.rowCheckboxSize)
+                                      size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                      repeating: draftRepeats)
                 } else {
                     MacTaskCheckbox(completed: false, priority: draftPriority,
-                                    size: MacTaskVisuals.rowCheckboxSize,
+                                    size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
                                     // The add-row previews what the task will be, repeat
                                     // included — the list's default repeat (ca13c94b).
                                     repeating: draftRepeats)
@@ -78,7 +82,7 @@ struct MacQuickAddBar: View {
             }
 
             // Wraps + expands vertically for long titles (a02a6819); Return still commits.
-            TextField(NSLocalizedString("mac.quick_add_placeholder", comment: ""), text: $draftTitle, axis: .vertical)
+            TextField(NSLocalizedString("tasks.add_task_placeholder", comment: ""), text: $draftTitle, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.plain)
                 .macFont(MacTypography.rowTitle)
@@ -173,7 +177,7 @@ struct MacQuickAddBar: View {
     /// stays with the creator, which is drawn as a checkbox rather than an avatar (row parity).
     private var draftAssignee: User? {
         let id = draftAssigneeOverride
-            ?? NewTaskDefaults.assignee(list?.defaultAssigneeId, currentUserId: auth.userId)
+            ?? ListQuickAddDefaults.resolve(list, currentUserId: auth.userId).assigneeId
         // Unassigned, or assigned to ME, draws as the CHECKBOX — exactly like a task row. Only a
         // task headed to someone ELSE shows an avatar.
         guard let id, !id.isEmpty, id != auth.userId else { return nil }
@@ -223,15 +227,14 @@ struct MacQuickAddBar: View {
     /// Whether a task added right now would repeat — i.e. the list carries a default repeat.
     /// The checkbox previews it, the same way it previews the default priority.
     private var draftRepeats: Bool {
-        NewTaskDefaults.repeating(list?.defaultRepeating) != nil
+        ListQuickAddDefaults.resolve(list, currentUserId: nil).repeating != nil
     }
 
     /// The priority the checkbox displays: the user's override if they picked one, otherwise the
     /// destination list's default.
     private var draftPriority: Task.Priority {
-        let raw = draftPriorityOverride
-            ?? NewTaskDefaults.priority(list?.defaultPriority)
-            ?? 0
+        let raw = ListQuickAddDefaults.resolve(list, currentUserId: nil,
+                                               priority: draftPriorityOverride).priority
         return Task.Priority(rawValue: raw) ?? .none
     }
 
@@ -263,20 +266,26 @@ struct MacQuickAddBar: View {
         let assigneeOverride = draftAssigneeOverride
         draftPriorityOverride = nil          // the overrides apply to one task, like iOS
         draftAssigneeOverride = nil
+        let assigneeId = assigneeOverride == "unassigned" ? nil : (assigneeOverride ?? args.assigneeId)
+        let onOpen = onOpen
         AppActions.perform(column == nil ? "Add task" : "Add card") {
-            let created = try await TaskService.shared.createTask(
-                listIds: args.listIds, title: args.title, priority: args.priority,
-                whenDate: args.whenDate,
-                assigneeId: assigneeOverride == "unassigned" ? nil : (assigneeOverride ?? args.assigneeId),
-                isPrivate: args.isPrivate,
-                repeating: args.repeating, repeatingData: args.repeatingData,
-                statusRole: statusRole)
-            // Done goes through completeTask, never updateTask(completed:) — the only path that
-            // rolls a repeating task forward (ASTRID.md §0 rule 2).
-            if complete {
-                _ = try await TaskService.shared.completeTask(id: created.id, completed: true, task: created)
+            // Typed into the Waiting column, the core asks what it waits for (AITD-631): the
+            // prompt creates it with the answer, and Cancel creates nothing.
+            try await WaitingPromptPresenter.shared.move(Task(id: "new-task", title: args.title, assigneeId: assigneeId)) { wait in
+                let created = try await TaskService.shared.createTask(
+                    listIds: args.listIds, title: args.title, priority: args.priority,
+                    whenDate: args.whenDate, whenTime: args.whenTime,
+                    assigneeId: assigneeId,
+                    isPrivate: args.isPrivate,
+                    repeating: args.repeating, repeatingData: args.repeatingData,
+                    statusRole: statusRole, wait: wait)
+                // Done goes through completeTask, never updateTask(completed:) — the only path that
+                // rolls a repeating task forward (ASTRID.md §0 rule 2).
+                if complete {
+                    _ = try await TaskService.shared.completeTask(id: created.id, completed: true, task: created)
+                }
+                if openDetails { onOpen?(created) }
             }
-            if openDetails { onOpen?(created) }
         }
     }
 }

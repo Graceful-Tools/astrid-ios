@@ -49,6 +49,8 @@ BRAND_PLIST_KEYS=(
     BrandName BrandHost BrandAgentEmailDomain BrandSupportEmail BrandInboundTaskEmail
     BrandWordmark BrandSlogan BrandAgentName
     BrandAccentColor BrandAccentHoverColor BrandAccentTextColor
+    BrandAccentInkColor BrandAccentInkDarkColor
+    BrandURLScheme BrandGoogleClientId
     BrandCharacterImage
 )
 
@@ -108,6 +110,68 @@ PY
     done
 }
 
+# set_url_scheme <scheme> — the scheme the app REGISTERS (CFBundleURLSchemes of the app's own
+# cc.astrid.app URL type) must be the one Brand.urlScheme answers, or the system delivers a
+# partner's callbacks to Astrid (AITD-616). The Mac plist registers none and is left alone.
+set_url_scheme() {
+    local scheme="$1"
+    for plist in "${PLISTS[@]}"; do
+        [[ -f "$plist" ]] || continue
+        python3 - "$plist" "$scheme" "$DRY_RUN" <<'PY'
+import re, sys
+path, scheme, dry = sys.argv[1], sys.argv[2], sys.argv[3] == "true"
+text = open(path, encoding="utf-8").read()
+pattern = r"(<key>CFBundleURLName</key>\s*<string>cc\.astrid\.app</string>\s*<key>CFBundleURLSchemes</key>\s*<array>\s*<string>)([^<]*)(</string>)"
+m = re.search(pattern, text)
+if not m or m.group(2) == scheme:
+    sys.exit(0)
+name = "/".join(path.split("/")[-2:])
+if dry:
+    print(f"  {name}: would register {scheme}://")
+    sys.exit(0)
+open(path, "w", encoding="utf-8").write(text[: m.start(2)] + scheme + text[m.end(2):])
+print(f"  {name}: registers {scheme}://")
+PY
+    done
+}
+
+# Astrid's own iOS OAuth client — what --reset restores (Brand.swift holds the same default).
+ASTRID_GOOGLE_CLIENT="195880614240-nps6cdlcceliaru5d3b4p6pofjbs7sks.apps.googleusercontent.com"
+
+# set_google_client <clientId|""> — the reversed-client URL type Google returns sign-in to
+# (AITD-617). With a client it registers that client's; without one the URL type is dropped,
+# so a partner build never answers Astrid's Google redirect. --reset passes Astrid's back.
+set_google_client() {
+    local client="$1"
+    for plist in "${PLISTS[@]}"; do
+        [[ -f "$plist" ]] || continue
+        python3 - "$plist" "$client" "$DRY_RUN" <<'PY'
+import plistlib, sys
+path, client, dry = sys.argv[1], sys.argv[2], sys.argv[3] == "true"
+name = "/".join(path.split("/")[-2:])
+with open(path, "rb") as f:
+    info = plistlib.load(f)
+types = info.get("CFBundleURLTypes")
+if types is None:
+    sys.exit(0)                        # the Mac registers no URL types
+google = [t for t in types if t.get("CFBundleURLName") == "com.googleusercontent.apps"]
+others = [t for t in types if t.get("CFBundleURLName") != "com.googleusercontent.apps"]
+reversed_client = "com.googleusercontent.apps." + client.replace(".apps.googleusercontent.com", "") if client else ""
+wanted = others + ([{"CFBundleTypeRole": "Editor", "CFBundleURLName": "com.googleusercontent.apps",
+                     "CFBundleURLSchemes": [reversed_client]}] if client else [])
+if wanted == types:
+    sys.exit(0)
+if dry:
+    print(f"  {name}: would {'register ' + reversed_client if client else 'drop the Google redirect'}")
+    sys.exit(0)
+info["CFBundleURLTypes"] = wanted
+with open(path, "wb") as f:
+    plistlib.dump(info, f, sort_keys=False)
+print(f"  {name}: {'registers ' + reversed_client if client else 'no Google redirect'}")
+PY
+    done
+}
+
 DRY_RUN=false
 PROFILE=""
 RESET=false
@@ -143,6 +207,8 @@ if [[ "$RESET" == "true" ]]; then
         fi
     done
     set_brand_domains ""
+    set_url_scheme astrid
+    set_google_client "$ASTRID_GOOGLE_CLIENT"
     exit 0
 fi
 
@@ -192,14 +258,21 @@ KEY_MAP = {
     "NEXT_PUBLIC_BRAND_ACCENT_COLOR": "BrandAccentColor",
     "NEXT_PUBLIC_BRAND_ACCENT_HOVER_COLOR": "BrandAccentHoverColor",
     "NEXT_PUBLIC_BRAND_ACCENT_TEXT_COLOR": "BrandAccentTextColor",
+    "NEXT_PUBLIC_BRAND_ACCENT_INK_COLOR": "BrandAccentInkColor",
+    "NEXT_PUBLIC_BRAND_ACCENT_INK_DARK_COLOR": "BrandAccentInkDarkColor",
     "NEXT_PUBLIC_BRAND_AGENT_NAME": "BrandAgentName",
+    "NEXT_PUBLIC_BRAND_APP_URL_SCHEME": "BrandURLScheme",
+    "ios.googleClientId": "BrandGoogleClientId",
     "BRAND_AGENT_EMAIL_DOMAIN": "BrandAgentEmailDomain",
     "NEXT_PUBLIC_BRAND_LOGO": "BrandCharacterImage",
 }
 
 profile = json.load(open(sys.argv[1]))
 env = profile.get("env") or {}
-for variable, value in sorted(env.items()):
+# `ios.<name>` keys come from the profile's ios block, not env (AITD-617).
+values = dict(env)
+values.update({f"ios.{k}": v for k, v in (profile.get("ios") or {}).items()})
+for variable, value in sorted(values.items()):
     key = KEY_MAP.get(variable)
     if not key:
         continue                      # web-only setting; not this platform's business
@@ -237,6 +310,23 @@ for plist in "${PLISTS[@]}"; do
     done <<< "$MAPPED"
     echo ""
 done
+
+# The same validation Brand.resolveURLScheme applies, so the plist never registers a scheme
+# the app would refuse to answer.
+URL_SCHEME=$(python3 -c '
+import json, re, sys
+raw = ((json.load(open(sys.argv[1])).get("env") or {}).get("NEXT_PUBLIC_BRAND_APP_URL_SCHEME") or "").strip().lower()
+raw = raw[:-3] if raw.endswith("://") else raw
+print(raw if re.fullmatch(r"[a-z][a-z0-9+.-]*", raw) else "astrid")' "$PROFILE_PATH")
+echo -e "${BLUE}URL scheme${NC}"
+set_url_scheme "$URL_SCHEME"
+echo ""
+
+# A partner's own Google client, or none — never Astrid's (AITD-617).
+GOOGLE_CLIENT=$(printf '%s\n' "$MAPPED" | awk -F'\t' '$1 == "BrandGoogleClientId" {print $2}')
+echo -e "${BLUE}Google sign-in${NC}"
+set_google_client "$GOOGLE_CLIENT"
+echo ""
 
 BRAND_DOMAIN=$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("env") or {}).get("NEXT_PUBLIC_BRAND_DOMAIN","").strip())' "$PROFILE_PATH")
 echo -e "${BLUE}Entitlements${NC}"

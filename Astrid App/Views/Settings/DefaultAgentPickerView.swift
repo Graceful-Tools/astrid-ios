@@ -6,6 +6,7 @@ private let logger = Logger(subsystem: Brand.logSubsystem, category: "DefaultAge
 /// View for selecting the default AI agent for chat
 struct DefaultAgentPickerView: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.dismiss) var dismiss
     @AppStorage("themeMode") private var themeMode: String = "ocean"
 
@@ -35,10 +36,7 @@ struct DefaultAgentPickerView: View {
     }
 
     private var effectiveTheme: String {
-        if themeMode == "auto" {
-            return colorScheme == .dark ? "dark" : "light"
-        }
-        return themeMode
+        ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
     var body: some View {
@@ -55,7 +53,7 @@ struct DefaultAgentPickerView: View {
                 Section {
                     Text(error)
                         .font(Theme.Typography.body())
-                        .foregroundColor(Theme.error)
+                        .foregroundColor(palette.errorInk)
                 }
             } else {
                 Section(footer: Text(String(format: NSLocalizedString("settings.agents.model.footer", comment: ""), Brand.appName, Brand.appName))) {
@@ -69,7 +67,7 @@ struct DefaultAgentPickerView: View {
                                     Circle()
                                         .fill(
                                             LinearGradient(
-                                                colors: [.blue, .purple, .pink],
+                                                colors: [palette.categoryBlue, palette.categoryPurple, palette.categoryPink],
                                                 startPoint: .topLeading,
                                                 endPoint: .bottomTrailing
                                             )
@@ -83,7 +81,7 @@ struct DefaultAgentPickerView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Apple Intelligence")
                                         .font(Theme.Typography.body())
-                                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                        .foregroundColor(palette.textPrimary)
                                     Text("Free \u{00B7} On-Device \u{00B7} Private")
                                         .font(Theme.Typography.caption2())
                                         .foregroundColor(Theme.accent)
@@ -110,10 +108,10 @@ struct DefaultAgentPickerView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(agent.name)
                                         .font(Theme.Typography.body())
-                                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                        .foregroundColor(palette.textPrimary)
                                     Text(agent.serviceDisplayName)
                                         .font(Theme.Typography.caption2())
-                                        .foregroundColor(.purple)
+                                        .foregroundColor(palette.agentInk)
                                 }
 
                                 Spacer()
@@ -143,7 +141,7 @@ struct DefaultAgentPickerView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(model.displayName)
                                         .font(Theme.Typography.body())
-                                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                        .foregroundColor(palette.textPrimary)
                                     Text("\(model.subtitle) \u{00B7} API key required")
                                         .font(Theme.Typography.caption2())
                                         .foregroundColor(.orange)
@@ -175,10 +173,10 @@ struct DefaultAgentPickerView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("None")
                                     .font(Theme.Typography.body())
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                    .foregroundColor(palette.textPrimary)
                                 Text("\(Brand.appName) won't auto-respond")
                                     .font(Theme.Typography.caption2())
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                                    .foregroundColor(palette.textMuted)
                             }
 
                             Spacer()
@@ -232,11 +230,11 @@ struct DefaultAgentPickerView: View {
         } else {
             ZStack {
                 Circle()
-                    .fill(Color.purple.opacity(0.15))
+                    .fill(palette.agentBubble)
                     .frame(width: 36, height: 36)
                 Image(systemName: "sparkles")
                     .font(.system(size: 16))
-                    .foregroundColor(.purple)
+                    .foregroundColor(palette.agentInk)
             }
         }
     }

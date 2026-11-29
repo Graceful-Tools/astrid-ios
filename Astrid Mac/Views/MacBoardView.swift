@@ -9,6 +9,24 @@ import SwiftUI
 
 struct MacBoardView: View {
     let listId: String
+    /// The task whose details pop-out is open, for the card's selection outline.
+    var selectedTaskId: String?
+    /// A card was clicked: open its details the way a list row does — the pop-out, docked on the
+    /// side of the card with more room (AITD-679). The frame is the card's, in the global space;
+    /// nil when there is no card to stand beside (a card just added).
+    var onOpenCard: (String, CGRect?) -> Void = { _, _ in }
+    /// Where the open card was when it was clicked (global), for which edge a column it moves
+    /// into scrolls to (ADEV-175). Nil scrolls to the leading edge.
+    var openedCardFrame: CGRect? = nil
+    /// The open card moved column and the board has scrolled it into view: dock the pop-out
+    /// beside it there (ADEV-175).
+    var onCardMoved: (String) -> Void = { _ in }
+    /// Draw this list as its row of a project's board: the project's columns, the list's cards
+    /// (core `projectBoardRow`, D67). Nil is the list's own board (ADEV-59).
+    var rowOfProjectId: String? = nil
+    /// A fixed height for the columns — a project board's row shows three or four cards and
+    /// scrolls inside each column. Nil fills the window, as the list's own board does (ADEV-59).
+    var columnHeight: CGFloat? = nil
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
@@ -16,14 +34,13 @@ struct MacBoardView: View {
     @StateObject private var board = BoardModel()
     @StateObject private var appModel = MacAppModel.shared
     @State private var dropTargetColumnId: String?
-    @State private var expandedCardId: String?   // inline expand-to-edit (efaf8120)
-    /// The card whose title field should take the caret when it opens — set by Rename (AITD-471).
-    @State private var renamingCardId: String?
     /// Shared with the detail panel and its header toggle, so "full screen" means one
     /// thing app-wide (7017c3c1).
     @AppStorage("macDetailFullScreen") private var detailFullScreen = false
     @State private var hoveredCardId: String?    // Mac hover affordance (77225941)
     @StateObject private var memberService = ListMemberService.shared
+    /// The cached hi-fi empathy frame for an empty column (ADEV-127).
+    @ObservedObject private var empathyArt = EmpathyArtService.shared
     /// Priority being picked on a card, before the save lands (task 9be8cb1b).
     ///
     /// `MacPriorityPicker` WRITES its binding as well as calling `onSelect`, so a read-only
@@ -36,6 +53,14 @@ struct MacBoardView: View {
 
     /// The board's own width, measured — the columns divide it (AITD-330).
     @State private var boardWidth: CGFloat = 0
+    /// The board's frame in the global space — which half the open card was in (ADEV-175).
+    @State private var boardFrame: CGRect = .zero
+
+    /// The open task and the column its card is in (ADEV-175).
+    private var selectedSpot: BoardCardCallout.Spot? {
+        guard let selectedTaskId, let columnId = board.columnId(of: selectedTaskId) else { return nil }
+        return .init(taskId: selectedTaskId, columnId: columnId)
+    }
 
     /// For the card menu's "Open in new window" — the same action the list row offers (AITD-372).
     @Environment(\.openWindow) private var openWindow
@@ -53,26 +78,62 @@ struct MacBoardView: View {
     /// (`MacViewMode.offersBoard`), so its Enable branch never drew.
     static let hasHeaderStrip = false
 
+    /// The board shows several columns, so it snaps by column like iPad's multi-column board (ADEV-315).
+    static let scrollSnap = BoardScrollSnap(multiColumn: true)
+
     private var columns: [ProjectBoardColumn] { board.columns.map(\.column) }
+
+    /// How far back Done goes on this list's board, per person (ADEV-131).
+    @State private var doneSince: DoneSince = .default
+
+    /// The period Done's header names is part of the question, so Done holds every card finished
+    /// since it rather than the list's window (ADEV-140).
+    private var query: BoardModel.Query {
+        BoardModel.Query(listId: listId, rowOfProjectId: rowOfProjectId, doneSince: doneSince.wireValue())
+    }
 
     /// Each column's cards, from the core's ids: the service's own tasks.
     private func cardsByColumn() -> [String: [Task]] {
-        Dictionary(board.columns.map { ($0.id, BoardModel.cards($0, in: taskService.tasksById)) },
-                   uniquingKeysWith: { first, _ in first })
+        Dictionary(board.columns.map { col -> (String, [Task]) in
+            let cards = BoardModel.cards(col, in: taskService.tasksById)
+            return (col.id, col.kind == .done ? doneSince.filter(cards) : cards)
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: MacLayout.boardColumnSpacing) {
                     let buckets = cardsByColumn()
-                    ForEach(columns) { col in columnView(col, items: buckets[col.id] ?? []) }
+                    ForEach(columns) { col in columnView(col, items: buckets[col.id] ?? []).id(col.id) }
                 }
-                .padding(MacLayout.boardPadding)
+                .scrollTargetLayout()
+                .frame(height: columnHeight)
+                .padding(.vertical, MacLayout.boardPadding)
             }
+            // A sideways swipe moves one column and settles on its leading edge, as on iPad
+            // (ADEV-315). The side gutter is a content margin, not padding inside the snapped
+            // stack: the snap aligns a column to the margin, so the gutter survives it.
+            .modifier(BoardScrollSnapModifier(Self.scrollSnap))
+            .contentMargins(.horizontal, MacLayout.boardPadding, for: .scrollContent)
+            // The open card moved column — completed into Done, marked to-do out of it: scroll the
+            // column it went to into view on the side it was opened on, clear of the pop-out, then
+            // dock the pop-out beside it so the arrow points at it (ADEV-175).
+            .onChange(of: selectedSpot) { old, new in
+                guard let moved = BoardCardCallout.moved(from: old, to: new) else { return }
+                let edge = BoardCardCallout.scrollEdge(openedCard: openedCardFrame, board: boardFrame)
+                withAnimation(MacMotion.medium, completionCriteria: .logicallyComplete) {
+                    proxy.scrollTo(moved.columnId, anchor: edge == .leading ? .leading : .trailing)
+                } completion: {
+                    onCardMoved(moved.taskId)
+                }
+            }
+            } // ScrollViewReader
             // The columns share whatever room the board has, down to their minimum — below that
             // this still scrolls, exactly as it did when the width was fixed (AITD-330).
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boardWidth = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { boardFrame = $0 }
             .macScrollBars(showScrollBars)
             .scrollContentBackground(.hidden)
         }
@@ -81,14 +142,34 @@ struct MacBoardView: View {
         // list people it knows about. Fetching here rather than relying on another screen having
         // opened the members sheet first, which is not something the board can assume.
         .task(id: listId) { try? await memberService.fetchMembers(listId: listId) }
-        .task(id: BoardModel.Query(listId: listId)) { board.update(BoardModel.Query(listId: listId)) }
+        .task(id: query) { board.update(query) }
+        .task(id: listId) { doneSince = DoneSince.load(listId: listId, userId: AuthManager.shared.userId) }
+        .onChange(of: doneSince) { _, since in since.save(listId: listId, userId: AuthManager.shared.userId) }
     }
 
     private func columnView(_ col: ProjectBoardColumn, items: [Task]) -> some View {
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardColumnHeaderPaddingBottom) {
             HStack {
                 Text(col.name).macFont(.headline).foregroundStyle(Theme.textSecondary)
-                Text("\(items.count)").macFont(.caption).foregroundStyle(Theme.textMuted)
+                if col.kind == .done {
+                    // "Done … 15 ✓ This week", on the right — a click picks how far back
+                    // (ADEV-131, ADEV-134).
+                    Spacer()
+                    // iOS's capsule (ADEV-166): the shared header badge IS the button.
+                    DoneSinceMenu(since: $doneSince, count: items.count) { text in
+                        BoardHeaderBadge {
+                            HStack(spacing: Theme.spacing4) {
+                                Text(verbatim: text)
+                                Image(systemName: "chevron.down").imageScale(.small)
+                            }
+                        }
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                } else {
+                    Spacer()
+                    BoardHeaderBadge { Text(verbatim: "\(items.count)") }
+                }
             }
             .help(col.description)
             // The CARDS scroll, not the board. Without this the column was a plain stack of
@@ -97,26 +178,51 @@ struct MacBoardView: View {
             // there was no way to reach them (task e508ae5b).
             //
             // Lazy, because a column is exactly the place a list gets long.
+            ScrollViewReader { cardsProxy in
             ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(items) { t in card(t) }
+                LazyVStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardCardGap) {
+                    ForEach(items) { t in card(t, in: col).id(t.id) }
+                }
+                // An empty column says something about its own state, as on iOS (ADEV-81).
+                if items.isEmpty {
+                    // The shared empty state at the Mac's density, as on iOS (ADEV-166). The hi-fi
+                    // art, once today's set is cached; a project's short rows skip it so one board
+                    // never shows a different metaphor per row (ADEV-127).
+                    AstridSpeechBubble(
+                        message: BoardColumnEmptyMessage.decide(col).text,
+                        character: rowOfProjectId == nil ? empathyArt.frame(listId: listId, column: col) : nil,
+                        density: rowOfProjectId == nil ? .compact : .textOnly,
+                        messageIdentifier: "board.column.empty.\(col.id)")
+                        .padding(.leading, rowOfProjectId == nil ? Theme.spacing16 : 0)
+                        .padding(.vertical, Theme.spacing8)
                 }
             }
             .macScrollBars(showScrollBars)
             .scrollContentBackground(.hidden)
+            // The open card arriving in this column scrolls into view, so the pop-out's arrow has
+            // a card to point at (ADEV-175).
+            .onChange(of: selectedSpot) { old, new in
+                guard let moved = BoardCardCallout.moved(from: old, to: new), moved.columnId == col.id
+                else { return }
+                withAnimation(MacMotion.medium) { cardsProxy.scrollTo(moved.taskId, anchor: .center) }
+            }
+            } // ScrollViewReader
             // Takes the room left over between the header and the add field, so those two
             // stay put at the top and bottom of the column instead of scrolling away.
             .frame(maxHeight: .infinity)
-            addCardField(col)          // stays at the bottom of the column (iPad/web placement)
+            // Stays at the bottom of the column (iPad/web placement). Not on Done, as on iOS
+            // (`BoardColumnView.shouldShowFooter`): a card is not born finished (ADEV-60).
+            if col.kind != .done { addCardField(col) }
         }
-        .padding(10)
+        .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)
         .frame(width: columnWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 8)
+        .background(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardColumnRadius)
             .fill(dropTargetColumnId == col.id ? Theme.accent.opacity(0.15) : Theme.bgTertiary.opacity(0.4)))
         .animation(MacMotion.fast, value: dropTargetColumnId)   // drop-target highlight eases (4c7b9f08)
         .dropDestination(for: String.self) { items, _ in
-            guard let taskId = items.first else { return false }
+            // A list dragged from the sidebar is not a card (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
+            guard let taskId = items.first, ProjectBoardListDrag.listId(from: taskId) == nil else { return false }
             move(taskId: taskId, to: col)
             return true
         } isTargeted: { dropTargetColumnId = $0 ? col.id : nil }
@@ -128,24 +234,22 @@ struct MacBoardView: View {
     @ViewBuilder private func addCardField(_ col: ProjectBoardColumn) -> some View {
         MacQuickAddBar(selectedListId: listId, selectionIsVirtual: false, list: list,
                        column: col, style: .boardColumn,
-                       // ⊕ adds the card and opens it in place, as the list's ⊕ opens details.
-                       onOpen: { created in
-                           withAnimation(MacMotion.spring) { expandedCardId = created.id }
-                       })
+                       // ⊕ adds the card and opens its details, as the list's ⊕ does.
+                       onOpen: { created in onOpenCard(created.id, nil) })
     }
 
-    private func card(_ t: Task) -> some View {
-        let expanded = expandedCardId == t.id
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                // The SAME control the detail panel uses (task 9be8cb1b). This was a button whose
-                // only action was complete, which made the most prominent thing on a card a
-                // trapdoor: the click that reads as "pick this one" finished the task.
-                //
-                // The control already depicts priority (its colour) and assignee (whose photo),
-                // so those are what it should let you set — the argument `MacLeadingControlButton`
-                // was written for. Adopting it rather than copying it is the point: a second
-                // implementation is exactly how the board and the panel came to disagree.
+    private func card(_ t: Task, in col: ProjectBoardColumn) -> some View {
+        let selected = selectedTaskId == t.id
+        return HStack(alignment: .top, spacing: 8) {
+            // The SAME control the detail panel uses (task 9be8cb1b). This was a button whose
+            // only action was complete, which made the most prominent thing on a card a
+            // trapdoor: the click that reads as "pick this one" finished the task.
+            //
+            // The control already depicts priority (its colour) and assignee (whose photo),
+            // so those are what it should let you set — the argument `MacLeadingControlButton`
+            // was written for. Adopting it rather than copying it is the point: a second
+            // implementation is exactly how the board and the panel came to disagree.
+            VStack(spacing: 0) {
                 MacLeadingControlButton(
                     task: t,
                     priority: priorityBinding(t),
@@ -155,85 +259,55 @@ struct MacBoardView: View {
                     onAssignee: { setAssignee(t, $0) },
                     onToggleComplete: { toggleComplete(t) }
                 )
-                VStack(alignment: .leading, spacing: 2) {
-                    // Open: the title is a field — the card's editor has no title row because
-                    // this is where the title lives (AITD-471).
-                    if MacBoardExpand.titleIsEditable(expanded: expanded) {
-                        MacBoardCardTitleField(task: t, focusRequested: renamingCardId == t.id,
-                                               onFocused: { renamingCardId = nil })
-                    } else {
-                        Text(t.title).foregroundStyle(Theme.textPrimary).strikethrough(t.completed)
-                    }
-                    // The task id, muted, before the date — the iOS card's metadata row (AITD-505).
-                    let identifier = TaskIdentifiers.boardCardLabel(for: t)
-                    if identifier != nil || t.dueDateTime != nil {
-                        HStack(spacing: 6) {
-                            if let identifier {
-                                Text(identifier).lineLimit(1).fixedSize()
-                                    .accessibilityIdentifier("board.card.taskId")
-                            }
-                            // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
-                            if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
-                                Text(due).lineLimit(1)
-                            }
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t.title).foregroundStyle(Theme.textPrimary).strikethrough(t.completed)
+                // A Done card's completed date, as a pill under the title — the iOS card's
+                // (Jon, 2026-11-19). A finished card is only ever in Done.
+                if let completedOn = CompletedOnLabel.text(for: t) {
+                    CompletedOnPill(text: completedOn)
+                        .macFont(.caption2)
+                        .padding(.vertical, Theme.spacing2)
+                }
+                // The task id, muted, before the date — the iOS card's metadata row (AITD-505).
+                let identifier = TaskIdentifiers.boardCardLabel(for: t)
+                if identifier != nil || t.dueDateTime != nil {
+                    HStack(spacing: 6) {
+                        if let identifier {
+                            Text(identifier).lineLimit(1).fixedSize()
+                                .accessibilityIdentifier("board.card.taskId")
                         }
-                        .macFont(.caption2).foregroundStyle(Theme.textMuted)
+                        // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
+                        if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
+                            Text(due).lineLimit(1)
+                        }
                     }
+                    .macFont(.caption2).foregroundStyle(Theme.textMuted)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Click the card body → expand INLINE to edit (like Astrid Web), not open the
-                // panel. Springs open/closed instead of jumping (4c7b9f08). The gesture is on the
-                // TITLE area rather than the whole header now, so the expand button beside the
-                // caret is not swallowed by it.
-                .contentShape(Rectangle())
-                // Opens, never collapses: on an open card this click is placing the caret in the
-                // title (AITD-471). The caret is what closes it.
-                .onTapGesture { openCard(t) }
-
-                // The caret, alone (AITD-377, matching web's AWTD-872). Full screen used to sit
-                // directly beneath it whenever the card was open — two controls stacked in a
-                // gutter this narrow, which is the clutter Jon asked about. It moved into the
-                // card's right-click menu, where every other secondary action already lives.
-                //
-                // Collapse stayed a button on purpose: it undoes the click that expanded the
-                // card, so burying it would make expanding feel like a trap. Web kept it for the
-                // same reason.
-                //
-                // The open card also gets web's ⋮ beside it (AITD-470): the same actions as the
-                // right-click menu, but visible — nothing on a card says right-click exists.
-                ForEach(MacBoardExpand.headerControls(expanded: expanded), id: \.self) { control in
-                    switch control {
-                    case .actionsMenu:
-                        MacBoardCardActionsMenu(task: t, lists: listService.lists,
-                                                currentListId: listId, actions: cardActions(t))
-                    case .collapse:
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .macFont(.caption2).foregroundStyle(Theme.textMuted)
-                            .contentShape(Rectangle())
-                            .onTapGesture { toggleExpanded(t) }
-                    }
+                // The Pending results column draws each card's experiment results (ADEV-323).
+                if col.id == GoalSignalsWording.resultsColumnRole {
+                    MacPendingResultsCardLines(taskId: t.id)
                 }
+                // An idea card's one-tap Estimate (ADEV-329); nothing on any other card.
+                EstimateCardControl(task: t)
+                    .macFont(.caption2)
             }
-
-            if expanded {
-                Divider()
-                MacBoardCardEditor(task: t,
-                                   onDone: { withAnimation(MacMotion.spring) { expandedCardId = nil } })
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(8)
+        .padding(AstridTokens.Layout.Compact.boardCardPaddingX)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Expanded card is a WHITE details surface (like web); collapsed cards stay on the theme
-        // with a hover wash (77225941).
-        .background(expanded ? MacDetailChrome.background
-                             : MacSelectionStyle.fill(isSelected: false, hovering: hoveredCardId == t.id))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        // Subtle selection border (b8d1ec16) — thin accent when expanded, hover-hairline otherwise.
-        .overlay(RoundedRectangle(cornerRadius: 6)
-            .stroke(MacSelectionStyle.borderColor(isSelected: expanded, hovering: hoveredCardId == t.id),
-                    lineWidth: MacSelectionStyle.borderWidth(isSelected: expanded)))
-        .onHover { h in withAnimation(.easeOut(duration: 0.1)) { hoveredCardId = h ? t.id : (hoveredCardId == t.id ? nil : hoveredCardId) } }
+        .background(MacSelectionStyle.fill(isSelected: false, hovering: hoveredCardId == t.id))
+        .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius))
+        // The selection outline the pop-out wears too (b8d1ec16, AITD-302), hover-hairline otherwise.
+        .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius)
+            .stroke(MacSelectionStyle.borderColor(isSelected: selected, hovering: hoveredCardId == t.id),
+                    lineWidth: MacSelectionStyle.borderWidth(isSelected: selected)))
+        // A click anywhere but the leading control opens the details the way a list row does —
+        // the pop-out beside the card — never inline in the column (AITD-679). The control
+        // takes its own clicks first.
+        .modifier(MacBoardCardAnchor(isSelected: selected) { onOpenCard(t.id, $0) })
+        .onHover { h in withAnimation(ReducedMotion.hover) { hoveredCardId = h ? t.id : (hoveredCardId == t.id ? nil : hoveredCardId) } }
         // Right-click gets the SAME actions as a list row (AITD-372). Rendered from the shared
         // model rather than restated here, so the board cannot fall behind the row: a card had no
         // context menu at all while the row had nine actions.
@@ -257,16 +331,15 @@ struct MacBoardView: View {
     private func move(taskId: String, to col: ProjectBoardColumn) {
         // The core's move against this board's columns (CONTRACTS D45): nothing when the card is
         // already there, un-complete before leaving Done, Done through the completion service.
+        // Into Waiting, the core may ask what the task waits for (AITD-631): the prompt moves it
+        // again with the answer, and Cancel leaves it where it was.
+        guard let task = taskService.tasksById[taskId] else { return }
+        let listId = self.listId
         AppActions.perform("Move task") {
-            try await taskService.moveToBoardColumn(taskId: taskId, columnId: col.id, listId: listId)
-        }
-    }
-
-    /// Open or close the card. Both the title area and the caret call this, so tapping either does
-    /// the same thing — the caret is the visible affordance, the title is the large target.
-    private func openCard(_ t: Task) {
-        withAnimation(MacMotion.spring) {
-            expandedCardId = MacBoardExpand.titleTap(current: expandedCardId, tapped: t.id)
+            try await WaitingPromptPresenter.shared.move(task) { wait in
+                try await TaskService.shared.moveToBoardColumn(taskId: taskId, columnId: col.id,
+                                                               listId: listId, wait: wait)
+            }
         }
     }
 
@@ -274,9 +347,8 @@ struct MacBoardView: View {
     private func cardActions(_ t: Task) -> MacTaskRowMenuActions {
         MacTaskRowMenuActions(
             toggleComplete: { toggleComplete(t) },
-            // Opens the card with the caret in its title field (AITD-471) — before, this only
-            // opened the card, into an editor with no title field at all.
-            rename: { renamingCardId = t.id; openCard(t) },
+            // Opens the details, whose title is a field (AITD-471, AITD-679).
+            rename: { if selectedTaskId != t.id { onOpenCard(t.id, nil) } },
             setPriority: { setPriority(t, $0) },
             move: { moveToList(t, $0) },
             copyToList: { copyTask(t, to: $0) },
@@ -289,12 +361,6 @@ struct MacBoardView: View {
             delete: { deleteTask(t) },
             fullScreen: { openFullScreen(t) }
         )
-    }
-
-    private func toggleExpanded(_ t: Task) {
-        withAnimation(MacMotion.spring) {
-            expandedCardId = MacBoardExpand.toggle(current: expandedCardId, tapped: t.id)
-        }
     }
 
     private func toggleComplete(_ t: Task) {
@@ -346,9 +412,6 @@ struct MacBoardView: View {
     }
 
     private func deleteTask(_ t: Task) {
-        // Collapse first: leaving the editor open over a card that is on its way out renders an
-        // editor for a task that no longer exists.
-        if expandedCardId == t.id { expandedCardId = nil }
         MacUndoCoordinator.shared.record(MacUndo.deleteStep(
             snapshots: MacUndoCoordinator.shared.deletionSnapshots(for: [t],
                                                                    allTasks: taskService.tasks)))
@@ -393,6 +456,34 @@ struct MacBoardView: View {
         AppActions.perform("Set assignee") {
             _ = try await taskService.updateTask(taskId: t.id, assigneeId: assigneeId ?? "", task: t)
         }
+    }
+}
+/// Where a board card is on screen (AITD-679). A click hands its frame to the pop-out, which docks
+/// on the side with more room; while it is the open card it keeps reporting the frame, so the
+/// arrow follows it as the column scrolls. Shared by the list board and the project board.
+struct MacBoardCardAnchor: ViewModifier {
+    let isSelected: Bool
+    let onOpen: (CGRect?) -> Void
+    @State private var frame: CGRect?
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onTapGesture { onOpen(frame) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .background(GeometryReader { g in
+                Color.clear.preference(key: MacSelectedCardFrameKey.self,
+                                       value: isSelected ? g.frame(in: .global) : nil)
+            })
+    }
+}
+
+/// The open card reports its frame (global) so the pop-out's arrow points at it (AITD-679), as
+/// the selected row reports its middle. First non-nil wins.
+struct MacSelectedCardFrameKey: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+        value = value ?? nextValue()
     }
 }
 #endif

@@ -41,6 +41,31 @@ final class DueDateLabelTests: XCTestCase {
                                                       hour: hour))!
     }
 
+    // MARK: - AITD-622: the day offset is astrid-core's
+
+    /// The core reads both instants at one UTC offset. Across a daylight-saving change that would
+    /// put 23:30 on 1 November (PST) at 00:30 on the 2nd in PDT terms — "in 2 days" instead of
+    /// Tomorrow. The wrapper moves the date by the offset difference first, so the user's own
+    /// calendar still decides the day.
+    func testAITD622_timedDateAcrossDSTChangeKeepsItsLocalDay() {
+        let cal = localCalendar(losAngeles)
+        let now = localTime(2026, 10, 31, 23, zone: losAngeles)        // PDT
+        let due = localTime(2026, 11, 1, 23, zone: losAngeles)
+            .addingTimeInterval(30 * 60)                                // 23:30 PST
+        XCTAssertEqual(DueDateLabel.dayOffset(to: due, isAllDay: false, now: now, localCalendar: cal), 1)
+        XCTAssertEqual(DueDateLabel.relativeDayName(for: due, isAllDay: false, now: now, localCalendar: cal),
+                       NSLocalizedString("time.tomorrow", comment: ""))
+    }
+
+    func testAITD622_allDayDateIsItsUTCCalendarDateWestOfUTC() {
+        let cal = localCalendar(losAngeles)
+        let now = localTime(2026, 8, 8, 17, zone: losAngeles)          // already the 9th in UTC
+        XCTAssertEqual(DueDateLabel.dayOffset(to: utcMidnight(2026, 8, 8), isAllDay: true,
+                                              now: now, localCalendar: cal), 0)
+        XCTAssertEqual(DueDateLabel.dayOffset(to: utcMidnight(2026, 8, 9), isAllDay: true,
+                                              now: now, localCalendar: cal), 1)
+    }
+
     // MARK: - THE ASK: no date must SAY no date
 
     /// The Mac's toggle is replaced by a trigger that reads "No due date" — the
@@ -146,29 +171,29 @@ final class DueDateLabelTests: XCTestCase {
 final class NewTaskDefaultTimeOfDayTests: XCTestCase {
 
     func testParsesAValidTime() {
-        let time = NewTaskDefaults.timeOfDay("09:30")
+        let time = ListQuickAddDefaults.timeOfDay("09:30")
         XCTAssertEqual(time?.hour, 9)
         XCTAssertEqual(time?.minute, 30)
     }
 
     func testMidnightIsAValidDefault() {
-        XCTAssertEqual(NewTaskDefaults.timeOfDay("00:00")?.hour, 0)
+        XCTAssertEqual(ListQuickAddDefaults.timeOfDay("00:00")?.hour, 0)
     }
 
     /// No default means all-day, not "midnight".
     func testMissingOrEmptyMeansNoDefault() {
-        XCTAssertNil(NewTaskDefaults.timeOfDay(nil))
-        XCTAssertNil(NewTaskDefaults.timeOfDay(""))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay(nil))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay(""))
     }
 
     /// Garbage on the wire must not become a real time — an out-of-range hour
     /// would otherwise be handed to Calendar and silently roll the date.
     func testNonsenseIsRejected() {
-        XCTAssertNil(NewTaskDefaults.timeOfDay("nine"))
-        XCTAssertNil(NewTaskDefaults.timeOfDay("9"))
-        XCTAssertNil(NewTaskDefaults.timeOfDay("25:00"))
-        XCTAssertNil(NewTaskDefaults.timeOfDay("09:75"))
-        XCTAssertNil(NewTaskDefaults.timeOfDay("-1:30"))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay("nine"))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay("9"))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay("25:00"))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay("09:75"))
+        XCTAssertNil(ListQuickAddDefaults.timeOfDay("-1:30"))
     }
 }
 

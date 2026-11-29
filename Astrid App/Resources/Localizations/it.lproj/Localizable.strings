@@ -73,6 +73,7 @@
 "tasks.new_task" = "Nuovo compito";
 "tasks.add_task" = "Aggiungi compito";
 "tasks.task_details" = "Dettagli compito";
+"tasks.task_details_for_id" = "Dettagli di %@";
 "tasks.edit_task" = "Modifica compito";
 "tasks.delete_task" = "Elimina compito";
 "tasks.complete_task" = "Completa / Fatto!";
@@ -87,8 +88,8 @@
 "board.project_state" = "Stato del progetto";
 "tasks.assignee" = "Chi";
 "mac.you" = "(tu)";
-"tasks.completed" = "Completato";
-"tasks.incomplete" = "Incompleto";
+"tasks.completed" = "Fatto";
+"tasks.incomplete" = "Da fare";
 "tasks.overdue" = "In ritardo";
 "tasks.no_due_date" = "Nessuna scadenza";
 "tasks.no_reminder" = "Nessun promemoria";
@@ -97,6 +98,8 @@
 "tasks.copy_task" = "Copia compito";
 "tasks.share_task" = "Condividi compito";
 "tasks.delete_confirm" = "Eliminare questo compito?";
+"tasks.confirm_complete_title" = "Completare questa attività?";
+"tasks.confirm_complete_unassigned" = "Non assegnata a nessuno";
 "tasks.remove_from_board" = "Rimuovi dalla bacheca";
 "tasks.remove_from_board_confirm" = "Rimuovere questa attività dalla bacheca? La issue di GitHub resta.";
 "tasks.loading" = "Caricamento compiti...";
@@ -169,6 +172,14 @@
 "empty_state.shared_list" = "Inizia a collaborare! Aggiungi un compito a questa lista condivisa.";
 "empty_state.list_with_name" = "Riempiamo \"%@\"! Aggiungi il tuo primo compito.";
 "empty_state.default" = "Pronto a catturare i tuoi pensieri? Crea il tuo primo compito!";
+"empty_state.board.inbox" = "Niente di nuovo da smistare! Le attività senza stato arrivano qui.";
+"empty_state.board.ready" = "Niente in coda! Sposta qui un'attività quando è pronta per iniziare.";
+"empty_state.board.doing" = "Niente in corso. Scegli qualcosa da Pronto e inizia!";
+"empty_state.board.waiting" = "Niente in sospeso! Le attività in attesa di una data o di un'altra attività compaiono qui.";
+"empty_state.board.done" = "Ancora nessuna attività completata. Completane una e festeggiala qui!";
+"board.card.completed_on" = "Completata il %@";
+"board.card.completed_pill" = "✓ il %@";
+"empty_state.board.custom" = "Ancora niente qui! Trascina un'attività per farla avanzare.";
 "empty_state.no_lists" = "Nessuna lista ancora. Crea la tua prima lista!";
 
 /* Contacts */
@@ -239,6 +250,7 @@
 /* Assignee */
 "assignee.unassigned" = "Non assegnato";
 "assignee.you" = "Tu";
+"assignee.clear" = "Rimuovi assegnazione";
 
 /* Reminders */
 "reminders.counting_on_you" = "Queste persone contano su di te!";
@@ -408,7 +420,7 @@
 "lists.due_date" = "Data di scadenza";
 "lists.created_date" = "Data di creazione";
 "lists.task_completion" = "Completamento attività";
-"lists.incomplete_completed_recently" = "Incomplete + Completate di recente";
+"lists.incomplete_completed_recently" = "Da fare + Fatte di recente";
 "lists.all" = "Tutte";
 "lists.me" = "Io";
 "lists.not_me" = "Non io (Altri)";
@@ -961,6 +973,8 @@
 "sync.sync_now" = "Sincronizza ora";
 "sync.unlink" = "Scollega";
 "task_detail.completed_via" = "Completata tramite %@";
+"task_detail.description.full_screen" = "Apri a schermo intero";
+"task_detail.description.preview" = "Anteprima";
 "sync.mode_bidirectional" = "Mantieni tutto sincronizzato (bidirezionale)";
 "sync.mode_footer_bidirectional" = "Le tue liste di Google Tasks appaiono in %1$@ e le tue liste %1$@ appaiono in Google Tasks. Le nuove liste di entrambi i lati si aggiungono automaticamente e quelle con lo stesso nome si abbinano invece di duplicarsi.";
 
@@ -1240,10 +1254,6 @@
 "subtasks.outdent_drop_target" = "Rilascia qui per spostarla di un livello verso l'esterno";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "Dettagli attività";
-"settings.task_display.list" = "Elenco";
-"settings.task_display.project" = "Progetto";
-"settings.appearance.task_details_footer" = "Scegli come vengono disposti i dettagli dell'attività. Elenco assegna a priorità e assegnatario righe proprie. Progetto è compatto e la casella apre un selettore invece di completare l'attività.";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1406,8 +1416,8 @@
 // Everything else those screens say now reuses the existing filters.* / time.* keys.
 "filters.name" = "Nome";
 "filters.active_filters" = "Filtri attivi";
-"filters.sort_completed_first" = "Prima le completate";
-"filters.sort_incomplete_first" = "Prima le non completate";
+"filters.sort_completed_first" = "Prima le fatte";
+"filters.sort_incomplete_first" = "Prima quelle da fare";
 "filters.save_failed" = "Salvataggio non riuscito: %@";
 "share.link_failed" = "Impossibile generare il link di condivisione. Riprova.";
 
@@ -1593,3 +1603,361 @@
 "listInsights.duration.minutes" = "%@ min";
 "listInsights.duration.hours" = "%@ h";
 "listInsights.duration.days" = "%@ g";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "Consigliata";
+"decision.tap_row_hint" = "Tocca un’opzione per sceglierla.";
+"decision.confirm_title" = "Pubblicare la tua scelta?";
+"decision.choose_option" = "Scegli %@";
+"tradeoff.very_poor" = "Escludente";
+"tradeoff.poor" = "Scarso";
+"tradeoff.mixed" = "Misto";
+"tradeoff.good" = "Buono";
+"tradeoff.very_good" = "Decisivo";
+"tradeoff.unrated" = "Non valutato";
+"tasks.tradeoff_grid.full_screen" = "Schermo intero";
+"tasks.tradeoff_grid.rotate_landscape" = "Ruota in orizzontale";
+"tasks.tradeoff_grid.rotate_upright" = "Ruota in verticale";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "Idee/Posta in arrivo";
+"board.status.ready" = "Pronto";
+"board.status.doing" = "In corso";
+"board.status.waiting" = "In attesa";
+"board.status.done" = "Fatto";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "Che cosa sta aspettando?";
+"waiting.prompt.description" = "Un’attività in attesa aspetta una data o un’altra attività.";
+"waiting.prompt.descriptionFor" = "«%@» aspetterà una data o un’altra attività.";
+"waiting.prompt.until" = "In attesa fino al…";
+"waiting.prompt.on" = "In attesa di…";
+"waiting.prompt.dateLabel" = "Fino al";
+"waiting.prompt.dateInPast" = "Scegli un giorno dopo oggi.";
+"waiting.prompt.taskLabel" = "L’attività che aspetta";
+"waiting.prompt.picked" = "In attesa di %@";
+"waiting.prompt.keepAssignedToMe" = "Lascia assegnata a me";
+"waiting.prompt.keepAssignedTo" = "Lascia assegnata a %@";
+"waiting.prompt.theAssignee" = "la persona assegnata";
+"waiting.prompt.confirm" = "Sposta in In attesa";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "Progetti";
+"project_mode.open_board" = "Apri la bacheca %@";
+"project_mode.show_lists" = "Mostra le liste di %@";
+"project_mode.hide_lists" = "Nascondi le liste di %@";
+"project_mode.board_add_list" = "Aggiungi lista";
+"project_mode.board_remove_row" = "Rimuovi %@ da questa bacheca";
+"project_mode.board_empty" = "Trascina qui una lista dalla barra laterale, oppure usa Aggiungi lista.";
+"project_mode.board_no_candidates" = "Tutte le liste sono già su questa bacheca.";
+"project_mode.board_save_failed" = "Impossibile salvare le liste di questa bacheca. Riprova.";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "Progetto";
+"projects.none" = "Nessuno";
+"projects.new_project" = "Nuovo progetto…";
+"projects.move_to" = "Sposta nel progetto";
+"projects.remove_from" = "Rimuovi dal progetto";
+"projects.new_list" = "Nuova lista…";
+"projects.new_list_in" = "Nuova lista nel progetto…";
+"projects.new_list_in_title" = "Nuova lista in %@";
+"projects.leave_confirm" = "Rimuovere %@ da %@?";
+"projects.leave_confirm_detail" = "Le sue attività la seguono. Un'attività in una colonna propria di questo progetto appare in Posta in arrivo finché la lista non torna in un progetto con quella colonna.";
+"projects.move_forbidden" = "Per spostare una lista tra progetti devi essere amministratore della lista e di ogni progetto.";
+"projects.create_forbidden" = "Solo proprietari, amministratori e membri del progetto possono aggiungervi una lista.";
+"projects.delete_project" = "Elimina progetto…";
+"projects.delete_confirm" = "Eliminare %@?";
+"projects.delete_confirm_detail" = "Le sue liste restano, fuori da qualsiasi progetto. Le colonne proprie della bacheca vengono eliminate con esso.";
+"projects.delete_forbidden" = "Solo il proprietario del progetto può eliminarlo.";
+"projects.new_project_title" = "Nuovo progetto";
+"projects.project_name" = "Nome del progetto";
+"projects.show_lists" = "Mostra le liste di %@";
+"projects.hide_lists" = "Nascondi le liste di %@";
+"projects.rename_project" = "Rinomina progetto…";
+"projects.rename_title" = "Rinomina %@";
+"projects.edit_project" = "Modifica progetto…";
+"projects.edit_title" = "Modifica progetto";
+"projects.description" = "Descrizione";
+"projects.color" = "Colore";
+"projects.details" = "Dettagli";
+"projects.edit_forbidden" = "Solo il proprietario e gli amministratori del progetto possono modificarlo.";
+"projects.color_invalid" = "Questo colore non si può usare. Scegline uno tra i campioni.";
+"projects.name_required" = "Un progetto deve avere un nome.";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "Usa un altro server";
+"server.picker_title" = "Connettiti a un server";
+"server.picker_message" = "Inserisci l'indirizzo fornito dalla tua organizzazione. Accederai dalla sua pagina e l'app comunicherà solo con quel server.";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "Connetti";
+"server.current" = "Server: %@";
+"server.use_brand" = "Usa il server di %@";
+"server.error_not_https" = "Usa un indirizzo https://.";
+"server.error_invalid" = "Questo non è un indirizzo di server.";
+"server.error_not_astrid" = "%@ non ha risposto come un server compatibile.";
+"server.error_unreachable" = "Impossibile raggiungere %@. Controlla l'indirizzo e la connessione.";
+"server.settings_title" = "Server";
+"server.switch_back_confirm" = "Uscire e usare il server di %@?";
+"server.switch_back_message" = "La copia dei tuoi dati di %@ su questo dispositivo verrà rimossa. Il tuo account resta su quel server.";
+"server.switch_back" = "Esci e cambia";
+"auth.sign_in_on_server" = "Accedi su %@";
+"server.error_too_old" = "%1$@ deve essere aggiornato per funzionare con questa versione di %2$@. Chiedi a chi lo gestisce o usa un altro server.";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "Quest'anno";
+"board.done_since.all_time" = "Sempre";
+"board.done_since.since_date" = "dal %@";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "%1$d completate, %2$@";
+"board.done_since.pick_date" = "Scegli una data…";
+"board.done_since.menu_title" = "Mostra completate dal";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "Segna come fatta";
+"tasks.mark_as_todo" = "Segna come da fare";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "Obiettivi e vincoli";
+"project_goals.intro" = "A cosa serve questo progetto e cosa non deve fare. Chi lavora qui, persone e agenti, legge entrambi, così le istruzioni possono restare brevi.";
+"project_goals.goals_heading" = "Obiettivi";
+"project_goals.guardrails_heading" = "Vincoli";
+"project_goals.goal_placeholder" = "Un obiettivo, ad es. Massimizzare il rendimento a lungo termine";
+"project_goals.measure_placeholder" = "Misura";
+"project_goals.target_placeholder" = "Traguardo";
+"project_goals.current_placeholder" = "Attuale";
+"project_goals.guardrail_placeholder" = "Un vincolo, ad es. Non violare alcuna legge applicabile";
+"project_goals.kind_label" = "Come viene verificato";
+"project_goals.kind_hint" = "Dichiarato: lo valutano persone e agenti. Applicato: lo verifica un programma.";
+"project_goals.metric.remove" = "Rimuovi metrica";
+"project_goals.metric.direction" = "Meglio quando";
+"project_goals.metric.up" = "Più alto è meglio";
+"project_goals.metric.down" = "Più basso è meglio";
+"project_goals.metric.unit" = "Unità";
+"project_goals.metric.baseline" = "Base";
+"project_goals.metric.stale_after_hours" = "Obsoleto dopo (ore)";
+"project_goals.metric.source" = "Fonte";
+"project_goals.metric.no_source" = "Nessuna fonte";
+"project_goals.metric.key" = "Chiave della metrica";
+"project_goals.check.add" = "Verifica con una metrica";
+"project_goals.check.remove" = "Rimuovi verifica";
+"project_goals.check.op" = "Superata quando";
+"project_goals.check.at_most" = "Al massimo";
+"project_goals.check.at_least" = "Almeno";
+"project_goals.check.threshold" = "Soglia";
+"project_goals.check.incomplete" = "Scegli una fonte, una chiave della metrica e una soglia, altrimenti non viene salvata.";
+"project_goals.kind_stated" = "Dichiarato";
+"project_goals.kind_enforced" = "Applicato";
+"project_goals.add_goal" = "Aggiungi obiettivo";
+"project_goals.add_guardrail" = "Aggiungi vincolo";
+"project_goals.remove" = "Rimuovi";
+"project_goals.save_failed" = "Impossibile salvare obiettivi e vincoli. Riprova.";
+"project_goals.goal_n" = "Obiettivo %d";
+"project_goals.guardrail_n" = "Vincolo %d";
+"project_goals.field.goal" = "Obiettivo";
+"project_goals.field.guardrail" = "Vincolo";
+"project_goals.field.target_date" = "Data obiettivo";
+"project_goals.field.add_date" = "Aggiungi data";
+"project_goals.field.clear_date" = "Cancella data";
+"project_goals.field.more" = "Altro";
+"project_goals.field.limit" = "Limite";
+"project_goals.target_value" = "Traguardo: %@";
+"project_goals.current_value" = "Ora: %@";
+"project_goals.target_met" = "Obiettivo raggiunto";
+"project_goals.progress_value" = "%@%% dell'obiettivo";
+"project_goals.source_name" = "Fonte: %@";
+"project_goals.updated_ago" = "Aggiornato %@";
+"project_goals.stale_since" = "Obsoleto · aggiornato %@";
+"project_goals.sparkline_label" = "Storico di %@";
+"project_goals.work_served" = "%@ attività hanno servito questo obiettivo";
+"lists.sort_policy" = "Policy";
+"goalSignals.section" = "Obiettivi";
+"goalSignals.estimate" = "Stima";
+"goalSignals.rough" = "Stima approssimativa";
+"goalSignals.label.doNow" = "Da fare ora";
+"goalSignals.label.experimentFirst" = "Prima sperimentare";
+"goalSignals.label.needsReview" = "Da valutare";
+"goalSignals.label.dont" = "Da non fare";
+"goalSignals.level.low" = "basso";
+"goalSignals.level.medium" = "medio";
+"goalSignals.level.high" = "alto";
+"goalSignals.risk" = "Rischio: %@";
+"goalSignals.confidence" = "Affidabilità: %@";
+"goalSignals.impact" = "%1$@: %2$@";
+"goalSignals.impactRange" = "%1$@: %2$@ (da %3$@ a %4$@)";
+"goalSignals.guardrailNamed" = "Limite %@";
+"goalSignals.viaList" = "Tramite la sua lista";
+"goalSignals.reason.noEstimate" = "Ancora nessuna stima";
+"goalSignals.reason.stale" = "La stima non è aggiornata";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@ sarà probabilmente violato (%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ potrebbe essere violato (%2$@)";
+"goalSignals.reason.risk" = "Il rischio è %@";
+"goalSignals.reason.riskUnknown" = "Il rischio non è stato stimato";
+"goalSignals.reason.guardrailsUnknown" = "Non verificato rispetto ai limiti";
+"goalSignals.reason.confidenceLow" = "L’affidabilità è bassa";
+"goalSignals.reason.experimentFirst" = "Affidabilità insufficiente per il rischio";
+"goalSignals.reason.builtinCapped" = "Una stima approssimativa non può consigliare di realizzarlo";
+"goalSignals.reason.goalImproves" = "Migliora «%@»";
+"goalSignals.reason.noGoalImproves" = "Nessun obiettivo dovrebbe migliorare";
+"goalSignals.results.title" = "Risultati in attesa";
+"goalSignals.results.experiment" = "Esperimento";
+"goalSignals.results.verification" = "Verifica";
+"goalSignals.results.state.pending" = "Non iniziato";
+"goalSignals.results.state.running" = "In corso";
+"goalSignals.results.state.concluded" = "Concluso";
+"goalSignals.results.state.stopped" = "Interrotto";
+"goalSignals.results.state.unknown" = "Sconosciuto";
+"goalSignals.results.verdict.improving" = "In miglioramento";
+"goalSignals.results.verdict.flat" = "Stabile";
+"goalSignals.results.verdict.regressing" = "In peggioramento";
+"goalSignals.results.verdict.inconclusive" = "Non conclusivo";
+"goalSignals.results.decideBy" = "Decidere entro il %@";
+"goalSignals.results.stale" = "Nessun dato da 48 ore";
+"goalSignals.estimate.button" = "Stima";
+"goalSignals.estimate.again" = "Stima di nuovo";
+"goalSignals.estimate.busy" = "Stima in corso…";
+"goalSignals.estimate.picker" = "Stima con";
+"goalSignals.estimate.pending" = "Lo stimatore sta ancora lavorando. La stima apparirà qui quando sarà pronta.";
+"goalSignals.estimate.noKey" = "Aggiungi una chiave di un fornitore IA in Impostazioni → IA per usare lo stimatore integrato.";
+"goalSignals.estimate.failed" = "Impossibile ottenere una stima. Riprova.";
+"goalSignals.estimate.notGranted" = "I segnali degli obiettivi non sono attivi per il tuo account.";
+"goalSignals.estimate.requestAccess" = "Richiedi accesso";
+"goalSignals.estimate.accessRequested" = "Accesso richiesto";
+"goalSignals.estimate.goals" = "Obiettivi";
+"goalSignals.estimate.guardrails" = "Limiti";
+"goalSignals.estimate.range" = "da %1$@ a %2$@";
+"goalSignals.estimate.reference" = "(variazione fino all’obiettivo %@)";
+"goalSignals.estimate.breach" = "%@ di probabilità di violazione";
+"goalSignals.estimate.riskChip" = "Rischio %@";
+"goalSignals.estimate.impact" = "Impatto";
+"goalSignals.estimate.cost" = "Costo";
+"goalSignals.estimate.opportunity" = "Opportunità";
+"goalSignals.estimate.notEstimated" = "Non stimato";
+"goalSignals.estimate.effort" = "%@ h di lavoro";
+"goalSignals.estimate.opportunityRange" = "da %1$@ a %2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "Fonte: %@";
+"goalSignals.estimate.sourceBuiltin" = "Modello integrato";
+"goalSignals.estimate.sourceHuman" = "Una persona";
+"goalSignals.estimate.age.now" = "proprio ora";
+"goalSignals.estimate.age.minutes" = "%d min fa";
+"goalSignals.estimate.age.hours" = "%d h fa";
+"goalSignals.estimate.age.days" = "%d g fa";
+"goalSignals.experiment.title" = "Esperimento";
+"goalSignals.experiment.none" = "Non collegato a un esperimento o a una verifica.";
+"goalSignals.experiment.addButton" = "Collega esperimento o verifica";
+"goalSignals.experiment.add" = "Aggiungi";
+"goalSignals.experiment.linkExperiment" = "Collega un esperimento";
+"goalSignals.experiment.verifyFor" = "Verifica per";
+"goalSignals.experiment.days" = "giorni";
+"goalSignals.experiment.connectorLabel" = "Fonte dell’esperimento";
+"goalSignals.experiment.keyLabel" = "Chiave dell’esperimento";
+"goalSignals.experiment.linkFailed" = "Impossibile collegare. Riprova.";
+"goalSignals.experiment.open" = "Apri";
+"goalSignals.experiment.remove" = "Rimuovi questo collegamento";
+"goalSignals.experiment.refresh" = "Aggiorna";
+"goalSignals.experiment.refreshing" = "Aggiornamento…";
+"goalSignals.experiment.refreshFailed" = "Impossibile aggiornare i risultati. Riprova.";
+"goalSignals.experiment.notSignificant" = "%@ (non significativo)";
+"goalSignals.experiment.recommends" = "Consiglia: %@";
+"goalSignals.experiment.noDataSince" = "Nessun dato da %@";
+"goalSignals.experiment.noDataYet" = "Ancora nessun dato";
+"goalSignals.experiment.offer" = "Tenere attività come questa in una colonna Risultati in attesa finché non arriva il risultato?";
+"goalSignals.experiment.offerAdd" = "Aggiungi colonna";
+"goalSignals.experiment.offerDismiss" = "Non ora";
+"goalSignals.experiment.offerFailed" = "Impossibile aggiungere la colonna. Riprova.";
+"goalSignals.experiment.action.start" = "avviare";
+"goalSignals.experiment.action.continue" = "continuare";
+"goalSignals.experiment.action.stop" = "fermare";
+"goalSignals.experiment.action.ship" = "rilasciare";
+"goalSignals.experiment.action.rollback" = "ripristinare";
+"decision_composer.title" = "Chiedi una decisione";
+"decision_composer.question" = "Domanda";
+"decision_composer.question_placeholder" = "Cosa bisogna decidere?";
+"decision_composer.options" = "Opzioni";
+"decision_composer.option_placeholder" = "Opzione";
+"decision_composer.add_option" = "Aggiungi opzione";
+"decision_composer.needs_two_options" = "Scrivi almeno due opzioni.";
+"decision_composer.recommend_hint" = "Tocca la stella per consigliarne una.";
+"decision_composer.criteria" = "Pro e contro (facoltativo)";
+"decision_composer.criterion_placeholder" = "Criterio, ad es. Costo";
+"decision_composer.criterion_detail_placeholder" = "Cosa significa (facoltativo)";
+"decision_composer.add_criterion" = "Aggiungi criterio";
+"decision_composer.criteria_hint" = "Valuta ogni opzione dal rosso al verde per ogni criterio. Nessun punteggio: decidi tu.";
+"decision_composer.reason_placeholder" = "Nota (facoltativa), es. 2 giorni di lavoro";
+"decision_composer.reason_needs_colour" = "Scegli un colore per ogni motivo che scrivi.";
+"decision_composer.post_to" = "Pubblica in";
+"decision_composer.as_comment" = "Commento";
+"decision_composer.in_description" = "Descrizione";
+"decision_composer.comment_hint" = "Pubblicato come commento. Toccando un’opzione si risponde nella discussione.";
+"decision_composer.description_hint" = "Aggiunto alla fine della descrizione.";
+"decision_composer.preview" = "Anteprima";
+"decision_composer.post" = "Pubblica";
+"decision_composer.add" = "Aggiungi";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "Distribuire";
+"orchestrationPolicy.action.experimentStart" = "Avviare esperimenti";
+"orchestrationPolicy.action.experimentStop" = "Interrompere esperimenti";
+"orchestrationPolicy.action.merge" = "Unire pull request";
+"orchestrationPolicy.action.migrateAdditive" = "Migrazioni additive";
+"orchestrationPolicy.action.migrateDestructive" = "Migrazioni distruttive";
+"orchestrationPolicy.action.promoteIdea" = "Portare un'idea da fare subito a Pronto";
+"orchestrationPolicy.action.release" = "Pubblicazioni negli store";
+"orchestrationPolicy.action.spend" = "Spendere denaro";
+"orchestrationPolicy.autonomy.allowed" = "Consentito";
+"orchestrationPolicy.autonomy.ask" = "Chiedi prima";
+"orchestrationPolicy.autonomy.never" = "Mai (lo fa una persona)";
+"orchestrationPolicy.default" = "Predefinito (%@)";
+"orchestrationPolicy.effective" = "In vigore su questa lista";
+"orchestrationPolicy.escalation.label" = "Le domande vanno a";
+"orchestrationPolicy.escalation.listOwner" = "Il proprietario della lista";
+"orchestrationPolicy.escalation.taskCreator" = "Chi ha creato l'attività";
+"orchestrationPolicy.help" = "Chi prende le attività pronte non assegnate, cosa possono fare gli agenti da soli e a chi chiedono. Gli agenti lo leggono prima di unire, distribuire o migrare.";
+"orchestrationPolicy.inherit" = "Ereditato (%@)";
+"orchestrationPolicy.level.high" = "alta";
+"orchestrationPolicy.level.low" = "bassa";
+"orchestrationPolicy.level.medium" = "media";
+"orchestrationPolicy.line" = "%1$@: %2$@";
+"orchestrationPolicy.open" = "Criteri degli agenti…";
+"orchestrationPolicy.routing.anyAgent" = "Qualsiasi agente (vince chi rivendica per primo)";
+"orchestrationPolicy.routing.label" = "Le attività pronte non assegnate vanno a";
+"orchestrationPolicy.saveFailed" = "Impossibile salvare il criterio degli agenti";
+"orchestrationPolicy.scope.list" = "Questa lista";
+"orchestrationPolicy.scope.listHelp" = "Imposta un campo qui per cambiarlo solo per questa lista. I campi non impostati seguono il progetto o il predefinito.";
+"orchestrationPolicy.scope.project" = "Questo progetto";
+"orchestrationPolicy.scope.projectHelp" = "Ogni lista del progetto segue questo, a meno che la lista non imposti il proprio.";
+"orchestrationPolicy.title" = "Criterio degli agenti";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "Prima sperimentare quando la fiducia è inferiore a";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…e il rischio è almeno";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "Non fare a una probabilità di violazione di";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "Rivedere a una probabilità di violazione di";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "Un agente può promuovere con una fiducia di almeno";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "Non fare quando il rischio è almeno";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "Rivedere quando il rischio è almeno";
+"orchestrationPolicy.tradeoff.goalOrder" = "Priorità degli obiettivi";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "Le idee in parità su tutto quanto sopra sono ordinate in base a come influiscono su questi obiettivi, dal più importante.";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "Usa l'ordine predefinito";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "Etichetta ogni idea stimata (da fare subito, prima sperimentare, da rivedere, non fare) e ordina l'ordinamento per policy. Senza una policy definita, nulla viene etichettato e non c'è l'ordinamento per policy.";
+"orchestrationPolicy.tradeoff.moveDown" = "Sposta %@ in giù";
+"orchestrationPolicy.tradeoff.moveUp" = "Sposta %@ in su";
+"orchestrationPolicy.tradeoff.none" = "Nessuna definita";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "Definita";
+"orchestrationPolicy.tradeoff.switch" = "Definire una policy di compromesso";
+"orchestrationPolicy.tradeoff.title" = "Policy di compromesso";
+"orchestrationPolicy.unavailable" = "Impossibile leggere i criteri degli agenti di questo elenco.";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "Collega un obiettivo";
+"projectMode.goals.unlinkGoal" = "Scollega %@";
+"projectMode.goals.viaList" = "Dalla lista";
+"projectMode.goals.linkFailed" = "Impossibile modificare il collegamento all'obiettivo. Riprova.";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "Restituisci a %@";
+"comments.reply_reassign_ready" = "Rispondi, riassegna e pronto";
+"comments.reassign_ready" = "Riassegna e pronto";
+"comments.reply_reassign" = "Rispondi e riassegna";
+"comments.reassign" = "Riassegna";
+"comments.hand_back_to" = "a %@";
+"lists.details" = "Dettagli";

@@ -102,7 +102,7 @@ struct MacDeleteAccountSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(NSLocalizedString("settings.account.delete_account", comment: "")).macFont(.headline).foregroundStyle(Theme.error)
+            Text(NSLocalizedString("settings.account.delete_account", comment: "")).macFont(.headline).foregroundStyle(Theme.errorInk)
             Text(NSLocalizedString("mac.delete_account_warning", comment: ""))
                 .macFont(.callout).foregroundStyle(Theme.textSecondary)
             TextField(NSLocalizedString("mac.type_delete_confirm", comment: ""), text: $confirm).textFieldStyle(.roundedBorder)
@@ -123,7 +123,7 @@ struct MacDeleteAccountSheet: View {
         working = true
         AppActions.perform("Delete account") {
             defer { working = false }
-            _ = try await AccountService.shared.deleteAccount(confirmationText: confirm)
+            try await AccountService.shared.deleteAccount()
             try? await AuthManager.shared.signOut()
             dismiss()
         }

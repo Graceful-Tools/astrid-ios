@@ -1,17 +1,15 @@
 import SwiftUI
 import UniformTypeIdentifiers   // `.text` for the drag payload's UTType (task 4eb92ce1)
 
-/// Applies `.refreshable` only when `isEnabled` — `.refreshable`
-/// returns an opaque type, so it can't be toggled with a plain
-/// ternary. Used to suppress pull-to-refresh in board mode, where an
-/// inherited refresh control caused a vertical bounce while swiping
-/// between columns.
-private struct ConditionalRefreshable: ViewModifier {
-    let isEnabled: Bool
-    let action: () async -> Void
+/// Applies `.refreshable` only when there is an action — `.refreshable`
+/// returns an opaque type, so it can't be toggled with a plain ternary.
+/// Which scroll view gets one is `PullToRefreshHost`'s call (AITD-670):
+/// the page on a list, each column's card scroll on a board.
+struct ConditionalRefreshable: ViewModifier {
+    let action: (() async -> Void)?
 
     func body(content: Content) -> some View {
-        if isEnabled {
+        if let action {
             content.refreshable { await action() }
         } else {
             content
@@ -21,6 +19,7 @@ private struct ConditionalRefreshable: ViewModifier {
 
 struct TaskListView: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.usesSplitLayout) private var usesSplitLayout
     @AppStorage("themeMode") private var themeMode: String = "ocean"
     @StateObject private var taskService = TaskService.shared
@@ -46,6 +45,11 @@ struct TaskListView: View {
     @State private var showingListSettings = false
     @State private var showingMyTasksFilter = false
     @State private var taskToNavigateTo: Task?
+    /// iPhone: the row the pushed details zoom out of, and the row they just closed back into,
+    /// which wears the selection outline for one `motion.panel` (AITD-609).
+    @Namespace private var detailZoomNamespace
+    @State private var zoomSourceTaskId: String?
+    @State private var returningTaskId: String?
     @State private var taskToShowInSheet: Task?  // For iPad modal presentation
     @State private var featuredListTasks: [Task] = []  // Tasks for featured public list
     @State private var isLoadingFeaturedTasks = false
@@ -93,10 +97,7 @@ struct TaskListView: View {
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
-        if themeMode == "auto" {
-            return colorScheme == .dark ? "dark" : "light"
-        }
-        return themeMode
+        ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
     init(
@@ -144,8 +145,9 @@ struct TaskListView: View {
             return true
         }
 
-        // Special case: Bugs & Feedback list allows anyone to add tasks
-        if selectedListId == Constants.Lists.bugsAndRequestsListId {
+        // Special case: the deployment's Bugs & Feedback list allows anyone to add tasks
+        if let feedbackListId = ServerCapabilityService.shared.capabilities.brand.feedbackListId,
+           selectedListId == feedbackListId {
             return true
         }
 
@@ -289,7 +291,7 @@ struct TaskListView: View {
                         } else {
                             // Regular text
                             Text(part)
-                                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                .foregroundColor(palette.textPrimary)
                         }
                     }
                 }
@@ -298,7 +300,7 @@ struct TaskListView: View {
             // Default rendering without colors
             return AnyView(
                 Text(title)
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
             )
         }
     }
@@ -377,11 +379,11 @@ struct TaskListView: View {
             HStack(spacing: Theme.spacing8) {
                 Image(systemName: "magnifyingglass")
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                    .foregroundColor(palette.textMuted)
 
                 TextField(NSLocalizedString("tasks.search_tasks_placeholder", comment: "Search tasks"), text: $searchText)
                     .font(Theme.Typography.headline())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .focused($isSearchFieldFocused)
@@ -392,7 +394,7 @@ struct TaskListView: View {
                         searchText = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                            .foregroundColor(palette.textMuted)
                     }
                     .buttonStyle(.plain)
                 }
@@ -404,7 +406,7 @@ struct TaskListView: View {
         .padding(.horizontal, Theme.spacing4)
         .background(
             RoundedRectangle(cornerRadius: Theme.radiusLarge)
-                .fill(colorScheme == .dark ? Theme.Dark.bgSecondary : Color.white)
+                .fill(palette.bgSecondary)
                 .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
         )
         .padding(.horizontal, 8)
@@ -492,13 +494,13 @@ struct TaskListView: View {
                 // picker for no reason.
                 if messagesArePinnedBeside, iPadPaneLayout.offersFullScreen(viewMode: taskViewMode) {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { boardFullScreen.toggle() }
+                        withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) { boardFullScreen.toggle() }
                     } label: {
                         Image(systemName: boardFullScreen
                               ? "arrow.down.right.and.arrow.up.left"
                               : "arrow.up.left.and.arrow.down.right")
                             .font(Theme.Typography.headline())
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                            .foregroundColor(palette.textPrimary)
                             .accessibilityLabel(Text(NSLocalizedString(
                                 boardFullScreen ? "board.exit_full_screen" : "board.full_screen",
                                 comment: "")))
@@ -513,7 +515,7 @@ struct TaskListView: View {
                     } label: {
                         Image(systemName: "line.3.horizontal.decrease.circle")
                             .font(Theme.Typography.headline())
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                            .foregroundColor(palette.textPrimary)
                     }
                     .buttonStyle(.plain)
                 } else if selectedList != nil && canShowListSettings {
@@ -522,7 +524,7 @@ struct TaskListView: View {
                     } label: {
                         Image(systemName: "gearshape")
                             .font(Theme.Typography.headline())
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                            .foregroundColor(palette.textPrimary)
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("listSettingsButton")
                 }
@@ -586,19 +588,25 @@ struct TaskListView: View {
                                 // are looked up by projectId).
                                 ProjectStatusBoardView(
                                     projectId: projectId,
+                                    listId: selectedList?.id,
                                     onOpenSidebar: onMenuTap,
                                     onTaskTap: { task in
-                                        // iPad split view: open in the side panel so the
-                                        // board stays visible in the left column, just like
-                                        // the flat list does. Tapping the open task again
-                                        // closes it. iPhone / forced-push: full screen.
-                                        if usesSplitLayout && !forcePushNavigation {
-                                            selectedTaskForPanel = (selectedTaskForPanel?.id == task.id) ? nil : task
-                                        } else {
+                                        // A card opens its details as a row does (AITD-679): on
+                                        // iPad the panel beside the card — tapping the open card
+                                        // closes it — elsewhere the full-screen push (AITD-642).
+                                        switch BoardCardCallout.route(splitLayout: usesSplitLayout,
+                                                                      forcePush: forcePushNavigation) {
+                                        case .panel:
+                                            let next = BoardCardCallout.toggle(current: selectedTaskForPanel?.id,
+                                                                               tapped: task.id)
+                                            selectedTaskForPanel = next == nil ? nil : task
+                                        case .push:
                                             TaskPresenter.shared.showTask(task)
                                         }
                                     },
-                                    selectedTaskId: selectedTaskForPanel?.id
+                                    selectedTaskId: selectedTaskForPanel?.id,
+                                    onRefresh: pullToRefreshHost.columnsAreRefreshable
+                                        ? { await refreshFromPull() } : nil
                                 )
                             } else {
                                 // Compute the filtered rows ONCE per body eval
@@ -624,7 +632,7 @@ struct TaskListView: View {
                             onTaskCreated: { task in
                                 // iPad: Show in side panel (replacing any existing), iPhone/forcePush: Push navigation
                                 if usesSplitLayout && !forcePushNavigation {
-                                    withAnimation(.easeInOut(duration: 0.25)) {
+                                    withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) {
                                         selectedTaskForPanel = task
                                     }
                                 } else {
@@ -667,12 +675,17 @@ struct TaskListView: View {
             .navigationTitle("")
             .navigationDestination(item: $taskToNavigateTo) { task in
                 getTaskDetailView(for: task)
+                    .zoomsOutOfRow(zoomSourceTaskId == task.id ? task.id : nil, in: detailZoomNamespace)
                     .onAppear {
                         NotificationCenter.default.post(name: .taskDetailDidAppear, object: nil)
                     }
                     .onDisappear {
                         NotificationCenter.default.post(name: .taskDetailDidDisappear, object: nil)
                     }
+            }
+            // Popped back to the list (not pushed deeper): flash the row the details closed into.
+            .onChange(of: taskToNavigateTo?.id) { closedId, openId in
+                if openId == nil, let closedId { flashReturningRow(closedId) }
             }
             .withTaskPresentation()  // Handle global TaskPresenter navigation
             .navigationBarTitleDisplayMode(.inline)
@@ -711,20 +724,12 @@ struct TaskListView: View {
                 }
             }
         }
-        // Pull-to-refresh is suppressed in board mode: the column
-        // carousel owns vertical drags, and an inherited `.refreshable`
-        // caused a vertical bounce while swiping between columns.
-        .modifier(ConditionalRefreshable(isEnabled: taskViewMode != .board) {
-            do {
-                try await loadData()
-            } catch {
-                // Errors on refresh are less critical, don't show to user
-            }
-            // Pull-to-refresh also nudges the external sync providers
-            // (debounced no-ops when not connected / nothing linked).
-            GitHubSyncService.shared.scheduleSync()
-            GoogleTasksSyncService.shared.scheduleSync()
-        })
+        // A list refreshes from the page; a board from each column's own card
+        // scroll (AITD-670). A page-level `.refreshable` on the board bounced
+        // the column carousel vertically while swiping between columns.
+        .modifier(ConditionalRefreshable(
+            action: pullToRefreshHost.pageIsRefreshable ? { await refreshFromPull() } : nil
+        ))
         // Ask the core for the search box's results; the rows follow when they land (AITD-459).
         // iOS draws each result's subtasks under it, so the core splices them in (AITD-460).
         .task(id: searchSplice) { search.update(query: searchText, splice: searchSplice.splice) }
@@ -850,7 +855,9 @@ struct TaskListView: View {
                         taskToCopy = task
                         showingCopySheet = true
                     },
-                    isSelected: selectedTaskForPanel?.id == task.id,
+                    isSelected: DetailPanelChrome.rowIsOutlined(taskId: task.id,
+                                                                panelSelectionId: selectedTaskForPanel?.id,
+                                                                returningTaskId: returningTaskId),
                     compactMode: usesSplitLayout,  // Always truncate in the split layout
                     hiddenListIds: rowHiddenListIds
                 )
@@ -876,9 +883,13 @@ struct TaskListView: View {
                     if usesSplitLayout && !forcePushNavigation {
                         selectedTaskForPanel = (selectedTaskForPanel?.id == task.id) ? nil : task
                     } else {
+                        zoomSourceTaskId = DetailPanelChrome.zoomsFromRow(
+                            usesSplitLayout: usesSplitLayout, forcePushNavigation: forcePushNavigation
+                        ) ? task.id : nil
                         taskToNavigateTo = task
                     }
                 }
+                .matchedTransitionSource(id: task.id, in: detailZoomNamespace)
                 // Re-nesting by drag. Extracted into one modifier because inlining it here
                 // pushed the row body past what the type-checker will solve.
                 .modifier(TaskRowNestingDrop(task: task,
@@ -1090,7 +1101,7 @@ struct TaskListView: View {
         defer { isCopyingList = false }
 
         do {
-            _ = try await RemoteResourceService.shared.copyList(listId: listId, includeTasks: true)
+            _ = try await RemoteResourceService.shared.copyList(listId: listId)
             // Refresh so the copy actually appears in the user's lists — without this the request
             // succeeds invisibly, which reads to the user exactly like the old no-op.
             _ = try? await listService.fetchLists()
@@ -1104,7 +1115,7 @@ struct TaskListView: View {
         defer { isLoadingFeaturedTasks = false }
 
         do {
-            let tasks = try await taskService.fetchTasksForListFromServer(listId)
+            let tasks = try await taskService.fetchFeaturedListTasks(listId, list: selectedList)
 
             // Merge optimistic tasks from taskService that belong to this list
             // This ensures newly added tasks don't disappear during the reload
@@ -1123,6 +1134,25 @@ struct TaskListView: View {
         } catch {
             featuredListTasks = []
         }
+    }
+
+    /// Where the pull lives right now: the page, or each board column (AITD-670).
+    private var pullToRefreshHost: PullToRefreshHost {
+        .resolve(showingBoard: taskViewMode == .board && selectedList?.projectId != nil)
+    }
+
+    /// What a pull runs, whether on the list's page or a board column (AITD-670): one
+    /// action, so the two cannot drift.
+    private func refreshFromPull() async {
+        do {
+            try await loadData()
+        } catch {
+            // Errors on refresh are less critical, don't show to user
+        }
+        // Pull-to-refresh also nudges the external sync providers
+        // (debounced no-ops when not connected / nothing linked).
+        GitHubSyncService.shared.scheduleSync()
+        GoogleTasksSyncService.shared.scheduleSync()
     }
 
     private func loadData() async throws {
@@ -1160,6 +1190,17 @@ struct TaskListView: View {
     }
 
     // MARK: - Helper Methods
+
+    /// The row the zoomed details just closed into wears the selection outline for one beat.
+    private func flashReturningRow(_ taskId: String) {
+        guard zoomSourceTaskId == taskId else { return }
+        zoomSourceTaskId = nil
+        returningTaskId = taskId
+        DispatchQueue.main.asyncAfter(deadline: .now() + DetailPanelChrome.returnFlashDuration) {
+            guard returningTaskId == taskId else { return }
+            withAnimation(DetailPanelChrome.panelAnimation) { returningTaskId = nil }
+        }
+    }
 
     @ViewBuilder
     private func getTaskDetailView(for task: Task) -> some View {

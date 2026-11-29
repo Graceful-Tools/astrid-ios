@@ -13,6 +13,7 @@
 //  `MacBoardCommentParityTests` exists to catch.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 import AppKit
 import Combine
@@ -196,6 +197,9 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
     let members: [ListMember]
     var focus: FocusState<Bool>.Binding
     let onPosted: @MainActor () async -> Void
+    /// Task details only: write a decision with traffic lights (ADEV-243, iOS's ADEV-189), handed
+    /// back as markdown and where it goes. Nil hides the button.
+    var onDecision: ((_ markdown: String, _ destination: DecisionComposerView.Destination) -> Void)? = nil
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var idle: () -> Idle
 
@@ -204,6 +208,8 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
     /// swallows `paste:` whether or not it found a string to insert — so an image paste never
     /// reached a SwiftUI paste modifier at all.
     @State private var pasteMonitor: Any?
+    @State private var composingDecision = false
+    @State private var handingBack = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -221,11 +227,25 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
                 .background(Theme.bgSecondary).clipShape(RoundedRectangle(cornerRadius: 6))
                 .padding(.horizontal, 8)
             }
+            // Reply, Reassign & Ready (ADEV-360): the same blue button and rule the iPhone draws,
+            // so task details and the board card, which both compose here, get it.
+            ReplyHandBackButton(taskId: taskId,
+                                hasReply: MacCommentSend.showsSend(text: draft.text, stagedCount: draft.stagedFiles.count),
+                                onTap: replyAndHandBack, busy: handingBack)
+                .padding(.horizontal, Theme.spacing12)
+                .padding(.top, Theme.spacing8)
             stagedAttachments
             HStack(spacing: 8) {
                 Button { draft.attachComment(taskId: taskId) } label: { Image(systemName: "paperclip") }
                     .buttonStyle(.borderless).help(NSLocalizedString("mac.attach_file", comment: ""))
                     .disabled(AttachmentQueue.isFull(draft.stagedFiles))
+                if onDecision != nil {
+                    Button { composingDecision = true } label: { Image(systemName: "checklist") }
+                        .buttonStyle(.borderless)
+                        .help(NSLocalizedString("decision_composer.title", comment: "Ask for a decision"))
+                        .accessibilityLabel(Text(NSLocalizedString("decision_composer.title", comment: "Ask for a decision")))
+                        .accessibilityIdentifier("taskDetail.askForDecision")
+                }
                 TextField(NSLocalizedString("comments.add_placeholder", comment: ""), text: $draft.text)
                     .textFieldStyle(.plain)
                     .focused(focus)
@@ -251,10 +271,30 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
         }
         .onAppear(perform: installPasteMonitor)
         .onDisappear(perform: removePasteMonitor)
+        .sheet(isPresented: $composingDecision) {
+            DecisionComposerView { markdown, destination in onDecision?(markdown, destination) }
+        }
     }
 
     private func addComment() {
         draft.addComment(taskId: taskId, onPosted: onPosted)
+    }
+
+    /// Post what's typed (if anything), then hand the task back. The hand-back waits for the post
+    /// to succeed: a failed reply keeps the draft and the task (ADEV-360).
+    private func replyAndHandBack(_ target: ReplyHandBack.Target) {
+        let handBack: @MainActor () async -> Void = { [taskId] in
+            handingBack = true
+            defer { handingBack = false }
+            do { try await ReplyHandBack.perform(target, taskId: taskId) } catch {
+                AppLog.debug("❌ [ReplyHandBack] Hand back refused: \(error)")
+            }
+        }
+        if MacCommentSend.canPost(text: draft.text.trimmingCharacters(in: .whitespaces), stagedCount: draft.stagedFiles.count) {
+            draft.addComment(taskId: taskId) { [onPosted] in await onPosted(); await handBack() }
+        } else {
+            _Concurrency.Task { await handBack() }
+        }
     }
 
     /// Watch for ⌘V while this composer is on screen. The event is CONSUMED only when the paste
@@ -409,6 +449,7 @@ struct MacCommentThreadList: View {
                         // bubble stays the size of what was said.
                         MacMarkdownText(source: c.content, fillsWidth: false)
                             .environment(\.taskIdentifierLinks, identifierLinks)
+                            .environment(\.decisionResponse, decisionResponse(to: c))  // your own too (ADEV-232)
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -474,6 +515,19 @@ struct MacCommentThreadList: View {
     private func commentAvatar(_ who: MacAuthorDisplay, authorId: String?) -> some View {
         MacAuthorAvatar(display: who, size: 20)
             .macOpensProfile(authorId, target: $profileTarget)
+    }
+
+    /// A question's cards answer in this thread (AITD-579): a click posts the option as an
+    /// ordinary reply, which is the reply that wakes the agent that asked.
+    private func decisionResponse(to c: Comment) -> DecisionResponse {
+        DecisionResponse(answer: DecisionThread.answer(to: c, in: comments)) { option in
+            let author = MacCommentPost.authorId(currentUserId: AuthManager.shared.userId)
+            AppActions.perform("Answer decision") {
+                _ = try await CommentService.shared.createComment(
+                    taskId: taskId, content: option.reply, authorId: author)
+                comments = (try? await CommentService.shared.fetchComments(taskId: taskId)) ?? []
+            }
+        }
     }
 
     private func deleteComment(_ c: Comment) {

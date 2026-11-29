@@ -5,8 +5,8 @@
   "slack": 150,
   "ceilings": {
     "Astrid App/Views/Tasks/TaskDetailViewNew.swift": {
-      "lines": 1836,
-      "why": "Was 2090, then 1914. AITD-363 extracted the leading control into TaskDetailLeadingControl.swift rather than raising this; AITD-425 moved the custom header to TaskDetailHeaderBar.swift. Down to 1836, not up to 1928."
+      "lines": 1832,
+      "why": "Was 2090, then 1914. AITD-363 extracted the leading control into TaskDetailLeadingControl.swift rather than raising this; AITD-425 moved the custom header to TaskDetailHeaderBar.swift. Down to 1836, not up to 1928. AITD-577 moved the read-only description row to DescriptionReaderView.swift: 1832."
     },
     "Astrid App/Views/Tasks/CommentSectionViewEnhanced.swift": {
       "lines": 1822,
@@ -17,12 +17,12 @@
       "why": "Was 1766. Permission rules moved to ListPermissions (2026-09-13); AITD-409 moved the settings diff to ListSettingsPayload; shared search/splice helpers (2026-10-03); AITD-460 moved filtering, sorting and splicing to astrid-core's rowsForList."
     },
     "Astrid Mac/App/MacRootView.swift": {
-      "lines": 1460,
-      "why": "Was 1674. AITD-387 lifted the quick-add options popover into MacDraftDefaultsPicker; AITD-431 moved the quick-add bar to MacQuickAddBar; AITD-460 put rows in astrid-core and MacRowPipeline; AITD-461 took the board column count from BoardModel."
+      "lines": 1439,
+      "why": "Was 1674. AITD-387 lifted the quick-add options popover into MacDraftDefaultsPicker; AITD-431 moved the quick-add bar to MacQuickAddBar; AITD-460 put rows in astrid-core and MacRowPipeline; AITD-461 took the board column count from BoardModel; AITD-679 moved the detail pop-out to MacTaskDetailPopout."
     },
     "Astrid App/Core/Networking/AstridAPIClient.swift": {
-      "lines": 1358,
-      "why": "Was 1639. AITD-388 moved the member/invitation endpoints to +ListMembers; dead methods and DTOs left on 2026-09-13 and 2026-10-03; AITD-504 moved account calls to +Account; AITD-535 added init(session:) and removed the uncalled deleteTask."
+      "lines": 499,
+      "why": "Was 1639. AITD-388 moved the member/invitation endpoints to +ListMembers; dead methods and DTOs left on 2026-09-13 and 2026-10-03; AITD-504 moved account calls to +Account; AITD-535 added init(session:) and removed the uncalled deleteTask; AITD-620 moved webhooks, account export and the public-list catalogue and copy, share links, list insights, server capabilities, the Copilot connect/disconnect and agent-mode writes and reads, the Copilot status, the AI keys, available agents, contact sync and count, people search, contact autocomplete and recommended collaborators onto astrid-core: 825. AITD-654 deleted the task, list, project, comment, smart-task and chat methods those moves had left uncalled: 543. AITD-663 added the language PUT and moved the settings wire shapes to UserSettingsTypes.swift: 532. ADEV-329/330 put the goal-signals writes in +GoalSignals: 499."
     }
   }
 }

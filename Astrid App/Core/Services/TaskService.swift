@@ -91,8 +91,8 @@ class TaskService: ObservableObject {
     /// this only brings the published `[Task]` level with it.
     func coreDidChange(_ change: CoreChange) {
         switch change {
-        case .task(let id):
-            _Concurrency.Task { await self.reload(ids: [id]) }
+        case .task(let id, let listIds):
+            _Concurrency.Task { await self.reload(ids: [id], coreListIds: listIds) }
         case .synced(let taskIds, _) where !taskIds.isEmpty:
             _Concurrency.Task { await self.reload(ids: taskIds) }
         case .delivered(let delivery) where !delivery.undescribed:
@@ -113,7 +113,10 @@ class TaskService: ObservableObject {
     /// a temporary id that became a real one reads as that task.
     ///
     /// `refreshingCounts: false` when the change already carried the journal's counts.
-    private func reload(ids: [String], refreshingCounts: Bool = true) async {
+    ///
+    /// `coreListIds`: the lists a `task` change named (AITD-666), so a list on screen that none of
+    /// them is can skip its read. `nil` for every other reload — those say "any list".
+    private func reload(ids: [String], refreshingCounts: Bool = true, coreListIds: [String]? = nil) async {
         let temps = ids.filter { $0.hasPrefix("temp_") }
         let moved = temps.isEmpty
             ? [:] : ((try? await core.run(CoreCommand.resolveIds(temps), as: [String: String].self)) ?? [:])
@@ -135,7 +138,13 @@ class TaskService: ObservableObject {
         let dropped = Set(moved.keys).union(wanted.filter { !foundIds.contains($0) })
         var next = tasks.filter { !dropped.contains($0.id) }
         upsert(found, into: &next)
-        publish(next)
+        let touched = coreListIds.map { coreListIds in
+            let ids = Set(wanted)
+            return TaskListsTouched.forChange(
+                coreListIds: coreListIds, before: wanted.compactMap { cachedTasks[$0] }, after: found,
+                hasSubtasks: next.contains { $0.parentTaskId.map(ids.contains) ?? false })
+        } ?? .anyList
+        publish(next, touching: touched)
         if refreshingCounts { refreshOutboxCounts() }
     }
 
@@ -160,6 +169,10 @@ class TaskService: ObservableObject {
         }
         refreshOutboxCounts()
     }
+
+    /// After `tasks` is replaced: which lists that can have moved rows in (AITD-666). Sent once
+    /// the new tasks are in place, so a reader sees them.
+    let tasksChanged = PassthroughSubject<TaskListsTouched, Never>()
 
     /// How many times `tasks` has been replaced — what `reloadAll` checks its read against.
     private var publishCount = 0
@@ -193,13 +206,18 @@ class TaskService: ObservableObject {
     /// Publish a new set: joined with the lists they belong to, in the order every list draws
     /// from, and only when something actually changed — reassigning `@Published` re-renders every
     /// observer even for identical content.
-    private func publish(_ next: [Task]) {
-        let hydrated = TaskListHydration.hydrated(next, using: ListService.shared.lists)
+    ///
+    /// `touching`: which lists the change can have moved rows in — what `tasksChanged` carries to
+    /// the list views, so one off screen is not read again (AITD-666).
+    private func publish(_ next: [Task], touching: TaskListsTouched = .anyList) {
+        let hydrated = TaskListHydration.hydrated(SelfProfileOverride.shared.apply(to: next),
+                                                  using: ListService.shared.lists)
         let sorted = hydrated.sorted(by: TaskOrdering.isOrderedBefore)
         guard sorted != tasks else { return }
         publishCount += 1
         tasks = sorted
         cachedTasks = Dictionary(sorted.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        tasksChanged.send(touching)
         _Concurrency.Task { await badgeManager.updateBadge(with: sorted) }
     }
 
@@ -264,7 +282,8 @@ class TaskService: ObservableObject {
         parentTaskId: String? = nil,
         statusRole: String? = nil,  // Board state when creating in a board column (task a2c58f53)
         source: SyncSource? = nil,  // Origin tag for provider echo suppression
-        presumeCompletedAt: Date? = nil  // Sync history imports: born completed and backdated
+        presumeCompletedAt: Date? = nil,  // Sync history imports: born completed and backdated
+        wait: WaitCondition? = nil  // Born in Waiting: what it waits for (AITD-631)
     ) async throws -> Task {
         // A board that refuses a priority, a date or a private task never gets one (AITD-491).
         let (priority, whenDate, whenTime, isPrivate) = TaskCapabilities.admitted(
@@ -285,13 +304,15 @@ class TaskService: ObservableObject {
             isAllDay = false
         }
 
-        var created = try await core.run(
-            CoreCommand.createTask(
-                title: title, description: description, listIds: listIds, priority: priority,
-                dueDateTime: dueDateTime, isAllDay: isAllDay, assigneeId: assigneeId,
-                parentTaskId: parentTaskId, statusRole: statusRole, repeating: repeating,
-                repeatingData: repeatingData, isPrivate: isPrivate),
-            as: Task.self)
+        var command = CoreCommand.createTask(
+            title: title, description: description, listIds: listIds, priority: priority,
+            dueDateTime: dueDateTime, isAllDay: isAllDay, assigneeId: assigneeId,
+            parentTaskId: parentTaskId, statusRole: statusRole, repeating: repeating,
+            repeatingData: repeatingData, isPrivate: isPrivate)
+        // A card typed into Waiting is born waiting on something, or the core refuses it with
+        // `WAITING_NEEDS_CONDITION` (AITD-631) — run it through `WaitingPromptPresenter`.
+        wait?.apply(to: &command)
+        var created = try await core.run(command, as: Task.self)
         show(created)
         LocalMutation.note(source: source)
 
@@ -433,9 +454,12 @@ class TaskService: ObservableObject {
     }
 
     /// A public or featured list's tasks, as the server has them right now — for browsing a list
-    /// that is not the reader's, which the cache does not hold.
-    func fetchTasksForListFromServer(_ listId: String) async throws -> [Task] {
-        try await AstridAPIClient.shared.getAllTasks(listId: listId)
+    /// that is not the reader's, which the cache does not hold. Through the core's `featuredRows`
+    /// (AITD-634), which also keeps this account's unsent tasks for the list on screen. Pass the
+    /// list when this account does not hold it.
+    func fetchFeaturedListTasks(_ listId: String, list: TaskList?) async throws -> [Task] {
+        try await core.run(PublicListCommands.featuredRows(listId: listId, list: list),
+                           as: PublicListCommands.FeaturedRowsAnswer.self).tasks
     }
 
     /// Complete (or un-complete) a task — the only correct way to do either.
@@ -489,12 +513,18 @@ class TaskService: ObservableObject {
     /// repeating card rolls forward (ASTRID.md rule 2). With `listId` the columns are the board
     /// that list belongs to (a board's drag); without it, the task's own board (its state menu).
     /// Returns the task as it now is, for a view holding a snapshot (AITD-352).
+    ///
+    /// Into Waiting, the core wants a condition (AITD-631): `wait` carries the prompt's answer, and
+    /// a move without one is refused with `WAITING_NEEDS_CONDITION` unless the task already waits
+    /// on something. Run such moves through `WaitingPromptPresenter` so the refusal asks.
     @discardableResult
-    func moveToBoardColumn(taskId: String, columnId: String, listId: String? = nil) async throws -> Task {
+    func moveToBoardColumn(taskId: String, columnId: String, listId: String? = nil,
+                           wait: WaitCondition? = nil) async throws -> Task {
         var command = CoreCommand(kind: listId == nil ? "setTaskStatus" : "moveTaskToColumn")
         command.set("taskId", resolved(taskId))
         command.set("columnId", columnId)
         command.set("listId", listId)
+        wait?.apply(to: &command)
         let moved = try await core.run(command, as: Task.self)
         show(moved)
         LocalMutation.note()
@@ -506,12 +536,14 @@ class TaskService: ObservableObject {
     /// the board list's manual order — what iOS's board has always written on a drop. A drop onto
     /// the card's own column still rearranges it.
     @discardableResult
-    func dropOnBoard(taskId: String, columnId: String, listId: String, index: Int) async throws -> Task {
+    func dropOnBoard(taskId: String, columnId: String, listId: String, index: Int,
+                     wait: WaitCondition? = nil) async throws -> Task {
         var command = CoreCommand(kind: "dropBoardCard")
         command.set("taskId", resolved(taskId))
         command.set("columnId", columnId)
         command.set("listId", listId)
         command.set("index", index)
+        wait?.apply(to: &command)
         struct Dropped: Decodable { let task: Task; let list: TaskList }
         let dropped = try await core.run(command, as: Dropped.self)
         show(dropped.task)
@@ -580,11 +612,26 @@ class TaskService: ObservableObject {
         if includeComments {
             do {
                 let comments = try await CommentService.shared.fetchComments(taskId: id)
-                // System comments (no author) stay with the original.
-                for comment in comments where comment.authorId != nil {
+                for draft in CommentAttachmentBatch.copyDrafts(of: comments) {
+                    // A secure file belongs to one comment, so the copy's file is a fresh upload
+                    // of the same bytes, staged and sent through the Outbox like a picked one
+                    // (AITD-586).
+                    var send: CopiedCommentDraft? = draft
+                    var fileId: String?
+                    if let file = draft.file {
+                        if let data = await AttachmentService.shared.fileData(for: file) {
+                            fileId = AttachmentService.shared.saveLocallyAndUploadAsync(
+                                fileData: data, fileName: file.name, mimeType: file.mimeType,
+                                taskId: copiedTask.id)
+                        } else {
+                            AppLog.debug("⚠️ [TaskService] Could not fetch attachment \(file.id) for the copy")
+                            send = draft.withoutFile
+                        }
+                    }
+                    guard let send else { continue }
                     _ = try? await CommentService.shared.createComment(
-                        taskId: copiedTask.id, content: comment.content, type: comment.type,
-                        authorId: comment.authorId)
+                        taskId: copiedTask.id, content: send.content, type: send.type,
+                        fileId: fileId, authorId: send.authorId)
                 }
             } catch {
                 AppLog.debug("⚠️ [TaskService] Failed to fetch comments for copying: \(Self.safeErrorSummary(error))")

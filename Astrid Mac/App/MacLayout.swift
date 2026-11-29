@@ -14,7 +14,10 @@ enum MacLayout {
     /// the sidebar shrank the content below the threshold and the chat column vanished — toggling
     /// the left rail should never close the right one. The window width does not change when the
     /// sidebar opens, so the decision is now stable.
-    static let chatColumnWindowThreshold: CGFloat = 1_100
+    ///
+    /// The shared values (this breakpoint, the panel floor, the sidebar floor) are READ from
+    /// AstridTokens, never restated: the design README says a platform may not (AITD-623).
+    static let chatColumnWindowThreshold: CGFloat = AstridTokens.Layout.threeColumnBreakpoint
 
     // MARK: - Detail pop-out geometry
     //
@@ -22,11 +25,18 @@ enum MacLayout {
     // gives up width for it — rows must not resize when a task is selected. That is only possible
     // if the chat column is permanently at least as wide as the pop-out plus its margins, which is
     // how chatColumnWidth is derived below rather than being a magic number.
-    static let detailPanelWidth: CGFloat = 380
-    static let detailArrowWidth: CGFloat = 12
+    static let detailPanelWidth: CGFloat = AstridTokens.Layout.Compact.detailPanelMinWidth
+    /// The shared arrow, `DetailPanelChrome` — read, not restated (ADEV-60).
+    static let detailArrowWidth: CGFloat = DetailPanelChrome.arrowWidth
     /// Breathing room on each side of the floating panel: the arrow needs room on the leading
     /// edge, and the panel needs a matching margin on the trailing edge.
     static let detailPanelMargin: CGFloat = 14
+
+    /// A sheet that holds a long settings form of its own — the agent policy (ADEV-333).
+    static let formSheetMinWidth: CGFloat = 520
+    static let formSheetMinHeight: CGFloat = 600
+    /// A settings page's readable column (ADEV-395): web's settings `max-w-2xl`, 42rem.
+    static let settingsColumnMaxWidth: CGFloat = 672
 
     /// Total width the floating pop-out occupies, margins included.
     static var detailPopoutWidth: CGFloat {
@@ -41,7 +51,7 @@ enum MacLayout {
     /// The 1pt divider between the task column and the chat column.
     static let columnDividerWidth: CGFloat = 1
     /// The arrow overlaps the card by 1pt so its base merges into the card surface.
-    static let arrowOverlap: CGFloat = 1
+    static let arrowOverlap: CGFloat = DetailPanelChrome.arrowOverlap
 
     /// Clearance between the selected row's trailing edge and the arrow's TIP (AITD-302).
     ///
@@ -51,6 +61,12 @@ enum MacLayout {
     /// the arrow: shifting the arrow toward the card would have shortened the notch to a stub,
     /// since the card's leading edge is fixed by the panel's width and margin.
     static let detailArrowRowGap: CGFloat = 6
+
+    /// How far a sidebar section header's trailing accessory (a project's open/close chevron) is
+    /// pulled in to sit in the rows' count column (ADEV-77). A header runs nearer the sidebar's
+    /// edge than a row's `.badge`: on Jon's 2x screenshot the counts ended 218.5pt in and the
+    /// chevron 238pt in.
+    static let sidebarHeaderAccessoryTrailingInset: CGFloat = 19.5
 
     /// Height of the opaque strip painted across the top of the sidebar (task 46f66cb8).
     ///
@@ -85,8 +101,8 @@ enum MacLayout {
 
     /// Sidebar floor. Was 200 while the ideal was 240, so a drag could take the list rail
     /// noticeably below the width it ships at; the shipped width is the floor now.
-    static let sidebarMinWidth: CGFloat = 240
-    static let sidebarIdealWidth: CGFloat = 240
+    static let sidebarMinWidth: CGFloat = AstridTokens.Layout.Compact.sidebarMinWidth
+    static let sidebarIdealWidth: CGFloat = sidebarMinWidth
     /// A rail past this stops being a rail. It is a cap on the DRAG, not on the window.
     static let sidebarMaxWidth: CGFloat = 420
 
@@ -139,12 +155,16 @@ enum MacLayout {
     /// A board column's floor. It was a fixed `.frame(width: 250)`, so three columns in a 1600pt
     /// window left half the board empty; it is the MINIMUM now, and the columns share what is
     /// there.
-    static let boardColumnMinWidth: CGFloat = 250
+    static let boardColumnMinWidth: CGFloat = AstridTokens.Layout.Compact.boardColumnMinWidth
     /// The gap between columns, and the board's own inset. Named rather than left to `.padding()`'s
     /// platform default because the fill arithmetic below has to subtract exactly what the layout
     /// spends — a guess here shows up as a column clipped at the trailing edge.
-    static let boardColumnSpacing: CGFloat = 12
-    static let boardPadding: CGFloat = 16
+    static let boardColumnSpacing: CGFloat = AstridTokens.Layout.Compact.boardColumnGap
+    static let boardPadding: CGFloat = AstridTokens.Layout.Compact.boardPadding
+    /// A list's row on a project board (ADEV-59): its columns' height — the header, three or four
+    /// cards, and the Add a task bar, the list board's own column made shorter; more cards scroll
+    /// inside the column.
+    static let projectBoardRowHeight: CGFloat = 340
 
     /// Width for each column, given how many there are and how much room they have.
     ///

@@ -83,10 +83,12 @@ struct MacListSettingsWindow: View {
     /// Everything inside the window's frame. The title, the tabs and Done take what they need
     /// and the tab's own content takes the rest, scrolling inside it — never the reverse.
     var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(String(format: NSLocalizedString("mac.list_settings_title", comment: ""),
-                        currentList.name))
-                .macFont(.headline).foregroundStyle(Theme.textPrimary)
+        VStack(alignment: .leading, spacing: Theme.spacing12) {
+            // The shared settings header (ADEV-395, `MacSettingsPage`): Project Settings opens
+            // with the same one, so the two read as one design.
+            MacSettingsHeader(systemImage: "list.bullet.rectangle",
+                              title: String(format: NSLocalizedString("mac.list_settings_title", comment: ""),
+                                            currentList.name))
 
             Picker("", selection: $tab) {
                 Text(NSLocalizedString("lists.filters", comment: "")).tag(Tab.sortFilters)
@@ -106,33 +108,37 @@ struct MacListSettingsWindow: View {
                 switch tab {
                 case .sortFilters:
                     // Scrolls only on a screen too short for the popover's full height; anywhere
-                    // it fits, the grid shows every filter at once (AITD-553).
-                    ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        // Said out loud, because a window called List Settings suggests
-                        // otherwise: since AITD-394 these are the VIEWER's, stored per-user on
-                        // the server, so changing them disturbs nobody else. The exception the
-                        // copy names is manualSortOrder — choosing manual sort is yours, the
-                        // arrangement it orders by is everyone's.
-                        Text(NSLocalizedString("lists.sort_filters_personal_note", comment: ""))
-                            .macFont(.caption).foregroundStyle(Theme.textMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Toggle(NSLocalizedString("lists.favorite", comment: ""), isOn: Binding(
-                            get: { currentList.isFavorite ?? false },
-                            set: { isOn in
-                                AppActions.perform("Update favourite") {
-                                    _ = try await listService.toggleFavorite(listId: currentList.id,
-                                                                             isFavorite: isOn)
-                                }
-                            }))
-                            .accessibilityIdentifier("listSettings.favorite")
-                        MacListSortFiltersContent(list: currentList)
-                    }
+                    // it fits, the grid shows every filter at once (AITD-553). Settings cards in
+                    // the readable column (ADEV-398).
+                    MacSettingsColumn(padding: 0) {
+                        MacSettingsCard(systemImage: "eye", title: NSLocalizedString("mac.view", comment: "")) {
+                            Toggle(NSLocalizedString("lists.favorite", comment: ""), isOn: Binding(
+                                get: { currentList.isFavorite ?? false },
+                                set: { isOn in
+                                    AppActions.perform("Update favourite") {
+                                        _ = try await listService.toggleFavorite(listId: currentList.id,
+                                                                                 isFavorite: isOn)
+                                    }
+                                }))
+                                .accessibilityIdentifier("listSettings.favorite")
+                        }
+                        // The note is said out loud, because a window called List Settings
+                        // suggests otherwise: since AITD-394 these are the VIEWER's, stored
+                        // per-user on the server, so changing them disturbs nobody else. The
+                        // exception the copy names is manualSortOrder — choosing manual sort is
+                        // yours, the arrangement it orders by is everyone's.
+                        MacSettingsCard(systemImage: "line.3.horizontal.decrease.circle",
+                                        title: NSLocalizedString("lists.sort_and_filters", comment: ""),
+                                        description: NSLocalizedString("lists.sort_filters_personal_note", comment: "")) {
+                            MacListSortFiltersContent(list: currentList)
+                        }
                     }
                 case .membership:
                     MacListMembershipTab(list: currentList)
                 case .insights:
-                    ListInsightsView(listId: currentList.id)
+                    MacSettingsColumn(padding: 0) {
+                        ListInsightsView(listId: currentList.id)
+                    }
                 case .admin:
                     MacListAdminTab(list: currentList) {
                         dismiss()
@@ -148,7 +154,7 @@ struct MacListSettingsWindow: View {
                     .buttonStyle(.borderedProminent).keyboardShortcut(.return)
             }
         }
-        .padding(20)
+        .padding(Theme.spacing20)
     }
 }
 
@@ -166,6 +172,9 @@ struct MacListAdminTab: View {
     let list: TaskList
     var onDelete: () -> Void = {}
     @State private var confirmingDelete = false
+    @State private var showingAgentPolicy = false
+    /// Observed so the Project card appears once projects load (`MacListProjectRow.shows`).
+    @ObservedObject private var projectService = ProjectService.shared
 
     /// Owner only: an admin may change every setting but not destroy other people's work. The
     /// rule is `ListPermissions`', never restated (PRODUCT_CONTRACT.md).
@@ -179,6 +188,12 @@ struct MacListAdminTab: View {
         ListPermissions.canEditSettings(list, userId: userId)
     }
 
+    /// The Project card shows when it has something in it: the project row, the goals or the
+    /// board switch. An empty titled card is worse than none.
+    static func showsProjectCard(projectRow: Bool, goals: Bool, boardSwitch: Bool) -> Bool {
+        projectRow || goals || boardSwitch
+    }
+
     /// The label names what the click will DO.
     static func boardSwitchLabelKey(hasBoard: Bool) -> String {
         hasBoard ? "mac.disable_board" : "mac.enable_board"
@@ -189,16 +204,58 @@ struct MacListAdminTab: View {
     var body: some View {
         // Scrolls: a list with an image, task defaults and an AI model is taller than the
         // window, and a plain stack pushed the window's title and Done out of it (AITD-483).
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if Self.offersBoardSwitch(for: list, userId: AuthManager.shared.userId) {
-                    boardSwitch
-                }
-                MacListEditSheet(existing: list, embedded: true)
-                if Self.offersDelete(for: list, userId: AuthManager.shared.userId) {
-                    dangerZone
+        // Settings cards in the readable column (ADEV-398). Scrolls: a list with an image, task
+        // defaults and an AI model is taller than the window, and a plain stack pushed the
+        // window's title and Done out of it (AITD-483).
+        MacSettingsColumn(padding: 0) {
+            if Self.showsProjectCard(projectRow: MacListProjectRow.shows(list: list),
+                                     goals: ListProjectControl.isOffered && list.projectId != nil,
+                                     boardSwitch: Self.offersBoardSwitch(for: list, userId: AuthManager.shared.userId)) {
+                MacSettingsCard(systemImage: "rectangle.3.group", title: NSLocalizedString("projects.project", comment: "")) {
+                    // Which project the list is in, and moving it (AITD-681). Draws nothing when
+                    // Project Mode is off or the core offers no move.
+                    MacListProjectRow(list: list)
+                    // The goals every task on the list serves (ADEV-328), a list admin's to change.
+                    if ListProjectControl.isOffered, let projectId = list.projectId {
+                        GoalChipsView(subject: .list(list.id), projectId: projectId,
+                                      canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
+                            VStack(alignment: .leading, spacing: Theme.spacing4) {
+                                Text(NSLocalizedString("goalSignals.section", comment: ""))
+                                    .foregroundStyle(Theme.textMuted)
+                                chips
+                            }
+                        }
+                    }
+                    if Self.offersBoardSwitch(for: list, userId: AuthManager.shared.userId) {
+                        boardSwitch
+                    }
                 }
             }
+            // The editor brings its own cards when embedded: Details, Image, New-task defaults,
+            // Recently completed and AI. The agent policy joins its AI card.
+            MacListEditSheet(existing: list, embedded: true) {
+                // The agent policy (ADEV-333), in its own sheet: it is a long form of its own,
+                // and it saves each choice itself rather than riding the editor's Save.
+                AnyView(Button {
+                    showingAgentPolicy = true
+                } label: {
+                    Label(NSLocalizedString("orchestrationPolicy.open", comment: ""), systemImage: "checkmark.shield")
+                }
+                .accessibilityIdentifier("listSettings.agentPolicy"))
+            }
+            if Self.offersDelete(for: list, userId: AuthManager.shared.userId) {
+                dangerZone
+            }
+        }
+        .sheet(isPresented: $showingAgentPolicy) {
+            OrchestrationPolicyEditor(list: list)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(NSLocalizedString("actions.done", comment: "")) { showingAgentPolicy = false }
+                            .keyboardShortcut(.return)
+                    }
+                }
+                .frame(minWidth: MacLayout.formSheetMinWidth, minHeight: MacLayout.formSheetMinHeight)
         }
         .confirmationDialog(NSLocalizedString("mac.delete_list_confirm", comment: ""),
                             isPresented: $confirmingDelete) {
@@ -222,7 +279,6 @@ struct MacListAdminTab: View {
             .accessibilityIdentifier("listSettings.boardSwitch")
             if boardBusy { ProgressView().controlSize(.small) }
         }
-        .padding(.horizontal, 4)
     }
 
     private func toggleBoard(hasBoard: Bool) {
@@ -241,16 +297,13 @@ struct MacListAdminTab: View {
     }
 
     private var dangerZone: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Divider()
-            Text(NSLocalizedString("messages.danger_zone", comment: ""))
-                .macFont(.headline).foregroundStyle(Theme.textPrimary)
+        MacSettingsCard(systemImage: "exclamationmark.triangle",
+                        title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
             Button(role: .destructive) { confirmingDelete = true } label: {
                 Label(NSLocalizedString("lists.delete_list", comment: ""), systemImage: "trash")
             }
             .accessibilityIdentifier("listSettings.deleteList")
         }
-        .padding(.horizontal, 4)
     }
 }
 #endif

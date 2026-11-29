@@ -1,8 +1,6 @@
 //  MacQuickChanger.swift
-//  Astrid for Mac — the popover behind a task's leading control, in project mode (task 132d7b3f).
-//
-//  Jon: "task box in rows and boards should also have same behavior as task box in task details
-//  when in project mode."
+//  Astrid for Mac — the popover behind a task's leading control when a click does not complete
+//  (task 132d7b3f): a board card, someone else's task, nobody's task.
 //
 //  The detail panel and the board card both reach this through `MacLeadingControlButton`. A
 //  LIST row cannot: a `Button` inside a macOS `List` row never fires, because the cell's own
@@ -31,10 +29,10 @@ struct MacQuickChanger: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(NSLocalizedString("tasks.priority", comment: ""))
-                    .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
+        // iOS's frame and section label (ADEV-170): 280 wide, 16 padding. The pickers inside are
+        // the Mac's own.
+        QuickChangerFrame {
+            QuickChangerSection(title: NSLocalizedString("tasks.priority", comment: "")) {
                 // Per-tap callback, NOT `.onChange(of:)`: watching the value swallows a tap
                 // that picks the priority the task already has, and the popover sits there
                 // looking dead (task a6cd1367).
@@ -46,9 +44,7 @@ struct MacQuickChanger: View {
                 })
             }
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(NSLocalizedString("tasks.assignee", comment: ""))
-                    .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
+            QuickChangerSection(title: NSLocalizedString("tasks.assignee", comment: "")) {
                 MacAssigneePicker(
                     task: task,
                     priority: priority,
@@ -61,31 +57,31 @@ struct MacQuickChanger: View {
                 )
             }
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(NSLocalizedString("board.project_state", comment: ""))
-                    .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
+            QuickChangerSection(title: NSLocalizedString("board.project_state", comment: "")) {
                 MacProjectStateSection(task: task, onMoved: onDismiss)
             }
 
             Divider()
 
-            Button {
+            // One row for every task (ADEV-152). A task that is not yours — someone else's or
+            // nobody's — says whose it is under the label, and the row is the confirmation: the
+            // checkbox, then the row (ADEV-79; ADEV-70, web ADEV-56). Reopening never asks.
+            MarkDoneQuickSetRow(
+                completed: task.completed, priority: task.priority.rawValue,
+                repeating: TaskCheckboxAsset.isRepeating(task.repeating),
+                note: MarkDoneQuickSet.note(
+                    needsConfirmation: TaskLeadingControl.completionNeedsConfirmation(
+                        assigneeId: task.assigneeId,
+                        currentUserId: AuthManager.shared.userId,
+                        completed: task.completed),
+                    assigneeLabel: CompletionConfirmation.assigneeLabel(for: task))) {
                 onDismiss()
                 AppActions.perform("Toggle completion") {
                     try await MacQuickChangerWrite.toggleCompletion.apply(to: taskService, task: task)
                 }
-            } label: {
-                Label(task.completed
-                      ? NSLocalizedString("mac.mark_incomplete", comment: "")
-                      : NSLocalizedString("tasks.complete_task", comment: ""),
-                      systemImage: task.completed ? "arrow.uturn.backward" : "checkmark.circle.fill")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
             .macPointingHand()
         }
-        .padding(12)
-        .frame(width: 240)
         .task(id: task.id) {
             guard let listId = task.listIds?.first else { return }
             // Refreshes the roster the core answers the assignee picker from.

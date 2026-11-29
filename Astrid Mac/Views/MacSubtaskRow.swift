@@ -18,6 +18,8 @@ enum MacSubtaskRow {
     /// Subtask checkboxes are row-sized, not detail-sized: they are a list
     /// inside the panel, not the panel's own title control.
     static var checkboxSize: CGFloat { MacTaskVisuals.rowCheckboxSize }
+    /// …at the app's text size, so the box keeps pace with the title beside it (ADEV-406).
+    static func checkboxSize(scale: CGFloat) -> CGFloat { MacTaskVisuals.rowCheckboxSize(scale: scale) }
 
     /// Gap between the checkbox and the title. Shared by the subtask rows and
     /// the add row, which is what puts their text on one left edge.

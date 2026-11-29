@@ -5,15 +5,13 @@ import UniformTypeIdentifiers
 /// New TaskDetailView with inline editing (matching mobile web app)
 struct TaskDetailViewNew: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.dismiss) var dismiss
     @AppStorage("themeMode") private var themeMode: ThemeMode = .ocean
 
     // Effective theme - Auto resolves to Light or Dark based on system setting
     private var effectiveTheme: ThemeMode {
-        if themeMode == .auto {
-            return colorScheme == .dark ? .dark : .light
-        }
-        return themeMode
+        themeMode.resolved(for: colorScheme)
     }
 
     @State private var task: Task
@@ -23,11 +21,10 @@ struct TaskDetailViewNew: View {
     // INTO — pushed full-screen on iPhone, and in a sheet — so the control simply isn't drawn.
     var isFullScreen: Bool = false
     var onToggleFullScreen: (() -> Void)?
+    /// Opened inline on a board card: back is an up chevron that folds the card (AITD-661).
+    var collapsesInPlace: Bool = false
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
-    /// Which layout to draw (task 729a190e). Observed, so changing it in Appearance redraws
-    /// an open detail rather than waiting for it to be reopened.
-    @StateObject private var userSettings = UserSettingsService.shared
     @StateObject private var notificationPromptManager = NotificationPromptManager.shared
 
     // Editable state
@@ -58,7 +55,7 @@ struct TaskDetailViewNew: View {
     /// it. The delay outlasts the keyboardWillShow ↔ focus-report race.
     private func reevaluateCommentBar(after delay: Double = 0.15) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(.easeOut(duration: AstridTokens.Motion.mediumDuration)) {
                 hideCommentBar = keyboardVisible && !commentInputFocused
             }
         }
@@ -94,6 +91,7 @@ struct TaskDetailViewNew: View {
     @State private var showingPhotoPicker = false
     @State private var showingDocumentPicker = false
     @State private var showingCamera = false
+    @State private var showingDecisionComposer = false // ADEV-189
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var uploadError: String?
 
@@ -102,8 +100,10 @@ struct TaskDetailViewNew: View {
     @State private var scrollToBottomAction: (() -> Void)?
 
     init(task: Task, isReadOnly: Bool = false, onClose: (() -> Void)? = nil,
-         isFullScreen: Bool = false, onToggleFullScreen: (() -> Void)? = nil) {
+         isFullScreen: Bool = false, onToggleFullScreen: (() -> Void)? = nil,
+         collapsesInPlace: Bool = false) {
         self._task = State(initialValue: task)
+        self.collapsesInPlace = collapsesInPlace
         self.isReadOnly = isReadOnly
         self.onClose = onClose
         self.isFullScreen = isFullScreen
@@ -149,6 +149,7 @@ struct TaskDetailViewNew: View {
                 onClose: onClose, onTaskChanged: { task = $0; isCompleted = $0.completed },
                 isFullScreen: isFullScreen,
                 onToggleFullScreen: onToggleFullScreen,
+                collapsesInPlace: collapsesInPlace,
                 scrollToTopAction: scrollToTopAction,
                 background: toolbarBackgroundColor,
                 showingCopySheet: $showingCopySheet,
@@ -177,7 +178,10 @@ struct TaskDetailViewNew: View {
                 Button(NSLocalizedString(TaskCapabilities.deleteWording(listIds: editedListIds, lists: listService.lists).buttonKey, comment: ""), role: .destructive) {
                     _Concurrency.Task {
                         try? await TaskService.shared.deleteTask(id: task.id, task: task)
-                        dismiss()
+                        // The panel / inline board card closes itself; only a presented detail
+                        // dismisses. An inline card has nothing presented, so `dismiss()` there
+                        // would pop the screen the board sits in (AITD-628).
+                        if let onClose { onClose() } else { dismiss() }
                     }
                 }
                 Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) { }
@@ -280,10 +284,10 @@ struct TaskDetailViewNew: View {
                     if isReadOnly {
                         Text(editedTitle)
                             .font(.system(size: 19, weight: .medium))
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                            .foregroundColor(palette.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(Theme.spacing12)
-                            .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
+                            .background(palette.bgSecondary)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
                     } else {
                         titleTextField
@@ -307,20 +311,15 @@ struct TaskDetailViewNew: View {
                 }
 
                 Divider()
-                    .background(colorScheme == .dark ? Theme.Dark.border : Theme.border)
+                    .background(palette.border)
 
-                // 1a. WHO, in LIST mode only (task 729a190e).
-                //
-                // Project mode keeps priority and assignee behind the checkbox (42013da7):
-                // that control already depicts both, so a row repeating them spends vertical
-                // space the description wants. List mode is the other bargain — the rows are
-                // the point of it.
+                // 1a. WHO (task 729a190e).
                 //
                 // Who first, then Date, then Priority, then Lists — the order stated once in
                 // `TaskDetailFieldOrder.listMode` and shared with the Mac and web, because the
                 // ask was continuity across them (task c8a1ff51). Priority used to be first
                 // here; it now sits below the When row.
-                if displayMode.showsSeparateAssigneeAndPriorityRows && !isReadOnly {
+                if !isReadOnly {
                     TwoColumnRow(label: NSLocalizedString("tasks.assignee", comment: ""),
                                  icon: "person.crop.circle") {
                         InlineAssigneePicker(
@@ -356,7 +355,7 @@ struct TaskDetailViewNew: View {
 
                                 Text(creator.displayName)
                                     .font(Theme.Typography.body())
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                    .foregroundColor(palette.textPrimary)
                             }
                         }
                         .buttonStyle(.plain)
@@ -374,17 +373,17 @@ struct TaskDetailViewNew: View {
                                 if let date = editedDueDate {
                                     Text(formatDateReadOnly(date))
                                         .font(Theme.Typography.body())
-                                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                        .foregroundColor(palette.textPrimary)
                                 }
                                 if let time = editedDueTime {
                                     Text(time, style: .time)
                                         .font(Theme.Typography.body())
-                                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                        .foregroundColor(palette.textPrimary)
                                 }
                                 if let repeating = editedRepeating, repeating != .never {
                                     Label(repeating.rawValue.capitalized, systemImage: "repeat")
                                         .font(Theme.Typography.caption1())
-                                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                                        .foregroundColor(palette.textSecondary)
                                 }
                             }
                         } else {
@@ -405,12 +404,12 @@ struct TaskDetailViewNew: View {
 
                 }
 
-                // 6. PRIORITY, in LIST mode only — after the Date row, before Lists
+                // 6. PRIORITY — after the Date row, before Lists
                 // (task c8a1ff51). Marked with "!!!" rather than a flag: the marks are the
                 // vocabulary the app already uses for priority in rows, quick add and the
                 // board, so the row is recognisable without reading its label, and the flag
                 // only ever said "some field about importance".
-                if displayMode.showsSeparateAssigneeAndPriorityRows && !isReadOnly && TaskCapabilities.allows(.priority, listIds: editedListIds, lists: listService.lists) {
+                if !isReadOnly && TaskCapabilities.allows(.priority, listIds: editedListIds, lists: listService.lists) {
                     TwoColumnRow(label: NSLocalizedString("tasks.priority", comment: ""),
                                  glyph: PriorityGlyph.rowIcon) {
                         // The SAME picker the popover uses, so the two layouts cannot drift
@@ -434,7 +433,7 @@ struct TaskDetailViewNew: View {
                                         ListImageView(list: list, size: 8)
                                         Text(list.name)
                                             .font(Theme.Typography.caption1())
-                                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                            .foregroundColor(palette.textPrimary)
                                     }
                                 }
                             }
@@ -449,7 +448,7 @@ struct TaskDetailViewNew: View {
                         )
                     }
                 }
-                TaskDetailIdentifierRow(task: task) // 7. (cont.) TASK ID, beside the lists (AITD-437)
+                // The task id is in the header now — "<id> Details", tap to copy (AITD-647).
                 // 7a. PROJECT STATE, for a task that actually has a board column (AITD-332 —
                 // the iOS half of the Mac's AITD-327), in both display modes since AITD-555.
                 //
@@ -472,25 +471,21 @@ struct TaskDetailViewNew: View {
                 TaskDetailRelatedTasksRows(task: task, isReadOnly: isReadOnly) // 7b. WAITING ON, OCCURRENCES
 
                 Divider()
-                    .background(colorScheme == .dark ? Theme.Dark.border : Theme.border)
+                    .background(palette.border)
 
                 // 8. Description
                 if isReadOnly {
                     // View-only: Only show description if it exists
                     if !editedDescription.isEmpty {
-                        TwoColumnRow(label: "Description") {
-                            Text(editedDescription)
-                                .font(Theme.Typography.body())
-                                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
+                        ReadOnlyDescriptionRow(text: $editedDescription)
                     }
                 } else {
                     InlineTextAreaEditor(
                         label: "Description",
                         text: $editedDescription,
                         placeholder: NSLocalizedString("task_edit.add_description", comment: "Add a description..."),
-                        onSave: saveDescription, accessibilityIdentifier: "taskDetail.description"
+                        onSave: saveDescription, accessibilityIdentifier: "taskDetail.description",
+                        offersFullScreen: true
                     )
                     .padding(.horizontal, Theme.spacing16)
                 }
@@ -502,7 +497,7 @@ struct TaskDetailViewNew: View {
                 if let lastTimerValue = task.lastTimerValue {
                     Text(String(format: NSLocalizedString("task_edit.last_timer", comment: "Last timer value"), lastTimerValue))
                         .font(.system(size: 14))
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                        .foregroundColor(palette.textMuted)
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, Theme.spacing16)
@@ -514,7 +509,7 @@ struct TaskDetailViewNew: View {
                     let providerName = ["google": "Google Tasks", "github": "GitHub", "apple": "Apple Reminders"][src] ?? src
                     Text(String(format: NSLocalizedString("task_detail.completed_via", comment: "Completed via provider"), providerName))
                         .font(Theme.Typography.caption2())
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                        .foregroundColor(palette.textMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.spacing16)
                         .padding(.top, Theme.spacing4)
@@ -533,7 +528,7 @@ struct TaskDetailViewNew: View {
                                 .font(Theme.Typography.caption1().weight(.medium))
                                 .lineLimit(1)
                         }
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                        .foregroundColor(palette.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain)
@@ -589,7 +584,7 @@ struct TaskDetailViewNew: View {
                 if focused { editing.begin(Self.commentEditor) } else { editing.end(Self.commentEditor) }
                 // Scroll to bottom when comment input is focused (like messaging apps)
                 if focused {
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(.easeInOut(duration: AstridTokens.Motion.panelDuration)) {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
                 }
@@ -597,12 +592,12 @@ struct TaskDetailViewNew: View {
             .onAppear {
                 // Set scroll actions for use elsewhere
                 scrollToTopAction = {
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(.easeInOut(duration: AstridTokens.Motion.panelDuration)) {
                         proxy.scrollTo("top", anchor: .top)
                     }
                 }
                 scrollToBottomAction = {
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(.easeInOut(duration: AstridTokens.Motion.panelDuration)) {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
                 }
@@ -617,6 +612,7 @@ struct TaskDetailViewNew: View {
                 // Fixed comment input above keyboard (like messaging apps).
                 // Collapsed (state kept) while another input owns the keyboard.
                 if !isReadOnly {
+                  VStack(spacing: Theme.spacing4) {
                     RichTextInput(
                         placeholder: "Add a comment...",
                         listId: task.listIds?.first,
@@ -625,8 +621,14 @@ struct TaskDetailViewNew: View {
                             _Concurrency.Task { await submitCommentFromRichInput(content: content, type: type, fileIds: fileIds) }
                         },
                         onTimerTap: { showTimer = true },
-                        focusReport: $commentInputFocused
+                        onAskForDecision: isReadOnly ? nil : { showingDecisionComposer = true }, // ADEV-189
+                        focusReport: $commentInputFocused,
+                        handBack: .init(taskId: task.id, post: submitCommentFromRichInput) { task = $0; editedAssigneeId = $0.assigneeId } // ADEV-360
                     )
+                        .sheet(isPresented: $showingDecisionComposer) {
+                            DecisionComposerView { md, to in _Concurrency.Task { await addDecision(md, to: to) } }
+                        }
+                  }
                         .frame(height: hideCommentBar ? 0 : nil)
                         .clipped()
                         .opacity(hideCommentBar ? 0 : 1)
@@ -638,14 +640,7 @@ struct TaskDetailViewNew: View {
                         )
                 }
             }
-            .background(
-                ZStack {
-                    getBackgroundColor()  // Ocean cyan base layer
-                    if effectiveTheme == .ocean {
-                        Color.white.opacity(0.8)  // Transparent white overlay for ocean theme
-                    }
-                }
-            )
+            .background(taskDetailsBackground)
         }
     }
 
@@ -677,14 +672,9 @@ struct TaskDetailViewNew: View {
     }
 
     /// Task details background (matches main content background)
-    @ViewBuilder
-    private var taskDetailsBackground: some View {
-        ZStack {
-            getBackgroundColor()
-            if effectiveTheme == .ocean {
-                Color.white.opacity(0.8)
-            }
-        }
+    /// Shared with the iPad panel and its arrow, so they cannot drift apart (AITD-627).
+    private var taskDetailsBackground: TaskDetailsSurface {
+        TaskDetailsSurface(theme: effectiveTheme)
     }
 
     // MARK: - View Components (cont.)
@@ -1068,14 +1058,25 @@ struct TaskDetailViewNew: View {
         isSubmittingComment = false
     }
 
+    /// A decision from the composer (ADEV-189): a comment, or after the description.
+    private func addDecision(_ markdown: String, to destination: DecisionComposerView.Destination) async {
+        guard destination == .comment else {
+            editedDescription = DecisionDraft.append(markdown, to: editedDescription)
+            return saveDescription()
+        }
+        await DecisionComposerView.post(markdown, taskId: task.id)
+        try? await _Concurrency.Task.sleep(nanoseconds: 200_000_000)
+        scrollToBottomAction?()
+    }
+
     // MARK: - File Upload Helpers
 
     /// One queued attachment: image thumbnail or typed file card, with a remove button.
     /// Extracted rather than inlined in the ForEach — inline, the type-checker gave up on it.
     @ViewBuilder
     private func attachmentThumbnail(_ file: AttachedFileInfo) -> some View {
-        let mutedColor: Color = colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted
-        let cardColor: Color = colorScheme == .dark ? Theme.Dark.bgTertiary : Theme.bgTertiary
+        let mutedColor: Color = palette.textMuted
+        let cardColor: Color = palette.bgTertiary
         let fileExtension: String = file.fileName.components(separatedBy: ".").last?.uppercased() ?? "FILE"
 
         ZStack(alignment: .topTrailing) {
@@ -1299,7 +1300,7 @@ struct TaskDetailViewNew: View {
     private var titleTextField: some View {
         TextField("Task title", text: $editedTitle, axis: .vertical)
             .font(.system(size: 19, weight: .medium))
-            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+            .foregroundColor(palette.textPrimary)
             .textFieldStyle(.plain)
             .disabled(isReadOnly)
             .focused($isTitleFocused).accessibilityIdentifier("taskDetail.title")
@@ -1311,7 +1312,7 @@ struct TaskDetailViewNew: View {
                 }
             }
             .padding(Theme.spacing12)
-            .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
+            .background(palette.bgSecondary)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
     }
 
@@ -1405,14 +1406,6 @@ struct TaskDetailViewNew: View {
         }
     }
 
-    /// The assignee to depict — the full object when we have it, otherwise a minimal User built
-    /// from the id so UserImageCache can still resolve a photo (same as TaskRowView).
-    /// Resolved rather than string-compared, so null and an unknown value from a newer build
-    /// both land on the usable layout instead of an empty one.
-    private var displayMode: TaskDisplayMode {
-        TaskDisplayMode(stored: userSettings.settings.taskDisplayMode)
-    }
-
     /// Whether task details carry a board-state row (AITD-332).
     ///
     /// Both halves are shared rules rather than conditions written here: `isTaskInProject` is the
@@ -1420,8 +1413,7 @@ struct TaskDetailViewNew: View {
     /// is the Mac's rule for when a detail view shows the row. Neither is restated, so the phone,
     /// the Mac and the board cannot drift into three answers.
     private var showsProjectStateRow: Bool {
-        TaskDetailProjectStateRow.isVisible(displayMode: displayMode,
-                                            isInProject: isTaskInProject(task, lists: listService.lists),
+        TaskDetailProjectStateRow.isVisible(isInProject: isTaskInProject(task, lists: listService.lists),
                                             isReadOnly: isReadOnly)
     }
 
@@ -1560,17 +1552,19 @@ struct TaskDetailViewNew: View {
                     }
                 }
 
-                // Use the server-first service path to avoid intermediate
-                // optimistic state churn while editing custom repeats.
+                // A timed task: the picker moved it to the new day at its own time (DayPick), so it
+                // is saved AS timed. A bare day turned it all-day on the old day (AITD-635).
+                let keepsTime = !isAllDay && editedDueTime != nil
+                if keepsTime { await MainActor.run { editedDueTime = editedDueDate } }
                 if editedRepeating == .custom {
                     await saveDirectToAPI()
+                } else if keepsTime, let due = editedDueDate {
+                    _ = try? await taskService.updateTask(taskId: task.id, dueDateTime: due, isAllDay: false, task: task)
                 } else {
-                    // Set date only - preserve existing time if it exists
-                    // Only pass whenTime if we need to change it (nil = don't update)
                     _ = try? await taskService.updateTask(
                         taskId: task.id,
                         when: editedDueDate,
-                        whenTime: nil,  // nil = don't update time, preserve existing
+                        whenTime: nil,  // an all-day date: the day alone
                         task: task
                     )
                 }

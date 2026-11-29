@@ -20,7 +20,7 @@ Astrid App / Astrid Mac (Swift)
         ├── CoreRules.ask(...)      sync, stateless ─┐   Sources/AstridCore        hand-written facade
         └── CoreSession.run(...)    async, stateful ─┤   Sources/AstridCoreBindings  generated (UniFFI)
                                                      │   AstridCoreFFI.xcframework   the Rust static lib
-                                     core/astrid-apple (Rust, UniFFI)
+                  astrid-core crates/astrid-uniffi (Rust, UniFFI)
                                                      │
                      astrid_core::rules::run_json ───┤   the pure contracts (repeating, markdown, …)
                      astrid_core::app::App::run_json ┘   the client: cache, Outbox, sync, network
@@ -30,12 +30,35 @@ Astrid App / Astrid Mac (Swift)
   body — a round trip is ~15 µs); `App::run_json` runs commands against the cache and network.
   Both take and return JSON in the `/api/v1` wire shape the Swift models already encode, inside
   `{"ok":…,"value":…,"error":…}`. A new capability is a new `kind`, not a new symbol.
-- **The bindings live here**, not in astrid-core (its rule 8: each platform keeps its own binding
-  layer, as astrid-windows keeps `astrid-ffi`).
-- **The core is pinned by revision** in `core/Cargo.toml` and bumped deliberately.
+- **The bindings live in astrid-core**, as `crates/astrid-uniffi`, shared with Android (Jon,
+  2026-11-12; AITD-643 deleted this repository's `core/astrid-apple`). What stays in `core/` is
+  Apple's: the pin, the release profile and a bindgen. astrid-windows keeps its C ABI, `astrid-ffi`,
+  beside its shell. The binding starts `LoopSet::ALL`, so Apple runs the core's reminder and Google
+  loops as well as sync, Outbox and the live stream: the reminder loop's `remindersDue` is routed
+  nowhere (UserNotifications schedules Apple's reminders), and the Google loop runs a pass every
+  five minutes beside the ones the Swift service starts.
+- **The core is pinned by revision** in `core/Cargo.toml` and bumped deliberately. On 2026-11-11
+  that was `a503a62`, 12 commits behind core `main` and short of the SQLite advisory fix
+  (RUSTSEC-2026-0459, core `69f26d7`); the bump, with the ink tokens it needs, is AITD-615.
 - **Xcode Cloud never builds Rust.** `Packages/AstridCore/Package.swift` links a local
   `AstridCoreFFI.xcframework` when one is present (built by `scripts/core/build-xcframework.sh`,
   gitignored) and otherwise a released zip pinned by URL and checksum.
+- **The staticlib is built alone, with fat LTO and `opt-level = "s"`** (AITD-625). The manifest's
+  `crate-type = ["staticlib", "lib"]` makes rustc skip LTO and keep every crate's embedded
+  bitcode, so the build script overrides it with `cargo rustc --crate-type staticlib`. That cut
+  the ios-arm64 slice from 96 MB to 18 MB, the zip every Xcode Cloud run downloads from 161 MB to
+  27 MB, and a dead-stripped link of the core from 15.2 MB to 7.8 MB. `scripts/core/size-budget.json`
+  holds the ceilings; predeploy and the build script enforce them.
+- **The apps link the system SQLite** (AITD-644). `core/Cargo.toml` takes `astrid-uniffi` with
+  `default-features = false`, which drops astrid-core's `bundled-sqlite` (`rusqlite/bundled`);
+  `Package.swift` adds `-lsqlite3`. Measured 2026-11-13 at core `9128b8a`, before → after: ios-arm64
+  slice 19.0 → 17.4 MB, ios-sim 37.5 → 34.5 MB, macos 37.8 → 34.7 MB, zip 27.9 → 24.4 MB; stripped
+  Release binaries iOS 22.0 → 21.0 MB, Mac universal 35.3 → 33.1 MB. The apps also stop carrying
+  their own copy of SQLite, which is how RUSTSEC-2026-0459 reached them. `scripts/core/check-sqlite.mjs`
+  fails a framework that defines `sqlite3_*` again; both predeploy and the build script run it.
+- **A released tag is never overwritten** — older commits, `ios-prod` and `mac-prod` among them,
+  pin its checksum. Rebuilding the same core revision is `release-xcframework.sh <rev> --label <name>`,
+  which publishes `core-<short>-<name>`.
 
 ### Commands
 
@@ -62,20 +85,40 @@ scripts/core/build-xcframework.sh                         # build the pinned rev
 | Domain | Swift that goes | Status |
 |---|---|---|
 | Repeating rollover + completion outcome | `RepeatingTaskHandler.swift` math, `TaskService.calculateNextOccurrence` (deleted, AITD-532) | **done** — `rules` `completion` / `nextOccurrence`; 78 Swift tests pass against the core |
-| Markdown | `MarkdownBlocks.swift`, `String+Markdown.swift`, two platform renderers | **done** — `rules` `renderMarkdown`; one shared `MarkdownView` |
+| Markdown | `MarkdownBlocks.swift`, `String+Markdown.swift`, two platform renderers | **done** — `rules` `renderMarkdown`; one shared `MarkdownView`. Relative links (`/lists/…`, `/t/…`) open on the `origin` the request names, which `CoreSession` sets to its `baseURL`, the brand's server (AITD-652, core `654e004`) |
 | Permissions | `TaskList.role(for:)`, `ListPermissions` (D6, D29) | **done** — `rules` `listAccess` |
 | Smart parse | `SmartTaskParser.swift` (D12, D30) | **done** — `rules` `smartParse`, 12 languages |
 | Search | `Core/Filters/TaskSearch.swift` | **done** (AITD-459) — the core's `searchTasks` answers as iOS's search did; both apps ask it through `TaskSearchModel`, asynchronously, and the old Swift tests run against the core |
 | List rows: filters, sort, subtasks, recently completed, My Tasks, saved-filter counts | `ListTaskFiltering`, `SubtaskSplicing`, `MyTasksScope`, `applyCompletionFilterWithWindow`, `MacMyTasks`, the iOS and Mac row pipelines | **done** (AITD-460) — the core's `rowsForList` (ids only) answers as iOS's list did; both apps ask it through `ListRowsModel`, asynchronously, with the inputs they hold ahead of the cache; the sidebar's saved-filter badges come from `listCounts`; iOS's search splices through `searchTasks` |
 | Board and pickers | `ProjectStatus` (columns, cards, moves, drops), `ProjectStatePicker`, `ProjectStateMove`, `MacBoardMove`, `ListFilingTargets`, `DueDateQuickPicks`, `AssigneeOptions` | **done** (AITD-461) — the core's `board`, `dropBoardCard`, `moveTaskToColumn` / `setTaskStatus` and `taskStatusOptions` answer as iOS's board did; `listPicks` (`asToggles`), `assigneeOptions` and `dueDateOptions` as its pickers did (D43–D50). Both apps ask through `BoardModel` / `TaskStatusOptions` and `PickerAnswers` (`ListPicks`, `DuePicks`, `AssigneePicks`), asynchronously, with each answer kept and shown until the next lands |
 | Stays Swift from that group | `EditingSession`, `CustomRepeatSummary`, `AssigneeResolver`, the repeat presets (`Task.Repeating`) | `EditingSession` is the "resigning saves" focus policy: an `ObservableObject` the views bind to synchronously; the core's `editing` module states the same rule, but routing focus changes through an async door buys nothing. `CustomRepeatSummary` words a custom repeat in English, and the core answers parts with keys iOS has no strings for (D49) — moving it means twelve languages of new copy. `AssigneeResolver` names the face on every row while it draws. The repeat picker lists its own enum, now under the same `repeating.*` keys the core uses (D49) |
-| Palette | `FuzzyMatch` (Mac) | not started — the core has `palette` |
-| Mentions, keyboard table, row projections | `AutocompleteSupport`, `MacAutocomplete`, `Astrid Mac/Keyboard`, `Core/Layout/*` | planned |
+| Multi-list project board | `ProjectBoardRows` (`resolve`, `add`, `remove`, `candidates`, `cells`), `AstridAPIClient+Projects` (deleted) | **done** (AITD-676, core `6b660db`) — `ProjectBoardRowsService` sends the core's `projectBoardRows` / `saveProjectBoardRows` (the server call, the arithmetic, and the last answer kept for offline, `fromCache`), and each Mac row asks `BoardModel` for `projectBoardRow`: that list's cards under the PROJECT's columns. A list with no board of its own now draws its cards rather than an empty row (D67). `ProjectBoardListDrag` stays Swift (a drag payload) |
+| Board card callout (side + arrow) | `BoardCardExpansion` inline details (AITD-628/661), the iPad board's arrow-less trailing panel, the Mac's inline `MacBoardCardEditor` (deleted) | **done** (AITD-679, core `ed8380c`) — the rule door's `calloutPlacement` (`CalloutPlacement.swift`, checked against `contracts/fixtures/callout-placement.json`); `BoardCardCallout` docks the row's details panel (iPad) or pop-out (Mac, both boards) on the side of the card with more room and aims its arrow at the card |
+| Moving a list into / out of a project, creating one in a project | none yet — the Mac (AITD-681) and iOS (AITD-682) controls are new | **core ready** (AITD-680, core `326a201`) — the rule door's `listProjectMoves` (D68: owner/admin of the list and of every project it touches; member of a project to create in it), checked by `ListProjectMovesRulesTests` against `contracts/fixtures/list-project-moves.json`; commands `setListProject`, `listProjectMoves`, `createList.projectId` |
+| Sidebar Projects section | `MacProjectSelection.lists(of:in:)`, `MacProjectSelection.sorted` (deleted) | **done** (ADEV-16, core `886817e`/AWTD-1681, D70) — `SidebarProjects.entries` (`Core/Lists`) asks the rule door's `sidebar` (`CoreRules.sidebarProjects` in the package) with the app's lists, and the projects only when Project Mode is offered; the Mac section draws the core's rows, order, names and lists. Saved filters stay out of its input. Checked by `SidebarProjectsRulesTests` against `contracts/fixtures/sidebar-projects.json`. iPhone/iPad draw the same entries when they gain the section (AITD-682) |
+| Palette | `FuzzyMatch` (Mac) | **done** (AITD-667, core `c80b399`) — the rule door's `paletteRank` (`PaletteRank.swift` in the package): the indices of the titles that match, best first, ties to the shorter title and then to input order, which is the Mac's sort. `CommandRegistry` and `MacPaletteSearch` keep their own command set, limits and id lookup; the App door's `palette` (cache-backed, the shared keyboard table's commands) is a different question and stays unused here |
+| Keyboard (whether a press fires) | `KeyboardShortcutHandler.action` | **done** (AITD-655, core `ba570d7`) — the rule door's `shortcut` (`Packages/AstridCore` `Shortcut.swift`), guards included. The table `KeyboardShortcuts.all` stays: the help listing draws it and the door has no rule that lists bindings |
+| Reminder triage deck | `ReminderTriage.deck` | **done** (AITD-655, core `ba570d7`) — the rule door's `reminderTriage` (`ReminderTriage.swift` in the package), sent only the six fields it reads. The swipe → action map, the "Tomorrow" date and the assistant lookup stay Swift: the core has no rule for them |
+| Mentions (when a popup opens) | `detectAutocompleteTrigger`, `MacAutocomplete.detectTrigger` | **done** (AITD-657, core `ff3350f`) — the rule door's `mentionTrigger` (`MentionTrigger.swift` in the package), after core `a870c37` stopped reaching back past an invalid last sigil (AWTD2-199). The UTF-16 `start` is mapped back to a `String.Index` / Character offset. **The insert path stays Swift on purpose:** iOS inserts display text and rebuilds `@[Name](id)` on send, Mac writes the reference through `ReferenceMarkup`; `mentionInsert` is web's behaviour, and divergences follow iOS |
+| Capabilities, comment visibility | `TaskCapabilities`, `CommentVisibility` | **done** (AITD-667, core `c80b399`) — the rule door's `capabilities` (`Capabilities.swift`: priority / due date / private allowed, and whether a delete is a removal) and `commentVisibility`'s `isSystem` with its `offline` guard (`SystemComment.swift`). The Swift keeps its vocabulary — `Control`, `Deletion`'s string keys, `admitted` dropping refused values, `displayed`/`count` filtering — and sends only the lists the task is on |
+| Task ids (parse/format), drag nesting | `TaskIdentifiers.parse`, `DragNesting.outcome` / `outdent` / `indent` | **done** (AITD-645, core `623a44d`) — the rule door's `identifierParse`, `identifierFormat` and `nesting` (`Packages/AstridCore` `Nesting.swift`). The rows cross as `id` + `parentTaskId`, the dragged row always among them. Autolinking (`TaskIdentifiers.links`) is still Swift: `Rule::IdentifierLinks` landed in core `6f8f756` (AWTD2-161) and is in the pin since AITD-673 (`e0d8ce7`), but not yet asked (AITD-672). `SubtaskPromotion.canPromoteToTopLevel` asks `nesting` about the line between rows (AITD-621), so the actions menu and the drop cannot disagree; the drag geometry and the wire spelling of "clear" stay in Swift |
+| Audited, stays Swift (AITD-621) | `CommentThread`, `MacShortcutEffect`, `MacMenuShortcuts`, `MacKeyMonitor`, `MacDataStrings`, `AutocompleteSupport`'s view half | `CommentThread` is how one device's thread absorbs its own SSE echo — dedupe on comment id, optimistic swap, one level of replies — client state, not a rule; the core's `rows/comment.rs` draws a thread, it does not merge one. The Mac keyboard files are AppKit event plumbing, the ⌘-menu (additive, Mac only) and the due-date arithmetic `MacShortcutEffect` hands `TaskService`; whether a bare key fires is already the core's `shortcut`, and `KeyboardShortcuts.binding(for:)`, the last Swift lookup beside it, was deleted unused. The mention trigger is already `mentionTrigger`; what is left is the popup |
+| New-task defaults (quick-add) | `Tasks/NewTaskDefaults.swift` (deleted) | **done** (AITD-646, core `60b8aa8`) — the rule door's `quickAddDefaults` (`Packages/AstridCore` `QuickAddDefaults.swift`), asked through `ListQuickAddDefaults` by iOS quick-add and every Mac quick-add surface. All-day defaults are now UTC-midnight days and a default time reaches `createTask` (it used to be read as all-day on Mac); `next_month` is read (core D59). iOS `QuickAddTaskView.calculateDateTime` — its own date copy, with virtual-list filter words like `this_week` — is still Swift |
+| Row projections | `Core/Layout/*` (`TaskLeadingControl`, `CoreRowRules.swift`, `DueDateLabel.dayOffset`) | **rules done** (AITD-672, core `e0d8ce7`; AITD-622, core `2b50348`/AWTD2-216). `TaskLeadingControl.kind` and `.action` ask the rule door's `rows` with one task and the surface (`LeadingControlRule.swift` in the package). A failed answer draws whose task it is and opens the picker, never a checkbox that completes. The rest ask the rule door too (`RowRules.swift` in the package): `pickerShowsProjectState` and `isSomeoneElsesTask` ask `leadingPicker`; the detail field order, the board-state row (`TaskDetailProjectStateRow`) and the blockers row (`TaskBlockers.showsRow`) ask `detailLayout`; `chipListsForTaskRow` asks `listChips` with the view's hidden lists; and `DueDateLabel.dayOffset` asks `dayOffset`, after moving a timed date by the daylight-saving difference so that one fixed offset still gives the user's local day. `TaskDetailFieldOrder.swift`, `TaskDetailProjectStateRow.swift` and `TaskListChips.swift` are deleted. What is left is the app's names for the answers, plus a safe fallback for when the core cannot answer. **Still open:** the views draw from Swift models, not from the `TaskRow` projection itself, and the featured list reads its tasks through `featuredRows` but draws them as `Task` models, not its rows (AITD-634) |
+| Decision cards, trade-off grids | `Packages/AstridCore/Sources/AstridCore/Decision.swift` (deleted) | **done** (AITD-641, core `5850a42`, already in the `60b8aa8` pin) — the rule door's `decision`, `tradeoffGrid` and `ratingKey` (`CoreDecisions.swift`). `MarkdownView(source:)` asks with the comment's text; the shapes follow web, so options written with mixed list markers (`-`, `*`, `1.`) are now cards. A decision is read from a whole comment only — never from inside a quote or list item, as on web. `chosenNumber` and `columnLetter` stay Swift because the door does not expose them; `DecisionTests` runs the fixture's 18 replies through `chosenNumber` |
 | Data layer — tasks, lists, sync | `TaskService`/`ListService`/`SyncManager` internals, the Outbox's task and list kinds | **done** — the services are faces over `CoreSession`; `CoreUpgrade` carries Core Data and queued writes over once |
 | Data layer — comments, chat, the live stream, the Outbox | `CommentService`/`ChatService` internals, the whole Swift Outbox runner, `SSEClient`, the Core Data comment and chat caches | **done** — every write goes through the core's journal; one live stream (the core's) for tasks, lists, comments, chat, typing and settings; `CoreUpgrade` moves any queued Swift write, pictures included |
 | Data layer — members, boards | `ListMemberService` (and its Core Data queue), `ProjectService` (and its Core Data cache) | **done** — membership changes sent at once, queued only offline (D31); boards made, deleted and refreshed by the core |
 | Settings writes | `ReminderSettings`' own pending flag, `MyTasksPreferencesService`'s API calls | **done** — reminder settings journaled; My Tasks filters sent through the core, not queued |
-| Data layer — attachments (download/replace/delete), account/settings/agents/connections, Core Data | `AttachmentService` network, the settings services, Core Data | next |
+| Data layer — connections and OAuth clients | `AstridAPIClient+Connections.swift` | **done** (AITD-620) — `RemoteResourceService` sends the core's `connections`, `revokeConnection`, `loadOAuthClient`, `createOAuthClient`, `updateOAuthClient` and `mintTransportCredentials`; an edit carries the whole draft, since the core judges it as it judges a create |
+| Data layer — webhook transport | `AstridAPIClient` webhook-settings calls | **done** (AITD-620) — `RemoteResourceService` sends the core's `webhookSettings`, `saveWebhook`, `deleteWebhook` and `testWebhook` (`WebhookCommands`) |
+| Data layer — account | `AstridAPIClient` delete, export and email-change calls | **done** (AITD-620) — `AccountService` sends the core's `deleteAccount` (with the contract phrase, not the localized one the person typed), `exportAccount`, `resendVerification` and `changeEmail` (`AccountCommands`). Name/photo and send/cancel verification followed at core `084c2c0`: `updateProfile` with the uploaded photo's `image` address (never `photoPath`, which would upload it twice), `sendVerification` and `cancelVerification`. The account read (`GET /users/me`) and the photo upload stay on the client |
+| Data layer — custom agents | `AstridAPIClient` custom-agent calls | **done** (AITD-620) — `RemoteResourceService` sends the core's `customAgents`, `registerCustomAgent`, `deleteCustomAgent` and `setCustomAgentPhoto` (`CustomAgentCommands`). The AI keys followed at core `084c2c0` (AWTD-1610): `agentCredentials`, `saveAgentCredential`, `deleteAgentCredential`, and `testAgentCredential`, which now answers `{ works, error }` with the server's reason (`AgentCredentialCommands`) |
+| Data layer — public lists | `AstridAPIClient` `getPublicLists`, `copyList` | **done** (AITD-620) — `RemoteResourceService` sends the core's `publicLists` and `copyList` (`PublicListCommands`). The core's catalogue row has no privacy, dates, admins or owner photo, none of which a browse screen draws; the owner (which `role(for:)` reads) is kept. A public list's tasks go through the core's `featuredRows` too (AITD-634, `TaskService.fetchFeaturedListTasks`): its answer carries the tasks whole beside the rows (core PR #71), which the views draw and the detail view opens; `getTasks`/`getAllTasks` are deleted. The core reads one page of 200 |
+| Data layer — server capabilities | `AstridAPIClient.getServerCapabilities` | **done** (AITD-620) — `ServerCapabilityService` sends the core's `refreshCapabilities` (`ServerCapabilityCommands`), which also fills the cache its `FeedbackListId` reads. **Available agents** followed at core `084c2c0`: `ChatService` sends `availableAgents` (`serverRunOnly` for the assistant picker, AITD-297; `AvailableAgentCommands`). **Feature flags** followed at the same pin: `FeatureFlagService` sends `featureFlags` (`FeatureFlagCommands`), the server's whole `{ version, features }` map with rollouts. Offline the core fails rather than answer an old copy, so the service keeps its own per-user cache as before |
+| Data layer — Copilot and agent modes | `AstridAPIClient` `getCopilotAuthorization`, `disconnectCopilot`, `updateAgentMode` | **done** (AITD-620) — `RemoteResourceService` sends the core's `connectCopilot` (answers `{ authorizeUrl }`; an empty one is refused before a browser opens), `disconnectCopilot` (answers only done, so the hub reads it as disconnected) and `setAgentMode` (`CopilotCommands`). The two reads moved too once AWTD-1610 gave the core standalone `agentModes` and `copilotStatus` (core `084c2c0`) |
+| Data layer — contacts and people search | `AstridAPIClient` `searchUsersWithAIAgents`, `uploadContacts`, `getContactStatus` | **done** (AITD-620) — `RemoteResourceService` sends the core's `searchUsers` with `includeAgents` (the core also caches the people found), and `ContactsService` sends `uploadContacts` with the whole address book (the core batches it 500 a request, the first replacing, and still clears for an empty book) and reads the count from `contacts` (`ContactCommands`). The count now comes from the core's 500-row list rather than a 1-row page. Contact autocomplete and recommended collaborators followed once the core added `searchContacts` and `recommendedCollaborators` (AWTD-1610); `/contacts/search` and `/contacts/recommended` left the client |
+| Data layer — attachments (download/replace/delete), account/settings/agents, Core Data | `AttachmentService` network, the settings services, Core Data | next (AITD-620, one service at a time) |
 | Data layer — external sync, API client | `Core/Sync/*` (Google, GitHub), `AstridAPIClient` | Google **done** (AITD-463, the core's `syncExternal`); GitHub and the API client after that; Apple Reminders stays native |
 
 **Stays native regardless:** Apple Reminders (EventKit), Foundation Models, Sign in with Apple /
@@ -311,10 +354,11 @@ Most of them hit Windows too.
 - Chat: forgetting an unsent message withdraws only what is still pending; a channel the account
   cannot open (403–405) is no channel, not an error.
 
-**Apple bindings (`core/astrid-apple`)**
+**Apple bindings (`core/astrid-apple`, now astrid-core's `crates/astrid-uniffi`)**
 - `runBlocking` answers only commands that read or write the cache — a network command there froze
   the main thread — and a panic in the core answers as a failure instead of taking the app down.
-- The core's reminder loop is not started: UserNotifications schedules Apple's reminders.
+- The core's reminder loop was not started: UserNotifications schedules Apple's reminders. Since
+  AITD-643 every loop starts (`LoopSet::ALL`); the Swift router ignores `remindersDue`.
 
 **Swift, besides**
 - Reminder settings had a second queue of their own that retried only on a network notification,
@@ -334,12 +378,16 @@ the platform header, change events, chat, members and invitations (queued offlin
 blockers, the upgrade seed, completion and creation carrying what the Swift calls sent, reminder
 settings. A first launch after the upgrade that is offline has no chat channels or messages until
 it is online once: the upgrade seeds tasks, lists and comments, not chat.
-Still to do:
-shortcode resolve, AI assistant settings and available agents (the core has them; the Swift chat
-service still asks the API client), attachment delete and replace, `updateCustomAgent`, the
-Copilot cloud-agent token, contacts upload / search / recommended, app-version check, local (no
-account) mode as a core concept, a client-side GitHub sync pass, and a read that returns every
-cached task in the wire shape (the Swift views filter `[Task]` themselves today).
+In the core now, waiting on the Swift side (checked 2026-11-11; AITD-620 moves about 40
+`AstridAPIClient` calls): available agents (`agents`) and AI
+assistant settings, contacts upload and search (`contacts`, `uploadContacts`, `searchUsers`), local
+(no account) mode (AWTD2-89), change email and passkey registration (AWTD2-90), the Copilot token
+and custom-agent extras (AWTD2-92), public list by id (`publicList`, AWTD2-131), account export and
+delete, and list insights. (Connections, OAuth clients, webhooks, custom agents, the public-list catalogue and copy, share links, list insights, server capabilities, the Copilot connect/disconnect, agent modes and Copilot status, the AI keys, available agents, and contacts upload/count and people search moved in AITD-620.)
+Added at core `084c2c0` (AWTD-1610), all adopted since (AITD-620): `featureFlags` (the whole map), `updateProfile` with an uploaded `image` URL, `sendVerification` / `cancelVerification`, `searchContacts` and `recommendedCollaborators`.
+Still missing in the core: attachment delete and replace, app-version check,
+a client-side GitHub sync pass, and a read that returns every cached task in the wire shape (the
+Swift views filter `[Task]` themselves today — AWTD2-161 gives them projected rows instead).
 
 ## Google Tasks sync: on the core
 

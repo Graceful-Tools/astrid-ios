@@ -30,21 +30,13 @@ struct BoardTaskCardView: View {
     var isSelected: Bool = false
 
     private var effectiveTheme: String {
-        themeMode == "auto" ? (colorScheme == .dark ? "dark" : "light") : themeMode
+        ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
-    /// Card fill. Dark mode uses the mid `bgSecondary` tier — darker
-    /// than the board frame (`bgTertiary`) so the card recedes against
-    /// the chrome, still above the deep `bgPrimary` interior well. The
-    /// card's own separator stroke carries the edge definition.
+    /// Card fill — the list row's too: `surface`, `surface-hover` when selected (ADEV-194).
+    /// The card's own separator stroke carries the edge definition.
     private var cardBackgroundColor: Color {
-        switch effectiveTheme {
-        // Selected card reads as a solid surface (ocean: solid white vs the
-        // translucent 0.8 of the rest) so the open task stands out.
-        case "ocean": return Color.white.opacity(isSelected ? 1.0 : 0.8)
-        case "dark":  return isSelected ? Theme.Dark.bgTertiary : Theme.Dark.bgSecondary
-        default:      return Theme.bgPrimary
-        }
+        TaskCardFill.color(theme: effectiveTheme, isSelected: isSelected)
     }
 
     var body: some View {
@@ -76,15 +68,15 @@ struct BoardTaskCardView: View {
             surface: .boardCard
         )
         .background(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
                 .fill(cardBackgroundColor)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
                 .stroke(isSelected ? Color.accentColor : Color(.separator),
                         lineWidth: isSelected ? 2.5 : 0.5)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius))
         // Selection highlight is instant even though the board's scroll room
         // animates when the container animates on selection.
         .animation(nil, value: isSelected)

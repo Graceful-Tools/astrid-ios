@@ -1,0 +1,41 @@
+{
+  "ios": {
+    "colourLiterals": 24,
+    "namedSystemColours": 84,
+    "shorthandSystemColours": 136,
+    "fontSizes": 165,
+    "cornerRadii": 60,
+    "paddingLiterals": 94,
+    "spacingLiterals": 172,
+    "opacityLiterals": 90,
+    "lineWidthLiterals": 47,
+    "frameLiterals": 178,
+    "tokenEqualLiterals": 91,
+    "shadowLiterals": 20,
+    "durationLiterals": 3,
+    "darkSchemeTernaries": 0,
+    "fixedThemePicks": 128,
+    "staticThemeText": 39,
+    "hardcodedCopy": 84,
+    "uniqueHardcodedStrings": 73
+  },
+  "mac": {
+    "colourLiterals": 6,
+    "namedSystemColours": 3,
+    "shorthandSystemColours": 9,
+    "fontSizes": 34,
+    "cornerRadii": 40,
+    "paddingLiterals": 116,
+    "spacingLiterals": 147,
+    "opacityLiterals": 23,
+    "lineWidthLiterals": 11,
+    "frameLiterals": 63,
+    "tokenEqualLiterals": 51,
+    "shadowLiterals": 2,
+    "durationLiterals": 0,
+    "darkSchemeTernaries": 0,
+    "fixedThemePicks": 4,
+    "hardcodedCopy": 0,
+    "uniqueHardcodedStrings": 0
+  }
+}

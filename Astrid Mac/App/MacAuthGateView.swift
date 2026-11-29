@@ -143,6 +143,9 @@ struct MacAuthGateView: View {
             await GoogleTasksSyncService.shared.refreshStatus()
             GoogleTasksSyncService.shared.scheduleSync()
         }
+
+        // Pushes and reminder emails in the app's language (AITD-663); a no-op unless it changed.
+        await ServerLocaleSync.shared.syncIfNeeded()
     }
 }
 
@@ -159,11 +162,21 @@ struct MacLoginView: View {
     /// A local-only passkey request found nothing on this Mac: offer the routes explicitly
     /// instead of greeting the user with the nearby-device QR (AITD-298).
     @State private var showPasskeyAlternatives = false
+    /// "Use a different server" (ADEV-118).
+    @State private var showServerPicker = false
+    @StateObject private var serverPicker = ServerPickerModel()
+    private var serverSwitcher: ServerSwitcher { .shared }
 
     /// Only the methods the connected deployment supports, and Apple only when this build is
     /// entitled to it (SignInMethods).
     private var signInMethods: SignInMethods {
         .offered(by: serverCapabilities.capabilities.auth, appleEntitled: MacSignInOptions.showsAppleSignIn)
+    }
+
+    /// Native buttons on the build's own server, the server's page on anyone else's (ADEV-119).
+    private var signInPlan: SignInPlan {
+        .forServer(isCustom: serverSwitcher.isCustom, host: serverSwitcher.currentHost,
+                   auth: serverCapabilities.capabilities.auth, appleEntitled: MacSignInOptions.showsAppleSignIn)
     }
 
     private var emailValid: Bool { EmailAddress.isPlausible(email) }
@@ -190,25 +203,48 @@ struct MacLoginView: View {
                 // In the order the deployment lists them (AITD-465). Apple only shows when this
                 // build is entitled too: the Developer ID profile cannot carry Sign In with Apple
                 // (MacSignInOptions, folded into SignInMethods).
-                ForEach(signInMethods.buttons) { provider in
-                    signInButton(for: provider)
+                switch signInPlan {
+                case .native(let methods):
+                    ForEach(methods.buttons) { provider in
+                        signInButton(for: provider)
+                    }
+                case .serverPage(let host) where serverCapabilities.chosenServerTooOld:
+                    // Too old for this app: say so rather than start a sign-in that cannot
+                    // finish (ADEV-121).
+                    Text(ServerCompatibility.message(host: host))
+                        .macFont(.callout).foregroundStyle(Theme.errorInk)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("login.serverTooOld")
+                case .serverPage(let host):
+                    // A partner's server: its own sign-in page (ADEV-119).
+                    Button { run { try await auth.signInWithBrowser(provider: nil) } } label: {
+                        Label(String(format: NSLocalizedString("auth.sign_in_on_server", comment: ""), host),
+                              systemImage: "globe")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(auth.isLoading)
+                    .accessibilityIdentifier("login.serverPage")
                 }
             }
             .frame(width: 280)
 
             VStack(spacing: 6) {
-                Button(NSLocalizedString("mac.new_here", comment: "")) { showSignUp = true }
-                    .buttonStyle(.link).macFont(.callout)
+                if !serverSwitcher.isCustom {
+                    // In-app passkey sign-up is bound to this build's own domain (ADEV-119).
+                    Button(NSLocalizedString("mac.new_here", comment: "")) { showSignUp = true }
+                        .buttonStyle(.link).macFont(.callout)
+                }
                 Button(NSLocalizedString("mac.continue_without_account", comment: "")) {
                     _Concurrency.Task { await ConnectionModeManager.shared.createLocalUser() }
                 }
                 .buttonStyle(.link).macFont(.callout).foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("login.offline")
+                serverFooter
             }
 
             if auth.isLoading { ProgressView().controlSize(.small) }
             if let err = auth.errorMessage, !err.isEmpty {
-                Text(err).macFont(.caption).foregroundStyle(Theme.error)
+                Text(err).macFont(.caption).foregroundStyle(Theme.errorInk)
                     .multilineTextAlignment(.center).frame(width: 300)
             }
         }
@@ -216,11 +252,70 @@ struct MacLoginView: View {
         .frame(width: 400)
         .background(Theme.bgPrimary)
         .sheet(isPresented: $showSignUp) { signUpSheet }
+        .sheet(isPresented: $showServerPicker) { serverPickerSheet }
         // Ask the connected deployment who it is. /api/v1/capabilities is
         // unauthenticated precisely so this can happen before sign-in — which is exactly
         // when the app needs to know which brand to show. Failure leaves this build's
         // own brand in place (task 97208a72).
         .task { await serverCapabilities.refreshIfServerChanged() }
+    }
+
+    /// Which server this screen signs in to, and the way to another (ADEV-118).
+    @ViewBuilder
+    private var serverFooter: some View {
+        if serverSwitcher.isCustom {
+            Text(String(format: NSLocalizedString("server.current", comment: ""), serverSwitcher.currentHost))
+                .macFont(.caption).foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("login.server")
+        }
+        // Device management can fix the server; then there is no way to change it (ADEV-122).
+        if !serverSwitcher.isLocked {
+            if serverSwitcher.isCustom {
+                Button(String(format: NSLocalizedString("server.use_brand", comment: ""), Brand.appName)) {
+                    _Concurrency.Task { await serverSwitcher.use(nil) }
+                }
+                .buttonStyle(.link).macFont(.callout)
+            }
+            Button(NSLocalizedString("server.use_different", comment: "")) {
+                serverPicker.address = ""
+                showServerPicker = true
+            }
+            .buttonStyle(.link).macFont(.callout).foregroundStyle(Theme.textSecondary)
+            .accessibilityIdentifier("login.useDifferentServer")
+        }
+    }
+
+    private var serverPickerSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(NSLocalizedString("server.picker_title", comment: "")).macFont(.headline).foregroundStyle(Theme.textPrimary)
+            Text(NSLocalizedString("server.picker_message", comment: ""))
+                .macFont(.callout).foregroundStyle(Theme.textSecondary)
+            TextField(NSLocalizedString("server.address_placeholder", comment: ""), text: $serverPicker.address)
+                .textFieldStyle(.roundedBorder).onSubmit(connectServer)
+                .accessibilityIdentifier("server.address")
+            if let error = serverPicker.errorMessage {
+                Text(error).macFont(.caption).foregroundStyle(Theme.errorInk)
+                    .accessibilityIdentifier("server.error")
+            }
+            HStack {
+                if serverPicker.isChecking { ProgressView().controlSize(.small) }
+                Spacer()
+                Button(NSLocalizedString("actions.cancel", comment: "")) { showServerPicker = false }
+                    .keyboardShortcut(.escape, modifiers: [])
+                Button(NSLocalizedString("server.connect", comment: ""), action: connectServer)
+                    .buttonStyle(.borderedProminent).disabled(!serverPicker.canConnect)
+                    .accessibilityIdentifier("server.connect")
+            }
+        }
+        .padding(Theme.spacing20)
+        .frame(width: 380)
+        .background(Theme.bgPrimary)
+    }
+
+    private func connectServer() {
+        _Concurrency.Task {
+            if await serverPicker.connect() { showServerPicker = false }
+        }
     }
 
     private var signUpSheet: some View {

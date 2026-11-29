@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ListSidebarView: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @AppStorage("themeMode") private var themeMode: ThemeMode = .ocean
     @EnvironmentObject var authManager: AuthManager
     @StateObject private var listService = ListService.shared
@@ -31,10 +32,7 @@ struct ListSidebarView: View {
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: ThemeMode {
-        if themeMode == .auto {
-            return colorScheme == .dark ? .dark : .light
-        }
-        return themeMode
+        themeMode.resolved(for: colorScheme)
     }
 
     // Theme-aware background color
@@ -77,6 +75,7 @@ struct ListSidebarView: View {
                     .id("top")
                 myTasksSection
                 favoritesSection
+                projectsSection
                 yourListsSection
                 featuredCollaborativeSection
                 featuredSuggestedSection
@@ -126,7 +125,7 @@ struct ListSidebarView: View {
                 // Scroll to top when triggered (e.g., sidebar closing)
                 // Quick animation (0.2s) so it's visible but completes before close animation
                 if shouldScroll {
-                    withAnimation(.easeOut(duration: 0.2)) {
+                    withAnimation(.easeOut(duration: AstridTokens.Motion.mediumDuration)) {
                         proxy.scrollTo("top", anchor: .top)
                     }
                 }
@@ -141,8 +140,8 @@ struct ListSidebarView: View {
     private var brandHeaderSection: some View {
         Section {
             SidebarBrandHeader(
-                primary: colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary,
-                muted: colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted,
+                primary: palette.textPrimary,
+                muted: palette.textMuted,
                 isSearchActive: selectedListId == "search"
             ) {
                 openSearch(.headerIcon)
@@ -186,29 +185,15 @@ struct ListSidebarView: View {
                                 .resizable()
                                 .scaledToFill()
                         } placeholder: {
-                            Circle()
-                                .fill(Theme.accent)
-                                .overlay {
-                                    if let user = authManager.currentUser {
-                                        Text(user.initials)
-                                            .foregroundColor(.white)
-                                            .font(Theme.Typography.body())
-                                    }
-                                }
+                            InitialsAvatar(initials: authManager.currentUser?.initials ?? "",
+                                           shape: Circle(), font: Theme.Typography.body())
                         }
                         .frame(width: 40, height: 40)
                         .clipShape(Circle())
                     } else {
-                        Circle()
-                            .fill(Theme.accent)
+                        InitialsAvatar(initials: authManager.currentUser?.initials ?? "",
+                                       shape: Circle(), font: Theme.Typography.body())
                             .frame(width: 40, height: 40)
-                            .overlay {
-                                if let user = authManager.currentUser {
-                                    Text(user.initials)
-                                        .foregroundColor(.white)
-                                        .font(Theme.Typography.body())
-                                }
-                            }
                     }
 
                     // User info
@@ -219,7 +204,7 @@ struct ListSidebarView: View {
                                 .foregroundColor(Theme.accent)
                             Text(NSLocalizedString("profile.sign_in_to_sync", comment: "Sign in to sync"))
                                 .font(Theme.Typography.caption1())
-                                .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                                .foregroundColor(palette.textSecondary)
                         } else if let user = authManager.currentUser {
                             // Name only. The email wrapped onto a second line in the sidebar's
                             // narrow column ("jonparis@gmail.-\ncom") and told the signed-in
@@ -227,7 +212,7 @@ struct ListSidebarView: View {
                             // this row opens, on the profile and under Account.
                             Text(user.displayName)
                                 .font(Theme.Typography.body())
-                                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                .foregroundColor(palette.textPrimary)
                                 .lineLimit(1)
                         }
                     }
@@ -243,7 +228,7 @@ struct ListSidebarView: View {
             } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 18))
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                    .foregroundColor(palette.textMuted)
                     .padding(Theme.spacing8)
                     .contentShape(Rectangle())
             }
@@ -326,6 +311,26 @@ struct ListSidebarView: View {
         }
     }
 
+    /// One section per project, its lists beneath its name, from the core's sidebar rule (AITD-682, ADEV-47).
+    private var projectsSection: some View {
+        SidebarProjectsSection(lists: listService.lists, open: openList) { list in
+            ListRowView(
+                list: list,
+                taskCount: badges.lists[list.id] ?? 0,
+                isSelected: selectedListId == list.id,
+                onTap: { openList(list) }
+            )
+        }
+    }
+
+    private func openList(_ list: TaskList) {
+        selectedListId = list.id
+        isViewingFromFeatured = false
+        featuredList = nil
+        searchText = ""
+        onListTap?()
+    }
+
     private var yourListsSection: some View {
         Section {
             addListButton
@@ -357,7 +362,7 @@ struct ListSidebarView: View {
                 // Header
                 Text(NSLocalizedString("navigation.public_shared_lists", comment: ""))
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
                     .textCase(.uppercase)
                     .listRowInsets(EdgeInsets(top: 0, leading: Theme.spacing12, bottom: Theme.spacing4, trailing: Theme.spacing12))
 
@@ -398,7 +403,7 @@ struct ListSidebarView: View {
                 // Header
                 Text(NSLocalizedString("navigation.public_lists", comment: ""))
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
                     .textCase(.uppercase)
                     .listRowInsets(EdgeInsets(top: 0, leading: Theme.spacing12, bottom: Theme.spacing4, trailing: Theme.spacing12))
 
@@ -482,40 +487,38 @@ struct ListSidebarView: View {
 
                 Text(NSLocalizedString("navigation.my_tasks", comment: ""))
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
 
                 Spacer()
 
                 // Filter icon to indicate this is a filtered view
                 Image(systemName: "line.3.horizontal.decrease.circle")
                     .font(Theme.Typography.footnote())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                    .foregroundColor(palette.textMuted)
 
                 // Count of tasks assigned to current user (always show, even when 0)
                 Text("\(badges.myTasks)")
                     .font(Theme.Typography.callout())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
                     .padding(.horizontal, Theme.spacing8)
                     .padding(.vertical, Theme.spacing4)
                     .background(
                         Capsule()
-                            .fill(colorScheme == .dark ? Theme.Dark.bgTertiary : Color.gray.opacity(0.1))
+                            .fill(palette.bgTertiary)
                     )
             }
             .padding(.vertical, Theme.spacing8)
             .padding(.trailing, Theme.spacing4)
             .contentShape(Rectangle())  // Make entire row area tappable
         }
-        .buttonStyle(ListRowButtonStyle(isSelected: selectedListId == "my-tasks"))
+        .buttonStyle(ListRowButtonStyle(isSelected: selectedListId == "my-tasks", palette: palette))
         .accessibilityIdentifier("sidebar.myTasks")
     }
 
     // MARK: - Computed Properties
 
     private var favoriteLists: [TaskList] {
-        listService.lists
-            .filter { $0.isDomainList && $0.isFavorite == true }
-            .sorted { ($0.favoriteOrder ?? 999) < ($1.favoriteOrder ?? 999) }
+        SidebarFavorites.ordered(listService.lists)
     }
 
     private var regularLists: [TaskList] {
@@ -556,9 +559,10 @@ struct ListSidebarView: View {
         let userId = key.userId
         return badgesMemo.value(for: BadgesMemoKey(inputs: key, virtualCounts: virtualCounts)) {
             let tasks = key.tasks
-            // Public lists badge too. Your own copy of a list goes last so it wins when a list is
-            // in both — that is the copy its own row used to count.
-            let counts = ListTaskCount.counts(tasks, lists: key.publicLists + key.lists,
+            // Public lists badge too, from the server's number — but only the ones you browse.
+            // Your own lists, public or not, count their synced tasks and win when a list is in
+            // both (AITD-671: a public list's `taskCount` is a stale snapshot).
+            let counts = ListTaskCount.counts(tasks, lists: key.lists, browsedPublicLists: key.publicLists,
                                               virtualCounts: virtualCounts)
             // Count only tasks assigned to current user
             let myTasks = userId.map { id in tasks.filter { !$0.completed && $0.assigneeId == id }.count } ?? 0
@@ -586,11 +590,11 @@ struct ListSidebarView: View {
     private func fetchPublicLists() async {
         do {
             AppLog.debug("📡 [ListSidebarView] Fetching public lists...")
-            let response = try await apiClient.getPublicLists(limit: 10, sortBy: "popular") // Fetch more to show 2 of each type
+            let response = try await apiClient.getPublicLists(limit: 10) // Fetch more to show 2 of each type
 
             // One shared mapper (AITD-319) — this was written out verbatim here and in
             // PublicListBrowserView, and a third, shorter time on the Mac.
-            publicLists = response.lists.map { listData in
+            publicLists = response.map { listData in
                 TaskList(publicList: listData)
             }
 

@@ -123,13 +123,54 @@ final class BrandAuditTests: XCTestCase {
         XCTAssertEqual(Theme.Dark.accent, Brand.accentColor)
         XCTAssertEqual(Theme.Ocean.accent, Brand.accentColor)
         XCTAssertEqual(Theme.borderFocus, Brand.accentColor)
-        XCTAssertEqual(Theme.Dark.borderFocus, Brand.accentColor)
+        XCTAssertEqual(Theme.Dark.borderFocus, Brand.accentInkDarkColor)
         XCTAssertEqual(Theme.Ocean.borderFocus, Brand.accentColor)
-        XCTAssertEqual(Theme.Dark.bgSelectedBorder, Brand.accentColor)
+        XCTAssertEqual(Theme.Dark.bgSelectedBorder, Brand.accentInkDarkColor)
         XCTAssertEqual(Theme.priorityLow, Brand.accentColor)
 
         XCTAssertNotEqual(Theme.accent, astridBlue, "the accent is still Astrid blue")
         XCTAssertNotEqual(Theme.Ocean.accent, astridBlue, "Ocean kept Astrid blue")
+    }
+
+    /// The accent's inks are the partner's (AITD-615): what the profile configured, or
+    /// derived from the partner's accent — never Astrid's designed blues, which would put
+    /// Astrid-blue links in a purple app. Every theme's ink follows.
+    func testThePartnerInksReachBrandAndEveryTheme_AITD615() throws {
+        try requirePartnerBuild()
+        let accent = Brand.accentColorHex
+        XCTAssertEqual(Brand.accentInkColorHex,
+                       Brand.resolveAccentInk(configured("BrandAccentInkColor"), accentHex: accent, dark: false))
+        XCTAssertEqual(Brand.accentInkDarkColorHex,
+                       Brand.resolveAccentInk(configured("BrandAccentInkDarkColor"), accentHex: accent, dark: true))
+        if accent.lowercased() != Brand.defaultAccentHex {
+            if configured("BrandAccentInkColor") == nil {
+                XCTAssertNotEqual(Brand.accentInkColorHex.uppercased(), "#1D4ED8", "Astrid's light ink survived")
+            }
+            if configured("BrandAccentInkDarkColor") == nil {
+                XCTAssertNotEqual(Brand.accentInkDarkColorHex.uppercased(), "#60A5FA", "Astrid's dark ink survived")
+            }
+        }
+        XCTAssertEqual(Theme.accentInk, Brand.accentInkColor)
+        XCTAssertEqual(Theme.Ocean.accentInk, Brand.accentInkColor)
+        XCTAssertEqual(Theme.Dark.accentInk, Brand.accentInkDarkColor)
+    }
+
+    /// AITD-617: Astrid's Google client must not survive into a partner build — not in Brand,
+    /// not as a registered URL scheme — and with no client of its own, no Google button.
+    func testAstridsGoogleClientDoesNotSurvive_AITD617() throws {
+        try requirePartnerBuild()
+        let astrid = "195880614240"
+        XCTAssertFalse(Brand.googleClientId?.contains(astrid) ?? false, "Brand still signs in with Astrid's Google client")
+        let schemes = (Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? [])
+            .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        XCTAssertFalse(schemes.contains { $0.contains(astrid) }, "Info.plist still registers Astrid's Google redirect: \(schemes)")
+        if configured("BrandGoogleClientId") == nil {
+            XCTAssertNil(Brand.googleClientId)
+            let auth = try JSONDecoder().decode(ServerCapabilities.Auth.self, from: Data(#"{"google":true}"#.utf8))
+            XCTAssertFalse(SignInMethods.offered(by: auth).google, "a Google button with no client to sign in with")
+        } else {
+            XCTAssertTrue(schemes.contains(try XCTUnwrap(Brand.googleRedirectScheme)), "the partner's Google redirect is not registered")
+        }
     }
 
     /// Semantic colours must NOT follow the brand — a red error stays red.
@@ -215,6 +256,8 @@ final class BrandAuditTests: XCTestCase {
             ("BrandWordmark", Brand.wordmark),
             ("BrandSlogan", Brand.slogan),
             ("BrandAgentName", Brand.agentName),
+            ("BrandAccentInkColor", Brand.accentInkColorHex),
+            ("BrandAccentInkDarkColor", Brand.accentInkDarkColorHex),
         ]
     }
 }

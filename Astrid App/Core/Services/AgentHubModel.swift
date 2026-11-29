@@ -16,18 +16,18 @@ protocol AgentHubServicing: AnyObject {
     func getAgentModes() async throws -> AgentModesResponse
     func updateAgentMode(agent: String, mode: AgentExecutionMode) async throws -> AgentModesResponse
     func getAIAPIKeys() async throws -> AIAPIKeysResponse
-    func saveAIAPIKey(serviceId: String, apiKey: String) async throws -> SaveAPIKeyResponse
+    func saveAIAPIKey(serviceId: String, apiKey: String) async throws
     func testAIAPIKey(serviceId: String) async throws -> TestAPIKeyResponse
-    func deleteAIAPIKey(serviceId: String) async throws -> DeleteAPIKeyResponse
+    func deleteAIAPIKey(serviceId: String) async throws
     func getCopilotIntegrationStatus() async throws -> CopilotIntegrationStatus
     func getCopilotAuthorization() async throws -> CopilotAuthorizationResponse
-    func disconnectCopilot() async throws -> CopilotIntegrationStatus
+    func disconnectCopilot() async throws
 }
 
 protocol WebhookSettingsServicing: AnyObject {
     func getWebhookSettings() async throws -> WebhookSettings
     func updateWebhookSettings(_ request: UpdateWebhookSettingsRequest) async throws -> WebhookSettingsSaveResponse
-    func deleteWebhookSettings() async throws -> WebhookDeleteResponse
+    func deleteWebhookSettings() async throws
     func testWebhook() async throws -> WebhookTestResult
 }
 
@@ -180,7 +180,7 @@ final class AgentHubModel: ObservableObject {
         defer { keyOperationService = nil }
 
         do {
-            _ = try await service.saveAIAPIKey(serviceId: serviceID, apiKey: trimmed)
+            try await service.saveAIAPIKey(serviceId: serviceID, apiKey: trimmed)
             keyStatuses = try await service.getAIAPIKeys().keys
         } catch {
             actionErrorMessage = AgentHubErrors.message(error)
@@ -220,7 +220,7 @@ final class AgentHubModel: ObservableObject {
         defer { keyOperationService = nil }
 
         do {
-            _ = try await service.deleteAIAPIKey(serviceId: serviceID)
+            try await service.deleteAIAPIKey(serviceId: serviceID)
             keyStatuses.removeValue(forKey: serviceID)
         } catch {
             actionErrorMessage = AgentHubErrors.message(error)
@@ -252,7 +252,9 @@ final class AgentHubModel: ObservableObject {
 
     func disconnectCopilot() async {
         do {
-            copilotConnected = try await service.disconnectCopilot().connected
+            // The core answers only "done": a disconnect that did not throw is disconnected.
+            try await service.disconnectCopilot()
+            copilotConnected = false
         } catch {
             setupErrorMessage = AgentHubErrors.message(error)
         }
@@ -349,7 +351,7 @@ final class WebhookSettingsModel: ObservableObject {
         errorMessage = nil
         defer { isSaving = false }
         do {
-            _ = try await service.deleteWebhookSettings()
+            try await service.deleteWebhookSettings()
             settings = .unconfigured
             webhookUrl = ""
             enabled = true

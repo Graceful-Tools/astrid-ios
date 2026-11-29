@@ -52,12 +52,22 @@ class SyncManager: ObservableObject {
         do {
             try await core.run(CoreCommand(kind: "sync"))
         } catch {
-            AppLog.debug("⚠️ [SyncManager] Sync pass failed (offline?): \(error)")
+            switch SyncPassPolicy.outcome(of: error) {
+            case .offline:
+                AppLog.debug("ℹ️ [SyncManager] Sync pass skipped: offline")
+            case .sessionRejected:
+                // Not "offline" (ADEV-250): a rejected session never fetches anything again. Ask
+                // /session to confirm; a real rejection sends the person to sign in, and a stray
+                // 401 from one endpoint signs no one out.
+                AppLog.debug("🔒 [SyncManager] Sync pass refused the session; re-checking it")
+                await AuthManager.shared.validateSessionInBackground()
+            case .failed:
+                AppLog.debug("⚠️ [SyncManager] Sync pass failed: \(error)")
+            }
             return
         }
 
-        await ListService.shared.reload()
-        await TaskService.shared.reloadAll()
+        await reloadAfterPass()
         guardDataIsolation()
 
         // Pictures for the people on screen, off the critical path.
@@ -67,10 +77,26 @@ class SyncManager: ObservableObject {
             await UserImageCache.shared.cacheFromLists(lists)
             await UserImageCache.shared.cacheFromTasks(tasks)
         }
+        // The hi-fi board art, in downtime only: it decides for itself whether the network is
+        // unmetered and a check is due, and does nothing otherwise (ADEV-127).
+        _Concurrency.Task(priority: .background) {
+            await EmpathyArtService.shared.prefetchIfIdle()
+        }
 
         let syncTime = Date()
         lastSyncDate = syncTime
         UserDefaults.standard.set(syncTime, forKey: lastSyncKey)
+    }
+
+    /// Read back everything a pass can move. A user-initiated pass publishes no change event
+    /// (the core answers the command instead), so whatever this leaves out stays as it was on
+    /// screen until something else happens to re-read it.
+    func reloadAfterPass() async {
+        await ListService.shared.reload()
+        await TaskService.shared.reloadAll()
+        // The sidebar's projects too (ADEV-176): the pass syncs the boards, but nothing re-read
+        // them after a refresh, so a project made, renamed or merged elsewhere stayed as it was.
+        await ProjectService.shared.reload()
     }
 
     /// Push what is waiting in the journal now, without pulling — to get local changes out at

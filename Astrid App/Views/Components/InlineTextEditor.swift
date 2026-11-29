@@ -32,7 +32,7 @@ enum InlineTextAreaMetrics {
 /// Inline multiline text editor (for descriptions)
 /// Supports markdown rendering when not editing, and @/#/! autocomplete while editing
 struct InlineTextAreaEditor: View {
-    @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     let label: String
     @Binding var text: String
     var placeholder: String = ""
@@ -40,25 +40,38 @@ struct InlineTextAreaEditor: View {
     /// Stamped on the display text and on the editor that replaces it, and on nothing else —
     /// on the container it would land on the label too (AITD-528).
     var accessibilityIdentifier: String? = nil
+    /// Shows the expand button that opens the text full screen (AITD-577) — the task
+    /// description wants it; a list's one-line blurb does not.
+    /// With it, tapping the text to write opens the full-screen reader already editing rather
+    /// than the few-line box below (AITD-649).
+    var offersFullScreen: Bool = false
 
     @State private var isEditing = false
+    @State private var readerEntry: DescriptionReader.Entry?
     @FocusState private var isFocused: Bool
 
     private var defaultTextColor: Color {
-        colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary
+        palette.textPrimary
     }
     private var mutedColor: Color {
-        colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted
+        palette.textMuted
     }
     private var bgColor: Color {
-        colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary
+        palette.bgSecondary
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing8) {
-            Text(label)
-                .font(Theme.Typography.caption1())
-                .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+            HStack(spacing: 0) {
+                Text(label)
+                    .font(Theme.Typography.caption1())
+                    .foregroundColor(palette.textSecondary)
+                Spacer(minLength: 0)
+                if offersFullScreen {
+                    DescriptionExpandButton(text: $text, onSave: onSave,
+                                            onExpand: { readerEntry = .expand })
+                }
+            }
 
             if isEditing {
                 // Standard TextEditor — no overlay, no cursor alignment issues
@@ -92,7 +105,7 @@ struct InlineTextAreaEditor: View {
                             }
                         }
                 }
-                .background(colorScheme == .dark ? Theme.Dark.bgTertiary : Theme.bgTertiary)
+                .background(palette.bgTertiary)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
@@ -103,7 +116,8 @@ struct InlineTextAreaEditor: View {
                     }
                 }
             } else {
-                // Display mode — render markdown and colored @mentions/#lists/!tasks
+                // Display mode — drawn by the block renderer comments use, so a table, a list or
+                // a traffic-light grid looks the same here as in a comment (AITD-659).
                 Group {
                     if text.isEmpty {
                         Text(placeholder)
@@ -114,8 +128,7 @@ struct InlineTextAreaEditor: View {
                             .background(bgColor)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
                     } else {
-                        Text(text.attributedWithReferences(defaultColor: defaultTextColor))
-                            .font(Theme.Typography.body())
+                        MarkdownText(source: text, defaultColor: defaultTextColor)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(Theme.spacing12)
                             .background(bgColor)
@@ -124,10 +137,17 @@ struct InlineTextAreaEditor: View {
                 }
                 .accessibilityIdentifier(accessibilityIdentifier ?? "")
                 .onTapGesture {
-                    isEditing = true
-                    isFocused = true
+                    if offersFullScreen {
+                        readerEntry = .write
+                    } else {
+                        isEditing = true
+                        isFocused = true
+                    }
                 }
             }
+        }
+        .fullScreenCover(item: $readerEntry) { entry in
+            DescriptionReaderView(text: $text, isReadOnly: false, onSave: onSave, entry: entry)
         }
     }
 }

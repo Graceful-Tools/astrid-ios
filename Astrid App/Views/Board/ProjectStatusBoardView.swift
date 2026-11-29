@@ -1,27 +1,5 @@
 import SwiftUI
 
-/// SwiftUI's `.paging` and `.viewAligned` scroll-target behaviors are
-/// different opaque types, so we can't switch between them via a
-/// ternary. A small ViewModifier picks the right one at apply time.
-///
-/// `.alwaysByOne` is what makes ONE swipe move ONE column. Plain `.viewAligned`
-/// snaps to whichever column edge the fling happens to land nearest, so on a
-/// multi-column board a normal-length swipe often does not travel far enough to
-/// reach the next edge and springs back to where it started — which reads as the
-/// board ignoring you until you swipe several times.
-private struct BoardScrollSnapModifier: ViewModifier {
-    let multiColumn: Bool
-    func body(content: Content) -> some View {
-        if multiColumn {
-            content.scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
-        } else {
-            // Single column: the column IS the container width, so a page and a
-            // column are the same distance and paging already moves exactly one.
-            content.scrollTargetBehavior(.paging)
-        }
-    }
-}
-
 /// Renders a project's status board: virtual Inbox + real status lists +
 /// virtual Done. Columns are full-screen-wide and snap one at a time
 /// (paging) — cards drag-drop between columns via SwiftUI's Transferable
@@ -38,14 +16,18 @@ struct ProjectStatusBoardView: View {
     /// needs.
     let projectId: String
 
+    /// The list the board was opened from (ADEV-3). Its cards are the board's, its manual order
+    /// and Done window arrange them, and a column's "+ Add task" files into it. nil only where the
+    /// shell has no list of the project yet.
+    var listId: String?
+
     /// Called when the user swipes left-to-right while on the left-most column —
     /// there's nothing further left to scroll to, so it opens the shell sidebar
     /// (matching a regular list). Provided by the parent (TaskListView.onMenuTap).
     var onOpenSidebar: (() -> Void)?
 
-    /// How to open a tapped task. iPad supplies this to use its side panel so the
-    /// board stays visible in the left column; nil falls back to the full-screen
-    /// presenter (iPhone).
+    /// How to open a tapped card: the details panel beside it on iPad, the push on iPhone
+    /// (`BoardCardCallout.route`, AITD-679). nil falls back to the full-screen presenter.
     var onTaskTap: ((Task) -> Void)?
 
     /// The task currently shown in the side panel, if any. When set, the board
@@ -53,14 +35,23 @@ struct ProjectStatusBoardView: View {
     /// (e.g. opening a done task scrolls the board to the Done column).
     var selectedTaskId: String?
 
+    /// What pulling a column down runs — the list's own refresh (AITD-670).
+    var onRefresh: (() async -> Void)?
+
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
+    @StateObject private var goalsService = ProjectGoalsService.shared
     /// The columns and their cards, as astrid-core draws them (AITD-461): asked off the main
     /// thread, re-asked when tasks, lists or projects change, the last answer kept on screen.
     @StateObject private var board = BoardModel()
     @State private var dropError: String? = nil
+    /// Which card a tap opened the panel from — that card is already beside its panel, so the
+    /// board does not scroll it anywhere (AITD-679).
+    @Environment(\.selectedRowReporter) private var selectedRowReporter
     /// Tracks the currently-snapped column for haptic feedback on change.
     @State private var visibleColumnId: String?
+    /// Whether the board has scrolled to its opening column yet (ADEV-212).
+    @State private var opening = BoardOpening()
 
     // MARK: Edge auto-advance while dragging a card (task 233ec244)
 
@@ -82,19 +73,37 @@ struct ProjectStatusBoardView: View {
     /// What the core is asked for: the board's list, whose manual order and Done window arrange
     /// the cards, or the project alone when this client has no list of it yet.
     private var boardQuery: BoardModel.Query {
-        BoardModel.Query(listId: projectDomainList?.id, projectId: projectId)
+        BoardModel.Query(listId: projectDomainList?.id, projectId: projectId,
+                         doneSince: doneSince.wireValue())
     }
+
+    /// How far back Done goes — the period its header names (ADEV-131). Part of what the core is
+    /// asked, so Done holds every card finished since it rather than the list's window (ADEV-140).
+    @State private var doneSince: DoneSince = .default
+
+    /// What `doneSince` is saved under: the board's list, else the project.
+    private var doneSinceKey: String { projectDomainList?.id ?? projectId }
 
     private var columns: [ProjectBoardColumn] {
         board.columns.map(\.column)
     }
 
-    /// The project's regular (domain) list. Cached lookup so the per-
-    /// column "+ Add task" footer can drop new tasks into the right list.
-    /// Returns nil for projects with no regular list attached yet (very
-    /// rare — should only happen for an unfinished migration).
+    /// The board's list: the one it was opened from (ADEV-3). It used to be the project's FIRST
+    /// domain list, which stopped being the same thing once a project held several lists — the
+    /// order, the Done window and every "+ Add task" went to whichever list came first.
     private var projectDomainList: TaskList? {
-        listService.lists.first { $0.projectId == projectId && $0.isDomainList }
+        Self.boardList(openedListId: listId, projectId: projectId, lists: listService.lists)
+    }
+
+    /// The opened list when it is a domain list of this project; otherwise the project's first
+    /// domain list, for a shell that opened the board without one.
+    static func boardList(openedListId: String?, projectId: String, lists: [TaskList]) -> TaskList? {
+        if let openedListId,
+           let opened = lists.first(where: { $0.id == openedListId }),
+           opened.projectId == projectId, opened.isDomainList {
+            return opened
+        }
+        return lists.first { $0.projectId == projectId && $0.isDomainList }
     }
 
     /// A column's cards: the core's ids, drawn from the service's own tasks. Subtasks are not
@@ -109,7 +118,14 @@ struct ProjectStatusBoardView: View {
     /// the header and the first task row.
     private let boardTopInset: CGFloat = 8
 
+    /// The open task and the column its card is in (ADEV-175).
+    private var selectedSpot: BoardCardCallout.Spot? {
+        guard let selectedTaskId, let columnId = board.columnId(of: selectedTaskId) else { return nil }
+        return .init(taskId: selectedTaskId, columnId: columnId)
+    }
+
     var body: some View {
+        VStack {
         GeometryReader { geo in
             // Phone-narrow widths: one full-screen paged column (existing
             // behavior). Wider iPad layouts: fan out to multiple columns
@@ -129,20 +145,26 @@ struct ProjectStatusBoardView: View {
                             onDropAt: { payload, index in
                                 handleDrop(payload: payload, into: column, at: index)
                             },
-                            onTaskTap: onTaskTap,
+                            // A tap opens the details the way a row does: the panel beside
+                            // the card on iPad, the push on iPhone (AITD-679).
+                            onOpenCard: { task in
+                                if let onTaskTap { onTaskTap(task) } else { TaskPresenter.shared.showTask(task) }
+                            },
                             selectedTaskId: selectedTaskId,
                             onDragMoved: { globalPoint in
                                 handleDragMoved(globalPoint,
                                                 from: column.id,
                                                 boardFrame: geo.frame(in: .global),
                                                 proxy: proxy)
-                            }
+                            },
+                            onRefresh: onRefresh,
+                            doneSince: $doneSince
                         )
                         // Match the floating header's `.padding(.horizontal, 8)`
                         // so the column's border lines up under the header
                         // chrome's edges. In multi-column mode the same 8pt
                         // padding gives a uniform 16pt gutter between columns.
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, AstridTokens.Layout.Comfortable.boardColumnGap / 2)
                         .frame(width: columnWidth)
                         .id(column.id)
                     }
@@ -166,12 +188,20 @@ struct ProjectStatusBoardView: View {
             // container's panel slide, the scroll view would re-snap and the board
             // would flash/jump as the detail slides out.
             .animation(nil, value: selectedTaskId)
-            .onAppear {
-                // Default to virtual Inbox when the board first appears
-                // so the user doesn't start mid-board.
-                if visibleColumnId == nil {
-                    visibleColumnId = columns.first?.id ?? VIRTUAL_INBOX_COLUMN_ID
-                }
+            // Open on Inbox, even with Waiting to its left (ADEV-128) — once the columns are
+            // there: the core's first answer arrives after this appears, and a position set
+            // before its column exists is never scrolled to (ADEV-212). Imperative, because the
+            // binding no-ops when it already holds that id.
+            .onChange(of: columns.map(\.id), initial: true) { _, _ in
+                guard let id = opening.columnToOpen(columns: columns, multiColumn: multiColumn) else { return }
+                visibleColumnId = id
+                proxy.scrollTo(id, anchor: .leading)
+            }
+            .task(id: doneSinceKey) {
+                doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId)
+            }
+            .onChange(of: doneSince) { _, since in
+                since.save(listId: doneSinceKey, userId: AuthManager.shared.userId)
             }
             .task(id: boardQuery) { board.update(boardQuery) }
             .onDisappear {
@@ -189,13 +219,29 @@ struct ProjectStatusBoardView: View {
             // that holds it so the user sees its context.
             .onChange(of: selectedTaskId) { _, newId in
                 guard let newId, let columnId = board.columnId(of: newId) else { return }
+                // A tapped card is already on screen, and the panel opened on the side away from
+                // it; scrolling its column to the leading edge could put it under that panel.
+                if selectedRowReporter?.openedCard?.taskId == newId { return }
                 // Scroll imperatively every time. The scrollPosition binding no-ops
                 // when the target column is unchanged (e.g. tapping a second task in
                 // the same Done column), which left that column stuck under the
                 // overlay. scrollTo always re-scrolls, so it behaves the same on the
                 // first tap and every tap after.
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                withAnimation(ReducedMotion.standardSpring()) {
                     proxy.scrollTo(columnId, anchor: .leading)
+                }
+            }
+            // The open card moved column — completed into Done, marked to-do out of it: scroll
+            // the column it went to into view on the side it was opened on, clear of the panel,
+            // then dock the panel beside it there so the arrow points at it (ADEV-175).
+            .onChange(of: selectedSpot) { old, new in
+                guard let moved = BoardCardCallout.moved(from: old, to: new) else { return }
+                let edge = BoardCardCallout.scrollEdge(openedCard: selectedRowReporter?.openedCard?.frame,
+                                                       board: geo.frame(in: .global))
+                withAnimation(ReducedMotion.standardSpring(), completionCriteria: .logicallyComplete) {
+                    proxy.scrollTo(moved.columnId, anchor: edge == .leading ? .leading : .trailing)
+                } completion: {
+                    selectedRowReporter?.reanchorOpenedCard(taskId: moved.taskId)
                 }
             }
             // At the left-most column a left-to-right swipe can't scroll further,
@@ -204,7 +250,7 @@ struct ProjectStatusBoardView: View {
                 DragGesture(minimumDistance: 20)
                     .onEnded { value in
                         let atLeftmost = visibleColumnId == columns.first?.id
-                            || (visibleColumnId == nil)  // not yet snapped → defaults to Inbox
+                            || (visibleColumnId == nil)  // no columns yet, so nothing to its left
                         let decision = BoardSidebarSwipeState(
                             // Fire whenever there's a sidebar this swipe can open
                             // (a drawer): iPhone, and iPad portrait / 2-column. In
@@ -223,6 +269,8 @@ struct ProjectStatusBoardView: View {
             )
             } // ScrollViewReader
         }
+        }
+        .task(id: projectId) { await goalsService.load(projectId: projectId) }
         .alert("Couldn't move task", isPresented: .constant(dropError != nil), presenting: dropError) { _ in
             Button("OK") { dropError = nil }
         } message: { error in
@@ -289,7 +337,7 @@ struct ProjectStatusBoardView: View {
             else { return }  // at the end of the board — stop, don't wrap
 
             hasAdvancedForThisEntry = true
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            withAnimation(ReducedMotion.standardSpring()) {
                 proxy.scrollTo(snapshot[targetIndex].id, anchor: .leading)
             }
             // Keep the snap binding in step; its onChange supplies the haptic.
@@ -311,7 +359,7 @@ struct ProjectStatusBoardView: View {
     private func handleDrop(payload: BoardCardPayload,
                             into column: ProjectBoardColumn,
                             at targetIndex: Int) {
-        guard taskService.tasksById[payload.taskId] != nil,
+        guard let task = taskService.tasksById[payload.taskId],
               let domainList = projectDomainList else { return }
 
         // Light haptic to confirm the drop registered.
@@ -321,10 +369,14 @@ struct ProjectStatusBoardView: View {
         // (AITD-461): completion first through the completion service (a repeating card dropped
         // on Done rolls forward — ASTRID.md rule 2), then the column, then the order, with the
         // list's sort set to manual so the order shows.
+        // Into Waiting, the core may ask what the task waits for (AITD-631): the presenter shows
+        // the prompt and drops the card again with the answer; Cancel leaves it where it was.
         _Concurrency.Task {
             do {
-                try await taskService.dropOnBoard(taskId: payload.taskId, columnId: column.id,
-                                                  listId: domainList.id, index: targetIndex)
+                try await WaitingPromptPresenter.shared.move(task) { wait in
+                    try await taskService.dropOnBoard(taskId: payload.taskId, columnId: column.id,
+                                                      listId: domainList.id, index: targetIndex, wait: wait)
+                }
             } catch {
                 await MainActor.run {
                     self.dropError = error.localizedDescription

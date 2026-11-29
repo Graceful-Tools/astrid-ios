@@ -37,6 +37,10 @@ completion, repeating tasks, the Outbox, sync, chat, list members, or an API cal
    for the permission matrix both platforms must honor and the Web-i18n ⇄
    iOS-`Localizable.strings` key registry. Diverging from it is a bug on whichever
    platform moved.
+9. **astrid-core is worked from here, never waited on Windows for.** Core tasks whose first
+   consumer is the Apple apps go on the iOS board. When an Apple task needs a core change, do the
+   core half yourself: a core worktree, then a PR, then the pin bump here. See
+   `.claude/commands/fixall.md` §astrid-core.
 
 ---
 
@@ -53,21 +57,34 @@ npm run predeploy             # Run standard checks before pushing
 
 | Command | What it runs |
 |---------|--------------|
-| `npm run predeploy:quick` | Version check + localizations + source contracts + brand literals + build (no tests) |
+| `npm run predeploy:quick` | Version check + localizations + source contracts + brand literals + design budgets + build (no tests) |
 | `npm run predeploy` | Quick + partner-brand audit + unit tests (with the per-directory coverage table, failing below `scripts/coverage-floor.json`) + script self-tests + `test:core` — **the standard gate before pushing** |
 | `npm run predeploy:full` | Standard + iOS UI tests (mints a per-run test account) + Mac unit tests + Mac UI tests |
 | `npm run check:version` | Refuse a `MARKETING_VERSION` the App Store has already released, iOS and Mac (skips offline) |
-| `npm run test:scripts` | Self-tests for the shell scripts (`check-version.sh`, `check-app-version-table.sh`, `fixall-loop.sh`, `make-brand-variant.sh`, `monkey-test.sh`'s verdict, the source-contract rules) |
+| `npm run test:scripts` | Self-tests for the shell scripts (`check-version.sh`, `check-app-version-table.sh`, `fixall-loop.sh`, `core/worktree.sh`, `update-web-tooling.sh`, `land-main.sh`, `make-brand-variant.sh` and the brand-variant smoke's checks, `monkey-test.sh`'s verdict, the source-contract rules) |
+| `npm run land` | Land local `main` through a PR (main takes no direct push), wait for the required checks, merge, push `iosdev`/`macdev`; `-- --no-build` for main only |
+| `npm run fixall:status` | Read-only answer to "status?": the tree lock and unpushed commits, the iOS queue, each Doing task and whether a VALID build carries it, the latest Xcode Cloud runs, how stale the astrid-web tooling checkout is, the loop's last results |
 | `npm run test` | Unit tests |
 | `npm run test:ui` | UI tests only |
 | `npm run test:mac` | Mac unit tests (`Astrid MacTests`), unsandboxed and with coverage against the same floor; never alongside `predeploy`, whose brand audit rewrites the Info.plists |
 | `npm run test:mac:ui` | Mac UI tests (`Astrid MacUITests`, monkey excepted), signed in with a per-run test account and checked against the server, run as a re-identified copy (`…Astrid-App.uitest`) so it never touches the installed app's settings (AITD-529); needs developer mode and an unlocked screen |
-| `npm run test:core` | The `Packages/AstridCore` Swift tests and `core/astrid-apple`'s Rust tests (a missing toolchain is a visible skip) |
+| `npm run test:core` | The `Packages/AstridCore` Swift tests and a `cargo check` of astrid-core's `crates/astrid-uniffi` at the pin (a missing toolchain is a visible skip) |
 | `npm run test:all` | Unit + UI tests |
 | `npm run check:localizations` | Validate translations (12 languages) |
 | `npm run check:contracts` | Source contracts the compiler cannot check — no `URLSession.shared`, no network client in a view, every key in every language, the Mac entitlement allowlist… (`scripts/check-source-contracts.mjs --list`); a new tree-wide rule goes here, not into a unit test that greps source |
+| `npm run check:design` | The design ratchet (AITD-608, ADEV-167): hand-written colours (shorthand `.green` included), font sizes (`.macFont` included), radii, padding, spacing, opacity, line widths, frame sizes, literals equal to a token, shadows, durations, fixed theme picks and hardcoded copy, counted per target against `scripts/design-metrics.budget.json`; fails when a count rises, here and in CI (`ios-tests.yml`). `npm run design:metrics` prints them; `-- --update` lowers the budgets after a reduction (it never raises them) |
+| `npm run smoke:brand-variant` | Build a client's brand variant (own identity, non-astrid.cc host) for the simulator in a temporary worktree, check the built app, and launch it (ADEV-109; `--no-launch` to skip the simulator). CI runs it on every push to `main` |
 | `npm run build` | Build app (quiet) |
 | `npm run build:verbose` | Build app (verbose — for debugging build failures) |
+
+For an isolated worktree, set `ASTRID_WEB_DIR` to the paired web checkout for the partner-brand,
+keyboard-parity and released-version checks. The audit restores its plist and entitlement changes
+when the files still match its output;
+if it detects another edit, it fails and keeps the original snapshot for recovery. Run it in an
+isolated worktree: edits racing the file checks and writes cannot be protected.
+Set `ASTRID_PRESERVE_TEST_RESULTS=1` to skip automatic result-bundle pruning and
+`ASTRID_UNIT_TEST_LOG_DIR` to use a private unit-test log directory. For isolated script fixtures,
+`ASTRID_KEEP_TEST_FIXTURES=1` retains them under `TMPDIR` for explicit cleanup.
 
 ### Test locations
 
@@ -111,9 +128,14 @@ Only automation moves them: `scripts/sync-prod-branches.sh` (`npm run prod:sync`
 ```bash
 npm run predeploy                    # 1. Verify (must pass)
 git add -A && git commit             # 2. Commit (message includes task id if applicable)
-git push origin main                 # 3. Land the work — builds nothing
-git push origin iosdev macdev        # 4. Build it → Xcode Cloud → TestFlight
+npm run land                         # 3+4. PR → required check → merge → iosdev + macdev
 ```
+
+**`main` takes no direct push** (ruleset `socket_gate`, 2026-11-27): the required check
+`socket / socket-package-gate` runs on pull requests only, so `git push origin main` fails with
+GH013. `npm run land` (`scripts/land-main.sh`) pushes main to a branch, opens the PR, waits for
+the required checks only, merges with a merge commit (the shas in `**Awaiting build:**` lines stay
+real), then pushes `iosdev` and `macdev`. `npm run land -- --no-build` lands main alone.
 
 **Step 4 is not a question.** Jon, 2026-09-06: *"I want to look at work when you are
 done. I don't want to tell you to push it so I can look at it and then wait."* A build
@@ -147,6 +169,7 @@ When Xcode Cloud can't run — most often its monthly compute allotment is spent
 created then immediately `CANCELED` — build and upload from this machine instead:
 
 ```bash
+export ASC_ENV_FILE=/path/to/private/credentials.env  # outside this repository
 npm run release:ios          # build + sign only, nothing sent to Apple
 npm run release:ios:upload   # gate, archive, upload, wait for the build to read VALID
 npm run release:mac
@@ -154,8 +177,9 @@ npm run release:mac:upload
 ```
 
 Each run ends with a single `RESULT: OK` / `RESULT: FAILED` line saying what happened. Signing and
-the build number are automatic (the App Store Connect key in `.env.local` stands in for the Xcode
-account). **Ask before an `:upload`** — it cannot be undone. Full procedure:
+the build number are automatic (the external App Store Connect key stands in for the Xcode
+account). The credentials file and temporary key must stay outside the repository. **Ask before
+an `:upload`** — it cannot be undone. Full procedure:
 `.claude/skills/appstore-release/SKILL.md`.
 
 ---
@@ -197,7 +221,11 @@ session starts, so a quiet tick costs nothing. A run is bounded by both a wall-c
 and `--max-budget-usd`. Three skips in a row on a dirty tree or the wrong branch posts once to
 the iOS list chat, and a run that hands back a dirty tree is `RESULT: FAILED`, not `OK` —
 a correct one-tick skip used to become an invisible 12-hour stall (AITD-426). Every tick, session or not, also runs `scripts/close-built-tasks.mjs`, which completes Doing tasks once a VALID TestFlight build carries the commit named in their `**Awaiting build:**` comment. Before this, tasks sat in Doing whenever the queue was quiet. `npm run fixall:loop` runs one pass by hand; the log is
-`~/Library/Logs/astrid-fixall.log`.
+`~/Library/Logs/astrid-fixall.log`. The existing launcher belongs on the dedicated Apple
+device, not the coordinating Mac. Its durable run journal retries interrupted bookkeeping
+before checking for new work, and the node shim forwards stop signals through workload
+cleanup. Tooling-path configuration, ordinary-comment handback/resume prerequisites, recovery
+details and on-device rollout checks live in `.claude/commands/fixall.md`.
 
 **Run summaries go to the iOS list's Astrid chat, not to chat here** — per-task detail stays in
 each task's completion comment, and the terminal gets one `RESULT:` line. See
@@ -217,6 +245,8 @@ each task's completion comment, and the terminal gets one `RESULT:` line. See
 | `docs/CORE_MIGRATION.md` | Moving the Apple apps onto astrid-core: state, findings, what's left |
 | `docs/MAC_SIGNING.md`, `docs/MAC_DISTRIBUTION.md` | Mac signing / passkeys; release channels |
 | `docs/BRAND_VARIANT.md` | Building a brand as its own app: `make-brand-variant.sh`, the profile's `ios` block |
+| `docs/NETWORK_POLICY.md` | What the app connects to — the policy a partner running the stock app on their own server reviews; enforced by `check:contracts` (`talks-only-to-its-server`) |
+| `docs/MANAGED_CONFIG.md` | Device management keys (`serverURL`, `serverLocked`) that preset and lock the server |
 | `docs/archive/` | Point-in-time reviews and the original Mac plan; history only |
 | [`../astrid-web/docs/WEEKLY_DEEP_REVIEW.md`](../astrid-web/docs/WEEKLY_DEEP_REVIEW.md) | Weekly cross-repo deep review — driven from this board by a repeating Astrid task (`/weekly-deep-review`) |
 | `docs/GOOGLE_OAUTH_SETUP.md`, `docs/SHARE_EXTENSION_SETUP.md`, `docs/XCODE_SETUP.md` | Setup guides |

@@ -17,13 +17,14 @@ struct TaskDetailRelatedTasksRows: View {
         TaskDetailBlockersRow(task: task, isReadOnly: isReadOnly)
         TaskDetailOccurrencesRow(task: task)
         TaskDetailProjectFieldsRows(task: task, isReadOnly: isReadOnly) // a GitHub board's fields (AITD-491)
+        TaskDetailGoalSignalsRows(task: task, isReadOnly: isReadOnly) // goals, estimate, Pending results (ADEV-323)
     }
 }
 
 struct TaskDetailOccurrencesRow: View {
     let task: Task
 
-    @Environment(\.colorScheme) private var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.openURL) private var openURL
     @StateObject private var taskService = TaskService.shared
 
@@ -49,13 +50,13 @@ struct TaskDetailOccurrencesRow: View {
     /// navigation a "Waiting on" chip uses.
     private func chip(_ key: String, icon: String, opens taskId: String) -> some View {
         Button {
-            if let url = URL(string: "astrid://tasks/\(taskId)") { openURL(url) }
+            if let url = Brand.appURL("tasks/\(taskId)") { openURL(url) }
         } label: {
             Label(NSLocalizedString(key, comment: ""), systemImage: icon)
                 .font(Theme.Typography.body())
-                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                .foregroundColor(palette.textPrimary)
                 .lineLimit(1)
-                .chipBackground(colorScheme)
+                .chipBackground(palette)
         }
         .buttonStyle(.plain)
     }

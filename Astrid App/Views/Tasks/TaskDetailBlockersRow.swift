@@ -15,7 +15,7 @@ struct TaskDetailBlockersRow: View {
     let task: Task
     let isReadOnly: Bool
 
-    @Environment(\.colorScheme) private var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.openURL) private var openURL
 
     @State private var blockedBy: [TaskBlocker] = []
@@ -57,7 +57,7 @@ struct TaskDetailBlockersRow: View {
                         .foregroundColor(textMuted)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
-                        .chipBackground(colorScheme)
+                        .chipBackground(palette)
                 }
                 .buttonStyle(.plain)
                 .disabled(isReadOnly)
@@ -70,7 +70,7 @@ struct TaskDetailBlockersRow: View {
                     Image(systemName: "plus")
                         .font(Theme.Typography.body())
                         .foregroundColor(textMuted)
-                        .chipBackground(colorScheme)
+                        .chipBackground(palette)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(NSLocalizedString("tasks.waitingOn.add", comment: ""))
@@ -108,12 +108,12 @@ struct TaskDetailBlockersRow: View {
                 .accessibilityLabel(NSLocalizedString("tasks.waitingOn.remove", comment: ""))
             }
         }
-        .chipBackground(colorScheme)
+        .chipBackground(palette)
     }
 
     /// The same in-stack navigation the description's `astrid://tasks/` links use.
     private func open(_ blocker: TaskBlocker) {
-        guard !blocker.isHidden, let url = URL(string: "astrid://tasks/\(blocker.id)") else { return }
+        guard !blocker.isHidden, let url = Brand.appURL("tasks/\(blocker.id)") else { return }
         openURL(url)
     }
 
@@ -136,18 +136,8 @@ struct TaskDetailBlockersRow: View {
         }
     }
 
-    private var textPrimary: Color { colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary }
-    private var textMuted: Color { colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted }
-}
-
-extension View {
-    /// The When row's compact chip (shared with the occurrences row, AITD-491) (`InlineDatePicker(compact: true)`), so the rows match.
-    func chipBackground(_ colorScheme: ColorScheme) -> some View {
-        padding(.horizontal, Theme.spacing8)
-            .padding(.vertical, Theme.spacing4)
-            .background(colorScheme == .dark ? Theme.Dark.bgSecondary : Theme.bgSecondary)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
-    }
+    private var textPrimary: Color { palette.textPrimary }
+    private var textMuted: Color { palette.textMuted }
 }
 
 /// Search the server for a task to wait on. Stays open between picks — adding two or three at
@@ -158,6 +148,7 @@ private struct TaskBlockerPickerSheet: View {
     let onBlockersChanged: ([TaskBlocker]) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @ThemedPalette private var palette
     @State private var query = ""
     @State private var hits: [BlockerSearchHit] = []
     @State private var added: [String] = []
@@ -171,7 +162,7 @@ private struct TaskBlockerPickerSheet: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(Theme.Typography.caption1())
-                        .foregroundColor(Theme.error)
+                        .foregroundColor(palette.errorInk)
                 }
                 if TaskBlockers.shouldSearch(query) && hits.isEmpty {
                     Text(NSLocalizedString("tasks.waitingOn.noResults", comment: ""))

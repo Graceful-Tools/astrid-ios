@@ -212,12 +212,7 @@ private struct ContributorAvatar: View {
     }
 
     private var initials: some View {
-        ZStack {
-            Circle().fill(Theme.accent)
-            Text(user.initials)
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white)
-        }
+        InitialsAvatar(initials: user.initials, shape: Circle(), font: .system(size: size * 0.42, weight: .semibold))
     }
 }
 

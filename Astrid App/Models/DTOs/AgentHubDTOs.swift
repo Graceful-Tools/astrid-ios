@@ -4,7 +4,7 @@
 
 import Foundation
 
-// MARK: - Webhook transport (`/api/v1/users/me/webhook-settings`)
+// MARK: - Webhook transport (astrid-core's `webhookSettings` / `saveWebhook` / `testWebhook`)
 
 /// GET answer. `configured == false` still carries the option lists the editor is built from.
 /// The secret is never returned — only `hasSecret`.
@@ -57,7 +57,8 @@ struct WebhookSettings: Codable, Equatable {
     }
 }
 
-/// PUT body — the same five fields the web editor sends.
+/// The editor's draft — the same five fields the web editor sends; `WebhookCommands.save` spells
+/// it as the core's `saveWebhook`.
 struct UpdateWebhookSettingsRequest: Codable, Equatable {
     let webhookUrl: String
     let enabled: Bool
@@ -84,11 +85,7 @@ struct WebhookTestResult: Codable, Equatable {
     let error: String?
 }
 
-struct WebhookDeleteResponse: Codable {
-    let success: Bool
-}
-
-// MARK: - Custom Agents (`/api/v1/custom-agents/*`)
+// MARK: - Custom Agents (astrid-core's `customAgents` / `registerCustomAgent` / `setCustomAgentPhoto`)
 
 /// One agent the user registered. The server still stores these as `openclaw_worker`; the
 /// product name is Custom Agent and the v1 paths use `custom-agents`.
@@ -102,17 +99,6 @@ struct CustomAgent: Codable, Identifiable, Equatable {
     let registeredAt: String
     let lastActiveAt: String?
     let oauthClientId: String?
-}
-
-struct CustomAgentsResponse: Codable {
-    let agents: [CustomAgent]
-}
-
-struct RegisterCustomAgentRequest: Codable, Equatable {
-    let agentName: String
-    /// Lists the new agent should join as a member. Omitted when nil so the server's own
-    /// default applies.
-    let listIds: [String]?
 }
 
 struct CustomAgentRegistrationAgent: Codable {
@@ -143,17 +129,9 @@ struct CustomAgentRegistrationResult: Codable, Identifiable {
     var id: String { agent.id }
 }
 
-struct UpdateCustomAgentRequest: Codable {
-    let image: String?
-}
-
 struct CustomAgentUpdateResponse: Codable {
     let success: Bool
     let image: String?
-}
-
-struct CustomAgentDeleteResponse: Codable {
-    let success: Bool?
 }
 
 // MARK: - Copilot cloud agent token (`POST /api/mcp/user-tokens`)

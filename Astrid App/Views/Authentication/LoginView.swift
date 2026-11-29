@@ -8,6 +8,7 @@ struct LoginView: View {
     /// lockup below is never blank and never flashes a placeholder (task 97208a72).
     @ObservedObject private var serverCapabilities = ServerCapabilityService.shared
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
 
     @State private var isLoading = false
     @State private var showError = false
@@ -15,10 +16,19 @@ struct LoginView: View {
     @State private var showPasskeyEmailSheet = false
     @State private var passkeyEmail = ""
     @State private var isCreatingLocalUser = false
+    @State private var showServerPicker = false
+    /// Read when the screen draws; a switch re-renders it through `serverCapabilities`.
+    private var serverSwitcher: ServerSwitcher { .shared }
 
     /// Only the methods the connected deployment supports — a partner without Google or
     /// Apple sign-in must not show buttons that fail on tap (SignInMethods).
     private var signInMethods: SignInMethods { .offered(by: serverCapabilities.capabilities.auth) }
+
+    /// Native buttons on the build's own server, the server's page on anyone else's (ADEV-119).
+    private var signInPlan: SignInPlan {
+        .forServer(isCustom: serverSwitcher.isCustom, host: serverSwitcher.currentHost,
+                   auth: serverCapabilities.capabilities.auth)
+    }
 
     #if DEBUG
     @State private var showingServerSettings = false
@@ -28,7 +38,7 @@ struct LoginView: View {
         NavigationStack {
             ZStack {
                 // Background matching web app theme
-                (colorScheme == .dark ? Theme.Dark.bgPrimary : Theme.bgPrimary)
+                (palette.bgPrimary)
                     .ignoresSafeArea()
 
                 ScrollView {
@@ -51,11 +61,11 @@ struct LoginView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(serverCapabilities.capabilities.brand.resolvedWordmark)
                                     .font(.system(size: 34, weight: .bold))
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                    .foregroundColor(palette.textPrimary)
 
                                 Text(serverCapabilities.capabilities.brand.resolvedSlogan)
                                     .font(.system(size: 16))
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                                    .foregroundColor(palette.textSecondary)
                             }
                         }
                         .frame(maxWidth: .infinity)  // Center the entire unit
@@ -67,7 +77,7 @@ struct LoginView: View {
                         VStack(spacing: Theme.spacing16) {
                             Text(NSLocalizedString("auth.sign_in_header", comment: ""))
                                 .font(Theme.Typography.headline())
-                                .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                .foregroundColor(palette.textPrimary)
 
                             if showError {
                                 HStack(spacing: Theme.spacing8) {
@@ -76,7 +86,7 @@ struct LoginView: View {
                                     Text(errorMessage)
                                         .font(Theme.Typography.caption1())
                                 }
-                                .foregroundColor(Theme.error)
+                                .foregroundColor(palette.errorInk)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, Theme.spacing4)
                             }
@@ -85,21 +95,40 @@ struct LoginView: View {
 
                         // Sign-in buttons, in the order the deployment lists them (AITD-465)
                         VStack(spacing: Theme.spacing12) {
-                            ForEach(signInMethods.buttons) { provider in
-                                signInButton(for: provider)
+                            switch signInPlan {
+                            case .native(let methods):
+                                ForEach(methods.buttons) { provider in
+                                    signInButton(for: provider)
+                                }
+                            case .serverPage(let host) where serverCapabilities.chosenServerTooOld:
+                                // Too old for this app: say so rather than start a sign-in that
+                                // cannot finish (ADEV-121).
+                                Text(ServerCompatibility.message(host: host))
+                                    .font(Theme.Typography.caption1())
+                                    .foregroundColor(palette.errorInk)
+                                    .multilineTextAlignment(.center)
+                                    .accessibilityIdentifier("login.serverTooOld")
+                            case .serverPage(let host):
+                                // A partner's server: its own sign-in page (ADEV-119).
+                                providerButton(icon: "globe",
+                                               title: String(format: NSLocalizedString("auth.sign_in_on_server", comment: ""), host),
+                                               background: palette.bgTertiary, foreground: palette.textPrimary) {
+                                    _Concurrency.Task { await signInWithBrowser(nil) }
+                                }
+                                .accessibilityIdentifier("login.serverPage")
                             }
 
                             // Divider
                             HStack {
                                 Rectangle()
-                                    .fill(colorScheme == .dark ? Theme.Dark.inputBorder : Theme.inputBorder)
+                                    .fill(palette.inputBorder)
                                     .frame(height: 1)
                                 Text(NSLocalizedString("auth.or", comment: "or"))
                                     .font(Theme.Typography.caption1())
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                                    .foregroundColor(palette.textSecondary)
                                     .padding(.horizontal, Theme.spacing8)
                                 Rectangle()
-                                    .fill(colorScheme == .dark ? Theme.Dark.inputBorder : Theme.inputBorder)
+                                    .fill(palette.inputBorder)
                                     .frame(height: 1)
                             }
                             .padding(.vertical, Theme.spacing8)
@@ -111,7 +140,7 @@ struct LoginView: View {
                                 HStack(spacing: Theme.spacing12) {
                                     if isCreatingLocalUser {
                                         ProgressView()
-                                            .progressViewStyle(CircularProgressViewStyle(tint: colorScheme == .dark ? .white : .black))
+                                            .progressViewStyle(CircularProgressViewStyle(tint: palette.textPrimary))
                                     } else {
                                         Image(systemName: "iphone")
                                             .font(Theme.Typography.headline())
@@ -123,8 +152,8 @@ struct LoginView: View {
                                 .frame(height: 50)
                             }
                             .buttonStyle(.plain)
-                            .background(colorScheme == .dark ? Color(white: 0.15) : Color(white: 0.9))
-                            .foregroundColor(colorScheme == .dark ? Color.white : Color.black)
+                            .background(palette.bgTertiary)
+                            .foregroundColor(palette.textPrimary)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLarge))
                             .disabled(isLoading || isCreatingLocalUser)
                             .opacity(isLoading || isCreatingLocalUser ? 0.6 : 1.0)
@@ -135,9 +164,11 @@ struct LoginView: View {
                             // Description text
                             Text(NSLocalizedString("auth.local_mode_description", comment: "Your tasks stay on this device. Sign in later to sync across devices."))
                                 .font(Theme.Typography.caption2())
-                                .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                                .foregroundColor(palette.textSecondary)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, Theme.spacing4)
+
+                            serverFooter
                         }
                         .padding(.horizontal, Theme.spacing32)
 
@@ -155,7 +186,7 @@ struct LoginView: View {
                         showingServerSettings = true
                     } label: {
                         Image(systemName: "server.rack")
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                            .foregroundColor(palette.textMuted)
                     }
                 }
             }
@@ -167,6 +198,11 @@ struct LoginView: View {
             #else
             .navigationBarHidden(true)
             #endif
+            .sheet(isPresented: $showServerPicker) {
+                ServerPickerSheet { showServerPicker = false }
+                    .presentationDetents([.medium])
+                    .presentationDragIndicator(.visible)
+            }
             .sheet(isPresented: $showPasskeyEmailSheet) {
                 PasskeyEmailSheet(
                     email: $passkeyEmail,
@@ -194,10 +230,38 @@ struct LoginView: View {
         }
     }
 
+    /// Which server this screen signs in to, and the way to another (ADEV-118).
+    @ViewBuilder
+    private var serverFooter: some View {
+        VStack(spacing: Theme.spacing4) {
+            if serverSwitcher.isCustom {
+                Text(String(format: NSLocalizedString("server.current", comment: ""), serverSwitcher.currentHost))
+                    .font(Theme.Typography.caption2())
+                    .foregroundColor(palette.textSecondary)
+                    .accessibilityIdentifier("login.server")
+            }
+            // Device management can fix the server; then there is no way to change it (ADEV-122).
+            if !serverSwitcher.isLocked {
+                if serverSwitcher.isCustom {
+                    Button(String(format: NSLocalizedString("server.use_brand", comment: ""), Brand.appName)) {
+                        _Concurrency.Task { await serverSwitcher.use(nil) }
+                    }
+                    .font(Theme.Typography.caption1())
+                }
+                Button(NSLocalizedString("server.use_different", comment: "")) {
+                    showServerPicker = true
+                }
+                .font(Theme.Typography.caption1())
+                .accessibilityIdentifier("login.useDifferentServer")
+            }
+        }
+        .padding(.top, Theme.spacing8)
+    }
+
     @ViewBuilder
     private func signInButton(for provider: SignInProvider) -> some View {
-        let neutralBackground = colorScheme == .dark ? Color(white: 0.2) : Color(white: 0.95)
-        let neutralForeground = colorScheme == .dark ? Color.white : Color.black
+        let neutralBackground = palette.bgTertiary
+        let neutralForeground = palette.textPrimary
         switch provider {
         case .google:
             providerButton(icon: "globe", titleKey: "auth.continue_with_google",
@@ -231,11 +295,17 @@ struct LoginView: View {
 
     private func providerButton(icon: String, titleKey: String, background: Color, foreground: Color,
                                 action: @escaping () -> Void) -> some View {
+        providerButton(icon: icon, title: NSLocalizedString(titleKey, comment: ""),
+                       background: background, foreground: foreground, action: action)
+    }
+
+    private func providerButton(icon: String, title: String, background: Color, foreground: Color,
+                                action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Theme.spacing12) {
                 Image(systemName: icon)
                     .font(Theme.Typography.headline())
-                Text(NSLocalizedString(titleKey, comment: ""))
+                Text(title)
                     .font(Theme.Typography.headline())
             }
             .frame(maxWidth: .infinity)
@@ -249,7 +319,7 @@ struct LoginView: View {
         .opacity(isLoading ? 0.6 : 1.0)
     }
 
-    private func signInWithBrowser(_ provider: SignInProvider) async {
+    private func signInWithBrowser(_ provider: SignInProvider?) async {
         isLoading = true
         showError = false
 
@@ -361,6 +431,7 @@ struct PasskeyEmailSheet: View {
     let onCreate: () -> Void
     let onSignIn: () -> Void  // For returning users without email
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @FocusState private var isEmailFocused: Bool
 
     private var hasValidEmail: Bool { EmailAddress.isPlausible(email) }
@@ -375,7 +446,7 @@ struct PasskeyEmailSheet: View {
 
                 Text(NSLocalizedString("auth.continue_passkey", comment: "Continue with Passkey"))
                     .font(Theme.Typography.headline())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
             }
             .padding(.top, Theme.spacing16)
 
@@ -383,18 +454,18 @@ struct PasskeyEmailSheet: View {
             VStack(alignment: .leading, spacing: Theme.spacing8) {
                 Text(NSLocalizedString("auth.new_user", comment: "New?"))
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.spacing24)
 
                 TextField("Enter your email", text: $email)
                     .font(Theme.Typography.body())
                     .padding(Theme.spacing12)
-                    .background(colorScheme == .dark ? Theme.Dark.inputBg : Theme.inputBg)
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .background(palette.inputBg)
+                    .foregroundColor(palette.textPrimary)
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                            .stroke(colorScheme == .dark ? Theme.Dark.inputBorder : Theme.inputBorder, lineWidth: 1)
+                            .stroke(palette.inputBorder, lineWidth: 1)
                     )
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
@@ -408,7 +479,7 @@ struct PasskeyEmailSheet: View {
             if email.isEmpty {
                 Text(NSLocalizedString("auth.returning_user", comment: "Returning?"))
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.spacing24)
             }
@@ -425,7 +496,7 @@ struct PasskeyEmailSheet: View {
                     if isLoading {
                         ProgressView()
                             .progressViewStyle(.circular)
-                            .tint(colorScheme == .dark ? Color.white : Color.black)
+                            .tint(palette.textPrimary)
                     } else {
                         Image(systemName: "person.badge.key.fill")
                     }
@@ -436,8 +507,8 @@ struct PasskeyEmailSheet: View {
                 .frame(height: 50)
             }
             .buttonStyle(.plain)
-            .background(colorScheme == .dark ? Color(white: 0.2) : Color(white: 0.95))
-            .foregroundColor(colorScheme == .dark ? Color.white : Color.black)
+            .background(palette.bgTertiary)
+            .foregroundColor(palette.textPrimary)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLarge))
             .disabled(isLoading)
             .padding(.horizontal, Theme.spacing24)
@@ -447,11 +518,11 @@ struct PasskeyEmailSheet: View {
                 onCancel()
             }
             .font(Theme.Typography.body())
-            .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+            .foregroundColor(palette.textSecondary)
 
             Spacer()
         }
-        .background(colorScheme == .dark ? Theme.Dark.bgPrimary : Theme.bgPrimary)
+        .background(palette.bgPrimary)
     }
 }
 

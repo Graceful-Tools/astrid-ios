@@ -24,9 +24,23 @@
 set -u
 cd "$(dirname "$0")/.."
 
-LOOP="$PWD/scripts/fixall-loop.sh"
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP/bin"
+# predeploy runs inside a scheduled /fixall, whose launcher exports its own run state. Inherited,
+# the real run's claims file leaks into the loop under test and the AITD-572 retry check reads
+# the wrong claims (AITD-605's gate failed on exactly that). Every case starts from none of it.
+# Scrub by prefix, not by a hand-kept list, so a variable the launcher adds later cannot leak
+# in either (AITD-614). ASTRID_WEB_DIR is set explicitly below.
+for _var in $(compgen -e | grep -E '^(ASTRID_FIXALL_|FIXALL_)'); do unset "$_var"; done
+unset _var
+
+SOURCE_LOOP="$PWD/scripts/fixall-loop.sh"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/astrid-fixall-test.XXXXXXXX") || exit 1
+if [[ "${ASTRID_KEEP_TEST_FIXTURES:-0}" != 1 ]]; then trap 'rm -rf "$TMP"' EXIT; fi
+mkdir -p "$TMP/bin" "$TMP/workspace/ios/scripts" "$TMP/workspace/astrid-web"
+LOOP="$TMP/workspace/ios/scripts/fixall-loop.sh"
+cp "$SOURCE_LOOP" "$LOOP"
+cp "${SOURCE_LOOP%/*}/run-fixall-loop.mjs" "${LOOP%/*}/"
+chmod +x "$LOOP"
+export ASTRID_WEB_DIR="$TMP/workspace/astrid-web"
 export CALLS="$TMP/calls.log"
 
 # The fake tsx: answers for every script the loop shells out to, and records the argv of each.
@@ -41,10 +55,14 @@ case "$*" in
     [ "${STUB_YIELD_EXIT:-0}" = "1" ] && echo "boom"
     exit "${STUB_YIELD_EXIT:-0}" ;;
   *post-list-message.ts*)   exit 0 ;;
+  *open-fixall-prs.ts*)
+    [ "${STUB_PR_EXIT:-0}" = "3" ] && echo "PR: FAILED AITD-1 fix/aitd-1 — gh: no commits between main and fix/aitd-1"
+    exit "${STUB_PR_EXIT:-0}" ;;
+  *release-stuck-doing.ts*--claims-file*) exit "${STUB_RELEASE_EXIT:-0}" ;;
   *agent-queue-status.ts*--mark-seen*)
-    echo "SEEN: recorded"; exit 0 ;;
+    echo "SEEN: recorded"; exit "${STUB_SEEN_EXIT:-0}" ;;
   *agent-queue-status.ts*)
-    echo "QUEUE: 1 task ready for claude"
+    echo "${STUB_QUEUE_LINE:-QUEUE: 1 task ready for claude}"
     echo 'KEYS: ["comment:c1","task:t1"]'
     exit "${STUB_QUEUE_EXIT:-0}" ;;
 esac
@@ -84,6 +102,14 @@ bad()  { FAIL=$((FAIL+1)); echo "✗ $1"; [ -n "${2:-}" ] && echo "$2" | sed 's/
 # The loop's output goes to a FILE, never a command substitution: the watchdog it spawns
 # outlives the run (killing the subshell orphans its `sleep`), and an orphan holding the read
 # end of a pipe would make `$(…)` block for the whole watchdog interval.
+invoke_loop() {
+  if [ "${TEST_SHIM:-0}" = 1 ]; then
+    node "${LOOP%/*}/run-fixall-loop.mjs"
+  else
+    "$LOOP"
+  fi
+}
+
 run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv log), $STATUS
   : > "$CALLS"
   : > "$CLAUDE_PID_FILE"
@@ -91,16 +117,18 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   STUB_CLAUDE_SLEEP="${STUB_CLAUDE_SLEEP:-0}" \
   STUB_YIELD_EXIT="${STUB_YIELD_EXIT:-0}" \
   FIXALL_STALL_STATE="$TMP/stall.state" \
+  FIXALL_RUN_STATE="$TMP/run-state" \
   FIXALL_FORCE=1 \
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT= \
-  CLAUDE_BIN="$TMP/bin/claude" \
+  FIXALL_WEB_UPDATE="${TEST_WEB_UPDATE:-}" \
+  CLAUDE_BIN="${TEST_CLAUDE_BIN:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES=1 \
   FIXALL_MAX_USD= \
   STUB_CLAUDE_EXIT="$1" \
   STUB_QUEUE_EXIT="$2" \
-  "$LOOP" > "$TMP/out.txt" 2>&1
+  invoke_loop > "$TMP/out.txt" 2>&1
   STATUS=$?
   OUT=$(cat "$TMP/out.txt")
 }
@@ -213,8 +241,7 @@ chmod +x "$SANDBOX/repo/scripts/fixall-loop.sh"
   git init -q -b main .
   git config user.email t@example.com
   git config user.name  Test
-  # The copied loop is COMMITTED, not left untracked: clean_sandbox runs `git clean -fd`,
-  # which would otherwise delete the very script under test.
+  # The copied loop is COMMITTED so fixture cleanup can refuse unexpected changes.
   git add -A
   git commit -q -m init
   # A bare origin, so the loop's end-of-run push has somewhere real to go.
@@ -237,13 +264,20 @@ STALL_STATE="$TMP/stall.state"
 
 run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   : > "$CALLS"
+  # AITD-614: every commit the loop makes carries the SAME timestamp. Commit dates have
+  # one-second resolution, so two WIP saves in one second were already a tie at random; pinning
+  # the clock makes that the only case, and no check may lean on commit-time order to tell them
+  # apart.
+  GIT_COMMITTER_DATE="2026-11-11T00:00:00Z" GIT_AUTHOR_DATE="2026-11-11T00:00:00Z" \
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT= \
+  FIXALL_WEB_UPDATE= \
   CLAUDE_BIN="${1:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES=1 \
   FIXALL_MAX_USD= \
   FIXALL_STALL_STATE="$STALL_STATE" \
+  FIXALL_RUN_STATE="$TMP/sandbox-run-state" \
   FIXALL_STALL_ALERT_AFTER=3 \
   STUB_CLAUDE_EXIT=0 \
   STUB_QUEUE_EXIT=0 \
@@ -253,7 +287,20 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
 }
 
 dirty_sandbox() { echo "uncommitted" > "$SANDBOX/repo/work-in-progress.txt"; }
-clean_sandbox() { ( cd "$SANDBOX/repo" && git clean -qfd && git checkout -q -- . ); }
+clean_sandbox() {
+  rm -f -- "$SANDBOX/repo/work-in-progress.txt"
+  if [ -n "$(sgit status --porcelain)" ]; then
+    bad "fixture has unexpected changes; refusing to discard them" "$(sgit status --short)"
+    exit 1
+  fi
+}
+
+# Fixture cleanup must never discard files other than the one the test dirtied (AITD-447).
+echo "keep" > "$SANDBOX/repo/should-not-be-discarded.txt"
+if (clean_sandbox >/dev/null 2>&1); then bad "fixture cleanup must refuse unexpected files"; else ok; fi
+if [ -f "$SANDBOX/repo/should-not-be-discarded.txt" ]; then ok
+else bad "fixture cleanup must preserve unexpected files"; fi
+rm -f -- "$SANDBOX/repo/should-not-be-discarded.txt"
 
 # `called` matches within ONE logged line, which the run summaries are. A stall alert is
 # markdown with headings and a fenced block, so its words land on different lines of the
@@ -351,6 +398,11 @@ if [ -n "$WIP" ] && sgit show "$WIP:leftover.txt" >/dev/null 2>&1 \
    && sgit log -1 --format=%s "$WIP" | grep -q "UNFINISHED, UNVERIFIED"; then ok
 else bad "…the leftover work is pushed as a WIP commit on a wip/ branch" "$(sgit branch -a)"; fi
 posted "…and the board is told where it went" "saved as an unverified WIP commit"
+# AITD-572: the release comment finds a task's work by the task id in branch names, and a
+# wip/fixall-ios-* branch has none — so it named an old merged branch instead. The loop
+# knows exactly where it saved the work, so it says so.
+called "AITD-572: the release names the WIP branch the loop just saved" \
+       "release-stuck-doing.ts" "--claims-file" "--saved-branch ${WIP#origin/}"
 clean_sandbox
 
 # A run the watchdog kills mid-task, on its task branch: the work lands on THAT branch.
@@ -372,6 +424,27 @@ if [ "$(sgit rev-parse --abbrev-ref HEAD)" = "main" ] && [ -z "$(sgit status --p
 else bad "a killed run's work is saved on its task branch, pushed, and HEAD is back on main" "$OUT
 $(sgit branch -a)"; fi
 posted "…and the board hears where its work went" "saved on \`fix/aitd-9-half-done\`"
+called "AITD-572: a killed run's release names the task branch holding its work" \
+       "release-stuck-doing.ts" "--saved-branch fix/aitd-9-half-done"
+
+# AITD-572: recovery runs in a LATER process, so the saved branch is journaled. Here the
+# work is saved but the release fails; the next tick's retry must still name the branch.
+rm -f "$STALL_STATE"
+# The branch this run saved is the one it ADDED. "Newest by commit date" picked the earlier
+# case's WIP whenever both saves fell in the same second, failing at random (AITD-614).
+WIP_BEFORE=$(sgit branch -r --list 'origin/wip/fixall-ios-*' | tr -d ' ' | sort)
+STUB_RELEASE_EXIT=1 run_sandbox "$TMP/bin/claude-leaves-mess"
+JOURNALED_WIP=$(comm -13 <(echo "$WIP_BEFORE") \
+  <(sgit branch -r --list 'origin/wip/fixall-ios-*' | tr -d ' ' | sort))
+if [ -n "$JOURNALED_WIP" ] && [ "$(echo "$JOURNALED_WIP" | wc -l | tr -d ' ')" = 1 ]; then ok
+else bad "AITD-614 fixture: the journaled run saves exactly one new WIP branch" "$JOURNALED_WIP"; fi
+if [ "$STATUS" != 0 ] && [ -d "$TMP/sandbox-run-state/active" ]; then ok
+else bad "AITD-572 fixture: a failed release leaves the run pending" "$OUT"; fi
+run_sandbox
+called "AITD-572: the retried release still names the saved branch" \
+       "release-stuck-doing.ts" "--claims-file" "--saved-branch ${JOURNALED_WIP#origin/}"
+if [ ! -d "$TMP/sandbox-run-state/active" ]; then ok
+else bad "AITD-572: the recovered run clears its journal, saved branch included" "$(ls "$TMP/sandbox-run-state/active")"; fi
 
 # A run that committed its work but ended on its task branch: push it, go back to main.
 cat > "$TMP/bin/claude-leaves-branch" <<'STUB'
@@ -398,6 +471,7 @@ chmod +x "$TMP/bin/claude-env"
 run_sandbox "$TMP/bin/claude-env"
 if grep -q "claude MAX_TASKS=1" "$CALLS"; then ok
 else bad "the session is told to take one task (ASTRID_FIXALL_MAX_TASKS=1)" "$(cat "$CALLS")"; fi
+not_called "--saved-branch" "AITD-572: a run that saved nothing names no branch"
 clean_sandbox
 
 # --- A run that SAYS it failed is a failed run, whatever it exits (AITD-440) ---------
@@ -499,6 +573,213 @@ if [ -n "$PRS_LINE" ] && [ "$PRS_LINE" -gt "$CLAUDE_LINE" ] && [ "$PRS_LINE" -lt
    && grep "open-fixall-prs.ts" "$CALLS" | grep -q -- "--repo .*/sandbox/repo$"; then ok
 else bad "completed work gets its PR opened after the run, against this repo, before claims are released" "$(cat "$CALLS")"; fi
 clean_sandbox
+
+# --- Apple lifecycle: bookkeeping is durable, not a success-shaped fallback --------
+STUB_PR_EXIT=1 run 0 0
+if [ "$STATUS" != 0 ] && echo "$OUT" | tail -1 | grep -q '^RESULT: FAILED'; then ok
+else bad "Apple lifecycle: failed PR bookkeeping cannot report OK" "$OUT"; fi
+not_called "--mark-seen" "failed bookkeeping must not acknowledge the wake"
+if [ -f "$TMP/run-state/active/claims" ] && [ -f "$TMP/run-state/active/keys" ]; then ok
+else bad "claims and exact wake keys survive a bookkeeping failure" "$OUT"; fi
+
+# Recovery happens before even a quiet preflight; it does not pay for another agent.
+run 0 3
+called "pending bookkeeping is retried before a quiet tick" "open-fixall-prs.ts" "--claims-file"
+called "recovery acknowledges the original exact wake keys" "--mark-seen" "--seen-keys" '["comment:c1","task:t1"]' "!--failed"
+not_called "^claude " "recovery must not launch another agent on an empty queue"
+if [ ! -d "$TMP/run-state/active" ]; then ok
+else bad "successful recovery clears only its pending run" "$OUT"; fi
+
+# AITD-559: exit 3 is "a PR could not be opened" — a message for a human, not a
+# failed recovery. Retrying it every tick would wedge the worker on one expired gh login.
+STUB_PR_EXIT=3 run 0 0
+called "AITD-559: an unopened PR still releases the run's claims" "release-stuck-doing.ts" "--claims-file"
+posted "AITD-559: an unopened PR is reported on the board" "could not open its PR" "PR: FAILED AITD-1"
+if [ ! -d "$TMP/run-state/active" ]; then ok
+else bad "AITD-559: an unopened PR does not leave a pending recovery behind" "$OUT"; fi
+run 0 0
+if grep -q '^claude ' "$CALLS"; then ok
+else bad "AITD-559: the tick after an unopened PR still starts an agent" "$OUT"; fi
+if ! echo "$OUT" | grep -q "recovering interrupted\|could not recover"; then ok
+else bad "AITD-559: an unopened PR is not a failed recovery" "$OUT"; fi
+
+STUB_RELEASE_EXIT=1 run 0 0
+not_called "--mark-seen" "failed claims recovery must not acknowledge the wake"
+if [ "$STATUS" != 0 ]; then ok
+else bad "claims recovery failure is a failed tick" "$OUT"; fi
+run 0 3
+called "failed claims recovery is retried next tick" "release-stuck-doing.ts" "--claims-file"
+not_called "open-fixall-prs.ts" "successful PR bookkeeping is not repeated during recovery"
+
+STUB_SEEN_EXIT=1 run 0 0
+if [ "$STATUS" != 0 ] && [ -f "$TMP/run-state/active/keys" ]; then ok
+else bad "wake acknowledgement failure is reported and preserves its keys" "$OUT"; fi
+run 0 3
+called "failed wake acknowledgement is retried" "--mark-seen" '["comment:c1","task:t1"]'
+
+# A crash before recording an outcome defaults to failure, never a success ack.
+mkdir -p "$TMP/run-state/active"
+printf '%s\n' '["comment:interrupted"]' > "$TMP/run-state/active/keys"
+: > "$TMP/run-state/active/claims"
+run 0 3
+called "an interrupted run strikes its original wake key" "--mark-seen" "--failed" '["comment:interrupted"]'
+not_called "^claude " "interrupted-run bookkeeping needs no new agent"
+
+# Tooling may live anywhere on the dedicated Apple machine, not beside this worktree.
+mkdir -p "$TMP/shared-tooling"
+ASTRID_WEB_DIR="$TMP/shared-tooling" run 0 3
+called "shared tooling override is used from the iOS working-tree lock" "$TMP/shared-tooling/scripts/fixall-session.ts"
+
+# Ready may be empty while inbox replies still wake the existing intake.
+STUB_QUEUE_LINE="QUEUE: no Ready tasks; one inbox reply for claude" run 0 0
+called "mailbox wake uses the same board-scoped Claude intake" "agent-queue-status.ts" "--agent claude" "--board ios" "--no-write-seen"
+called "an inbox-only preflight wakes the agent" "claude -p /fixall"
+
+# A surviving child owns the pending run, even if the wrapper is gone.
+mkdir -p "$TMP/run-state/active"
+echo "$$" > "$TMP/run-state/active/child.pid"
+printf '%s\n' '["comment:still-running"]' > "$TMP/run-state/active/keys"
+: > "$TMP/run-state/active/claims"
+run 0 0
+not_called "^claude " "a pending live agent prevents a duplicate run"
+not_called "--mark-seen" "a live agent's wake keys remain unacknowledged"
+rm -f "$TMP/run-state/active/child.pid"
+run 0 3
+called "recovery proceeds once the old child is gone" "--mark-seen" "--failed" '["comment:still-running"]'
+
+mkdir -p "$TMP/run-state/active"
+echo "$$" > "$TMP/run-state/active/child.pid"
+echo "before this boot" > "$TMP/run-state/active/child.started"
+printf '%s\n' '["comment:reused-pid"]' > "$TMP/run-state/active/keys"
+: > "$TMP/run-state/active/claims"
+run 0 3
+called "a reused PID after reboot does not strand recovery" "--mark-seen" "--failed" '["comment:reused-pid"]'
+not_called "^claude " "PID-reuse recovery does not launch an unnecessary agent"
+
+# TERM must stop the whole workload before unlocking, not orphan a build/test process.
+export SIGNAL_LAUNCHER_PID="$TMP/signal-launcher.pid"
+export SIGNAL_DESCENDANT_PID="$TMP/signal-descendant.pid"
+cat > "$TMP/bin/claude-signal" <<'STUB'
+#!/bin/bash
+echo "claude $*" >> "$CALLS"
+echo "$PPID" > "$SIGNAL_LAUNCHER_PID"
+trap 'exit 0' TERM
+bash -c 'trap "" TERM; while :; do sleep 1; done' &
+echo "$!" > "$SIGNAL_DESCENDANT_PID"
+wait
+STUB
+chmod +x "$TMP/bin/claude-signal"
+for SIGNAL_MODE in direct shim; do
+rm -f "$SIGNAL_LAUNCHER_PID" "$SIGNAL_DESCENDANT_PID"
+TEST_SHIM=0
+[ "$SIGNAL_MODE" != shim ] || TEST_SHIM=1
+TEST_CLAUDE_BIN="$TMP/bin/claude-signal" FIXALL_KILL_GRACE_SECONDS=1 run 0 0 &
+SIGNAL_TEST_PID=$!
+for attempt in $(seq 1 100); do
+  [ -s "$SIGNAL_DESCENDANT_PID" ] && break
+  sleep 0.05
+done
+if [ -s "$SIGNAL_DESCENDANT_PID" ]; then
+  TARGET_PID=$(cat "$SIGNAL_LAUNCHER_PID")
+  if [ "$SIGNAL_MODE" = shim ]; then
+    TARGET_PID=$(ps -p "$TARGET_PID" -o ppid= | tr -d ' ')
+  fi
+  kill -TERM "$TARGET_PID"
+else
+  bad "signal regression agent started"
+fi
+wait "$SIGNAL_TEST_PID"
+OUT=$(cat "$TMP/out.txt")
+called "TERM records a failed wake, not a successful acknowledgement" "--mark-seen" "--failed"
+DESCENDANT_STATE=$(ps -p "$(cat "$SIGNAL_DESCENDANT_PID")" -o stat= 2>/dev/null || true)
+case "$DESCENDANT_STATE" in
+  ""|*Z*) ok ;;
+  *) bad "TERM stops even a descendant that ignores TERM" "$DESCENDANT_STATE" ;;
+esac
+if echo "$OUT" | tail -1 | grep -q '^RESULT: FAILED — launcher interrupted'; then ok
+else bad "TERM completes recovery and reports interruption" "$OUT"; fi
+SEEN_LINE=$(grep -n -- "--mark-seen" "$CALLS" | tail -1 | cut -d: -f1)
+UNLOCK_LINE=$(grep -n "fixall-session.ts release" "$CALLS" | tail -1 | cut -d: -f1)
+if [ -n "$SEEN_LINE" ] && [ -n "$UNLOCK_LINE" ] && [ "$SEEN_LINE" -lt "$UNLOCK_LINE" ]; then ok
+else bad "interruption keeps the tree lock until bookkeeping finishes" "$(cat "$CALLS")"; fi
+done
+unset TEST_SHIM
+
+# Exercise the real one-minute watchdog, including its escalation grace. The agent
+# exits 0 on TERM while its child ignores it: neither is a finished run, and stopping
+# the watchdog too early orphans the child.
+TEST_CLAUDE_BIN="$TMP/bin/claude-signal" FIXALL_KILL_GRACE_SECONDS=1 run 0 0
+DESCENDANT_STATE=$(ps -p "$(cat "$SIGNAL_DESCENDANT_PID")" -o stat= 2>/dev/null || true)
+case "$DESCENDANT_STATE" in
+  ""|*Z*) ok ;;
+  *) bad "watchdog finishes escalation before releasing the tree" "$DESCENDANT_STATE" ;;
+esac
+called "watchdog strikes the wake keys" "--mark-seen" "--failed"
+if echo "$OUT" | tail -1 | grep -q '^RESULT: FAILED — killed after 1m'; then ok
+else bad "watchdog timeout reports failure after descendant cleanup" "$OUT"; fi
+
+# Abrupt wrapper death also leaves clean-start provenance for WIP recovery next tick.
+mkdir -p "$TMP/sandbox-run-state/active"
+printf '%s\n' '["comment:crashed"]' > "$TMP/sandbox-run-state/active/keys"
+: > "$TMP/sandbox-run-state/active/claims"
+: > "$TMP/sandbox-run-state/active/guard-clean"
+dirty_sandbox
+run_sandbox
+if [ -z "$(sgit status --porcelain)" ] && [ "$(sgit branch --show-current)" = main ]; then ok
+else bad "an interrupted clean-start run saves WIP before the dirty-tree guard" "$OUT"; fi
+called "abrupt interruption strikes its saved exact key" "--mark-seen" "--failed" '["comment:crashed"]'
+posted "abrupt interruption is reported on the board" "recovered an interrupted run"
+
+# A failed push must retain the branch/journal and retry, not claim a clean handoff.
+sgit remote set-url --push origin "$TMP/missing-origin"
+run_sandbox "$TMP/bin/claude-leaves-mess"
+if [ "$STATUS" != 0 ] && [ -d "$TMP/sandbox-run-state/active" ] \
+   && [ "$(sgit branch --show-current)" != main ]; then ok
+else bad "failed WIP push retains both branch and journal" "$OUT"; fi
+not_called "--mark-seen" "failed WIP push does not acknowledge its wake"
+sgit remote set-url --push origin "$SANDBOX/origin.git"
+run_sandbox
+if [ "$(sgit branch --show-current)" = main ] && [ ! -d "$TMP/sandbox-run-state/active" ]; then ok
+else bad "next tick completes the failed WIP push before new work" "$OUT"; fi
+called "failed WIP run is acknowledged as failed after recovery" "--mark-seen" "--failed"
+
+# Once the checkout was restored, later human edits do not belong to that run.
+STUB_PR_EXIT=1 run_sandbox
+dirty_sandbox
+run_sandbox
+if [ -f "$SANDBOX/repo/work-in-progress.txt" ] && [ -n "$(sgit status --porcelain)" ] \
+   && [ "$(sgit branch --show-current)" = main ]; then ok
+else bad "bookkeeping retry does not scoop later human edits into WIP" "$OUT"; fi
+not_called "^claude " "later human edits still trigger the dirty-tree guard"
+clean_sandbox
+
+# --- ADEV-249: a command outside the allowlist is asked on the task, not refused ----------
+run 0 0
+called "the run gets the PermissionRequest hook (ADEV-249)" "claude -p" "--settings" "permission-settings.json"
+if [ ! -e "$TMP/run-state/active/permission-settings.json" ]; then ok
+else bad "the hook's settings file is cleaned up with the run state"; fi
+FIXALL_APPROVALS=0 run 0 0
+called "FIXALL_APPROVALS=0 runs without the hook" "claude -p" "!--settings"
+
+# --- ADEV-225: the run can reach astrid-web, where the claim and board helpers run ---------
+run 0 0
+called "the run gets astrid-web as an added directory (ADEV-225)" "claude -p" "--add-dir" "astrid-web"
+
+# --- ADEV-328 stall: core worktrees are made mid-run, so their folder is added up front ------
+called "no core checkout, no worktrees folder" "claude -p" "!astrid-core-worktrees"
+mkdir -p "$TMP/workspace/astrid-core"
+run 0 0
+called "the run gets the core worktrees folder as an added directory" "claude -p" "--add-dir" "astrid-core-worktrees"
+if [ -d "$TMP/workspace/astrid-core-worktrees" ]; then ok
+else bad "the worktrees folder exists before the run starts"; fi
+rm -rf "$TMP/workspace/astrid-core" "$TMP/workspace/astrid-core-worktrees"
+
+# --- ADEV-354: every tick keeps the helpers' checkout current, before the queue is read --------
+printf '#!/bin/sh\necho "web-tooling: fast-forwarded 3 commit(s)"\n' > "$TMP/bin/web-update"
+chmod +x "$TMP/bin/web-update"
+TEST_WEB_UPDATE="$TMP/bin/web-update" run 0 3
+if echo "$OUT" | grep -q "web-tooling: fast-forwarded 3"; then ok
+else bad "a quiet tick still runs the web tooling update" "$OUT"; fi
 
 echo ""
 if [ "$FAIL" = 0 ]; then echo "✓ fixall-loop: $PASS checks passed"; exit 0; fi

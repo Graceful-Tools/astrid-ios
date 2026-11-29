@@ -118,12 +118,12 @@
 				Views/Chat/ChatPanelView.swift,
 				Views/Chat/ChatToggleView.swift,
 				Views/Chat/ViewModeRotatorButton.swift,
-				Views/Components/AstridSpeechBubble.swift,
 				Views/Components/AttachmentThumbnail.swift,
 				Views/Components/AutocompleteSupport.swift,
 				Views/Components/CameraCapturePicker.swift,
 				Views/Components/CompactTaskRow.swift,
 				Views/Components/CustomRepeatingPatternEditor.swift,
+				Views/Components/DescriptionReaderView.swift,
 				Views/Components/EmptyStateView.swift,
 				Views/Components/FloatingHeader.swift,
 				Views/Components/HamburgerMenuIcon.swift,
@@ -149,6 +149,7 @@
 				Views/Lists/ListDefaultsView.swift,
 				Views/Lists/ListEditView.swift,
 				Views/Lists/ListMembershipTab.swift,
+				Views/Lists/ListProjectViews.swift,
 				Views/Lists/ListRowView.swift,
 				Views/Lists/ListSettingsModal.swift,
 				Views/Lists/ListSidebarView.swift,
@@ -758,7 +759,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.9.6;
+				MARKETING_VERSION = 1.9.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Astrid-App.Astrid";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -787,7 +788,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.9.6;
+				MARKETING_VERSION = 1.9.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Astrid-App.Astrid";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -816,7 +817,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.9.6;
+				MARKETING_VERSION = 1.9.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Whitelabel.Share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -835,6 +836,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Astrid Mac/Astrid Mac.entitlements";
+				EXCLUDED_SOURCE_FILE_NAMES = "PartnerArt-*.xcassets AstridArt-iOS.xcassets";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 263;
@@ -854,7 +856,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Astrid-App";
 				PRODUCT_MODULE_NAME = Astrid_Mac;
 				PRODUCT_NAME = Astrid;
@@ -875,6 +877,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Astrid Mac/Astrid Mac.entitlements";
+				EXCLUDED_SOURCE_FILE_NAMES = "PartnerArt-*.xcassets AstridArt-iOS.xcassets";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 263;
@@ -895,7 +898,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Astrid-App";
 				PRODUCT_MODULE_NAME = Astrid_Mac;
 				PRODUCT_NAME = Astrid;
@@ -916,6 +919,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Whitelabel";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Brands/Whitelabel/Whitelabel-Mac.entitlements";
+				EXCLUDED_SOURCE_FILE_NAMES = "AstridArt-*.xcassets PartnerArt-iOS.xcassets";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 263;
@@ -936,7 +940,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Whitelabel";
 				PRODUCT_MODULE_NAME = Astrid_Mac;
 				PRODUCT_NAME = Whitelabel;
@@ -1261,6 +1265,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Astrid App/Astrid App.entitlements";
+				EXCLUDED_SOURCE_FILE_NAMES = "PartnerArt-*.xcassets AstridArt-Mac.xcassets";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 263;
 				DEVELOPMENT_TEAM = 34K3P7PD2W;
@@ -1272,7 +1277,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9.6;
+				MARKETING_VERSION = 1.9.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Astrid-App";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1291,6 +1296,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Astrid App/Astrid App.entitlements";
+				EXCLUDED_SOURCE_FILE_NAMES = "PartnerArt-*.xcassets AstridArt-Mac.xcassets";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 263;
 				DEVELOPMENT_TEAM = 34K3P7PD2W;
@@ -1302,7 +1308,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9.6;
+				MARKETING_VERSION = 1.9.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Astrid-App";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1321,6 +1327,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Whitelabel";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Brands/Whitelabel/Whitelabel-iOS.entitlements";
+				EXCLUDED_SOURCE_FILE_NAMES = "AstridArt-*.xcassets PartnerArt-Mac.xcassets";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 263;
 				DEVELOPMENT_TEAM = 34K3P7PD2W;
@@ -1332,7 +1339,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9.6;
+				MARKETING_VERSION = 1.9.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "Graceful-Tools-Inc.Whitelabel";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

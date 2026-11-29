@@ -74,6 +74,7 @@
 "tasks.new_task" = "Новая задача";
 "tasks.add_task" = "Добавить задачу";
 "tasks.task_details" = "Детали задачи";
+"tasks.task_details_for_id" = "Детали %@";
 "tasks.edit_task" = "Изменить задачу";
 "tasks.delete_task" = "Удалить задачу";
 "tasks.complete_task" = "Завершить / Готово!";
@@ -88,8 +89,8 @@
 "board.project_state" = "Состояние проекта";
 "tasks.assignee" = "Кто";
 "mac.you" = "(вы)";
-"tasks.completed" = "Завершено";
-"tasks.incomplete" = "Не завершено";
+"tasks.completed" = "Сделано";
+"tasks.incomplete" = "К выполнению";
 "tasks.overdue" = "Просрочено";
 "tasks.no_due_date" = "Без срока";
 "tasks.no_reminder" = "Без напоминания";
@@ -98,6 +99,8 @@
 "tasks.copy_task" = "Копировать задачу";
 "tasks.share_task" = "Поделиться задачей";
 "tasks.delete_confirm" = "Удалить эту задачу?";
+"tasks.confirm_complete_title" = "Завершить эту задачу?";
+"tasks.confirm_complete_unassigned" = "Никому не назначено";
 "tasks.remove_from_board" = "Убрать с доски";
 "tasks.remove_from_board_confirm" = "Убрать эту задачу с доски? Задача на GitHub останется.";
 "tasks.loading" = "Загрузка задач...";
@@ -170,6 +173,14 @@
 "empty_state.shared_list" = "Начните совместную работу! Добавьте задачу в этот общий список.";
 "empty_state.list_with_name" = "Давайте заполним \"%@\"! Добавьте свою первую задачу.";
 "empty_state.default" = "Готовы записать свои мысли? Создайте свою первую задачу!";
+"empty_state.board.inbox" = "Нечего разбирать! Задачи без статуса попадают сюда.";
+"empty_state.board.ready" = "Очередь пуста! Переместите сюда задачу, когда её можно начинать.";
+"empty_state.board.doing" = "Ничего в работе. Выберите что-нибудь из «Готово к работе» и начинайте!";
+"empty_state.board.waiting" = "Ничего не отложено! Здесь появляются задачи, ожидающие даты или другой задачи.";
+"empty_state.board.done" = "Пока нет завершённых задач. Завершите одну и отпразднуйте здесь!";
+"board.card.completed_on" = "Выполнено %@";
+"board.card.completed_pill" = "✓ %@";
+"empty_state.board.custom" = "Здесь пока пусто! Перетащите задачу сюда, чтобы продвинуть её.";
 "empty_state.no_lists" = "Списков пока нет. Создайте свой первый список!";
 
 /* Contacts */
@@ -240,6 +251,7 @@
 /* Assignee */
 "assignee.unassigned" = "Не назначено";
 "assignee.you" = "Вы";
+"assignee.clear" = "Снять назначение";
 
 /* Reminders */
 "reminders.counting_on_you" = "Эти люди рассчитывают на вас!";
@@ -408,7 +420,7 @@
 "lists.due_date" = "Срок выполнения";
 "lists.created_date" = "Дата создания";
 "lists.task_completion" = "Завершение задачи";
-"lists.incomplete_completed_recently" = "Незавершённые + Недавно завершённые";
+"lists.incomplete_completed_recently" = "К выполнению + Недавно сделанные";
 "lists.all" = "Все";
 "lists.me" = "Я";
 "lists.not_me" = "Не я (Другие)";
@@ -961,6 +973,8 @@
 "sync.sync_now" = "Синхронизировать сейчас";
 "sync.unlink" = "Отвязать";
 "task_detail.completed_via" = "Завершено через %@";
+"task_detail.description.full_screen" = "Открыть на весь экран";
+"task_detail.description.preview" = "Просмотр";
 "sync.mode_bidirectional" = "Синхронизировать всё (в обе стороны)";
 "sync.mode_footer_bidirectional" = "Ваши списки Google Tasks появляются в %1$@, а списки %1$@ — в Google Tasks. Новые списки с обеих сторон добавляются автоматически, а одноимённые объединяются в пары, а не дублируются.";
 
@@ -1240,10 +1254,6 @@
 "subtasks.outdent_drop_target" = "Отпустите здесь, чтобы переместить на уровень выше";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "Детали задачи";
-"settings.task_display.list" = "Список";
-"settings.task_display.project" = "Проект";
-"settings.appearance.task_details_footer" = "Выберите оформление деталей задачи. «Список» отводит приоритету и исполнителю отдельные строки. «Проект» компактный, и флажок открывает выбор вместо завершения задачи.";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1406,8 +1416,8 @@
 // Everything else those screens say now reuses the existing filters.* / time.* keys.
 "filters.name" = "Название";
 "filters.active_filters" = "Активные фильтры";
-"filters.sort_completed_first" = "Сначала выполненные";
-"filters.sort_incomplete_first" = "Сначала невыполненные";
+"filters.sort_completed_first" = "Сначала сделанные";
+"filters.sort_incomplete_first" = "Сначала к выполнению";
 "filters.save_failed" = "Не удалось сохранить: %@";
 "share.link_failed" = "Не удалось создать ссылку для общего доступа. Попробуйте ещё раз.";
 
@@ -1593,3 +1603,361 @@
 "listInsights.duration.minutes" = "%@ мин";
 "listInsights.duration.hours" = "%@ ч";
 "listInsights.duration.days" = "%@ д";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "Рекомендуется";
+"decision.tap_row_hint" = "Нажмите на вариант, чтобы выбрать его.";
+"decision.confirm_title" = "Опубликовать ваш выбор?";
+"decision.choose_option" = "Выбрать %@";
+"tradeoff.very_poor" = "Исключающее";
+"tradeoff.poor" = "Плохо";
+"tradeoff.mixed" = "Неоднозначно";
+"tradeoff.good" = "Хорошо";
+"tradeoff.very_good" = "Решающее";
+"tradeoff.unrated" = "Без оценки";
+"tasks.tradeoff_grid.full_screen" = "Во весь экран";
+"tasks.tradeoff_grid.rotate_landscape" = "Повернуть горизонтально";
+"tasks.tradeoff_grid.rotate_upright" = "Повернуть вертикально";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "Идеи/Входящие";
+"board.status.ready" = "Готово к работе";
+"board.status.doing" = "В работе";
+"board.status.waiting" = "Ожидание";
+"board.status.done" = "Сделано";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "Чего ждёт задача?";
+"waiting.prompt.description" = "Задача в ожидании ждёт дату или другую задачу.";
+"waiting.prompt.descriptionFor" = "«%@» будет ждать дату или другую задачу.";
+"waiting.prompt.until" = "Ждать до…";
+"waiting.prompt.on" = "Ждать задачу…";
+"waiting.prompt.dateLabel" = "До";
+"waiting.prompt.dateInPast" = "Выберите день после сегодняшнего.";
+"waiting.prompt.taskLabel" = "Задача, которую она ждёт";
+"waiting.prompt.picked" = "Ждёт %@";
+"waiting.prompt.keepAssignedToMe" = "Оставить назначенной мне";
+"waiting.prompt.keepAssignedTo" = "Оставить назначенной: %@";
+"waiting.prompt.theAssignee" = "исполнитель";
+"waiting.prompt.confirm" = "Переместить в ожидание";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "Проекты";
+"project_mode.open_board" = "Открыть доску %@";
+"project_mode.show_lists" = "Показать списки в %@";
+"project_mode.hide_lists" = "Скрыть списки в %@";
+"project_mode.board_add_list" = "Добавить список";
+"project_mode.board_remove_row" = "Убрать %@ с этой доски";
+"project_mode.board_empty" = "Перетащите сюда список с боковой панели или нажмите «Добавить список».";
+"project_mode.board_no_candidates" = "Все списки уже на этой доске.";
+"project_mode.board_save_failed" = "Не удалось сохранить списки этой доски. Попробуйте ещё раз.";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "Проект";
+"projects.none" = "Нет";
+"projects.new_project" = "Новый проект…";
+"projects.move_to" = "Переместить в проект";
+"projects.remove_from" = "Убрать из проекта";
+"projects.new_list" = "Новый список…";
+"projects.new_list_in" = "Новый список в проекте…";
+"projects.new_list_in_title" = "Новый список в %@";
+"projects.leave_confirm" = "Убрать %@ из %@?";
+"projects.leave_confirm_detail" = "Задачи переместятся вместе со списком. Задача в собственной колонке этого проекта будет во «Входящих», пока список снова не окажется в проекте с такой колонкой.";
+"projects.move_forbidden" = "Чтобы перемещать список между проектами, нужно быть администратором списка и каждого проекта.";
+"projects.create_forbidden" = "Добавлять списки в проект могут только его владельцы, администраторы и участники.";
+"projects.delete_project" = "Удалить проект…";
+"projects.delete_confirm" = "Удалить «%@»?";
+"projects.delete_confirm_detail" = "Его списки сохранятся вне проектов. Собственные столбцы доски будут удалены вместе с ним.";
+"projects.delete_forbidden" = "Удалить проект может только его владелец.";
+"projects.new_project_title" = "Новый проект";
+"projects.project_name" = "Название проекта";
+"projects.show_lists" = "Показать списки в %@";
+"projects.hide_lists" = "Скрыть списки в %@";
+"projects.rename_project" = "Переименовать проект…";
+"projects.rename_title" = "Переименовать «%@»";
+"projects.edit_project" = "Изменить проект…";
+"projects.edit_title" = "Изменить проект";
+"projects.description" = "Описание";
+"projects.color" = "Цвет";
+"projects.details" = "Подробности";
+"projects.edit_forbidden" = "Изменять проект могут только его владелец и администраторы.";
+"projects.color_invalid" = "Этот цвет нельзя использовать. Выберите один из образцов.";
+"projects.name_required" = "У проекта должно быть название.";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "Использовать другой сервер";
+"server.picker_title" = "Подключиться к серверу";
+"server.picker_message" = "Введите адрес, который вам дала ваша организация. Вы войдёте на её странице, и приложение будет связываться только с этим сервером.";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "Подключиться";
+"server.current" = "Сервер: %@";
+"server.use_brand" = "Использовать сервер %@";
+"server.error_not_https" = "Используйте адрес https://.";
+"server.error_invalid" = "Это не адрес сервера.";
+"server.error_not_astrid" = "%@ не ответил как совместимый сервер.";
+"server.error_unreachable" = "Не удалось подключиться к %@. Проверьте адрес и соединение.";
+"server.settings_title" = "Сервер";
+"server.switch_back_confirm" = "Выйти и использовать сервер %@?";
+"server.switch_back_message" = "Копия ваших данных с %@ на этом устройстве будет удалена. Учётная запись останется на том сервере.";
+"server.switch_back" = "Выйти и переключиться";
+"auth.sign_in_on_server" = "Войти на %@";
+"server.error_too_old" = "%1$@ нужно обновить, чтобы он работал с этой версией %2$@. Обратитесь к администратору или используйте другой сервер.";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "В этом году";
+"board.done_since.all_time" = "За всё время";
+"board.done_since.since_date" = "с %@";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "Выполнено: %1$d, %2$@";
+"board.done_since.pick_date" = "Выбрать дату…";
+"board.done_since.menu_title" = "Показывать выполненные с";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "Отметить сделанной";
+"tasks.mark_as_todo" = "Вернуть в список дел";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "Цели и ограничения";
+"project_goals.intro" = "Зачем нужен этот проект и чего он не должен делать. Все, кто здесь работает, люди и агенты, читают и то и другое, поэтому инструкции могут быть краткими.";
+"project_goals.goals_heading" = "Цели";
+"project_goals.guardrails_heading" = "Ограничения";
+"project_goals.goal_placeholder" = "Цель, например: Максимизировать долгосрочную доходность";
+"project_goals.measure_placeholder" = "Показатель";
+"project_goals.target_placeholder" = "Целевое значение";
+"project_goals.current_placeholder" = "Сейчас";
+"project_goals.guardrail_placeholder" = "Ограничение, например: Не нарушать применимые законы";
+"project_goals.kind_label" = "Как проверяется";
+"project_goals.kind_hint" = "Заявленное: оценивают люди и агенты. Принудительное: проверяет программа.";
+"project_goals.metric.remove" = "Удалить метрику";
+"project_goals.metric.direction" = "Лучше, когда";
+"project_goals.metric.up" = "Чем выше, тем лучше";
+"project_goals.metric.down" = "Чем ниже, тем лучше";
+"project_goals.metric.unit" = "Единица";
+"project_goals.metric.baseline" = "Исходное значение";
+"project_goals.metric.stale_after_hours" = "Устаревает через (часы)";
+"project_goals.metric.source" = "Источник";
+"project_goals.metric.no_source" = "Без источника";
+"project_goals.metric.key" = "Ключ метрики";
+"project_goals.check.add" = "Проверять метрикой";
+"project_goals.check.remove" = "Удалить проверку";
+"project_goals.check.op" = "Пройдена, когда";
+"project_goals.check.at_most" = "Не больше";
+"project_goals.check.at_least" = "Не меньше";
+"project_goals.check.threshold" = "Порог";
+"project_goals.check.incomplete" = "Выберите источник, ключ метрики и порог, иначе проверка не сохранится.";
+"project_goals.kind_stated" = "Заявленное";
+"project_goals.kind_enforced" = "Принудительное";
+"project_goals.add_goal" = "Добавить цель";
+"project_goals.add_guardrail" = "Добавить ограничение";
+"project_goals.remove" = "Удалить";
+"project_goals.save_failed" = "Не удалось сохранить цели и ограничения. Попробуйте ещё раз.";
+"project_goals.goal_n" = "Цель %d";
+"project_goals.guardrail_n" = "Ограничение %d";
+"project_goals.field.goal" = "Цель";
+"project_goals.field.guardrail" = "Ограничение";
+"project_goals.field.target_date" = "Целевая дата";
+"project_goals.field.add_date" = "Добавить дату";
+"project_goals.field.clear_date" = "Очистить дату";
+"project_goals.field.more" = "Ещё";
+"project_goals.field.limit" = "Предел";
+"project_goals.target_value" = "Цель: %@";
+"project_goals.current_value" = "Сейчас: %@";
+"project_goals.target_met" = "Цель достигнута";
+"project_goals.progress_value" = "%@%% от цели";
+"project_goals.source_name" = "Источник: %@";
+"project_goals.updated_ago" = "Обновлено %@";
+"project_goals.stale_since" = "Устарело · обновлено %@";
+"project_goals.sparkline_label" = "История: %@";
+"project_goals.work_served" = "Задач, служивших этой цели: %@";
+"lists.sort_policy" = "Политика";
+"goalSignals.section" = "Цели";
+"goalSignals.estimate" = "Оценка";
+"goalSignals.rough" = "Приблизительная оценка";
+"goalSignals.label.doNow" = "Делать сейчас";
+"goalSignals.label.experimentFirst" = "Сначала эксперимент";
+"goalSignals.label.needsReview" = "Нужна проверка";
+"goalSignals.label.dont" = "Не делать";
+"goalSignals.level.low" = "низкий";
+"goalSignals.level.medium" = "средний";
+"goalSignals.level.high" = "высокий";
+"goalSignals.risk" = "Риск: %@";
+"goalSignals.confidence" = "Уверенность: %@";
+"goalSignals.impact" = "%1$@: %2$@";
+"goalSignals.impactRange" = "%1$@: %2$@ (от %3$@ до %4$@)";
+"goalSignals.guardrailNamed" = "Ограничение %@";
+"goalSignals.viaList" = "Через список";
+"goalSignals.reason.noEstimate" = "Оценки пока нет";
+"goalSignals.reason.stale" = "Оценка устарела";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@, вероятно, будет нарушено (%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ может быть нарушено (%2$@)";
+"goalSignals.reason.risk" = "Риск: %@";
+"goalSignals.reason.riskUnknown" = "Риск не оценён";
+"goalSignals.reason.guardrailsUnknown" = "Не проверено по ограничениям";
+"goalSignals.reason.confidenceLow" = "Уверенность низкая";
+"goalSignals.reason.experimentFirst" = "Недостаточно уверенности для такого риска";
+"goalSignals.reason.builtinCapped" = "Приблизительная оценка не может рекомендовать реализацию";
+"goalSignals.reason.goalImproves" = "Улучшает «%@»";
+"goalSignals.reason.noGoalImproves" = "Ни одна цель не должна улучшиться";
+"goalSignals.results.title" = "Ожидание результатов";
+"goalSignals.results.experiment" = "Эксперимент";
+"goalSignals.results.verification" = "Проверка";
+"goalSignals.results.state.pending" = "Не начат";
+"goalSignals.results.state.running" = "Идёт";
+"goalSignals.results.state.concluded" = "Завершён";
+"goalSignals.results.state.stopped" = "Остановлен";
+"goalSignals.results.state.unknown" = "Неизвестно";
+"goalSignals.results.verdict.improving" = "Улучшение";
+"goalSignals.results.verdict.flat" = "Без изменений";
+"goalSignals.results.verdict.regressing" = "Ухудшение";
+"goalSignals.results.verdict.inconclusive" = "Неубедительно";
+"goalSignals.results.decideBy" = "Решить до %@";
+"goalSignals.results.stale" = "Нет данных 48 часов";
+"goalSignals.estimate.button" = "Оценить";
+"goalSignals.estimate.again" = "Оценить снова";
+"goalSignals.estimate.busy" = "Оценка…";
+"goalSignals.estimate.picker" = "Оценить с помощью";
+"goalSignals.estimate.pending" = "Оценщик ещё работает. Оценка появится здесь, когда будет готова.";
+"goalSignals.estimate.noKey" = "Добавьте ключ поставщика ИИ в Настройки → ИИ, чтобы пользоваться встроенным оценщиком.";
+"goalSignals.estimate.failed" = "Не удалось получить оценку. Попробуйте ещё раз.";
+"goalSignals.estimate.notGranted" = "Сигналы целей не включены для вашей учётной записи.";
+"goalSignals.estimate.requestAccess" = "Запросить доступ";
+"goalSignals.estimate.accessRequested" = "Доступ запрошен";
+"goalSignals.estimate.goals" = "Цели";
+"goalSignals.estimate.guardrails" = "Ограничения";
+"goalSignals.estimate.range" = "от %1$@ до %2$@";
+"goalSignals.estimate.reference" = "(изменение до цели %@)";
+"goalSignals.estimate.breach" = "вероятность нарушения %@";
+"goalSignals.estimate.riskChip" = "Риск: %@";
+"goalSignals.estimate.impact" = "Эффект";
+"goalSignals.estimate.cost" = "Стоимость";
+"goalSignals.estimate.opportunity" = "Возможность";
+"goalSignals.estimate.notEstimated" = "Не оценено";
+"goalSignals.estimate.effort" = "%@ ч работы";
+"goalSignals.estimate.opportunityRange" = "от %1$@ до %2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "Источник: %@";
+"goalSignals.estimate.sourceBuiltin" = "Встроенная модель";
+"goalSignals.estimate.sourceHuman" = "Человек";
+"goalSignals.estimate.age.now" = "только что";
+"goalSignals.estimate.age.minutes" = "%d мин назад";
+"goalSignals.estimate.age.hours" = "%d ч назад";
+"goalSignals.estimate.age.days" = "%d дн назад";
+"goalSignals.experiment.title" = "Эксперимент";
+"goalSignals.experiment.none" = "Не связано с экспериментом или проверкой.";
+"goalSignals.experiment.addButton" = "Связать эксперимент или проверить";
+"goalSignals.experiment.add" = "Добавить";
+"goalSignals.experiment.linkExperiment" = "Связать эксперимент";
+"goalSignals.experiment.verifyFor" = "Проверять";
+"goalSignals.experiment.days" = "дн.";
+"goalSignals.experiment.connectorLabel" = "Источник эксперимента";
+"goalSignals.experiment.keyLabel" = "Ключ эксперимента";
+"goalSignals.experiment.linkFailed" = "Не удалось связать. Попробуйте ещё раз.";
+"goalSignals.experiment.open" = "Открыть";
+"goalSignals.experiment.remove" = "Удалить эту связь";
+"goalSignals.experiment.refresh" = "Обновить";
+"goalSignals.experiment.refreshing" = "Обновление…";
+"goalSignals.experiment.refreshFailed" = "Не удалось обновить результаты. Попробуйте ещё раз.";
+"goalSignals.experiment.notSignificant" = "%@ (незначимо)";
+"goalSignals.experiment.recommends" = "Рекомендует: %@";
+"goalSignals.experiment.noDataSince" = "Нет данных с %@";
+"goalSignals.experiment.noDataYet" = "Данных пока нет";
+"goalSignals.experiment.offer" = "Держать такие задачи в колонке «Ожидают результатов», пока не придёт результат?";
+"goalSignals.experiment.offerAdd" = "Добавить колонку";
+"goalSignals.experiment.offerDismiss" = "Не сейчас";
+"goalSignals.experiment.offerFailed" = "Не удалось добавить колонку. Попробуйте ещё раз.";
+"goalSignals.experiment.action.start" = "начать";
+"goalSignals.experiment.action.continue" = "продолжить";
+"goalSignals.experiment.action.stop" = "остановить";
+"goalSignals.experiment.action.ship" = "выпустить";
+"goalSignals.experiment.action.rollback" = "откатить";
+"decision_composer.title" = "Запросить решение";
+"decision_composer.question" = "Вопрос";
+"decision_composer.question_placeholder" = "Что нужно решить?";
+"decision_composer.options" = "Варианты";
+"decision_composer.option_placeholder" = "Вариант";
+"decision_composer.add_option" = "Добавить вариант";
+"decision_composer.needs_two_options" = "Укажите хотя бы два варианта.";
+"decision_composer.recommend_hint" = "Нажмите на звезду, чтобы рекомендовать один.";
+"decision_composer.criteria" = "Плюсы и минусы (необязательно)";
+"decision_composer.criterion_placeholder" = "Критерий, напр. Стоимость";
+"decision_composer.criterion_detail_placeholder" = "Что это значит (необязательно)";
+"decision_composer.add_criterion" = "Добавить критерий";
+"decision_composer.criteria_hint" = "Оцените каждый вариант по каждому критерию от красного до зелёного. Баллов нет: решаете вы.";
+"decision_composer.reason_placeholder" = "Заметка (необязательно), напр. 2 дня работы";
+"decision_composer.reason_needs_colour" = "Выберите цвет для каждой указанной причины.";
+"decision_composer.post_to" = "Опубликовать в";
+"decision_composer.as_comment" = "Комментарий";
+"decision_composer.in_description" = "Описание";
+"decision_composer.comment_hint" = "Публикуется как комментарий. Нажатие на вариант отвечает в обсуждении.";
+"decision_composer.description_hint" = "Добавляется в конец описания.";
+"decision_composer.preview" = "Предпросмотр";
+"decision_composer.post" = "Опубликовать";
+"decision_composer.add" = "Добавить";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "Развёртывание";
+"orchestrationPolicy.action.experimentStart" = "Запуск экспериментов";
+"orchestrationPolicy.action.experimentStop" = "Остановка экспериментов";
+"orchestrationPolicy.action.merge" = "Слияние pull request";
+"orchestrationPolicy.action.migrateAdditive" = "Аддитивные миграции";
+"orchestrationPolicy.action.migrateDestructive" = "Деструктивные миграции";
+"orchestrationPolicy.action.promoteIdea" = "Перевод идеи «Делать сейчас» в «Готово к работе»";
+"orchestrationPolicy.action.release" = "Выпуски в магазинах";
+"orchestrationPolicy.action.spend" = "Расходы";
+"orchestrationPolicy.autonomy.allowed" = "Разрешено";
+"orchestrationPolicy.autonomy.ask" = "Сначала спросить";
+"orchestrationPolicy.autonomy.never" = "Никогда (делает человек)";
+"orchestrationPolicy.default" = "По умолчанию (%@)";
+"orchestrationPolicy.effective" = "Действует в этом списке";
+"orchestrationPolicy.escalation.label" = "Вопросы получает";
+"orchestrationPolicy.escalation.listOwner" = "Владелец списка";
+"orchestrationPolicy.escalation.taskCreator" = "Автор задачи";
+"orchestrationPolicy.help" = "Кто берёт неназначенные готовые задачи, что агенты могут делать сами и кого спрашивают. Агенты читают это перед слиянием, развёртыванием или миграцией.";
+"orchestrationPolicy.inherit" = "Унаследовано (%@)";
+"orchestrationPolicy.level.high" = "высокая";
+"orchestrationPolicy.level.low" = "низкая";
+"orchestrationPolicy.level.medium" = "средняя";
+"orchestrationPolicy.line" = "%1$@: %2$@";
+"orchestrationPolicy.open" = "Политика агентов…";
+"orchestrationPolicy.routing.anyAgent" = "Любой агент (кто первым заберёт)";
+"orchestrationPolicy.routing.label" = "Неназначенные готовые задачи получает";
+"orchestrationPolicy.saveFailed" = "Не удалось сохранить политику агентов";
+"orchestrationPolicy.scope.list" = "Этот список";
+"orchestrationPolicy.scope.listHelp" = "Задайте поле здесь, чтобы изменить его только для этого списка. Незаданные поля следуют проекту или значению по умолчанию.";
+"orchestrationPolicy.scope.project" = "Этот проект";
+"orchestrationPolicy.scope.projectHelp" = "Каждый список проекта следует этому, если не задаёт своё.";
+"orchestrationPolicy.title" = "Политика агентов";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "Сначала эксперимент, если уверенность ниже";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…и риск не ниже";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "Не делать при вероятности нарушения";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "Проверять при вероятности нарушения";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "Агент может повысить при уверенности не ниже";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "Не делать, если риск не ниже";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "Проверять, если риск не ниже";
+"orchestrationPolicy.tradeoff.goalOrder" = "Приоритет целей";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "Идеи, равные по всему перечисленному выше, упорядочиваются по влиянию на эти цели, самые важные первыми.";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "Использовать порядок по умолчанию";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "Помечает каждую оцененную идею (делать сейчас, сначала эксперимент, нужна проверка, не делать) и задаёт порядок сортировки по политике. Если политика не задана, ничего не помечается и сортировки по политике нет.";
+"orchestrationPolicy.tradeoff.moveDown" = "Переместить %@ вниз";
+"orchestrationPolicy.tradeoff.moveUp" = "Переместить %@ вверх";
+"orchestrationPolicy.tradeoff.none" = "Не задана";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "Задана";
+"orchestrationPolicy.tradeoff.switch" = "Задать политику компромиссов";
+"orchestrationPolicy.tradeoff.title" = "Политика компромиссов";
+"orchestrationPolicy.unavailable" = "Не удалось прочитать политику агентов этого списка.";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "Привязать цель";
+"projectMode.goals.unlinkGoal" = "Отвязать %@";
+"projectMode.goals.viaList" = "Из списка";
+"projectMode.goals.linkFailed" = "Не удалось изменить привязку к цели. Повторите попытку.";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "Вернуть: %@";
+"comments.reply_reassign_ready" = "Ответить, переназначить и готово";
+"comments.reassign_ready" = "Переназначить и готово";
+"comments.reply_reassign" = "Ответить и переназначить";
+"comments.reassign" = "Переназначить";
+"comments.hand_back_to" = "для %@";
+"lists.details" = "Подробности";

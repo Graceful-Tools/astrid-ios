@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct AstridApp: App {
+    /// Answers which way the app may face (ADEV-233): upright, unless a full-screen grid asks.
+    @UIApplicationDelegateAdaptor(AstridAppDelegate.self) private var appDelegate
     @StateObject private var authManager = AuthManager.shared
     @StateObject private var notificationPromptManager = NotificationPromptManager.shared
     @StateObject private var reviewPromptManager = ReviewPromptManager.shared
@@ -90,6 +92,8 @@ struct AstridApp: App {
                 // "A new Astrid is ready" (AITD-383). Silent unless the backend says otherwise,
                 // and silent entirely until astrid-web serves /api/v1/app-version.
                 .appUpdateReminder()
+                // "What is it waiting for?" when a move into Waiting needs a condition (AITD-631).
+                .waitingConditionPrompt()
                 .onAppear {
                     AppLog.debug("👁️ [AstridApp] Root view appeared")
                     AppLog.debug("🎨 [AstridApp] Theme mode: \(themeMode.displayName)")
@@ -131,6 +135,12 @@ struct AstridApp: App {
                             }
                         }
 
+                        // Pushes and reminder emails in the app's language (AITD-663). A no-op
+                        // unless it changed since this account's server was last told.
+                        _Concurrency.Task(priority: .utility) { @MainActor in
+                            await ServerLocaleSync.shared.syncIfNeeded()
+                        }
+
                         // Process any pending shared tasks from Share Extension (requires network)
                         await processSharedTasks()
 
@@ -149,6 +159,9 @@ struct AstridApp: App {
                         if newValue {
                             // Signed in: live updates now rather than on the core's retry.
                             await reviveLiveUpdates()
+
+                            // A new account's server has not been told the language (AITD-663).
+                            await ServerLocaleSync.shared.syncIfNeeded()
 
                             // Prompt new users to enable push notifications
                             // Small delay to let the main UI appear first

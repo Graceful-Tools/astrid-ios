@@ -1,13 +1,9 @@
 //  TaskQuickChanger.swift
-//  The popover behind a task's leading control, in project mode (task 132d7b3f).
+//  The popover behind a task's leading control on a row or board card when a tap does not
+//  complete — a board card, someone else's task, nobody's task (task 132d7b3f, AITD-375/382).
 //
-//  Jon: "task box in rows and boards should also have same behavior as task box in task details
-//  when in project mode."
-//
-//  The detail screen already had this popover; rows and boards did not, so the same control
-//  meant one thing in one place and another everywhere else. This is that popover as a
-//  component, so "same behavior" is a shared view rather than a promise three call sites have
-//  to keep independently.
+//  The detail screen has the same popover; this is it as a component, so "same behavior" is a
+//  shared view rather than a promise three call sites have to keep independently.
 //
 //  SELF-CONTAINED ON PURPOSE. It takes a task and saves through `TaskService` itself, rather
 //  than taking four bindings and four callbacks. A row has no edit state to bind to — the
@@ -45,7 +41,8 @@ struct TaskQuickChanger: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing16) {
+        // The frame and the section label are shared with the Mac (ADEV-170).
+        QuickChangerFrame {
             // Each choice dismisses straight away — you came here to set ONE thing, and
             // leaving it open makes you tap outside to confirm nothing happened (42013da7).
             PriorityButtonPicker(priority: $priority, onSave: { newPriority in
@@ -76,34 +73,28 @@ struct TaskQuickChanger: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: Theme.spacing8) {
-                Text(NSLocalizedString("board.project_state", comment: ""))
-                    .font(Theme.Typography.caption1())
-                    .foregroundColor(Theme.textMuted)
+            QuickChangerSection(title: NSLocalizedString("board.project_state", comment: "")) {
                 ProjectStateQuickPicker(task: task, onMoved: onDismiss)
             }
 
             Divider()
 
-            Button {
-                // Completes, including someone else's task (AITD-381). THIS POPOVER is what a row
-                // offers instead of completing another person's task outright, so reaching this
-                // button already took a deliberate tap and then a second one on the only blue
-                // thing in it. A sheet asking "Complete this task?" on top of that was a third
-                // tap for a question answered twice — the blind confirm it was written to avoid.
+            // One row for every task (ADEV-152). A task that is not yours — someone else's or
+            // nobody's — says whose it is under the label, and the row is the confirmation: the
+            // checkbox, then the row (ADEV-79; ADEV-70, web ADEV-56). Reopening never asks.
+            MarkDoneQuickSetRow(
+                completed: task.completed, priority: task.priority.rawValue,
+                repeating: TaskCheckboxAsset.isRepeating(task.repeating),
+                note: MarkDoneQuickSet.note(
+                    needsConfirmation: TaskLeadingControl.completionNeedsConfirmation(
+                        assigneeId: task.assigneeId,
+                        currentUserId: AuthManager.shared.currentUser?.id,
+                        completed: task.completed),
+                    assigneeLabel: CompletionConfirmation.assigneeLabel(for: task))) {
                 onDismiss()
                 complete()
-            } label: {
-                Label(task.completed ? NSLocalizedString("mac.mark_incomplete", comment: "")
-                                     : NSLocalizedString("tasks.complete_task", comment: ""),
-                      systemImage: task.completed ? "arrow.uturn.backward" : "checkmark.circle.fill")
-                    .font(Theme.Typography.body())
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
         }
-        .padding(Theme.spacing16)
-        .frame(width: 280)
     }
 
     /// Completion goes through `completeTask`, never `updateTask(completed:)` — that is the only

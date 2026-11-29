@@ -18,19 +18,23 @@
 // skip (astrid-web not checked out next to this repo), never a silent one.
 
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'nl', 'pt', 'ru', 'zh-Hans', 'zh-Hant']
 const STRINGS_DIR = 'Astrid App/Resources/Localizations'
+export const TOKENS_FILE = 'Astrid App/Utilities/AstridTokens.swift'
+export const DESIGN_CATALOG = 'Astrid App/Resources/AstridDesign.xcassets'
 
 // ─── Reading the tree ───────────────────────────────────────────────────────────────────────────
 
-export function makeContext(root) {
+export function makeContext(root, { webDir } = {}) {
   const cache = new Map()
   const ctx = {
     root,
+    webDir,
     abs: (rel) => path.join(root, rel),
     exists: (rel) => fs.existsSync(path.join(root, rel)),
     isDir: (rel) => {
@@ -132,6 +136,30 @@ export const rules = [
       return [...missingDirs(ctx, [...dirs, 'Astrid App/Core/Networking']),
         ...eachCodeLine(ctx, files, (line) => line.includes('URLSession.shared')
           && 'sends through URLSession.shared — use AstridHTTP.session, or a service method in a view')]
+    },
+  },
+  {
+    id: 'initials-in-accent-text',
+    why: 'astrid-core DS38 (ADEV-404, ADEV-426): the initials standing in for a photo sit on the accent in `Theme.accentText`, the ink a brand pairs with its accent. `.white` ignores a partner whose accent needs dark ink. Draw them with `InitialsAvatar`.',
+    run(ctx) {
+      const dirs = ['Astrid App/Views']
+      const violations = []
+      for (const file of ctx.files(dirs)) {
+        const lines = ctx.read(file).split('\n')
+        lines.forEach((line, i) => {
+          if (line.trim().startsWith('//') || !/\bText\([^)]*[iI]nitials/.test(line)) return
+          // The Text's own modifiers: this line and the few that follow, up to the next view.
+          const tail = [line]
+          for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
+            if (!lines[j].trim().startsWith('.')) break
+            tail.push(lines[j])
+          }
+          if (tail.some((l) => /\.(foregroundColor|foregroundStyle)\((Color)?\.white\)/.test(l))) {
+            violations.push({ file, line: i + 1, message: 'draws initials in .white — use InitialsAvatar (Theme.accentText on Theme.accent)' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, dirs), ...violations]
     },
   },
   {
@@ -250,6 +278,145 @@ export const rules = [
         }
       }
       return violations
+    },
+  },
+  {
+    id: 'talks-only-to-its-server',
+    why: 'The app talks to the server it is pointed at and nowhere else (ADEV-123): a partner running the stock app on their own server is promised that nothing goes to Graceful Tools (docs/NETWORK_POLICY.md). A host typed into app source must be on this list with its reason, and only the listed files may open a network session.',
+    // Every host the app source may name, and why. Adding one is a change to the published
+    // policy: update docs/NETWORK_POLICY.md in the same commit.
+    hosts: {
+      'localhost': 'a developer\'s own server (DEBUG picker, ASTRID_DEV_SERVER_URL)',
+      '127.0.0.1': 'development, and the UI-test offline address that answers nothing',
+      'accounts.google.com': 'native Google sign-in, only on the build\'s own server (ADEV-119)',
+      'oauth2.googleapis.com': 'native Google sign-in token exchange, as above',
+      'console.anthropic.com': 'a help page the person opens in the browser (AI keys)',
+      'platform.openai.com': 'a help page the person opens in the browser (AI keys)',
+      'aistudio.google.com': 'a help page the person opens in the browser (AI keys)',
+      'developer.meta.com': 'a help page the person opens in the browser (AI keys)',
+      'docs.github.com': 'a help page the person opens in the browser (Copilot setup)',
+      'www.npmjs.com': 'a help page the person opens in the browser (agent SDK)',
+      'your-server.com': 'placeholder text in an empty field',
+      'example.com': 'a UI-test fixture',
+    },
+    // The files that may open a URLSession. Each sends only to the server in use, except
+    // GoogleSignInManager (via AstridHTTP.remoteURL) on the build's own server.
+    sessionFiles: [
+      'Astrid App/Core/Networking/AstridAPIClient.swift',
+      'Astrid App/Core/Networking/AstridHTTP.swift',
+      'Astrid App/Core/Networking/ServerSwitcher.swift',
+      'Astrid App/Core/Authentication/OAuthManager.swift',
+      'Astrid App/Core/Services/AttachmentService.swift',
+    ],
+    run(ctx) {
+      const files = ctx.files(['Astrid App', 'Astrid Mac', 'Astrid', 'Shared'])
+      const violations = eachCodeLine(ctx, files, (line) => {
+        const code = line.replace(/comment:\s*"(?:\\.|[^"\\])*"/g, '').replace(/(^|[^:])\/\/.*$/, '$1')
+        for (const match of code.matchAll(/https?:\/\/([A-Za-z0-9.-]+)/g)) {
+          const host = match[1].toLowerCase()
+          if (host === 'host' || Object.hasOwn(this.hosts, host)) continue
+          return `names ${host} — the app talks only to the server in use (Constants.API.baseURL / ActiveServer); a new host is a change to docs/NETWORK_POLICY.md and this rule's list`
+        }
+        return null
+      })
+      for (const file of files) {
+        if (this.sessionFiles.includes(file)) continue
+        ctx.lines(file).forEach((line, index) => {
+          if (isComment(line)) return
+          if (/URLSession\s*\(/.test(line)) {
+            violations.push({ file, line: index + 1, message: 'opens its own URLSession — send through AstridAPIClient / AstridHTTP, or add the file to this rule with the host it talks to' })
+          }
+        })
+      }
+      violations.push(...this.sessionFiles.flatMap((f) => missingFile(ctx, f)))
+      if (!ctx.exists('docs/NETWORK_POLICY.md')) {
+        violations.push({ file: 'docs/NETWORK_POLICY.md', line: 0, message: 'the published policy this rule enforces is missing' })
+      }
+      return violations
+    },
+  },
+  {
+    id: 'brand-url-scheme',
+    why: 'The app\'s URL scheme is the brand\'s (`Brand.urlScheme`, AITD-616): a hardcoded `"astrid"` scheme makes a partner app answer — or send — Astrid\'s links and sign-in callbacks, so the two installed side by side fight over them. Build a URL with `Brand.appURL(...)`, compare with `Brand.urlScheme`.',
+    pattern: /"astrid:\/\/|scheme\s*==\s*"astrid"|[Ss]cheme:\s*"astrid"|[Ss]cheme\s*=\s*"astrid"/,
+    run(ctx) {
+      const dirs = ['Astrid App', 'Astrid Mac']
+      return [...missingDirs(ctx, dirs), ...eachCodeLine(ctx, ctx.files(dirs), (line) => this.pattern.test(line)
+        && 'hardcodes the "astrid" URL scheme — use Brand.urlScheme / Brand.appURL')]
+    },
+  },
+  {
+    id: 'core-base-url-required',
+    why: 'The server is always the shell\'s to name (AITD-651, astrid-web AWTD-1627): a core built with `require-base-url` has no default server and refuses a start config without `baseUrl` (`CONFIG_BASE_URL_REQUIRED`), so a white-label binary can never reach astrid.cc by omission. An optional `baseURL` on `CoreSession` would let a caller leave it out again — the app passes `Constants.API.baseURL`, a test any server (it runs with `background: false`).',
+    pattern: /\bbaseURL:\s*String\?/,
+    run(ctx) {
+      const dirs = ['Packages/AstridCore/Sources']
+      return [...missingDirs(ctx, dirs), ...eachCodeLine(ctx, ctx.files(dirs), (line) => this.pattern.test(line)
+        && 'makes the core\'s server optional — `baseURL` is a required String')]
+    },
+  },
+  {
+    id: 'brand-art-catalogs',
+    why: 'Each brand\'s art is compiled only into its own app (AITD-618): Astrid\'s character in `AstridArt-iOS/-Mac.xcassets`, the partner\'s icon and character in `PartnerArt-iOS/-Mac.xcassets`, and each app configuration excludes the other brand\'s catalogs and the other platform\'s (`EXCLUDED_SOURCE_FILE_NAMES`). Brand art in the shared `Assets.xcassets`, or a configuration that stops excluding, puts one brand\'s art in the other\'s app.',
+    run(ctx) {
+      const v = []
+      const sets = (catalog) => [...new Set(ctx.files([catalog], ['.json'])
+        .map((f) => f.slice(catalog.length + 1).split('/')[0]).filter((e) => e !== 'Contents.json'))]
+      for (const plat of ['iOS', 'Mac']) {
+        const dir = plat === 'iOS' ? 'Astrid App' : 'Astrid Mac'
+        for (const cat of [`AstridArt-${plat}`, `PartnerArt-${plat}`]) {
+          if (!ctx.isDir(`${dir}/${cat}.xcassets`)) v.push({ file: `${dir}/${cat}.xcassets`, line: 0, message: 'is not there — the brand art has nowhere to live' })
+        }
+        for (const set of sets(`${dir}/Assets.xcassets`)) {
+          if (set === 'AstridCharacter.imageset' || set === 'AppIcon-Whitelabel.appiconset' || ctx.exists(`${dir}/PartnerArt-${plat}.xcassets/${set}`)) {
+            v.push({ file: `${dir}/Assets.xcassets/${set}`, line: 0, message: 'is brand art in the shared catalog — move it to AstridArt or PartnerArt' })
+          }
+        }
+        for (const set of sets(`${dir}/AstridArt-${plat}.xcassets`)) {
+          if (set.endsWith('.appiconset') && set !== 'AppIcon.appiconset') v.push({ file: `${dir}/AstridArt-${plat}.xcassets/${set}`, line: 0, message: 'is a partner icon in Astrid\'s art' })
+        }
+      }
+      const pbx = 'Astrid App.xcodeproj/project.pbxproj'
+      const text = ctx.tryRead(pbx)
+      if (text === null) return [...v, ...missingFile(ctx, pbx)]
+      const wants = {
+        '"Astrid App/Astrid App.entitlements"': ['PartnerArt-*.xcassets', 'AstridArt-Mac.xcassets'],
+        '"Brands/Whitelabel/Whitelabel-iOS.entitlements"': ['AstridArt-*.xcassets', 'PartnerArt-Mac.xcassets'],
+        '"Astrid Mac/Astrid Mac.entitlements"': ['PartnerArt-*.xcassets', 'AstridArt-iOS.xcassets'],
+        '"Brands/Whitelabel/Whitelabel-Mac.entitlements"': ['AstridArt-*.xcassets', 'PartnerArt-iOS.xcassets'],
+      }
+      for (const block of text.match(/isa = XCBuildConfiguration;[\s\S]*?name = \w+;/g) ?? []) {
+        const ent = /CODE_SIGN_ENTITLEMENTS = ("[^"]+"|\S+);/.exec(block)?.[1]
+        if (!ent || !wants[ent]) continue
+        const excluded = (/EXCLUDED_SOURCE_FILE_NAMES = "?([^";]*)"?;/.exec(block)?.[1] ?? '').split(/\s+/)
+        const name = /name = (\w+);/.exec(block)[1]
+        for (const want of wants[ent]) {
+          if (!excluded.includes(want)) v.push({ file: pbx, line: 0, message: `${name} configuration signed with ${ent} does not exclude ${want}` })
+        }
+      }
+      return v
+    },
+  },
+  {
+    id: 'german-informal-address',
+    why: 'German addresses people as "du" everywhere, matching web (AITD-633; astrid-web AWTD-1607, `tests/i18n/german-informal-address-awtd-1607.test.ts`). Case-sensitive on purpose: lowercase "sie" (they) is fine. A string that truly means "They"/"Their" at a sentence start goes in `allowed` with a note.',
+    pattern: /\b(Sie|Ihnen|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)\b/,
+    allowed: new Set([]),
+    run(ctx) {
+      const files = ['Astrid App/Resources/Localizations/de.lproj/Localizable.strings',
+        'Astrid App/Resources/Localizations/de.lproj/InfoPlist.strings']
+      const v = []
+      for (const file of files) {
+        const text = ctx.tryRead(file)
+        if (text === null) { v.push(...missingFile(ctx, file)); continue }
+        text.split('\n').forEach((line, index) => {
+          const m = /^\s*"([^"]+)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;/.exec(line)
+          if (m && !this.allowed.has(m[1]) && this.pattern.test(m[2])) {
+            v.push({ file, line: index + 1, message: `${m[1]} uses formal address ("Sie"/"Ihr…") — German says "du"` })
+          }
+        })
+      }
+      return v
     },
   },
   {
@@ -389,6 +556,37 @@ export const rules = [
     },
   },
   {
+    id: 'springs-honour-reduce-motion',
+    why: 'Reduce Motion means nothing springs or pops (AITD-624, DS17). A spring goes through ReducedMotion.spring/drawerSpring or MacMotion.spring, which resolve to no animation when the setting is on; a raw .spring( ignores it.',
+    run(ctx) {
+      const roots = ['Astrid App', 'Astrid Mac', 'Shared']
+      const files = ctx.files(roots).filter((f) => !f.endsWith('/ReducedMotion.swift'))
+      return [...missingDirs(ctx, roots), ...eachCodeLine(ctx, files, (line) =>
+        /(^|[^A-Za-z.])\.(spring|interpolatingSpring|bouncy|snappy)\b(?!\s*:)/.test(line) &&
+        'animates with a raw spring — use ReducedMotion.spring(…) (or MacMotion.spring) so Reduce Motion is honoured')]
+    },
+  },
+  {
+    id: 'ios-ui-tests-send-no-hardware-keys',
+    why: 'A modifier key sent from an iOS UI test (`typeKey(_:modifierFlags:)`, e.g. ⌘A) makes the simulator remember a hardware keyboard, and the on-screen keyboard then stays hidden for every later test on that device, in that run and the next — CommentUITests failed in CI that way while passing locally (ADEV-214). Type with `typeText`, delete with `XCUIKeyboardKey.delete`. Mac UI tests are not affected.',
+    run(ctx) {
+      const dirs = ['Astrid AppUITests']
+      return [...missingDirs(ctx, dirs), ...eachCodeLine(ctx, ctx.files(dirs), (line) =>
+        /\.typeKey\s*\(/.test(line) &&
+        'sends a hardware key from an iOS UI test — it hides the simulator\'s on-screen keyboard for later tests; use typeText')]
+    },
+  },
+  {
+    id: 'photo-library-uses-system-picker',
+    why: 'Choosing a photo goes through the system Photos picker (`.photosPicker` / `PHPickerViewController`), which runs out of process and opens at once. `UIImagePickerController` with `.photoLibrary` loads the library in process inside a sheet, so tapping the profile-photo button showed a blank screen for seconds (AITD-675). The camera (`CameraCapturePicker`) is the one legitimate `UIImagePickerController`.',
+    pattern: /sourceType\s*=\s*\.photoLibrary\b|sourceType\s*=\s*\.savedPhotosAlbum\b/,
+    run(ctx) {
+      const dirs = ['Astrid App']
+      return [...missingDirs(ctx, dirs), ...eachCodeLine(ctx, ctx.files(dirs), (line) => this.pattern.test(line)
+        && 'opens the photo library through UIImagePickerController — use .photosPicker (PHPicker) instead')]
+    },
+  },
+  {
     id: 'mac-role-labels',
     why: 'A role renders through MacMemberRoleLabel.title(for:), which is localized; an English role word or a capitalized wire value is not (AITD-323).',
     run(ctx) {
@@ -427,9 +625,8 @@ export const rules = [
         if (!this.knownCallers.includes(file)) violations.push({ file, line: lineOf(text, text.indexOf('/api/v1/search')), message: 'is a new caller of /api/v1/search — handle an absent total, then name it in knownCallers' })
         if (/let\s+total\s*:\s*Int(?!\?)/.test(text) && !text.includes('includeTotal')) violations.push({ file, line: 0, message: 'decodes a required `total` without passing includeTotal=true' })
       }
-      for (const endpoint of ['/api/v1/users/search', '/api/v1/contacts/search']) {
-        if (!files.some((f) => ctx.read(f).includes(endpoint))) violations.push({ file: endpoint, line: 0, message: 'is no longer called — re-check which search endpoints the apps use' })
-      }
+      // /api/v1/users/search and /api/v1/contacts/search left the Swift in AITD-620: both are
+      // core commands now (`searchUsers`, `searchContacts`), which read only their result arrays.
       return violations
     },
   },
@@ -547,7 +744,9 @@ export const rules = [
       'keychain-access-groups']),
     run(ctx) {
       const v = []
-      const shipped = ['Astrid Mac/Astrid Mac.entitlements', 'Astrid Mac/Astrid Mac Direct.entitlements']
+      // The Whitelabel app's copies ship too (make-brand-variant.sh; Direct since AITD-618).
+      const shipped = ['Astrid Mac/Astrid Mac.entitlements', 'Astrid Mac/Astrid Mac Direct.entitlements',
+        ...['Brands/Whitelabel/Whitelabel-Mac.entitlements', 'Brands/Whitelabel/Whitelabel-Mac-Direct.entitlements'].filter(ctx.exists)]
       for (const file of [...shipped, 'ci_scripts/AstridMacCI.entitlements']) {
         if (!ctx.exists(file)) { v.push(...missingFile(ctx, file)); continue }
         const plist = ctx.plist(file)
@@ -627,8 +826,12 @@ export const rules = [
     id: 'keyboard-shortcuts-match-web',
     why: 'The Mac\'s bare-key shortcuts are web\'s KEYBOARD_SHORTCUTS (6ac2968e): same keys, same handler. Read from astrid-web itself so drift fails instead of being transcribed by hand.',
     run(ctx) {
-      const webFile = path.resolve(ctx.root, '..', 'astrid-web', 'hooks', 'useKeyboardShortcuts.ts')
-      if (!fs.existsSync(webFile)) return { violations: [], notes: ['astrid-web is not checked out next to this repo — keyboard parity not checked'] }
+      const webRoot = ctx.webDir ? path.resolve(ctx.webDir) : path.resolve(ctx.root, '..', 'astrid-web')
+      const webFile = path.join(webRoot, 'hooks', 'useKeyboardShortcuts.ts')
+      if (!fs.existsSync(webFile)) {
+        if (ctx.webDir) return [{ file: webFile, line: 0, message: 'ASTRID_WEB_DIR does not contain the keyboard contract' }]
+        return { violations: [], notes: ['astrid-web is not checked out next to this repo — keyboard parity not checked'] }
+      }
       const web = fs.readFileSync(webFile, 'utf8')
       const table = web.slice(web.indexOf('KEYBOARD_SHORTCUTS'), web.indexOf('] as const'))
       const webKeys = new Map()
@@ -652,7 +855,98 @@ export const rules = [
       for (const key of macKeys.keys()) if (!webKeys.has(key)) v.push({ file: macFile, line: 0, message: `Mac-only bare key "${key}" — web has no such shortcut` })
       return v
     },
+  },
+  {
+    id: 'design-tokens-vendored',
+    why: '`AstridTokens.swift` is generated by astrid-core (`cargo xtask gen-design`) and vendored unchanged: a value changes in core `design/tokens.json`, never in the copy (AITD-605). Its `body-sha256` line must match, and when astrid-core is checked out next to this repo the file must be byte-identical to the one at the revision `core/Cargo.toml` pins.',
+    run(ctx) {
+      const file = TOKENS_FILE
+      const text = ctx.tryRead(file)
+      if (text === null) return missingFile(ctx, file)
+      const [first, second, ...body] = text.split('\n')
+      const declared = /^\/\/ body-sha256: ([0-9a-f]{64})$/.exec(second ?? '')
+      if (!first?.startsWith('// GENERATED by `cargo xtask gen-design`') || !declared) {
+        return [{ file, line: 1, message: 'has lost its generated header — re-vendor it from astrid-core' }]
+      }
+      const actual = createHash('sha256').update(body.join('\n')).digest('hex')
+      if (actual !== declared[1]) {
+        return [{ file, line: 2, message: `body hashes to ${actual}, not the declared ${declared[1]} — it was edited by hand; change astrid-core design/tokens.json and re-vendor` }]
+      }
+      const rev = /astrid-core = \{[^}]*rev = "([0-9a-f]+)"/.exec(ctx.tryRead('core/Cargo.toml') ?? '')?.[1]
+      if (!rev) return [{ file: 'core/Cargo.toml', line: 0, message: 'names no astrid-core rev — cannot tell which tokens the app pins' }]
+      const coreDir = path.resolve(ctx.root, '..', 'astrid-core')
+      let pinned
+      try {
+        pinned = execFileSync('git', ['-C', coreDir, 'show', `${rev}:design/generated/apple/AstridTokens.swift`],
+          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      } catch {
+        return { violations: [], notes: [`astrid-core at ${rev.slice(0, 7)} is not checked out next to this repo — vendored tokens checked by hash only`] }
+      }
+      return pinned === text ? []
+        : [{ file, line: 0, message: `differs from astrid-core ${rev.slice(0, 7)}'s design/generated/apple/AstridTokens.swift — re-vendor it at the pinned revision` }]
+    },
+  },
+  {
+    id: 'design-art-vendored',
+    why: '`AstridDesign.xcassets` (the checkbox layers and agent marks) is generated by astrid-core (`cargo xtask gen-design`) and vendored unchanged, once, under `Astrid App/` so both apps compile it (ADEV-164). A shape changes in core `design/assets`, never in the copy: each SVG\'s `body-sha256` line must match, and when astrid-core is checked out next to this repo the catalog must be file-for-file identical to the one at the revision `core/Cargo.toml` pins.',
+    run(ctx) {
+      const dir = DESIGN_CATALOG
+      const files = ctx.files([dir], ['.svg', '.json'])
+      if (files.length === 0) return [{ file: dir, line: 0, message: 'is not there — vendor astrid-core design/generated/apple/AstridDesign.xcassets at the pinned revision' }]
+      const v = []
+      // The generated layers carry a body hash; the agent marks are logos copied verbatim, so
+      // only the pinned-revision comparison below covers them.
+      const generated = (file) => /\/checkbox-[^/]*\.svg$/.test(file) || ctx.read(file).startsWith('<!-- GENERATED')
+      for (const file of files.filter((f) => f.endsWith('.svg') && generated(f))) {
+        const [first, second, ...body] = ctx.read(file).split('\n')
+        const declared = /^<!-- body-sha256: ([0-9a-f]{64}) -->$/.exec(second ?? '')
+        if (!first?.startsWith('<!-- GENERATED by `cargo xtask gen-design`') || !declared) {
+          v.push({ file, line: 1, message: 'has lost its generated header — re-vendor it from astrid-core' })
+          continue
+        }
+        const actual = createHash('sha256').update(body.join('\n')).digest('hex')
+        if (actual !== declared[1]) v.push({ file, line: 2, message: `body hashes to ${actual}, not the declared ${declared[1]} — it was edited by hand; change astrid-core design/assets and re-vendor` })
+      }
+      if (v.length) return v
+      const rev = /astrid-core = \{[^}]*rev = "([0-9a-f]+)"/.exec(ctx.tryRead('core/Cargo.toml') ?? '')?.[1]
+      if (!rev) return [{ file: 'core/Cargo.toml', line: 0, message: 'names no astrid-core rev — cannot tell which art the app pins' }]
+      const coreDir = path.resolve(ctx.root, '..', 'astrid-core')
+      const prefix = 'design/generated/apple/AstridDesign.xcassets/'
+      const git = (...args) => execFileSync('git', ['-C', coreDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      let pinned
+      try {
+        pinned = git('ls-tree', '-r', '--name-only', rev, prefix).split('\n').filter(Boolean).map((f) => f.slice(prefix.length))
+      } catch {
+        return { violations: [], notes: [`astrid-core at ${rev.slice(0, 7)} is not checked out next to this repo — vendored art checked by hash only`] }
+      }
+      const local = files.map((f) => f.slice(dir.length + 1))
+      for (const rel of pinned) {
+        if (!local.includes(rel)) v.push({ file: `${dir}/${rel}`, line: 0, message: `is missing — astrid-core ${rev.slice(0, 7)} has it; re-vendor the catalog` })
+        else if (git('show', `${rev}:${prefix}${rel}`) !== ctx.read(`${dir}/${rel}`)) v.push({ file: `${dir}/${rel}`, line: 0, message: `differs from astrid-core ${rev.slice(0, 7)} — re-vendor it at the pinned revision` })
+      }
+      for (const rel of local) if (!pinned.includes(rel)) v.push({ file: `${dir}/${rel}`, line: 0, message: `is not in astrid-core ${rev.slice(0, 7)}'s catalog — it was added by hand` })
+      return v
+    },
+  },
+  {
+    id: 'no-checkbox-pngs',
+    why: 'The task checkbox is astrid-core\'s art, drawn by `TaskCheckboxArt` from the vendored `checkbox-box` / `checkbox-repeat` / `checkbox-check` layers and tinted with the palette\'s priority colour (ADEV-164, DS21). The 32 fixed-colour `check_box_*` PNGs drew the old colours, not the tokens or a partner\'s brand, and must not come back.',
+    run(ctx) {
+      return [...new Set(ctx.files(['Astrid App', 'Astrid Mac', 'Shared', 'Brands'], ['.json', '.png'])
+        .map((f) => /^(.*\/check_box[^/]*\.imageset)\//.exec(f)?.[1]).filter(Boolean))]
+        .map((file) => ({ file, line: 0, message: 'is a checkbox PNG set — draw TaskCheckboxArt from the core layers instead' }))
+    },
   },  {
+    id: 'agent-colour-is-a-token',
+    why: 'The agent\'s name, icon and bubble read the palette\'s `agentInk` / `agent` / `agentBubble`, and a category tile reads a `category<Hue>` pair (ADEV-165, DS27/DS28). A system `.purple` is a fourth purple beside the three the agent bubble used to be on iOS and Mac (0.2, 0.14 and 0.8 opacity), and follows neither the theme nor a partner\'s tokens.',
+    pattern: /(^|[^A-Za-z0-9_])\.purple\b/,
+    run(ctx) {
+      const roots = ['Astrid App', 'Astrid Mac', 'Shared']
+      return [...missingDirs(ctx, roots), ...eachCodeLine(ctx, ctx.files(roots), (line) => this.pattern.test(line)
+        && 'uses the system .purple — read palette.agentInk / agent / agentBubble (or a category pair) instead')]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {
@@ -870,8 +1164,8 @@ export function macHelperLiteralViolations(sources) {
 
 // ─── Running ────────────────────────────────────────────────────────────────────────────────────
 
-export function runRules(root, only = []) {
-  const ctx = makeContext(root)
+export function runRules(root, only = [], options = {}) {
+  const ctx = makeContext(root, options)
   return rules.filter((r) => only.length === 0 || only.includes(r.id)).map((rule) => {
     let result
     try { result = rule.run(ctx) } catch (error) { result = [{ file: rule.id, line: 0, message: `crashed: ${error.message}` }] }
@@ -890,7 +1184,7 @@ function main() {
     else if (args[i] === '--only') only.push(args[++i])
     else if (args[i] === '--list') { for (const r of rules) console.log(`${r.id}\n    ${r.why}`); return 0 }
   }
-  const results = runRules(root, only)
+  const results = runRules(root, only, { webDir: process.env.ASTRID_WEB_DIR })
   let failed = 0
   for (const { id, why, violations, notes } of results) {
     if (violations.length === 0) {

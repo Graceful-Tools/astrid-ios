@@ -17,7 +17,6 @@ struct MacTaskRow: View {
     @Binding var editingTitle: String
     var indent: Int = 0                  // subtask nesting depth (0 = top level)
     var isSelected: Bool = false
-    @StateObject private var userSettings = UserSettingsService.shared
     @State private var showingQuickChanger = false
     @State private var hovering = false  // Mac hover affordance (77225941)
     @State private var checkPop = false   // tap feedback on the checkbox (see below)
@@ -38,14 +37,13 @@ struct MacTaskRow: View {
 
     @ObservedObject private var listService = ListService.shared
     @ObservedObject private var auth = AuthManager.shared
+    @Environment(\.macTextScale) private var textScale
+
+    /// The leading control grows with the text beside it (ADEV-406).
+    private var checkboxSize: CGFloat { MacTaskVisuals.rowCheckboxSize(scale: textScale) }
 
     /// The assignee to surface as an avatar (task.assignee, or a minimal User from the id so the
     /// shared UserImageCache can still resolve a picture) — nil for own/unassigned tasks.
-    /// The row follows the display mode too (task 132d7b3f).
-    private var displayMode: TaskDisplayMode {
-        TaskDisplayMode(stored: userSettings.settings.taskDisplayMode)
-    }
-
     /// A small outlined label beside the title: won't-do (AITD-496), sync state (AITD-491).
     private func titleChip(_ labelKey: String, identifier: String) -> some View {
         titleChip(verbatim: NSLocalizedString(labelKey, comment: ""), identifier: identifier)
@@ -62,32 +60,29 @@ struct MacTaskRow: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// In project mode the task box opens the quick changer instead of completing — the same
-    /// thing it does in task details (task 132d7b3f). In list mode it completes, which is what
-    /// a checkbox means when the task is not on a board.
+    /// Your own task's box completes, which is what a checkbox means when the task is not on a
+    /// board; someone else's or nobody's opens the quick changer (AITD-375/382).
     ///
     /// Asked of the SHARED rule, not spelled here: the board card answers this differently
     /// (it always picks a status), and a row that writes its own copy of the question is how
     /// the two surfaces drift (task f9d7ed42).
     private var opensQuickChanger: Bool {
         TaskLeadingControl.action(surface: .listRow,
-                                 kind: TaskLeadingControl.kind(assigneeId: task.assigneeId,
-                                                               currentUserId: auth.userId,
-                                                               displayMode: displayMode),
-                                 displayMode: displayMode,
-                                 currentUserId: auth.userId) == .openPicker
+                                  assigneeId: task.assigneeId,
+                                  currentUserId: auth.userId,
+                                  completed: task.completed) == .openPicker
     }
 
     /// One decision for all three faces, so the rule is not written once per branch.
     private func handleLeadingTap() {
         if opensQuickChanger { showingQuickChanger = true; return }
-        checkPop = true
+        if ReducedMotion.allowsPop() { checkPop = true }   // no pop under Reduce Motion (AITD-624)
         onToggle()
     }
 
     private var avatarAssignee: User? {
         guard MacAssignee.showsAvatar(assigneeId: task.assigneeId, currentUserId: auth.userId,
-                                      displayMode: displayMode),
+                                      completed: task.completed),
               task.assigneeId != nil else { return nil }
         // Not `task.assignee ?? …`: a reassignment leaves that stale, which drew the previous
         // person on the row (AITD-442).
@@ -95,10 +90,12 @@ struct MacTaskRow: View {
     }
 
     private var chipLists: [TaskList] {
-        // O(1) lookups via listsById (was an O(lists) scan per id, per reference — Task 4e0ce183).
-        (task.listIds ?? [])
-            .filter { !hiddenListIds.contains($0) }
-            .compactMap { listService.listsById[$0] }
+        // Which lists get a chip is astrid-core's `listChips`, the rule iOS's row asks
+        // (`chipListsForTaskRow`, AITD-622): board columns never draw as places. The Mac kept its
+        // own filter until the design review (ADEV-60). The lists come from `listsById` — O(1),
+        // and fresher than the task's embedded copy (Task 4e0ce183).
+        chipListsForTaskRow((task.listIds ?? []).compactMap { listService.listsById[$0] },
+                            hiddenListIds: hiddenListIds)
     }
 
     private var dueText: String? {
@@ -123,29 +120,24 @@ struct MacTaskRow: View {
             Group {
             if let assignee = avatarAssignee {
                 // Assigned to someone else → show their avatar in place of the checkbox (iOS parity).
-                MacAssigneeAvatar(user: assignee, priority: task.priority, size: MacTaskVisuals.rowCheckboxSize)
-                    .assigneeOverflowBadge(for: task, avatarSize: MacTaskVisuals.rowCheckboxSize)
-                    // No gesture here before: harmless while a face only meant someone ELSE's
-                    // task, but in project mode your own task is a face too, so the control
-                    // you are told to click did nothing (task 132d7b3f).
+                MacAssigneeAvatar(user: assignee, priority: task.priority, size: checkboxSize,
+                                  repeating: MacCheckboxAsset.isRepeating(task.repeating))
+                    .assigneeOverflowBadge(for: task, avatarSize: checkboxSize)
+                    // Someone else's face opens the quick changer (AITD-375).
                     .contentShape(Rectangle())
                     .onTapGesture { handleLeadingTap() }
             } else if TaskLeadingControl.kind(assigneeId: task.assigneeId,
                                               currentUserId: AuthManager.shared.userId,
-                                              displayMode: displayMode) == .unassigned {
+                                              completed: task.completed) == .unassigned {
                 // Nobody assigned → "U", not the checkbox (42013da7). Same three-state rule as
                 // iOS, from the same shared helper, so a task cannot look different per platform.
                 // Clicking still completes: the mark changes, the action does not. A tap gesture
                 // rather than a Button for the same reason as the checkbox below.
-                Text(TaskLeadingControl.unassignedGlyph)
-                    .macFont(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(MacTaskVisuals.priorityColor(task.priority))
-                    .frame(width: MacTaskVisuals.rowCheckboxSize, height: MacTaskVisuals.rowCheckboxSize)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .stroke(MacTaskVisuals.priorityColor(task.priority), lineWidth: 1.5))
+                MacUnassignedMark(priority: task.priority, size: checkboxSize,
+                                  repeating: MacCheckboxAsset.isRepeating(task.repeating))
                     .strikethrough(task.completed)
                     .opacity(task.completed ? 0.5 : 1)
-                    .scaleEffect(checkPop ? 1.28 : 1)
+                    .scaleEffect(ReducedMotion.popScale(checkPop))
                     .animation(MacMotion.spring, value: checkPop)
                     .contentShape(Rectangle())
                     .onTapGesture { handleLeadingTap() }
@@ -159,9 +151,9 @@ struct MacTaskRow: View {
                 // is replaced rather than updated in place and the animation never runs. A local
                 // scale "pop" fires on the tap itself, so the click always gets visible feedback.
                 MacTaskCheckbox(completed: task.completed, priority: task.priority,
-                                size: MacTaskVisuals.rowCheckboxSize,
+                                size: checkboxSize,
                                 repeating: MacCheckboxAsset.isRepeating(task.repeating))
-                    .scaleEffect(checkPop ? 1.28 : 1)
+                    .scaleEffect(ReducedMotion.popScale(checkPop))
                     .animation(MacMotion.spring, value: checkPop)
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -171,7 +163,7 @@ struct MacTaskRow: View {
                         }
                     }
                     .macPointingHand()
-                    .help(task.completed ? NSLocalizedString("mac.mark_incomplete", comment: "") : NSLocalizedString("mac.mark_complete", comment: ""))
+                    .help(MarkDoneQuickSet.label(completed: task.completed))  // ADEV-146: the quick changer's words
                     .accessibilityElement()
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(task.completed ? NSLocalizedString("mac.a11y_completed_toggle", comment: "")
@@ -182,14 +174,14 @@ struct MacTaskRow: View {
             }
             }
             // Pinned where the add bar's checkbox sits, not centred in the column (AITD-508).
-            .padding(.leading, MacRowHitArea.checkboxGlyphLeading(glyph: MacTaskVisuals.rowCheckboxSize))
+            .padding(.leading, MacRowHitArea.checkboxGlyphLeading(glyph: checkboxSize))
             }
             // The SAME quick changer the detail panel and the board card show, so "same
             // behavior" is one view rather than three that have to agree (task 132d7b3f).
             .popover(isPresented: $showingQuickChanger, arrowEdge: .bottom) {
                 MacQuickChanger(task: task, onDismiss: { showingQuickChanger = false })
             }
-            .frame(width: MacRowHitArea.checkboxColumnWidth(glyph: MacTaskVisuals.rowCheckboxSize),
+            .frame(width: MacRowHitArea.checkboxColumnWidth(glyph: checkboxSize),
                    alignment: .leading)
             .padding(.vertical, MacRowHitArea.verticalPadding)
 
@@ -224,12 +216,19 @@ struct MacTaskRow: View {
                 }
 
                 let chips = chipLists   // computed ONCE per row render (was 3 references = 3 computations)
-                if dueText != nil || !chips.isEmpty {
+                // The board column as a coloured pill (AITD-613); this row is never a board card.
+                let boardStatus = TaskBoardStatus.of(task, lists: listService.lists,
+                                                     projects: ProjectService.shared.projects)
+                if dueText != nil || !chips.isEmpty || boardStatus != nil {
                     HStack(spacing: 8) {
                         if let dueText {
                             Text(dueText)
                                 .macFont(MacTypography.rowMeta)
                                 .foregroundStyle(Theme.textMuted)
+                        }
+                        if let boardStatus {
+                            TaskBoardStatusPill(status: boardStatus)
+                                .macFont(MacTypography.rowMeta)
                         }
                         ForEach(chips.prefix(2)) { list in
                             HStack(spacing: 4) {
@@ -276,11 +275,11 @@ struct MacTaskRow: View {
         // Themed card so the row surface reflects the theme (Ocean = light card on cyan, Dark = raised
         // card on dark). Selection is a SUBTLE thin accent (b8d1ec16); hover a lighter wash (77225941).
         .background(MacSelectionStyle.fill(isSelected: isSelected, hovering: hovering),
-                    in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8)
+                    in: RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.rowRadius))
+        .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.rowRadius)
             .stroke(MacSelectionStyle.borderColor(isSelected: isSelected, hovering: hovering),
                     lineWidth: MacSelectionStyle.borderWidth(isSelected: isSelected)))
-        .onHover { h in withAnimation(.easeOut(duration: 0.1)) { hovering = h } }
+        .onHover { h in withAnimation(ReducedMotion.hover) { hovering = h } }
         .padding(.leading, 8 + MacRowHitArea.indent(level: indent))   // per-level indent, capped at 4
         .padding(.trailing, trailingInset)
         .padding(.vertical, 3)

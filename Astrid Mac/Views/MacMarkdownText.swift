@@ -45,6 +45,7 @@ struct MacMarkdownText: View {
             body: MacTypography.detailBody.font(scale: textScale),
             heading: { [textScale] in .system(size: Self.headingSize($0) * textScale, weight: .semibold) },
             code: .system(size: 12 * textScale, design: .monospaced),
+            small: .system(size: 11 * textScale),
             text: Theme.textPrimary,
             muted: Theme.textMuted,
             codeBackground: Theme.bgTertiary,
@@ -73,9 +74,9 @@ struct MacMarkdownText: View {
     /// text just ends up smaller than the body it introduces.
     static func headingSize(_ level: Int) -> CGFloat {
         switch max(1, level) {
-        case 1: return 17
-        case 2: return 15
-        default: return 13
+        case 1: return AstridTokens.TypeSize.Compact.markdownH1.size
+        case 2: return AstridTokens.TypeSize.Compact.markdownH2.size
+        default: return AstridTokens.TypeSize.Compact.markdownH3.size
         }
     }
 }

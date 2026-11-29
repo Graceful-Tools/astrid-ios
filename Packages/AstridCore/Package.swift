@@ -14,8 +14,8 @@
 import Foundation
 import PackageDescription
 
-let releasedURL = "https://github.com/Graceful-Tools/astrid-ios/releases/download/core-cd47d05/AstridCoreFFI.xcframework.zip"
-let releasedChecksum = "39b2ec5d04e4a931a748e846074e529fb6051267fadaaa7ce8473d6aa10a2d89"
+let releasedURL = "https://github.com/Graceful-Tools/astrid-ios/releases/download/core-347b009/AstridCoreFFI.xcframework.zip"
+let releasedChecksum = "479ec8e2fe6c054b287c58d1dd997f7c5624a0f0e561a856dc0129f9a33f2b53"
 
 let localFramework = Context.packageDirectory + "/AstridCoreFFI.xcframework"
 let framework: Target = FileManager.default.fileExists(atPath: localFramework)
@@ -39,6 +39,8 @@ let package = Package(
                 .linkedFramework("Security"),
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("CoreFoundation"),
+                // The OS's SQLite: the core is built without its bundled copy (AITD-644).
+                .linkedLibrary("sqlite3"),
             ]
         ),
         .target(name: "AstridCore", dependencies: ["AstridCoreBindings"]),

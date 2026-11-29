@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 
 struct EditProfileView: View {
-    @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel: EditProfileViewModel
     @EnvironmentObject var authManager: AuthManager
@@ -75,25 +75,13 @@ struct EditProfileView: View {
                             .resizable()
                             .scaledToFill()
                     } placeholder: {
-                        Circle()
-                            .fill(Theme.accent)
-                            .overlay {
-                                Text(viewModel.initials)
-                                    .foregroundColor(.white)
-                                    .font(.system(size: 48, weight: .bold))
-                            }
+                        InitialsAvatar(initials: viewModel.initials, shape: Circle(), font: .system(size: 48, weight: .bold))
                     }
                     .frame(width: 120, height: 120)
                     .clipShape(Circle())
                 } else {
-                    Circle()
-                        .fill(Theme.accent)
+                    InitialsAvatar(initials: viewModel.initials, shape: Circle(), font: .system(size: 48, weight: .bold))
                         .frame(width: 120, height: 120)
-                        .overlay {
-                            Text(viewModel.initials)
-                                .foregroundColor(.white)
-                                .font(.system(size: 48, weight: .bold))
-                        }
                 }
 
                 // Edit button
@@ -114,7 +102,7 @@ struct EditProfileView: View {
 
             Text(NSLocalizedString("profile.tap_change_photo", comment: "Tap to change photo"))
                 .font(Theme.Typography.caption1())
-                .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                .foregroundColor(palette.textMuted)
 
             if viewModel.isUploading {
                 HStack(spacing: Theme.spacing8) {
@@ -122,22 +110,28 @@ struct EditProfileView: View {
                         .scaleEffect(0.8)
                     Text(NSLocalizedString("profile.uploading_photo", comment: "Uploading photo..."))
                         .font(Theme.Typography.caption1())
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                        .foregroundColor(palette.textMuted)
                 }
             }
         }
-        .sheet(isPresented: $viewModel.showImagePicker) {
-            ImagePicker(
-                image: $viewModel.selectedImage,
-                onImageSelected: handleImageSelection
-            )
-        }
+        // The system Photos picker runs out of process and opens at once. A
+        // `UIImagePickerController(.photoLibrary)` in a sheet loaded the library in process
+        // and showed a blank screen for seconds first (AITD-675).
+        .photosPicker(isPresented: $viewModel.showImagePicker, selection: Binding(
+            get: { nil },
+            set: { item in
+                if let item { handleImageSelection(item) }
+            }
+        ), matching: .images)
     }
 
     // MARK: - Helper Methods
 
-    private func handleImageSelection() {
+    private func handleImageSelection(_ item: PhotosPickerItem) {
         _Concurrency.Task {
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data) else { return }
+            viewModel.selectedImage = image
             await viewModel.uploadImage()
         }
     }
@@ -156,17 +150,17 @@ struct EditProfileView: View {
             VStack(alignment: .leading, spacing: Theme.spacing8) {
                 Text(NSLocalizedString("profile.display_name", comment: "Display Name"))
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
 
                 TextField("Enter your name", text: $viewModel.name)
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
                     .padding(Theme.spacing12)
-                    .background(colorScheme == .dark ? Theme.Dark.bgTertiary : Theme.bgTertiary)
+                    .background(palette.bgTertiary)
                     .cornerRadius(Theme.radiusMedium)
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                            .stroke(colorScheme == .dark ? Theme.Dark.border : Theme.border, lineWidth: 1)
+                            .stroke(palette.border, lineWidth: 1)
                     )
             }
 
@@ -174,20 +168,20 @@ struct EditProfileView: View {
             VStack(alignment: .leading, spacing: Theme.spacing8) {
                 Text(NSLocalizedString("profile.email_address", comment: "Email Address"))
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                    .foregroundColor(palette.textSecondary)
 
                 TextField("Enter your email", text: $viewModel.email)
                     .font(Theme.Typography.body())
-                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                    .foregroundColor(palette.textPrimary)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
                     .disableAutocorrection(true)
                     .padding(Theme.spacing12)
-                    .background(colorScheme == .dark ? Theme.Dark.bgTertiary : Theme.bgTertiary)
+                    .background(palette.bgTertiary)
                     .cornerRadius(Theme.radiusMedium)
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                            .stroke(colorScheme == .dark ? Theme.Dark.border : Theme.border, lineWidth: 1)
+                            .stroke(palette.border, lineWidth: 1)
                     )
             }
 
@@ -198,7 +192,7 @@ struct EditProfileView: View {
                         .foregroundColor(Theme.accent)
                     Text("Your profile photo is synced with your \(viewModel.oauthProvider) account. You can override it by uploading a custom photo above.")
                         .font(Theme.Typography.caption2())
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                        .foregroundColor(palette.textMuted)
                 }
                 .padding(Theme.spacing12)
                 .background(Theme.accent.opacity(0.1))
@@ -233,51 +227,6 @@ struct EditProfileView: View {
             }
         )
         .disabled(!viewModel.hasChanges || viewModel.isSaving || viewModel.isUploading)
-    }
-}
-
-// MARK: - Image Picker
-
-struct ImagePicker: UIViewControllerRepresentable {
-    @Environment(\.dismiss) var dismiss
-    @Binding var image: UIImage?
-    var onImageSelected: () -> Void
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.delegate = context.coordinator
-        picker.allowsEditing = true
-        picker.sourceType = .photoLibrary
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
-
-    class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let parent: ImagePicker
-
-        init(_ parent: ImagePicker) {
-            self.parent = parent
-        }
-
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
-            if let editedImage = info[.editedImage] as? UIImage {
-                parent.image = editedImage
-            } else if let originalImage = info[.originalImage] as? UIImage {
-                parent.image = originalImage
-            }
-
-            parent.dismiss()
-            parent.onImageSelected()
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            parent.dismiss()
-        }
     }
 }
 

@@ -4,7 +4,7 @@ import SwiftUI
 struct ListAdminTab: View {
     private static let newGoogleTasklistSelection = "__new_google_tasklist__"
 
-    @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
 
     let list: TaskList
     let onUpdate: (TaskList) -> Void
@@ -114,11 +114,11 @@ struct ListAdminTab: View {
                     VStack(alignment: .leading, spacing: Theme.spacing4) {
                         Text(NSLocalizedString("lists.list_image", comment: ""))
                             .font(Theme.Typography.body())
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                            .foregroundColor(palette.textPrimary)
 
                         Text(NSLocalizedString("lists.list_image_description", comment: ""))
                             .font(Theme.Typography.caption2())
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                            .foregroundColor(palette.textSecondary)
                     }
 
                     Spacer()
@@ -136,7 +136,7 @@ struct ListAdminTab: View {
                 VStack(alignment: .leading, spacing: Theme.spacing8) {
                     Text(NSLocalizedString("lists.list_color", comment: ""))
                         .font(Theme.Typography.body())
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                        .foregroundColor(palette.textPrimary)
 
                     ListColorSwatches(color: list.displayColor, onPick: saveColor)
                 }
@@ -149,7 +149,7 @@ struct ListAdminTab: View {
                 HStack {
                     Text(NSLocalizedString("tasks.priority", comment: ""))
                         .font(Theme.Typography.body())
-                        .foregroundColor(colorScheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary)
+                        .foregroundColor(palette.textPrimary)
 
                     Spacer()
 
@@ -222,7 +222,7 @@ struct ListAdminTab: View {
                     VStack(alignment: .leading, spacing: Theme.spacing8) {
                         Text(NSLocalizedString("lists.link_repo_description", comment: ""))
                             .font(Theme.Typography.caption1())
-                            .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
+                            .foregroundColor(palette.textSecondary)
 
                         if loadingRepositories {
                             HStack {
@@ -230,13 +230,13 @@ struct ListAdminTab: View {
                                     .scaleEffect(0.8)
                                 Text(NSLocalizedString("lists.loading_repositories", comment: ""))
                                     .font(Theme.Typography.caption2())
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                                    .foregroundColor(palette.textMuted)
                             }
                         } else if let error = repositoriesError {
                             VStack(alignment: .leading, spacing: Theme.spacing4) {
                                 Text(error)
                                     .font(Theme.Typography.caption2())
-                                    .foregroundColor(Theme.error)
+                                    .foregroundColor(palette.errorInk)
                                 Button(NSLocalizedString("actions.retry", comment: "")) {
                                     _Concurrency.Task {
                                         await loadRepositories()
@@ -277,7 +277,7 @@ struct ListAdminTab: View {
                             if availableRepositories.isEmpty {
                                 Text(NSLocalizedString("lists.no_repositories_found", comment: ""))
                                     .font(Theme.Typography.caption2())
-                                    .foregroundColor(colorScheme == .dark ? Theme.Dark.textMuted : Theme.textMuted)
+                                    .foregroundColor(palette.textMuted)
                             }
 
                             Button {
@@ -298,6 +298,26 @@ struct ListAdminTab: View {
                 } header: {
                     Text(NSLocalizedString("lists.ai_coding_agent", comment: "AI Coding Agent"))
                 }
+            }
+
+            // The goals every task on the list serves (ADEV-328; web GoalChips). Only in a project
+            // with goals, and only a list admin may change them (ListPermissions).
+            if ListProjectControl.isOffered, let projectId = list.projectId {
+                GoalChipsView(subject: .list(list.id), projectId: projectId,
+                              canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
+                    Section(NSLocalizedString("goalSignals.section", comment: "")) { chips }
+                }
+            }
+
+            // The agent policy (ADEV-333): who takes unassigned Ready work, what an agent may do
+            // alone, who it asks. The editor saves itself; the server's `canEdit` decides the rest.
+            Section {
+                NavigationLink {
+                    OrchestrationPolicyEditor(list: list)
+                } label: {
+                    Label(NSLocalizedString("orchestrationPolicy.title", comment: ""), systemImage: "checkmark.shield")
+                }
+                .accessibilityIdentifier("listSettings.agentPolicy")
             }
 
             // External sync — mirror THIS list to GitHub Issues / Google Tasks.
@@ -394,13 +414,15 @@ struct ListAdminTab: View {
 
             // Project status board
             Section {
+                // Which project the list is in, and where it may move (AITD-682).
+                ListProjectSettingsRow(list: list)
                 if list.projectId != nil {
                     Button(action: { showingDisableBoardConfirmation = true }) {
                         HStack {
                             Image(systemName: "rectangle.split.3x1")
                             Text("Disable Board")
                         }
-                        .foregroundColor(Theme.error)
+                        .foregroundColor(palette.errorInk)
                     }
                     .disabled(boardOperationInFlight)
                 } else {
@@ -419,7 +441,7 @@ struct ListAdminTab: View {
                 if let boardError {
                     Text(boardError)
                         .font(.footnote)
-                        .foregroundStyle(Theme.error)
+                        .foregroundStyle(palette.errorInk)
                 }
             } header: {
                 Text("Project board")
@@ -466,12 +488,12 @@ struct ListAdminTab: View {
                         Image(systemName: "trash")
                         Text(NSLocalizedString("lists.delete_list", comment: ""))
                     }
-                    .foregroundColor(Theme.error)
+                    .foregroundColor(palette.errorInk)
                 }
             }
         })
         .scrollContentBackground(.hidden)
-        .background(colorScheme == .dark ? Theme.Dark.bgPrimary : Theme.bgPrimary)
+        .background(palette.bgPrimary)
         .task {
             await loadMembers()
             await loadAIProviderStatus()

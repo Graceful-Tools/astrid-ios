@@ -76,14 +76,17 @@ struct iPadTaskManagerView: View {
 
     // Selected task for detail panel
     @State private var selectedTask: Task?
+    /// Where a decision matrix sits in the detail panel, so its sideways scroll keeps the panel open (AITD-594).
+    @State private var sidewaysScrollRegions: [CGRect] = []
     /// What the list column is currently drawing, reported by TaskListView's rotator. The pane
     /// layout turns on it: messages ride beside a LIST, and stand down for a board (a34d0163).
     @State private var listViewMode: HeaderToggleSegment = .list
     @AppStorage("iPadBoardFullScreen") private var boardFullScreen: Bool = false
     /// The messages pane's hide/show, remembered on this iPad apart from the picker's (AITD-485).
     @AppStorage("iPadMessagesPaneHidden") private var messagesPaneHidden: Bool = false
-    // Expanded task detail (task c5ba07ed). Persisted like the Mac's macDetailFullScreen, so a
-    // panel you expanded is still expanded next launch.
+    // Expanded task detail (task c5ba07ed). Stored so TaskListView's board can open a task
+    // straight to full screen (AITD-636), but it lasts one task: closing the panel resets it,
+    // and the app starts with it off (AITD-648).
     @AppStorage("iPadDetailFullScreen") private var detailFullScreen: Bool = false
 
     // Portrait mode: sidebar shown via sliding overlay (like iPhone)
@@ -91,12 +94,54 @@ struct iPadTaskManagerView: View {
     @State private var dragOffset: CGFloat = 0
     @State private var hasScrolledDuringDrag = false
 
-    /// One canonical curve for the detail panel's slide, so every close path
-    /// (tap-again, swipe, close button, list switch) feels identical and smooth.
-    private static let panelAnimation: Animation = .spring(response: 0.36, dampingFraction: 0.92)
+    /// One canonical curve for the detail panel, so every open and close path (tap-again, swipe,
+    /// close button, list switch) feels identical: `motion.panel`, as on the Mac and web (AITD-607).
+    private static var panelAnimation: Animation { DetailPanelChrome.panelAnimation }
+
+    /// The panel opens OUT OF the selected row or card — from its side, fading in — and closes
+    /// back into it, like web's `slideInFromLeft` (AITD-607). A panel docked on the leading edge,
+    /// beside a card in a right-hand column, unfolds the other way (AITD-679).
+    private func panelTransition(side: BoardCardCallout.Side) -> AnyTransition {
+        .offset(x: (side == .trailing ? -1 : 1) * DetailPanelChrome.arrowWidth * 2)
+            .combined(with: .opacity)
+    }
+
+    /// The content area's frame in the global space: the viewport the panel docks inside.
+    @State private var contentFrame: CGRect = .zero
+
+    /// Where a board card's panel goes: beside the card, on whichever side has more room, its
+    /// arrow's tip touching the card — astrid-core's callout rule (AITD-679). nil for a list's
+    /// panel, which stays docked trailing beside the list, and for full screen.
+    private func boardPlacement(for task: Task, detailWidth: CGFloat) -> BoardCardCallout.Placement? {
+        guard listViewMode == .board, !detailFullScreen,
+              let opened = selectedRowReporter.openedCard, opened.taskId == task.id,
+              contentFrame.width > 0 else { return nil }
+        return BoardCardCallout.placement(card: opened.frame, viewport: contentFrame, panelWidth: detailWidth)
+    }
+
+    /// The panel: beside the card it came from on a board, docked trailing beside a list.
+    @ViewBuilder
+    private func placedDetailPanel(width: CGFloat, detailWidth: CGFloat) -> some View {
+        if let task = selectedTask {
+            if let placed = boardPlacement(for: task, detailWidth: detailWidth) {
+                taskDetailPanel(for: task, side: placed.side, besideCard: true)
+                    .frame(width: placed.frame.width, height: placed.frame.height)
+                    .offset(x: placed.frame.minX - contentFrame.minX, y: placed.frame.minY - contentFrame.minY)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .transition(panelTransition(side: placed.side))
+            } else {
+                taskDetailPanel(for: task, side: .trailing, besideCard: false)
+                    .frame(width: detailWidth)
+                    .transition(panelTransition(side: .trailing))
+            }
+        }
+    }
+
+    /// Where the selected row is, so the panel's arrow can point at it (AITD-607).
+    @StateObject private var selectedRowReporter = SelectedRowReporter()
 
     /// One canonical curve for the picker drawer, shared by every open and close path.
-    private static let drawerAnimation: Animation = .spring(response: 0.25, dampingFraction: 0.85)
+    private static var drawerAnimation: Animation? { ReducedMotion.drawerSpring() }
 
     /// The picker drawer's share of the window. It is the same drawer wherever it appears —
     /// 2-column, and a full-screen board in 3-column (AITD-388).
@@ -115,10 +160,7 @@ struct iPadTaskManagerView: View {
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: ThemeMode {
-        if themeMode == .auto {
-            return colorScheme == .dark ? .dark : .light
-        }
-        return themeMode
+        themeMode.resolved(for: colorScheme)
     }
 
     // Theme-aware background
@@ -161,14 +203,23 @@ struct iPadTaskManagerView: View {
                 }
             }
         }
+        .environment(\.selectedRowReporter, selectedRowReporter)
         .withReminderPresentation()
         // Route presenter-driven task opens (subtask rows, parent-task links,
         // deep links) into the side detail panel instead of the list column's
         // navigation stack.
         .onAppear {
+            if selectedTask == nil { detailFullScreen = DetailPanelChrome.fullScreenAtLaunch }
             TaskPresenter.shared.panelHandler = { task in
                 selectedTask = task
             }
+        }
+        // Full screen lasts one task: closing the panel puts the next one back in the side
+        // panel (AITD-648).
+        .onChange(of: selectedTask?.id) { _, newId in
+            detailFullScreen = DetailPanelChrome.fullScreen(detailFullScreen,
+                                                            afterSelectionChangeTo: newId)
+            if newId == nil { selectedRowReporter.forgetOpenedCard() }
         }
         .onDisappear {
             TaskPresenter.shared.panelHandler = nil
@@ -268,13 +319,10 @@ struct iPadTaskManagerView: View {
                     }
                     .frame(width: width - panes.sidebar)
 
-                    if let task = selectedTask {
-                        taskDetailPanel(for: task)
-                            .frame(width: detailWidth)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
+                    placedDetailPanel(width: width - panes.sidebar, detailWidth: detailWidth)
                 }
                 .frame(width: width - panes.sidebar)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
                 // Slide the detail overlay + board scroll room in/out on selection.
                 .animation(Self.panelAnimation, value: selectedTask?.id)
             }
@@ -431,13 +479,10 @@ struct iPadTaskManagerView: View {
                 // messages and the task list stays visible. With no messages pane it keeps
                 // the half-width it has always had. The panel self-styles (rounded card,
                 // shadow, clear corners).
-                if let task = selectedTask {
-                    taskDetailPanel(for: task)
-                        .frame(width: detailWidth)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                }
+                placedDetailPanel(width: width, detailWidth: detailWidth)
             }
             .frame(width: width)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
             // Slide the detail overlay (and the board's scroll room) in/out when
             // the selected task changes. The flat list opts out so its selected
             // row highlights instantly.
@@ -573,7 +618,7 @@ struct iPadTaskManagerView: View {
                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 }
                             } else {
-                                withAnimation(.spring(response: 0.2, dampingFraction: 0.9)) {
+                                withAnimation(ReducedMotion.standardSpring()) {
                                     dragOffset = 0
                                 }
                                 shouldScrollSidebarToTop = false
@@ -591,7 +636,7 @@ struct iPadTaskManagerView: View {
     // panel closes, SwiftUI keeps rendering this content through the slide-out
     // transition instead of it vanishing the instant selectedTask goes nil.
     @ViewBuilder
-    private func taskDetailPanel(for task: Task) -> some View {
+    private func taskDetailPanel(for task: Task, side: BoardCardCallout.Side, besideCard: Bool) -> some View {
             // Wrap with theme background and padding to align with task list
             NavigationStack {
                 TaskDetailViewNew(
@@ -603,25 +648,72 @@ struct iPadTaskManagerView: View {
                         withAnimation(Self.panelAnimation) { detailFullScreen.toggle() }
                     }
                 )
+                // Read inside the stack, which does not pass preferences out.
+                .onPreferenceChange(SidewaysScrollRegions.self) { sidewaysScrollRegions = $0 }
             }
-            .background(themeBackground)  // Fills BEHIND the rounded card only (inside the clip)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            // The details face, the same one the arrow is filled with (AITD-627).
+            .background(TaskDetailsSurface(theme: effectiveTheme))  // Inside the clip only
+            .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.detailPanelRadius))
+            // The SELECTION outline — the one the selected row wears — not a bare card: the panel
+            // unfolds out of that row, as on the Mac and web (AITD-607, register DS7).
+            .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.detailPanelRadius)
+                .stroke(DetailPanelChrome.selectionOutlineColor, lineWidth: DetailPanelChrome.selectionOutlineWidth))
             // compositingGroup so the shadow is cached and translated during the
             // slide, not re-rasterized from the clipped alpha every frame.
             .compositingGroup()
             // Shadow on the rounded card; the area outside it (padding + corners)
             // stays clear so the list/board shows through.
-            .shadow(color: .black.opacity(0.18), radius: 10, x: -4, y: 0)
-            .padding(.top, 8)      // Top margin (aligns with floating header)
-            .padding(.bottom, 4)   // Bottom margin (aligns with quick add input)
-            .padding(.trailing, 8) // Right margin (matches left side of screen)
+            .shadow(color: .black.opacity(0.18), radius: 10, x: side == .trailing ? -4 : 4, y: 0)
+            // The arrow on the panel's edge facing the selected row or card points at it and follows
+            // it. Drawn over the card, overlapping its edge, so its base merges into the card face
+            // and the outline runs on around the notch's two outer edges (the Mac's AITD-302).
+            // On a board the card's middle and the corner clearance are the core's (AITD-679).
+            .overlay(alignment: side == .trailing ? .topLeading : .topTrailing) {
+                GeometryReader { g in
+                    let panelFrame = g.frame(in: .global)
+                    let onBoard = listViewMode == .board
+                    if !onBoard || selectedRowReporter.cardFrame != nil {
+                        ZStack {
+                            DetailPanelChrome.arrowFill(theme: effectiveTheme).clipShape(DetailPanelArrow())
+                            DetailPanelArrowEdges()
+                                .stroke(DetailPanelChrome.selectionOutlineColor, lineWidth: DetailPanelChrome.selectionOutlineWidth)
+                        }
+                        .frame(width: DetailPanelChrome.arrowWidth, height: DetailPanelChrome.arrowHeight)
+                        // The notch points left at a row; mirrored, it points right at a card.
+                        .scaleEffect(x: side == .trailing ? 1 : -1, y: 1)
+                        .position(x: side == .trailing
+                                    ? -DetailPanelChrome.arrowWidth / 2 + DetailPanelChrome.arrowOverlap
+                                    : g.size.width + DetailPanelChrome.arrowWidth / 2 - DetailPanelChrome.arrowOverlap,
+                                  y: onBoard
+                                    ? BoardCardCallout.arrowY(card: selectedRowReporter.cardFrame, panel: panelFrame)
+                                    : DetailPanelChrome.arrowLocalY(rowMidY: selectedRowReporter.midY,
+                                                                    panelOriginY: panelFrame.minY,
+                                                                    panelHeight: g.size.height))
+                        .animation(DetailPanelChrome.arrowFollowAnimation, value: selectedRowReporter.midY)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            // Room for the arrow between the row or card and the panel. Beside a card exactly the
+            // arrow's reach, so its tip lands on the card; the core already keeps the panel off
+            // the screen's edges (AITD-679).
+            .padding(side == .trailing ? .leading : .trailing,
+                     besideCard ? BoardCardCallout.arrowRoom(arrowWidth: DetailPanelChrome.arrowWidth,
+                                                            overlap: DetailPanelChrome.arrowOverlap)
+                                : DetailPanelChrome.arrowWidth)
+            .padding(.top, besideCard ? 0 : 8)      // Top margin (aligns with floating header)
+            .padding(.bottom, besideCard ? 0 : 4)   // Bottom margin (aligns with quick add input)
+            .padding(.trailing, besideCard ? 0 : 8) // Screen-edge margin
             // Swipe left-to-right on the open task closes it (matches iPhone
             // swipe-back). The detail panel is a side panel on iPad, not a pushed
-            // view, so this gesture is what dismisses it.
+            // view, so this gesture is what dismisses it. Not from a decision
+            // matrix, whose sideways scroll it would otherwise steal (AITD-594).
             .simultaneousGesture(
-                DragGesture(minimumDistance: 20)
+                DragGesture(minimumDistance: 20, coordinateSpace: .global)
                     .onEnded { value in
-                        if isRightwardSwipeGesture(
+                        if shouldSwipeCloseTaskPanel(
+                            start: value.startLocation,
+                            sidewaysScrollRegions: sidewaysScrollRegions,
                             translationWidth: value.translation.width,
                             translationHeight: value.translation.height,
                             predictedEndTranslationWidth: value.predictedEndTranslation.width

@@ -74,6 +74,7 @@
 "tasks.new_task" = "Nieuwe taak";
 "tasks.add_task" = "Taak toevoegen";
 "tasks.task_details" = "Taakdetails";
+"tasks.task_details_for_id" = "Details van %@";
 "tasks.edit_task" = "Taak bewerken";
 "tasks.delete_task" = "Taak verwijderen";
 "tasks.complete_task" = "Voltooien / Klaar!";
@@ -88,8 +89,8 @@
 "board.project_state" = "Projectstatus";
 "tasks.assignee" = "Wie";
 "mac.you" = "(jij)";
-"tasks.completed" = "Voltooid";
-"tasks.incomplete" = "Onvoltooid";
+"tasks.completed" = "Gedaan";
+"tasks.incomplete" = "Te doen";
 "tasks.overdue" = "Verlopen";
 "tasks.no_due_date" = "Geen vervaldatum";
 "tasks.no_reminder" = "Geen herinnering";
@@ -98,6 +99,8 @@
 "tasks.copy_task" = "Taak kopiëren";
 "tasks.share_task" = "Taak delen";
 "tasks.delete_confirm" = "Deze taak verwijderen?";
+"tasks.confirm_complete_title" = "Deze taak voltooien?";
+"tasks.confirm_complete_unassigned" = "Aan niemand toegewezen";
 "tasks.remove_from_board" = "Van bord verwijderen";
 "tasks.remove_from_board_confirm" = "Deze taak van het bord verwijderen? Het GitHub-issue blijft bestaan.";
 "tasks.loading" = "Taken laden...";
@@ -170,6 +173,14 @@
 "empty_state.shared_list" = "Begin met samenwerken! Voeg een taak toe aan deze gedeelde lijst.";
 "empty_state.list_with_name" = "Laten we \"%@\" vullen! Voeg je eerste taak toe om te beginnen.";
 "empty_state.default" = "Klaar om je gedachten vast te leggen? Maak je eerste taak aan!";
+"empty_state.board.inbox" = "Niets nieuws om te sorteren! Taken zonder status komen hier terecht.";
+"empty_state.board.ready" = "Niets in de wachtrij! Zet een taak hier zodra die klaar is om te beginnen.";
+"empty_state.board.doing" = "Niets onderhanden. Kies iets uit Klaar en ga aan de slag!";
+"empty_state.board.waiting" = "Niets in de wacht! Taken die op een datum of een andere taak wachten, verschijnen hier.";
+"empty_state.board.done" = "Nog geen afgeronde taken. Rond er een af en vier het hier!";
+"board.card.completed_on" = "Voltooid op %@";
+"board.card.completed_pill" = "✓ op %@";
+"empty_state.board.custom" = "Nog niets hier! Sleep een taak hierheen om hem verder te helpen.";
 "empty_state.no_lists" = "Nog geen lijsten. Maak je eerste lijst aan!";
 
 /* Contacts */
@@ -240,6 +251,7 @@
 /* Assignee */
 "assignee.unassigned" = "Niet toegewezen";
 "assignee.you" = "Jij";
+"assignee.clear" = "Toewijzing opheffen";
 
 /* Reminders */
 "reminders.counting_on_you" = "Deze mensen rekenen op je!";
@@ -408,7 +420,7 @@
 "lists.due_date" = "Vervaldatum";
 "lists.created_date" = "Aanmaakdatum";
 "lists.task_completion" = "Taakvoltooiing";
-"lists.incomplete_completed_recently" = "Onvolledig + Recent voltooid";
+"lists.incomplete_completed_recently" = "Te doen + Recent gedaan";
 "lists.all" = "Alle";
 "lists.me" = "Ik";
 "lists.not_me" = "Niet ik (Anderen)";
@@ -961,6 +973,8 @@
 "sync.sync_now" = "Nu synchroniseren";
 "sync.unlink" = "Ontkoppelen";
 "task_detail.completed_via" = "Voltooid via %@";
+"task_detail.description.full_screen" = "Openen op volledig scherm";
+"task_detail.description.preview" = "Voorbeeld";
 "sync.mode_bidirectional" = "Alles synchroon houden (twee richtingen)";
 "sync.mode_footer_bidirectional" = "Je Google Tasks-lijsten verschijnen in %1$@ en je %1$@-lijsten in Google Tasks. Nieuwe lijsten aan beide kanten doen automatisch mee, en lijsten met dezelfde naam worden gekoppeld in plaats van gedupliceerd.";
 
@@ -1240,10 +1254,6 @@
 "subtasks.outdent_drop_target" = "Sleep hierheen om één niveau omhoog te verplaatsen";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "Taakdetails";
-"settings.task_display.list" = "Lijst";
-"settings.task_display.project" = "Project";
-"settings.appearance.task_details_footer" = "Kies hoe taakdetails worden weergegeven. Lijst geeft prioriteit en toegewezene een eigen rij. Project is compact en het vakje opent een keuzemenu in plaats van de taak te voltooien.";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1406,8 +1416,8 @@
 // Everything else those screens say now reuses the existing filters.* / time.* keys.
 "filters.name" = "Naam";
 "filters.active_filters" = "Actieve filters";
-"filters.sort_completed_first" = "Voltooide eerst";
-"filters.sort_incomplete_first" = "Niet-voltooide eerst";
+"filters.sort_completed_first" = "Gedaan eerst";
+"filters.sort_incomplete_first" = "Te doen eerst";
 "filters.save_failed" = "Opslaan mislukt: %@";
 "share.link_failed" = "Kan geen deellink maken. Probeer het opnieuw.";
 
@@ -1593,3 +1603,361 @@
 "listInsights.duration.minutes" = "%@ min";
 "listInsights.duration.hours" = "%@ u";
 "listInsights.duration.days" = "%@ d";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "Aanbevolen";
+"decision.tap_row_hint" = "Tik op een optie om die te kiezen.";
+"decision.confirm_title" = "Je keuze plaatsen?";
+"decision.choose_option" = "%@ kiezen";
+"tradeoff.very_poor" = "Diskwalificerend";
+"tradeoff.poor" = "Slecht";
+"tradeoff.mixed" = "Gemengd";
+"tradeoff.good" = "Goed";
+"tradeoff.very_good" = "Doorslaggevend";
+"tradeoff.unrated" = "Niet beoordeeld";
+"tasks.tradeoff_grid.full_screen" = "Volledig scherm";
+"tasks.tradeoff_grid.rotate_landscape" = "Liggend draaien";
+"tasks.tradeoff_grid.rotate_upright" = "Staand draaien";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "Ideeën/Inbox";
+"board.status.ready" = "Klaar";
+"board.status.doing" = "Bezig";
+"board.status.waiting" = "Wachten";
+"board.status.done" = "Gedaan";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "Waarop wacht deze taak?";
+"waiting.prompt.description" = "Een wachtende taak wacht op een datum of op een andere taak.";
+"waiting.prompt.descriptionFor" = "‘%@’ wacht op een datum of op een andere taak.";
+"waiting.prompt.until" = "Wachten tot…";
+"waiting.prompt.on" = "Wachten op…";
+"waiting.prompt.dateLabel" = "Tot";
+"waiting.prompt.dateInPast" = "Kies een dag na vandaag.";
+"waiting.prompt.taskLabel" = "De taak waarop ze wacht";
+"waiting.prompt.picked" = "Wacht op %@";
+"waiting.prompt.keepAssignedToMe" = "Aan mij toegewezen laten";
+"waiting.prompt.keepAssignedTo" = "Aan %@ toegewezen laten";
+"waiting.prompt.theAssignee" = "de toegewezen persoon";
+"waiting.prompt.confirm" = "Naar Wachten verplaatsen";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "Projecten";
+"project_mode.open_board" = "Bord %@ openen";
+"project_mode.show_lists" = "Lijsten in %@ tonen";
+"project_mode.hide_lists" = "Lijsten in %@ verbergen";
+"project_mode.board_add_list" = "Lijst toevoegen";
+"project_mode.board_remove_row" = "%@ van dit bord verwijderen";
+"project_mode.board_empty" = "Sleep een lijst hierheen vanuit de zijbalk, of gebruik Lijst toevoegen.";
+"project_mode.board_no_candidates" = "Alle lijsten staan al op dit bord.";
+"project_mode.board_save_failed" = "De lijsten van dit bord konden niet worden opgeslagen. Probeer het opnieuw.";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "Project";
+"projects.none" = "Geen";
+"projects.new_project" = "Nieuw project…";
+"projects.move_to" = "Naar project verplaatsen";
+"projects.remove_from" = "Uit project halen";
+"projects.new_list" = "Nieuwe lijst…";
+"projects.new_list_in" = "Nieuwe lijst in project…";
+"projects.new_list_in_title" = "Nieuwe lijst in %@";
+"projects.leave_confirm" = "%@ uit %@ halen?";
+"projects.leave_confirm_detail" = "De taken gaan mee. Een taak in een eigen kolom van dit project staat in Inbox tot de lijst weer bij een project met die kolom hoort.";
+"projects.move_forbidden" = "Om een lijst tussen projecten te verplaatsen moet je beheerder zijn van de lijst en van elk project.";
+"projects.create_forbidden" = "Alleen eigenaars, beheerders en leden van het project kunnen er een lijst aan toevoegen.";
+"projects.delete_project" = "Project verwijderen…";
+"projects.delete_confirm" = "%@ verwijderen?";
+"projects.delete_confirm_detail" = "De lijsten blijven bestaan, buiten elk project. De eigen kolommen van het bord worden mee verwijderd.";
+"projects.delete_forbidden" = "Alleen de eigenaar van het project kan het verwijderen.";
+"projects.new_project_title" = "Nieuw project";
+"projects.project_name" = "Projectnaam";
+"projects.show_lists" = "Lijsten in %@ tonen";
+"projects.hide_lists" = "Lijsten in %@ verbergen";
+"projects.rename_project" = "Project hernoemen…";
+"projects.rename_title" = "%@ hernoemen";
+"projects.edit_project" = "Project bewerken…";
+"projects.edit_title" = "Project bewerken";
+"projects.description" = "Beschrijving";
+"projects.color" = "Kleur";
+"projects.details" = "Details";
+"projects.edit_forbidden" = "Alleen de eigenaar en beheerders van het project kunnen het wijzigen.";
+"projects.color_invalid" = "Die kleur kan niet. Kies een van de stalen.";
+"projects.name_required" = "Een project heeft een naam nodig.";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "Andere server gebruiken";
+"server.picker_title" = "Verbinden met een server";
+"server.picker_message" = "Voer het adres in dat je van je organisatie hebt gekregen. Je logt in op hun pagina en de app praat alleen met die server.";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "Verbinden";
+"server.current" = "Server: %@";
+"server.use_brand" = "De %@-server gebruiken";
+"server.error_not_https" = "Gebruik een https://-adres.";
+"server.error_invalid" = "Dat is geen serveradres.";
+"server.error_not_astrid" = "%@ antwoordde niet als een compatibele server.";
+"server.error_unreachable" = "Kan %@ niet bereiken. Controleer het adres en je verbinding.";
+"server.settings_title" = "Server";
+"server.switch_back_confirm" = "Uitloggen en de %@-server gebruiken?";
+"server.switch_back_message" = "De kopie van je gegevens van %@ op dit apparaat wordt verwijderd. Je account blijft op die server.";
+"server.switch_back" = "Uitloggen en wisselen";
+"auth.sign_in_on_server" = "Inloggen bij %@";
+"server.error_too_old" = "%1$@ moet worden bijgewerkt om met deze versie van %2$@ te werken. Vraag het de beheerder of gebruik een andere server.";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "Dit jaar";
+"board.done_since.all_time" = "Altijd";
+"board.done_since.since_date" = "sinds %@";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "%1$d voltooid, %2$@";
+"board.done_since.pick_date" = "Kies een datum…";
+"board.done_since.menu_title" = "Voltooid tonen sinds";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "Markeer als klaar";
+"tasks.mark_as_todo" = "Markeer als te doen";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "Doelen en vangrails";
+"project_goals.intro" = "Waar dit project voor is en wat het niet mag doen. Iedereen die hier werkt, mensen en agents, leest beide, zodat instructies kort kunnen blijven.";
+"project_goals.goals_heading" = "Doelen";
+"project_goals.guardrails_heading" = "Vangrails";
+"project_goals.goal_placeholder" = "Een doel, bijv. Langetermijnrendement maximaliseren";
+"project_goals.measure_placeholder" = "Meetwaarde";
+"project_goals.target_placeholder" = "Streefwaarde";
+"project_goals.current_placeholder" = "Huidig";
+"project_goals.guardrail_placeholder" = "Een vangrail, bijv. Geen toepasselijke wetten overtreden";
+"project_goals.kind_label" = "Hoe het wordt gecontroleerd";
+"project_goals.kind_hint" = "Vastgelegd: mensen en agents beoordelen het. Afgedwongen: een programma controleert het.";
+"project_goals.metric.remove" = "Metriek verwijderen";
+"project_goals.metric.direction" = "Beter als";
+"project_goals.metric.up" = "Hoger is beter";
+"project_goals.metric.down" = "Lager is beter";
+"project_goals.metric.unit" = "Eenheid";
+"project_goals.metric.baseline" = "Basiswaarde";
+"project_goals.metric.stale_after_hours" = "Verouderd na (uur)";
+"project_goals.metric.source" = "Bron";
+"project_goals.metric.no_source" = "Geen bron";
+"project_goals.metric.key" = "Metrieksleutel";
+"project_goals.check.add" = "Controleren met een metriek";
+"project_goals.check.remove" = "Controle verwijderen";
+"project_goals.check.op" = "Geslaagd als";
+"project_goals.check.at_most" = "Hoogstens";
+"project_goals.check.at_least" = "Minstens";
+"project_goals.check.threshold" = "Drempel";
+"project_goals.check.incomplete" = "Kies een bron, een metrieksleutel en een drempel, anders wordt hij niet bewaard.";
+"project_goals.kind_stated" = "Vastgelegd";
+"project_goals.kind_enforced" = "Afgedwongen";
+"project_goals.add_goal" = "Doel toevoegen";
+"project_goals.add_guardrail" = "Vangrail toevoegen";
+"project_goals.remove" = "Verwijderen";
+"project_goals.save_failed" = "Doelen en vangrails konden niet worden opgeslagen. Probeer het opnieuw.";
+"project_goals.goal_n" = "Doel %d";
+"project_goals.guardrail_n" = "Vangrail %d";
+"project_goals.field.goal" = "Doel";
+"project_goals.field.guardrail" = "Vangrail";
+"project_goals.field.target_date" = "Streefdatum";
+"project_goals.field.add_date" = "Datum toevoegen";
+"project_goals.field.clear_date" = "Datum wissen";
+"project_goals.field.more" = "Meer";
+"project_goals.field.limit" = "Grens";
+"project_goals.target_value" = "Streefwaarde: %@";
+"project_goals.current_value" = "Nu: %@";
+"project_goals.target_met" = "Doel bereikt";
+"project_goals.progress_value" = "%@%% van het doel";
+"project_goals.source_name" = "Bron: %@";
+"project_goals.updated_ago" = "Bijgewerkt %@";
+"project_goals.stale_since" = "Verouderd · bijgewerkt %@";
+"project_goals.sparkline_label" = "Verloop van %@";
+"project_goals.work_served" = "%@ taken dienden dit doel";
+"lists.sort_policy" = "Beleid";
+"goalSignals.section" = "Doelen";
+"goalSignals.estimate" = "Schatting";
+"goalSignals.rough" = "Ruwe schatting";
+"goalSignals.label.doNow" = "Nu doen";
+"goalSignals.label.experimentFirst" = "Eerst testen";
+"goalSignals.label.needsReview" = "Beoordeling nodig";
+"goalSignals.label.dont" = "Niet doen";
+"goalSignals.level.low" = "laag";
+"goalSignals.level.medium" = "gemiddeld";
+"goalSignals.level.high" = "hoog";
+"goalSignals.risk" = "Risico: %@";
+"goalSignals.confidence" = "Zekerheid: %@";
+"goalSignals.impact" = "%1$@: %2$@";
+"goalSignals.impactRange" = "%1$@: %2$@ (%3$@ tot %4$@)";
+"goalSignals.guardrailNamed" = "Grens %@";
+"goalSignals.viaList" = "Via de lijst";
+"goalSignals.reason.noEstimate" = "Nog geen schatting";
+"goalSignals.reason.stale" = "De schatting is verouderd";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@ wordt waarschijnlijk overschreden (%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ kan worden overschreden (%2$@)";
+"goalSignals.reason.risk" = "Risico is %@";
+"goalSignals.reason.riskUnknown" = "Het risico is niet geschat";
+"goalSignals.reason.guardrailsUnknown" = "Niet getoetst aan de grenzen";
+"goalSignals.reason.confidenceLow" = "De zekerheid is laag";
+"goalSignals.reason.experimentFirst" = "Niet zeker genoeg voor het risico";
+"goalSignals.reason.builtinCapped" = "Een ruwe schatting kan bouwen niet aanraden";
+"goalSignals.reason.goalImproves" = "Verbetert ‘%@’";
+"goalSignals.reason.noGoalImproves" = "Geen doel zal naar verwachting verbeteren";
+"goalSignals.results.title" = "Resultaten in afwachting";
+"goalSignals.results.experiment" = "Experiment";
+"goalSignals.results.verification" = "Verificatie";
+"goalSignals.results.state.pending" = "Niet gestart";
+"goalSignals.results.state.running" = "Loopt";
+"goalSignals.results.state.concluded" = "Afgerond";
+"goalSignals.results.state.stopped" = "Gestopt";
+"goalSignals.results.state.unknown" = "Onbekend";
+"goalSignals.results.verdict.improving" = "Verbetert";
+"goalSignals.results.verdict.flat" = "Onveranderd";
+"goalSignals.results.verdict.regressing" = "Verslechtert";
+"goalSignals.results.verdict.inconclusive" = "Niet doorslaggevend";
+"goalSignals.results.decideBy" = "Beslissen vóór %@";
+"goalSignals.results.stale" = "Al 48 uur geen gegevens";
+"goalSignals.estimate.button" = "Schatten";
+"goalSignals.estimate.again" = "Opnieuw schatten";
+"goalSignals.estimate.busy" = "Bezig met schatten…";
+"goalSignals.estimate.picker" = "Schatten met";
+"goalSignals.estimate.pending" = "De schatter is nog bezig. De schatting verschijnt hier zodra die klaar is.";
+"goalSignals.estimate.noKey" = "Voeg een sleutel van een AI-aanbieder toe in Instellingen → AI om de ingebouwde schatter te gebruiken.";
+"goalSignals.estimate.failed" = "Kan geen schatting krijgen. Probeer het opnieuw.";
+"goalSignals.estimate.notGranted" = "Doelsignalen staan niet aan voor je account.";
+"goalSignals.estimate.requestAccess" = "Toegang aanvragen";
+"goalSignals.estimate.accessRequested" = "Toegang aangevraagd";
+"goalSignals.estimate.goals" = "Doelen";
+"goalSignals.estimate.guardrails" = "Grenzen";
+"goalSignals.estimate.range" = "%1$@ tot %2$@";
+"goalSignals.estimate.reference" = "(verandering tot het doel %@)";
+"goalSignals.estimate.breach" = "%@ kans op overschrijding";
+"goalSignals.estimate.riskChip" = "Risico %@";
+"goalSignals.estimate.impact" = "Effect";
+"goalSignals.estimate.cost" = "Kosten";
+"goalSignals.estimate.opportunity" = "Kans";
+"goalSignals.estimate.notEstimated" = "Niet geschat";
+"goalSignals.estimate.effort" = "%@ u werk";
+"goalSignals.estimate.opportunityRange" = "%1$@ tot %2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "Bron: %@";
+"goalSignals.estimate.sourceBuiltin" = "Ingebouwd model";
+"goalSignals.estimate.sourceHuman" = "Een persoon";
+"goalSignals.estimate.age.now" = "zojuist";
+"goalSignals.estimate.age.minutes" = "%d min geleden";
+"goalSignals.estimate.age.hours" = "%d u geleden";
+"goalSignals.estimate.age.days" = "%d d geleden";
+"goalSignals.experiment.title" = "Experiment";
+"goalSignals.experiment.none" = "Niet gekoppeld aan een experiment of verificatie.";
+"goalSignals.experiment.addButton" = "Experiment koppelen of verifiëren";
+"goalSignals.experiment.add" = "Toevoegen";
+"goalSignals.experiment.linkExperiment" = "Een experiment koppelen";
+"goalSignals.experiment.verifyFor" = "Verifiëren gedurende";
+"goalSignals.experiment.days" = "dagen";
+"goalSignals.experiment.connectorLabel" = "Experimentbron";
+"goalSignals.experiment.keyLabel" = "Experimentsleutel";
+"goalSignals.experiment.linkFailed" = "Kan niet koppelen. Probeer het opnieuw.";
+"goalSignals.experiment.open" = "Openen";
+"goalSignals.experiment.remove" = "Deze koppeling verwijderen";
+"goalSignals.experiment.refresh" = "Vernieuwen";
+"goalSignals.experiment.refreshing" = "Bezig met vernieuwen…";
+"goalSignals.experiment.refreshFailed" = "Kan de resultaten niet vernieuwen. Probeer het opnieuw.";
+"goalSignals.experiment.notSignificant" = "%@ (niet significant)";
+"goalSignals.experiment.recommends" = "Raadt aan: %@";
+"goalSignals.experiment.noDataSince" = "Geen gegevens sinds %@";
+"goalSignals.experiment.noDataYet" = "Nog geen gegevens";
+"goalSignals.experiment.offer" = "Taken als deze in een kolom Resultaten afwachten houden tot het resultaat binnen is?";
+"goalSignals.experiment.offerAdd" = "Kolom toevoegen";
+"goalSignals.experiment.offerDismiss" = "Niet nu";
+"goalSignals.experiment.offerFailed" = "Kan de kolom niet toevoegen. Probeer het opnieuw.";
+"goalSignals.experiment.action.start" = "starten";
+"goalSignals.experiment.action.continue" = "doorgaan";
+"goalSignals.experiment.action.stop" = "stoppen";
+"goalSignals.experiment.action.ship" = "uitbrengen";
+"goalSignals.experiment.action.rollback" = "terugdraaien";
+"decision_composer.title" = "Om een beslissing vragen";
+"decision_composer.question" = "Vraag";
+"decision_composer.question_placeholder" = "Wat moet er beslist worden?";
+"decision_composer.options" = "Opties";
+"decision_composer.option_placeholder" = "Optie";
+"decision_composer.add_option" = "Optie toevoegen";
+"decision_composer.needs_two_options" = "Schrijf minstens twee opties.";
+"decision_composer.recommend_hint" = "Tik op de ster om er één aan te bevelen.";
+"decision_composer.criteria" = "Afwegingen (optioneel)";
+"decision_composer.criterion_placeholder" = "Criterium, bijv. Kosten";
+"decision_composer.criterion_detail_placeholder" = "Wat het betekent (optioneel)";
+"decision_composer.add_criterion" = "Criterium toevoegen";
+"decision_composer.criteria_hint" = "Beoordeel elke optie per criterium van rood tot groen. Er is geen score: jij beslist.";
+"decision_composer.reason_placeholder" = "Notitie (optioneel), bijv. 2 dagen werk";
+"decision_composer.reason_needs_colour" = "Kies een kleur voor elke reden die je schrijft.";
+"decision_composer.post_to" = "Plaatsen in";
+"decision_composer.as_comment" = "Opmerking";
+"decision_composer.in_description" = "Beschrijving";
+"decision_composer.comment_hint" = "Geplaatst als opmerking. Tikken op een optie beantwoordt die in de draad.";
+"decision_composer.description_hint" = "Toegevoegd aan het einde van de beschrijving.";
+"decision_composer.preview" = "Voorbeeld";
+"decision_composer.post" = "Plaatsen";
+"decision_composer.add" = "Toevoegen";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "Deployen";
+"orchestrationPolicy.action.experimentStart" = "Experimenten starten";
+"orchestrationPolicy.action.experimentStop" = "Experimenten stoppen";
+"orchestrationPolicy.action.merge" = "Pull requests mergen";
+"orchestrationPolicy.action.migrateAdditive" = "Additieve migraties";
+"orchestrationPolicy.action.migrateDestructive" = "Destructieve migraties";
+"orchestrationPolicy.action.promoteIdea" = "Een idee dat nu gedaan kan worden naar Klaar verplaatsen";
+"orchestrationPolicy.action.release" = "Store-releases";
+"orchestrationPolicy.action.spend" = "Geld uitgeven";
+"orchestrationPolicy.autonomy.allowed" = "Toegestaan";
+"orchestrationPolicy.autonomy.ask" = "Eerst vragen";
+"orchestrationPolicy.autonomy.never" = "Nooit (een persoon doet het)";
+"orchestrationPolicy.default" = "Standaard (%@)";
+"orchestrationPolicy.effective" = "Van kracht op deze lijst";
+"orchestrationPolicy.escalation.label" = "Vragen gaan naar";
+"orchestrationPolicy.escalation.listOwner" = "De eigenaar van de lijst";
+"orchestrationPolicy.escalation.taskCreator" = "Wie de taak heeft gemaakt";
+"orchestrationPolicy.help" = "Wie niet-toegewezen klaarstaande taken oppakt, wat agents zelf mogen doen en wie ze vragen. Agents lezen dit voordat ze mergen, deployen of migreren.";
+"orchestrationPolicy.inherit" = "Overgenomen (%@)";
+"orchestrationPolicy.level.high" = "hoog";
+"orchestrationPolicy.level.low" = "laag";
+"orchestrationPolicy.level.medium" = "gemiddeld";
+"orchestrationPolicy.line" = "%1$@: %2$@";
+"orchestrationPolicy.open" = "Agentbeleid…";
+"orchestrationPolicy.routing.anyAgent" = "Elke agent (wie het eerst claimt)";
+"orchestrationPolicy.routing.label" = "Niet-toegewezen klaarstaande taken gaan naar";
+"orchestrationPolicy.saveFailed" = "Het agentbeleid kon niet worden opgeslagen";
+"orchestrationPolicy.scope.list" = "Deze lijst";
+"orchestrationPolicy.scope.listHelp" = "Stel hier een veld in om het alleen voor deze lijst te wijzigen. Niet ingestelde velden volgen het project of de standaard.";
+"orchestrationPolicy.scope.project" = "Dit project";
+"orchestrationPolicy.scope.projectHelp" = "Elke lijst in het project volgt dit, tenzij de lijst iets eigens instelt.";
+"orchestrationPolicy.title" = "Agentbeleid";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "Eerst experimenteren bij een vertrouwen onder";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…en het risico minstens";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "Niet doen bij overschrijdingskans";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "Beoordelen bij overschrijdingskans";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "Een agent mag promoveren bij een vertrouwen van minstens";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "Niet doen bij een risico van minstens";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "Beoordelen bij een risico van minstens";
+"orchestrationPolicy.tradeoff.goalOrder" = "Doelprioriteit";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "Ideeën die op alles hierboven gelijk scoren, worden gerangschikt op hun effect op deze doelen, het belangrijkste eerst.";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "Standaardvolgorde gebruiken";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "Labelt elk geschat idee (nu doen, eerst experimenteren, beoordeling nodig, niet doen) en bepaalt de volgorde van de beleidssortering. Zonder vastgelegd beleid wordt niets gelabeld en is er geen beleidssortering.";
+"orchestrationPolicy.tradeoff.moveDown" = "%@ omlaag verplaatsen";
+"orchestrationPolicy.tradeoff.moveUp" = "%@ omhoog verplaatsen";
+"orchestrationPolicy.tradeoff.none" = "Niets vastgelegd";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "Vastgelegd";
+"orchestrationPolicy.tradeoff.switch" = "Een afwegingsbeleid vastleggen";
+"orchestrationPolicy.tradeoff.title" = "Afwegingsbeleid";
+"orchestrationPolicy.unavailable" = "Het agentbeleid van deze lijst kan niet worden gelezen.";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "Doel koppelen";
+"projectMode.goals.unlinkGoal" = "%@ ontkoppelen";
+"projectMode.goals.viaList" = "Van de lijst";
+"projectMode.goals.linkFailed" = "De doelkoppeling kon niet worden gewijzigd. Probeer het opnieuw.";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "Teruggeven aan %@";
+"comments.reply_reassign_ready" = "Antwoorden, toewijzen & klaar";
+"comments.reassign_ready" = "Toewijzen & klaar";
+"comments.reply_reassign" = "Antwoorden & toewijzen";
+"comments.reassign" = "Toewijzen";
+"comments.hand_back_to" = "aan %@";
+"lists.details" = "Details";

@@ -20,6 +20,8 @@ struct MacTaskDetailView: View {
     @StateObject private var listService = ListService.shared
     @ObservedObject private var appModel = MacAppModel.shared
     @Environment(\.openWindow) private var openWindow
+    /// Subtask checkboxes grow with the text beside them (ADEV-406).
+    @Environment(\.macTextScale) private var textScale
     @State private var shareURL: URL?
     @State private var generatingShare = false
 
@@ -63,6 +65,37 @@ struct MacTaskDetailView: View {
     @State private var showSystemComments = false
     @State private var profileTarget: MacProfileTarget?      // author name tapped → profile sheet (0994eabb)
     @ObservedObject private var network = NetworkMonitor.shared
+    /// The header's id reads "Copied" for a moment after a click, as on iOS (AITD-647).
+    @State private var showsCopiedId = false
+
+    /// "Task Details", or "<id> Details" on a board task — iOS's header (AITD-647, ADEV-60). The
+    /// id is the part that copies; the Task ID row it replaces is gone on both.
+    private var headerTitle: some View {
+        let shows = TaskIdentifiers.shows(task, lists: listService.lists, on: .details)
+        let title = TaskDetailHeader.title(identifier: shows ? task.identifier : nil)
+        return HStack(spacing: 0) {
+            if !title.prefix.isEmpty { Text(title.prefix) }
+            if let identifier = title.identifier {
+                Button {
+                    PlatformPasteboard.copy(identifier)
+                    showsCopiedId = true
+                    _Concurrency.Task {
+                        try? await _Concurrency.Task.sleep(for: .seconds(1.5))
+                        showsCopiedId = false
+                    }
+                } label: {
+                    Text(showsCopiedId ? NSLocalizedString("messages.copied", comment: "") : identifier)
+                }
+                .buttonStyle(.plain)
+                .help(NSLocalizedString("tasks.taskId.copy", comment: ""))
+                .accessibilityIdentifier("taskDetail.header.identifier")
+            }
+            if !title.suffix.isEmpty { Text(title.suffix) }
+        }
+        .lineLimit(1)
+        .macFont(.headline)
+        .foregroundStyle(Theme.textPrimary)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -73,7 +106,7 @@ struct MacTaskDetailView: View {
                     .buttonStyle(.borderless).foregroundStyle(Theme.textMuted).help(NSLocalizedString("actions.close", comment: ""))
             }
             Spacer()
-            Text(NSLocalizedString("tasks.task_details", comment: "")).macFont(.headline).foregroundStyle(Theme.textPrimary)
+            headerTitle
             Spacer()
             // Full screen (42013da7) — the point of the redesign is room for the description, and
             // the widest the pop-out can ever be is the detail column. This takes the window.
@@ -174,7 +207,7 @@ struct MacTaskDetailView: View {
                         // did not look like the others.
                         Button { toggleSubtask(st) } label: {
                             MacTaskCheckbox(completed: st.completed, priority: st.priority,
-                                            size: MacSubtaskRow.checkboxSize,
+                                            size: MacSubtaskRow.checkboxSize(scale: textScale),
                                             repeating: MacCheckboxAsset.isRepeating(st.repeating ?? .never))
                         }
                         .buttonStyle(.plain)
@@ -198,7 +231,7 @@ struct MacTaskDetailView: View {
                     MacTaskCheckbox(completed: false,
                                     priority: MacSubtaskRow.placeholderPriority(
                                         for: task, lists: listService.listsById),
-                                    size: MacSubtaskRow.checkboxSize)
+                                    size: MacSubtaskRow.checkboxSize(scale: textScale))
                         .opacity(MacSubtaskRow.placeholderOpacity)
                         .accessibilityHidden(true)
                     TextField(NSLocalizedString("mac.add_subtask", comment: ""), text: $newSubtask)
@@ -268,7 +301,7 @@ struct MacTaskDetailView: View {
                             .buttonStyle(.borderless).help(NSLocalizedString("attachments.quick_look", comment: ""))
                             .disabled(previewLoadingId == a.id)
                         Button { deleteAttachment(a) } label: { Image(systemName: "trash") }
-                            .buttonStyle(.borderless).foregroundStyle(Theme.error).help(NSLocalizedString("actions.delete", comment: ""))
+                            .buttonStyle(.borderless).foregroundStyle(Theme.errorInk).help(NSLocalizedString("actions.delete", comment: ""))
                     }
                 }
                 // Secure files have no direct URL / delete API — show name + type icon only.
@@ -316,7 +349,8 @@ struct MacTaskDetailView: View {
         // there, so the board card has them too.
         MacCommentComposerBar(draft: commentDraft, taskId: task.id, members: members,
                               focus: $commentFocused,
-                              onPosted: { comments = (try? await CommentService.shared.fetchComments(taskId: task.id)) ?? comments }) {
+                              onPosted: { comments = (try? await CommentService.shared.fetchComments(taskId: task.id)) ?? comments },
+                              onDecision: { markdown, destination in addDecision(markdown, to: destination) }) {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 if timerRunning {
                     Text(hms(loggedSeconds)).macFont(.caption.monospaced()).foregroundStyle(Theme.accent)
@@ -368,12 +402,32 @@ struct MacTaskDetailView: View {
     }
 
     /// Delete this task via the canonical service, closing the pop-out first.
+
+    /// A decision from the composer (ADEV-243, as iOS's `addDecision`): a comment, or after the
+    /// description.
+    private func addDecision(_ markdown: String, to destination: DecisionComposerView.Destination) {
+        switch destination {
+        case .comment:
+            _Concurrency.Task {
+                await DecisionComposerView.post(markdown, taskId: task.id)
+                comments = (try? await CommentService.shared.fetchComments(taskId: task.id)) ?? comments
+            }
+        case .description:
+            // The store's copy: this view's `task` may be the snapshot it opened with, and appending
+            // to that would drop a description saved since.
+            let current = taskService.tasks.first { $0.id == task.id } ?? task
+            let description = DecisionDraft.append(markdown, to: current.description)
+            AppActions.perform("Add decision to description") {
+                _ = try await taskService.updateTask(taskId: task.id, description: description, task: current)
+            }
+        }
+    }
     private func deleteTask() {
         onClose?()
         AppActions.perform("Delete task") { try await taskService.deleteTask(id: task.id, task: task) }
     }
 
-    /// Labeled field row (web design language, matches MacBoardCardEditor) — Task 913216a9.
+    /// Labeled field row (web design language) — Task 913216a9.
 
     private func editSheet(title: String, text: Binding<String>, onSave: @escaping () -> Void) -> some View {
         MacTextEditSheet(title: title, text: text,

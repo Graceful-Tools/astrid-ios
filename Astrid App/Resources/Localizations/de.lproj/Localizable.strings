@@ -26,7 +26,7 @@
 "version" = "Version";
 "build" = "Build";
 "sign_out" = "Abmelden";
-"are_you_sure_sign_out" = "Sind Sie sicher, dass Sie sich abmelden möchten?";
+"are_you_sure_sign_out" = "Bist du sicher, dass du dich abmelden möchtest?";
 
 /* Language */
 "language" = "Sprache";
@@ -83,6 +83,7 @@
 "tasks.new_task" = "Neue Aufgabe";
 "tasks.add_task" = "Aufgabe hinzufügen";
 "tasks.task_details" = "Aufgabendetails";
+"tasks.task_details_for_id" = "Details zu %@";
 "tasks.edit_task" = "Aufgabe bearbeiten";
 "tasks.delete_task" = "Aufgabe löschen";
 "tasks.complete_task" = "Abschließen / Fertig!";
@@ -97,8 +98,8 @@
 "board.project_state" = "Projektstatus";
 "tasks.assignee" = "Wer";
 "mac.you" = "(du)";
-"tasks.completed" = "Abgeschlossen";
-"tasks.incomplete" = "Unvollständig";
+"tasks.completed" = "Erledigt";
+"tasks.incomplete" = "Zu erledigen";
 "tasks.overdue" = "Überfällig";
 "tasks.no_due_date" = "Kein Fälligkeitsdatum";
 "tasks.no_reminder" = "Keine Erinnerung";
@@ -107,6 +108,8 @@
 "tasks.copy_task" = "Aufgabe kopieren";
 "tasks.share_task" = "Aufgabe teilen";
 "tasks.delete_confirm" = "Diese Aufgabe löschen?";
+"tasks.confirm_complete_title" = "Diese Aufgabe abschließen?";
+"tasks.confirm_complete_unassigned" = "Niemandem zugewiesen";
 "tasks.remove_from_board" = "Vom Board entfernen";
 "tasks.remove_from_board_confirm" = "Diese Aufgabe vom Board entfernen? Das GitHub-Issue bleibt bestehen.";
 "tasks.loading" = "Aufgaben werden geladen...";
@@ -130,7 +133,7 @@
 "lists.no_members" = "Noch keine Mitglieder hinzugefügt";
 "lists.loading" = "Listen werden geladen...";
 "lists.all_lists" = "Alle Listen";
-"lists.empty_state_message" = "Erstellen Sie eine Liste, um Ihre Aufgaben zu organisieren!";
+"lists.empty_state_message" = "Erstelle eine Liste, um deine Aufgaben zu organisieren!";
 "lists.copy_to_list" = "In Liste kopieren";
 "lists.copy_failed" = "Diese Liste konnte nicht kopiert werden. Bitte versuche es erneut.";
 "lists.target_list" = "Zielliste";
@@ -147,7 +150,7 @@
 "lists.due_date" = "Fälligkeitsdatum";
 "lists.created_date" = "Erstellungsdatum";
 "lists.task_completion" = "Aufgabenabschluss";
-"lists.incomplete_completed_recently" = "Unvollständig + Kürzlich abgeschlossen";
+"lists.incomplete_completed_recently" = "Zu erledigen + Kürzlich erledigt";
 "lists.all" = "Alle";
 "lists.me" = "Ich";
 "lists.not_me" = "Nicht ich (Andere)";
@@ -173,13 +176,13 @@
 "lists.in_any_list" = "In einer Liste";
 "lists.not_in_any_list" = "In keiner Liste";
 "lists.favorite" = "Favorit";
-"lists.favorite_description" = "Diese Liste erscheint oben in Ihren Listen";
+"lists.favorite_description" = "Diese Liste erscheint oben in deinen Listen";
 "lists.saved_filter" = "Gespeicherter Filter";
 "lists.saved_filter_description" = "Diese Liste zeigt Aufgaben basierend auf Filtern, nicht auf Listenmitgliedschaft";
 "lists.list_information" = "Listeninformationen";
 "lists.list_appearance" = "Listenerscheinung";
 "lists.list_image" = "Listenbild";
-"lists.list_image_description" = "Wählen Sie ein benutzerdefiniertes Bild oder Symbol";
+"lists.list_image_description" = "Wähle ein benutzerdefiniertes Bild oder Symbol";
 "lists.list_color" = "Listenfarbe";
 "lists.custom_color" = "Eigene Farbe";
 "lists.default_task_settings" = "Standard-Aufgabeneinstellungen";
@@ -190,7 +193,7 @@
 "lists.link_repo_description" = "Repository für KI-Programmieragenten verknüpfen";
 "lists.loading_repositories" = "Repositories werden geladen...";
 "lists.github_repository" = "GitHub-Repository";
-"lists.no_repositories_found" = "Keine Repositories gefunden. Stellen Sie sicher, dass Ihr GitHub-Konto verbunden ist.";
+"lists.no_repositories_found" = "Keine Repositories gefunden. Stelle sicher, dass dein GitHub-Konto verbunden ist.";
 "lists.pending_invitations" = "Ausstehende Einladungen";
 "lists.pending" = "Ausstehend";
 "lists.invited" = "Eingeladen";
@@ -202,7 +205,7 @@
 "lists.make_admin" = "Zum Administrator machen";
 "lists.remove" = "Entfernen";
 "lists.share_list" = "Liste teilen";
-"lists.share_list_description" = "Generieren Sie einen teilbaren Link für diese Liste";
+"lists.share_list_description" = "Erzeuge einen teilbaren Link für diese Liste";
 "lists.available_agents" = "Verfügbare Agenten";
 "lists.loading_ai_agents" = "KI-Agenten werden geladen...";
 "lists.claude_coding_description" = "Claude KI für Programmierung und Aufgabenhilfe";
@@ -228,9 +231,9 @@
 "lists.next_week" = "Nächste Woche";
 "lists.next_month" = "Nächster Monat";
 "lists.none" = "Keine";
-"lists.delete_confirm" = "Sind Sie sicher, dass Sie diese Liste löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.";
+"lists.delete_confirm" = "Bist du sicher, dass du diese Liste löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.";
 "lists.leave_list" = "Liste verlassen";
-"lists.leave_confirm" = "Sind Sie sicher, dass Sie diese Liste verlassen möchten? Sie müssen erneut eingeladen werden, um beizutreten.";
+"lists.leave_confirm" = "Bist du sicher, dass du diese Liste verlassen möchtest? Du musst erneut eingeladen werden, um beizutreten.";
 
 /* Priority */
 "priority.none" = "Keine";
@@ -271,14 +274,22 @@
 "messages.danger_zone" = "Gefahrenzone";
 
 /* Empty States */
-"empty_state.my_tasks" = "Willkommen bei %1$@! Fügen Sie Ihre erste Aufgabe hinzu, um zu beginnen.";
-"empty_state.my_tasks_caught_up" = "Sie sind auf dem Laufenden! Keine Aufgaben zugewiesen.";
-"empty_state.today" = "Nichts für heute geplant! Genießen Sie die freie Zeit.";
-"empty_state.public_list" = "Teilen Sie Ihre Ideen! Fügen Sie Aufgaben hinzu - jeder kann diese Liste sehen.";
-"empty_state.shared_list" = "Beginnen Sie mit der Zusammenarbeit! Fügen Sie eine Aufgabe hinzu.";
-"empty_state.list_with_name" = "Füllen wir \"%@\"! Fügen Sie Ihre erste Aufgabe hinzu.";
-"empty_state.default" = "Bereit, Ihre Gedanken festzuhalten? Erstellen Sie Ihre erste Aufgabe!";
-"empty_state.no_lists" = "Noch keine Listen. Erstellen Sie Ihre erste Liste!";
+"empty_state.my_tasks" = "Willkommen bei %1$@! Füge deine erste Aufgabe hinzu, um loszulegen.";
+"empty_state.my_tasks_caught_up" = "Du bist auf dem Laufenden! Keine Aufgaben zugewiesen.";
+"empty_state.today" = "Nichts für heute geplant! Genieß die freie Zeit.";
+"empty_state.public_list" = "Teile deine Ideen! Füge Aufgaben hinzu – jeder kann diese Liste sehen.";
+"empty_state.shared_list" = "Leg los mit der Zusammenarbeit! Füge eine Aufgabe hinzu.";
+"empty_state.list_with_name" = "Füllen wir \"%@\"! Füge deine erste Aufgabe hinzu.";
+"empty_state.default" = "Bereit, deine Gedanken festzuhalten? Erstelle deine erste Aufgabe!";
+"empty_state.board.inbox" = "Nichts zu sortieren! Aufgaben ohne Status landen hier.";
+"empty_state.board.ready" = "Nichts in der Warteschlange! Verschiebe eine Aufgabe hierher, wenn sie startklar ist.";
+"empty_state.board.doing" = "Nichts in Arbeit. Nimm dir etwas aus „Bereit“ vor und leg los!";
+"empty_state.board.waiting" = "Nichts in der Warteschleife! Aufgaben, die auf ein Datum oder eine andere Aufgabe warten, erscheinen hier.";
+"empty_state.board.done" = "Noch nichts erledigt. Schließ eine Aufgabe ab und feiere sie hier!";
+"board.card.completed_on" = "Erledigt am %@";
+"board.card.completed_pill" = "✓ am %@";
+"empty_state.board.custom" = "Noch nichts hier! Zieh eine Aufgabe hierher, um sie voranzubringen.";
+"empty_state.no_lists" = "Noch keine Listen. Erstelle deine erste Liste!";
 
 /* Contacts */
 "contacts.synced_contacts" = "Synchronisierte Kontakte";
@@ -287,8 +298,8 @@
 "contacts.access_required" = "Kontaktzugriff erforderlich";
 "contacts.open_settings_prompt" = "Tippen, um Einstellungen zu öffnen und Zugriff zu aktivieren";
 "contacts.add_collaborators" = "Mitwirkende hinzufügen";
-"contacts.upload_for_collaboration" = "Laden Sie Ihre Kontakte für eine bessere Zusammenarbeit hoch";
-"contacts.footer_text" = "Kontakte werden verwendet, um Mitwirkende vorzuschlagen. Sie sind verschlüsselt und werden nie an Dritte weitergegeben.";
+"contacts.upload_for_collaboration" = "Lade deine Kontakte für eine bessere Zusammenarbeit hoch";
+"contacts.footer_text" = "Kontakte werden verwendet, um Mitwirkende vorzuschlagen. Die Kontakte sind verschlüsselt und werden nie an Dritte weitergegeben.";
 
 /* Debug Settings */
 "debug.settings" = "Debug-Einstellungen";
@@ -299,7 +310,7 @@
 "debug.reminder_debug_mode" = "Erinnerungs-Debug-Modus";
 "debug.reminder_debug_desc" = "Detaillierte Erinnerungs-Debug-Logs aktivieren";
 "debug.test_prompts" = "Test-Prompts";
-"debug.test_love_prompt" = "Test 'Lieben Sie %1$@?' Prompt";
+"debug.test_love_prompt" = "Test 'Liebst du %1$@?' Prompt";
 "debug.test_love_prompt_desc" = "Löst den Feedback-Prompt für engagierte Benutzer aus";
 "debug.reset_prompt_tracking" = "Prompt-Tracking zurücksetzen";
 "debug.reset_prompt_tracking_desc" = "Löscht den Prompt-Verlauf";
@@ -317,13 +328,13 @@
 "profile.ai_agent" = "KI-Agent";
 "profile.joined" = "Beigetreten am %@";
 "profile.no_email" = "Keine E-Mail";
-"profile.your_tasks" = "Ihre Aufgaben";
+"profile.your_tasks" = "Deine Aufgaben";
 "profile.shared_tasks_with" = "Geteilte Aufgaben mit %@";
-"profile.you" = "Sie";
+"profile.you" = "Du";
 "profile.not_signed_in" = "Nicht angemeldet";
 "profile.sign_in_to_sync" = "Anmelden zur Synchronisierung";
 "profile.error_not_found" = "Benutzer nicht gefunden";
-"profile.error_not_signed_in" = "Melden Sie sich an, um Ihr Profil zu sehen";
+"profile.error_not_signed_in" = "Melde dich an, um dein Profil zu sehen";
 "profile.error_load_failed" = "Profil konnte nicht geladen werden";
 
 /* Stats */
@@ -347,10 +358,11 @@
 
 /* Assignee */
 "assignee.unassigned" = "Nicht zugewiesen";
-"assignee.you" = "Sie";
+"assignee.you" = "Du";
+"assignee.clear" = "Zuweisung aufheben";
 
 /* Reminders */
-"reminders.counting_on_you" = "Diese Leute zählen auf Sie!";
+"reminders.counting_on_you" = "Diese Leute zählen auf dich!";
 "reminders.complete" = "Abschließen";
 "reminders.snooze_15_minutes" = "15 Minuten Schlummern";
 "reminders.snooze_1_day" = "1 Tag";
@@ -360,13 +372,13 @@
 "notifications.enable_push" = "Push-Benachrichtigungen aktivieren";
 "notifications.not_now" = "Nicht jetzt";
 "notifications.enable" = "Aktivieren";
-"notifications.enable_message" = "Bitte aktivieren Sie Push-Benachrichtigungen!";
+"notifications.enable_message" = "Bitte aktiviere Push-Benachrichtigungen!";
 "notifications.disabled" = "Benachrichtigungen deaktiviert";
 "notifications.open_settings" = "Einstellungen öffnen";
 "notifications.disabled_message" = "Push-Benachrichtigungen sind deaktiviert.";
 
 /* Auth */
-"auth.tagline" = "Erledigen Sie es!";
+"auth.tagline" = "Erledige es!";
 "auth.sign_in_header" = "Anmelden, um zu beginnen!";
 "auth.continue_with_google" = "Weiter mit Google";
 "auth.continue_with_passkey" = "Weiter mit Passkey";
@@ -399,16 +411,16 @@
 
 /* Settings - AI */
 "setting.ai.api_keys" = "KI-API-Schlüssel";
-"settings.ai.api_keys_description" = "Fügen Sie Ihre eigenen API-Schlüssel hinzu, um KI-Assistenten zu nutzen. Schlüssel werden verschlüsselt und sicher auf dem Server gespeichert.";
+"settings.ai.api_keys_description" = "Füge deine eigenen API-Schlüssel hinzu, um KI-Assistenten zu nutzen. Schlüssel werden verschlüsselt und sicher auf dem Server gespeichert.";
 "settings.ai.loading_keys" = "API-Schlüssel werden geladen...";
 "settings.ai.about_keys" = "Über API-Schlüssel";
-"settings.ai.about_description" = "Ihre API-Schlüssel werden verwendet, um die KI-Assistenten-Funktionen in %1$@ zu betreiben. Jeder Anbieter bietet unterschiedliche Funktionen und Preise.";
-"settings.ai.encryption_info" = "Schlüssel werden mit AES-256 verschlüsselt, bevor sie gespeichert werden. %1$@ gibt Ihre Schlüssel niemals an Dritte weiter.";
+"settings.ai.about_description" = "Deine API-Schlüssel werden verwendet, um die KI-Assistenten-Funktionen in %1$@ zu betreiben. Jeder Anbieter bietet unterschiedliche Funktionen und Preise.";
+"settings.ai.encryption_info" = "Schlüssel werden mit AES-256 verschlüsselt, bevor sie gespeichert werden. %1$@ gibt deine Schlüssel niemals an Dritte weiter.";
 "settings.ai.not_configured" = "Nicht konfiguriert";
 "settings.ai.api_new.badge" = "NEU";
 "settings.ai.manage_keys" = "API-Schlüssel verwalten";
 "settings.ai.manage_keys_subtitle" = "Claude-, OpenAI- oder Gemini-Schlüssel hinzufügen";
-"settings.ai.api_keys_footer" = "Fügen Sie Ihre eigenen Claude-, OpenAI- oder Gemini-API-Schlüssel hinzu, um den KI-Assistenten zu betreiben.";
+"settings.ai.api_keys_footer" = "Füge deine eigenen Claude-, OpenAI- oder Gemini-API-Schlüssel hinzu, um den KI-Assistenten zu betreiben.";
 
 /* Exploratory Features */
 "exploratory_features" = "Experimentelle Funktionen";
@@ -425,7 +437,7 @@
 /* Settings - Appearance */
 "settings.appearance.theme" = "Design";
 "settings.appearance.email_to_task" = "E-Mail-zu-Aufgabe";
-"settings.appearance.email_to_task_footer" = "Erstellen Sie Aufgaben, indem Sie E-Mails an %@ senden";
+"settings.appearance.email_to_task_footer" = "Erstelle Aufgaben, indem du E-Mails an %@ sendest";
 "settings.appearance.email_to_task_self" = "Eigene Aufgabe: Senden AN %@";
 "settings.appearance.email_to_task_assigned" = "Zugewiesene Aufgabe: CC an %@ mit einem Empfänger";
 "settings.appearance.email_to_task_group" = "Gruppenaufgabe: CC an %@ mit mehreren Empfängern";
@@ -444,15 +456,15 @@
 "settings.account.name_placeholder" = "Name";
 "settings.account.email_placeholder" = "E-Mail";
 "settings.account.save_changes" = "Änderungen speichern";
-"settings.account.oauth_footer" = "Angemeldet mit Google. Einige Felder werden über Ihr Google-Konto verwaltet.";
+"settings.account.oauth_footer" = "Angemeldet mit Google. Einige Felder werden über dein Google-Konto verwaltet.";
 "settings.account.pending_email" = "Ausstehende E-Mail-Änderung";
 "settings.account.resend_verification" = "Verifizierung erneut senden";
 "settings.account.cancel_change" = "Änderung abbrechen";
 "settings.account.email_not_verified" = "E-Mail nicht verifiziert";
 "settings.account.send_verification" = "Verifizierungs-E-Mail senden";
 "settings.account.email_verification" = "E-Mail-Verifizierung";
-"settings.account.pending_email_footer" = "Prüfen Sie Ihren Posteingang, um die neue Adresse zu verifizieren.";
-"settings.account.verify_email_footer" = "Verifizieren Sie Ihre E-Mail, um alle Funktionen zu nutzen.";
+"settings.account.pending_email_footer" = "Prüfe deinen Posteingang, um die neue Adresse zu verifizieren.";
+"settings.account.verify_email_footer" = "Verifiziere deine E-Mail, um alle Funktionen zu nutzen.";
 "settings.account.info" = "Kontoinformationen";
 "settings.account.id" = "Konto-ID";
 "settings.account.created" = "Erstellt am";
@@ -461,7 +473,7 @@
 "settings.account.passkey" = "Passkey";
 "settings.account.adding_passkey" = "Passkey wird hinzugefügt...";
 "settings.account.add_passkey_button" = "Passkey hinzufügen";
-"settings.account.passkeys_footer" = "Passkeys ermöglichen eine sichere Anmeldung ohne Passwort. Sie werden automatisch über Ihre Geräte synchronisiert.";
+"settings.account.passkeys_footer" = "Passkeys ermöglichen eine sichere Anmeldung ohne Passwort. Passkeys werden automatisch über deine Geräte synchronisiert.";
 "settings.account.passkey_name_placeholder" = "Passkey-Name";
 "settings.account.synced" = "Synchronisiert";
 "settings.account.added_on" = "Hinzugefügt am %@";
@@ -470,11 +482,11 @@
 "settings.account.delete_failed" = "Löschen des Passkeys fehlgeschlagen";
 "settings.account.export_json" = "Daten exportieren (JSON)";
 "settings.account.export_csv" = "Daten exportieren (CSV)";
-"settings.account.your_data" = "Ihre Daten";
-"settings.account.your_data_footer" = "Laden Sie alle Ihre Aufgaben, Listen und Kontodaten herunter.";
-"settings.account.delete_account_footer" = "Löschen Sie Ihr Konto und alle zugehörigen Daten dauerhaft. Diese Aktion kann nicht rückgängig gemacht werden.";
+"settings.account.your_data" = "Deine Daten";
+"settings.account.your_data_footer" = "Lade alle deine Aufgaben, Listen und Kontodaten herunter.";
+"settings.account.delete_account_footer" = "Lösche dein Konto und alle zugehörigen Daten dauerhaft. Diese Aktion kann nicht rückgängig gemacht werden.";
 "settings.account.no_passkeys_registered" = "Keine Passkeys registriert";
-"settings.account.add_passkey_description" = "Fügen Sie einen Passkey für eine schnellere Anmeldung hinzu";
+"settings.account.add_passkey_description" = "Füge einen Passkey für eine schnellere Anmeldung hinzu";
 "settings.account.passkeys" = "Passkeys";
 "settings.account.loading_passkeys" = "Passkeys werden geladen...";
 "settings.account.add_passkey" = "Passkey hinzufügen";
@@ -482,28 +494,28 @@
 "settings.account.danger_zone" = "Gefahrenzone";
 "settings.account.delete_account" = "Konto löschen";
 "settings.account.delete_warning" = "Diese Aktion kann nicht rückgängig gemacht werden";
-"settings.account.delete_remove_list_header" = "Das Löschen Ihres Kontos entfernt dauerhaft:";
-"settings.account.delete_remove_tasks" = "Alle Ihre Aufgaben und deren Verlauf";
-"settings.account.delete_remove_lists" = "Alle Listen, die Sie besitzen";
-"settings.account.delete_remove_comments" = "Alle Ihre Kommentare";
-"settings.account.delete_remove_profile" = "Ihr Profil und Ihre Einstellungen";
+"settings.account.delete_remove_list_header" = "Das Löschen deines Kontos entfernt dauerhaft:";
+"settings.account.delete_remove_tasks" = "Alle deine Aufgaben und deren Verlauf";
+"settings.account.delete_remove_lists" = "Alle Listen, die du besitzt";
+"settings.account.delete_remove_comments" = "Alle deine Kommentare";
+"settings.account.delete_remove_profile" = "Dein Profil und deine Einstellungen";
 "settings.account.delete_remove_files" = "Alle hochgeladenen Dateien";
-"settings.account.delete_confirm_prompt" = "Zur Bestätigung geben Sie unten \"MEIN KONTO LÖSCHEN\" ein:";
+"settings.account.delete_confirm_prompt" = "Zur Bestätigung gib unten \"MEIN KONTO LÖSCHEN\" ein:";
 "settings.account.delete_confirm_placeholder" = "Bestätigung eingeben";
 "settings.account.delete_confirmation" = "Bestätigung";
-"settings.account.delete_confirm_instruction" = "Sie müssen \"MEIN KONTO LÖSCHEN\" genau so eingeben.";
+"settings.account.delete_confirm_instruction" = "Du musst \"MEIN KONTO LÖSCHEN\" genau so eingeben.";
 "settings.account.delete_confirm_mismatch" = "Bestätigungstext stimmt nicht überein";
 "settings.account.delete_confirm_match" = "Bestätigungstext stimmt überein";
 "settings.account.delete_my_account_button" = "Mein Konto löschen";
 "settings.account.delete_final_confirmation" = "Endgültige Bestätigung";
 "settings.account.delete_forever" = "Dauerhaft löschen";
-"settings.account.delete_final_warning" = "Sind Sie absolut sicher? Dies löscht Ihr Konto und ALLE Ihre Daten dauerhaft. Dies kann NICHT rückgängig gemacht werden.";
+"settings.account.delete_final_warning" = "Bist du absolut sicher? Dies löscht dein Konto und ALLE deine Daten dauerhaft. Dies kann NICHT rückgängig gemacht werden.";
 "settings.account.delete_confirm_phrase" = "MEIN KONTO LÖSCHEN";
 "settings.account.no_name" = "Kein Name festgelegt";
 "settings.account.unknown" = "Unbekannt";
 "settings.account.failed_load" = "Laden des Kontos fehlgeschlagen: %@";
-"settings.account.invalid_email" = "Bitte geben Sie eine gültige E-Mail-Adresse ein";
-"settings.account.profile_updated_verify" = "Profil aktualisiert. Bitte überprüfen Sie Ihre E-Mail, um die neue Adresse zu bestätigen.";
+"settings.account.invalid_email" = "Bitte gib eine gültige E-Mail-Adresse ein";
+"settings.account.profile_updated_verify" = "Profil aktualisiert. Bitte überprüfe deine E-Mail, um die neue Adresse zu bestätigen.";
 "settings.account.profile_updated_success" = "Profil erfolgreich aktualisiert";
 "settings.account.failed_save" = "Speichern fehlgeschlagen: %@";
 "settings.account.failed_process_image" = "Bildverarbeitung fehlgeschlagen";
@@ -516,7 +528,7 @@
 "settings.account.passkeys_description" = "Passkeys ermöglichen eine sichere Anmeldung ohne Passwort.";
 "settings.account.data" = "Daten";
 "settings.account.export_data" = "Meine Daten exportieren";
-"settings.account.export_description" = "Laden Sie alle Ihre Aufgaben, Listen und Profildaten im JSON-Format herunter.";
+"settings.account.export_description" = "Lade alle deine Aufgaben, Listen und Profildaten im JSON-Format herunter.";
 "settings.account.delete_description" = "Konto und alle Daten dauerhaft löschen.";
 
 /* Apple Reminders Sync */
@@ -526,22 +538,22 @@
 "reminders.enable_sync" = "Erinnerungen-Sync aktivieren";
 "reminders.sync_description" = "Aufgaben mit Apple Erinnerungen für Siri & Watch synchronisieren";
 "reminders.access_header" = "Erinnerungen-Zugriff";
-"reminders.access_footer" = "Synchronisieren Sie Ihre %1$@-Aufgaben mit Apple Erinnerungen. Nutzen Sie Siri zum Hinzufügen von Aufgaben und sehen Sie sie auf der Apple Watch.";
+"reminders.access_footer" = "Synchronisiere deine %1$@-Aufgaben mit Apple Erinnerungen. Nutze Siri zum Hinzufügen von Aufgaben und sieh sie auf der Apple Watch.";
 "reminders.sync_status" = "Sync-Status";
 "reminders.last_sync" = "Letzte Synchronisation";
 "reminders.linked_lists" = "Verknüpfte Listen";
 "reminders.syncing" = "Synchronisiere...";
 "reminders.sync_all_lists" = "Alle Listen synchronisieren";
-"reminders.your_lists" = "Ihre Listen";
-"reminders.your_lists_footer" = "Tippen Sie auf eine Liste, um sie mit Apple Erinnerungen zu verknüpfen. Wählen Sie, ob Sie Aufgaben exportieren oder aus einer vorhandenen Erinnerungsliste importieren möchten.";
+"reminders.your_lists" = "Deine Listen";
+"reminders.your_lists_footer" = "Tippe auf eine Liste, um sie mit Apple Erinnerungen zu verknüpfen. Wähle, ob du Aufgaben exportieren oder aus einer vorhandenen Erinnerungsliste importieren möchtest.";
 "reminders.import_from_reminders" = "Aus Erinnerungen importieren";
-"reminders.import_footer" = "Importieren Sie vorhandene Erinnerungslisten in %1$@.";
+"reminders.import_footer" = "Importiere vorhandene Erinnerungslisten in %1$@.";
 "reminders.unlink" = "Verknüpfung aufheben";
 "reminders.astrid_list" = "%1$@-Liste";
 "reminders.sync_direction" = "Sync-Richtung";
 "reminders.create_new_list" = "Neue Liste erstellen";
 "reminders.link_to_reminders_list" = "Mit Erinnerungsliste verknüpfen";
-"reminders.link_footer" = "Wählen Sie eine vorhandene Erinnerungsliste oder erstellen Sie eine neue mit dem Namen '%@'";
+"reminders.link_footer" = "Wähle eine vorhandene Erinnerungsliste oder erstelle eine neue mit dem Namen '%@'";
 "reminders.include_completed" = "Abgeschlossene Aufgaben einschließen";
 "reminders.include_completed_desc" = "Bereits abgeschlossene Aufgaben synchronisieren";
 "reminders.options" = "Optionen";
@@ -550,7 +562,7 @@
 "reminders.reminders_list" = "Erinnerungsliste";
 "reminders.create_new_astrid_list" = "Neue %1$@-Liste erstellen";
 "reminders.import_into" = "Importieren in";
-"reminders.import_into_footer" = "Erstellen Sie eine neue %1$@-Liste mit dem Namen '%2$@' oder importieren Sie in eine vorhandene Liste.";
+"reminders.import_into_footer" = "Erstelle eine neue %1$@-Liste mit dem Namen '%2$@' oder importiere in eine vorhandene Liste.";
 "reminders.import_completed_desc" = "Bereits abgeschlossene Erinnerungen importieren";
 "reminders.import_reminders" = "Erinnerungen importieren";
 "reminders.import" = "Importieren";
@@ -614,7 +626,7 @@
 "filters.unassigned" = "Nicht zugewiesen";
 "filters.not_repeating" = "Nicht wiederholend";
 "filters.save_as_smart_list" = "Als Smart-Liste speichern";
-"filters.save_footer" = "Speichern Sie diese Filtereinstellungen als Smart-Liste in Ihrer Seitenleiste";
+"filters.save_footer" = "Speichere diese Filtereinstellungen als Smart-Liste in deiner Seitenleiste";
 "filters.clear_all" = "Alle Filter löschen";
 "filters.saving" = "Speichern...";
 "filters.sort_and_filters" = "Sortierung & Filter";
@@ -626,13 +638,13 @@
 /* List Details */
 "list.type" = "Listentyp";
 "list.task_defaults" = "Standardwerte";
-"list.favorite_description" = "Diese Liste erscheint in Ihrem Favoriten-Bereich";
+"list.favorite_description" = "Diese Liste erscheint in deinem Favoriten-Bereich";
 "list.smart_list_description" = "Diese Liste zeigt Aufgaben basierend auf Filtern, nicht auf Mitgliedschaft";
-"list.defaults_description" = "Legen Sie Standardwerte für neue Aufgaben in dieser Liste fest";
+"list.defaults_description" = "Lege Standardwerte für neue Aufgaben in dieser Liste fest";
 "list.task_creator" = "Aufgabenersteller";
 "list.select_lists" = "Listen auswählen";
 "list.details" = "Listendetails";
-"list.oauth_hint" = "Verwenden Sie diese ID für OAuth-API-Integrationen und Programmier-Agenten";
+"list.oauth_hint" = "Verwende diese ID für OAuth-API-Integrationen und Programmier-Agenten";
 "list.delete_list" = "Liste löschen";
 "list.danger_zone" = "Gefahrenzone";
 "list.list_settings" = "Listeneinstellungen";
@@ -644,7 +656,7 @@
 "share.public_list_message" = "Dies ist eine öffentliche Liste. Jeder mit dem Link kann sie sehen.";
 "share.private_task_message" = "Dies ist eine private Aufgabe. Nur Benutzer mit Zugriff auf diese Liste können sie sehen.";
 "share.generating_link" = "Link wird generiert...";
-"share.share_link_hint" = "Teilen Sie diesen Link mit jedem, der Zugriff auf diese Aufgabe hat";
+"share.share_link_hint" = "Teile diesen Link mit allen, die Zugriff auf diese Aufgabe haben";
 "share.copy_link" = "In Zwischenablage kopieren";
 "share.link_copied" = "Link kopiert!";
 "share.share_list_link_hint" = "Teile diesen Link mit allen, die Zugriff haben, um diese Liste zu sehen";
@@ -653,7 +665,7 @@
 
 /* Save Filter Dialog */
 "save_filter.title" = "Als Smart-Liste speichern";
-"save_filter.description" = "Dies speichert Ihre aktuellen Filtereinstellungen als Smart-Liste";
+"save_filter.description" = "Dies speichert deine aktuellen Filtereinstellungen als Smart-Liste";
 "save_filter.due_date" = "Fälligkeitsdatum";
 
 /* Authentication */
@@ -662,22 +674,22 @@
 "auth.returning_user" = "Zurück?";
 "auth.sign_in_short" = "Anmelden";
 "auth.create_account" = "Konto erstellen";
-"auth.create_account_footer" = "Melden Sie sich an, um Ihre Aufgaben auf allen Geräten zu synchronisieren und mit anderen zusammenzuarbeiten.";
+"auth.create_account_footer" = "Melde dich an, um deine Aufgaben auf allen Geräten zu synchronisieren und mit anderen zusammenzuarbeiten.";
 "auth.sign_in_prompt_title" = "Anmelden";
-"auth.sign_in_cta" = "Melden Sie sich an, um mehr Funktionen freizuschalten";
+"auth.sign_in_cta" = "Melde dich an, um mehr Funktionen freizuschalten";
 "auth.benefit_sync_title" = "Geräteübergreifend synchronisieren";
-"auth.benefit_sync_desc" = "Greifen Sie von jedem Gerät aus auf Ihre Aufgaben zu";
+"auth.benefit_sync_desc" = "Greif von jedem Gerät aus auf deine Aufgaben zu";
 "auth.benefit_collaborate_title" = "Mit anderen zusammenarbeiten";
-"auth.benefit_collaborate_desc" = "Teilen Sie Listen und arbeiten Sie gemeinsam an Aufgaben";
+"auth.benefit_collaborate_desc" = "Teile Listen und arbeite gemeinsam an Aufgaben";
 "auth.benefit_backup_title" = "Daten sicher aufbewahren";
-"auth.benefit_backup_desc" = "Ihre Aufgaben werden sicher in der Cloud gesichert";
-"auth.sign_in_data_note" = "Ihre bestehenden Aufgaben werden mit Ihrem Konto synchronisiert";
+"auth.benefit_backup_desc" = "Deine Aufgaben werden sicher in der Cloud gesichert";
+"auth.sign_in_data_note" = "Deine bestehenden Aufgaben werden mit deinem Konto synchronisiert";
 
 /* Attachments */
 "attachments.saving" = "Speichern...";
 "attachments.save_to_task" = "Zur Aufgabe speichern";
 "attachments.quick_look" = "Übersicht";
-"attachments.quick_look_tip" = "Tipp: Verwenden Sie Markierungen in der Übersicht zum Bearbeiten und Speichern in %1$@";
+"attachments.quick_look_tip" = "Tipp: Verwende Markierungen in der Übersicht zum Bearbeiten und Speichern in %1$@";
 "attachments.choose_photo" = "Foto auswählen";
 "attachments.choose_video" = "Video auswählen";
 "attachments.choose_document" = "Dokument auswählen";
@@ -688,7 +700,7 @@
 
 /* Image Picker */
 "image_picker.upload_library" = "Aus Fotobibliothek hochladen";
-"image_picker.choose_description" = "Wählen Sie ein Bild aus Ihrer Fotobibliothek";
+"image_picker.choose_description" = "Wähle ein Bild aus deiner Fotobibliothek";
 "image_picker.pinch_zoom" = "Zum Zoomen zusammenziehen, zum Positionieren ziehen";
 "image_picker.uploading" = "Hochladen...";
 "image_picker.cancel_upload" = "Upload abbrechen";
@@ -720,7 +732,7 @@
 "sync.working_offline" = "Offline arbeiten";
 
 /* Profile */
-"profile.updated_success" = "Ihr Profil wurde erfolgreich aktualisiert!";
+"profile.updated_success" = "Dein Profil wurde erfolgreich aktualisiert!";
 "profile.tap_change_photo" = "Tippen zum Ändern des Fotos";
 "profile.uploading_photo" = "Foto wird hochgeladen...";
 "profile.display_name" = "Anzeigename";
@@ -731,21 +743,21 @@
 
 /* Members */
 "members.searching" = "Kontakte werden durchsucht...";
-"members.astrid_users" = "Personen aus Ihren Kontakten, die %1$@ verwenden";
+"members.astrid_users" = "Personen aus deinen Kontakten, die %1$@ verwenden";
 "members.loading_suggestions" = "Vorschläge werden geladen...";
 "members.add_collaborators" = "Mitarbeiter hinzufügen";
-"members.upload_contacts" = "Laden Sie Ihre Kontakte für bessere Zusammenarbeit hoch";
+"members.upload_contacts" = "Lade deine Kontakte für bessere Zusammenarbeit hoch";
 "members.invite_email" = "Per E-Mail einladen";
 "members.add_member" = "Mitglied hinzufügen";
 
 /* Membership (Local User) */
 "membership.requires_account" = "Listenfreigabe erfordert ein Konto";
-"membership.requires_account_description" = "Melden Sie sich an, um Mitarbeiter einzuladen und Listen mit anderen zu teilen.";
+"membership.requires_account_description" = "Melde dich an, um Mitwirkende einzuladen und Listen mit anderen zu teilen.";
 "membership.sign_in_to_share" = "Anmelden zum Teilen von Listen";
 
 /* Comments */
 "comments.count" = "Kommentare (%d)";
-"comments.empty" = "Noch keine Kommentare. Seien Sie der Erste!";
+"comments.empty" = "Noch keine Kommentare. Sei der Erste!";
 "comments.add_placeholder" = "Kommentar hinzufügen...";
 "comments.delete_comment" = "Kommentar löschen";
 "comments.upload_error" = "Upload-Fehler";
@@ -756,7 +768,7 @@
 /* Task Edit */
 "task_edit.add_to_list" = "Zur Liste hinzufügen";
 "task_edit.add_another_list" = "Weitere Liste hinzufügen";
-"task_edit.only_you" = "Nur Sie können diese Aufgabe sehen";
+"task_edit.only_you" = "Nur du kannst diese Aufgabe sehen";
 "task_edit.add_description" = "Beschreibung hinzufügen...";
 "task_edit.last_timer" = "Zuletzt: %@";
 "task_edit.copy_to_lists" = "In Meine Listen kopieren";
@@ -764,7 +776,7 @@
 /* Timer */
 "timer.complete_task" = "AUFGABE ABSCHLIESSEN";
 "timer.dismiss_alarm" = "Alarm verwerfen";
-"timer.tap_to_change" = "Tippen Sie auf die Zeit, um die Dauer zu ändern";
+"timer.tap_to_change" = "Tippe auf die Zeit, um die Dauer zu ändern";
 "timer.snooze_1hour" = "1 Stunde schlummern";
 
 /* Notifications */
@@ -788,16 +800,16 @@
 "server.restart_message" = "Server geändert zu:\n%@\n\nBitte starte die App neu, damit die Änderungen wirksam werden.";
 
 /* Splash */
-"splash.loading" = "Ihre Aufgaben werden geladen...";
+"splash.loading" = "Deine Aufgaben werden geladen...";
 
 /* OpenClaw Settings */
 "settings.openclaw.section" = "Custom Agents";
 "settings.openclaw.title" = "Custom Agents";
 "settings.openclaw.subtitle" = "Eigene KI-Agenten verbinden";
-"settings.openclaw.description" = "Registrieren Sie KI-Agenten, die sich über das OpenClaw-Protokoll verbinden. Jeder Agent erhält eine eindeutige Identität und OAuth-Zugangsdaten.";
+"settings.openclaw.description" = "Registriere KI-Agenten, die sich über das OpenClaw-Protokoll verbinden. Jeder Agent erhält eine eindeutige Identität und OAuth-Zugangsdaten.";
 "settings.openclaw.loading" = "Agenten werden geladen...";
 "settings.openclaw.no_agents" = "Keine Agenten verbunden";
-"settings.openclaw.no_agents_hint" = "Registrieren Sie einen Agenten, um zu beginnen. Agenten erhalten OAuth-Zugangsdaten zur Kommunikation mit %1$@ über REST und SSE.";
+"settings.openclaw.no_agents_hint" = "Registriere einen Agenten, um loszulegen. Agenten erhalten OAuth-Zugangsdaten zur Kommunikation mit %1$@ über REST und SSE.";
 "settings.openclaw.status.active" = "Aktiv";
 "settings.openclaw.status.idle" = "Inaktiv";
 "settings.openclaw.registered" = "Registriert %@";
@@ -806,14 +818,14 @@
 "settings.openclaw.register_title" = "Agent registrieren";
 "settings.openclaw.agent_name" = "Agentenname";
 "settings.openclaw.agent_name_placeholder" = "buddy";
-"settings.openclaw.agent_name_hint" = "Wählen Sie einen Namen für Ihren Agenten (z.B. buddy, helper, dev-bot)";
+"settings.openclaw.agent_name_hint" = "Wähle einen Namen für deinen Agenten (z.B. buddy, helper, dev-bot)";
 "settings.openclaw.agent_name_preview" = "%1$@.oc@%2$@";
-"settings.openclaw.agent_name_invalid" = "Verwenden Sie 2-32 Kleinbuchstaben, Zahlen, Punkte, Bindestriche oder Unterstriche";
+"settings.openclaw.agent_name_invalid" = "Verwende 2-32 Kleinbuchstaben, Zahlen, Punkte, Bindestriche oder Unterstriche";
 "settings.openclaw.agent_name_reserved" = "Dieser Name ist reserviert";
 "settings.openclaw.create_agent" = "Agent erstellen";
 "settings.openclaw.registering" = "Wird registriert...";
 "settings.openclaw.credentials_title" = "Agent erstellt";
-"settings.openclaw.credentials_warning" = "Speichern Sie diese Zugangsdaten jetzt. Das Client-Secret wird nicht erneut angezeigt.";
+"settings.openclaw.credentials_warning" = "Speichere diese Zugangsdaten jetzt. Das Client-Secret wird nicht erneut angezeigt.";
 "settings.openclaw.credential.email" = "Agent-E-Mail";
 "settings.openclaw.credential.client_id" = "Client-ID";
 "settings.openclaw.credential.client_secret" = "Client-Secret";
@@ -827,7 +839,7 @@
 "settings.openclaw.about" = "Über OpenClaw";
 "settings.openclaw.about_description" = "OpenClaw ist ein offenes Protokoll zur Verbindung von KI-Agenten mit %1$@. Agenten authentifizieren sich über OAuth, empfangen Aufgaben über die REST-API und erhalten Echtzeit-Updates über SSE. Funktioniert mit jedem KI-Anbieter.";
 "settings.openclaw.tip_title" = "Tipp: Listenbeschreibungen = Agentenanweisungen";
-"settings.openclaw.tip_description" = "Die Beschreibung jeder Liste dient als Anweisung für KI-Agenten, die an Aufgaben in dieser Liste arbeiten. Schreiben Sie Markdown, um Agenten zu sagen, wie sie Aufgaben bearbeiten sollen.";
+"settings.openclaw.tip_description" = "Die Beschreibung jeder Liste dient als Anweisung für KI-Agenten, die an Aufgaben in dieser Liste arbeiten. Schreibe Markdown, um Agenten zu sagen, wie sie Aufgaben bearbeiten sollen.";
 "settings.openclaw.agent_created" = "Agent erfolgreich erstellt";
 "settings.openclaw.registration_failed" = "Agent-Registrierung fehlgeschlagen";
 
@@ -961,6 +973,8 @@
 "sync.sync_now" = "Jetzt synchronisieren";
 "sync.unlink" = "Trennen";
 "task_detail.completed_via" = "Erledigt über %@";
+"task_detail.description.full_screen" = "Im Vollbild öffnen";
+"task_detail.description.preview" = "Vorschau";
 "sync.mode_bidirectional" = "Alles synchron halten (beide Richtungen)";
 "sync.mode_footer_bidirectional" = "Deine Google Tasks-Listen erscheinen in %1$@ und deine %1$@-Listen in Google Tasks. Neue Listen auf beiden Seiten kommen automatisch dazu; gleichnamige Listen werden gekoppelt statt dupliziert.";
 
@@ -1162,7 +1176,7 @@
 "mac.sending" = "Wird gesendet…";
 "mac.set_priority" = "Priorität festlegen";
 "mac.sharing" = "Wird geteilt…";
-"mac.shortcuts_note" = "Sie entsprechen den %1$@-Web-Kurzbefehlen und werden beim Tippen ignoriert.";
+"mac.shortcuts_note" = "Die Kurzbefehle entsprechen den %1$@-Web-Kurzbefehlen und werden beim Tippen ignoriert.";
 "mac.sign_in_apple" = "Mit Apple anmelden";
 "mac.sign_in_passkey" = "Mit Passkey anmelden";
 "mac.smart_list_name" = "Name der Smart-Liste";
@@ -1240,10 +1254,6 @@
 "subtasks.outdent_drop_target" = "Hier ablegen, um eine Ebene nach außen zu verschieben";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "Aufgabendetails";
-"settings.task_display.list" = "Liste";
-"settings.task_display.project" = "Projekt";
-"settings.appearance.task_details_footer" = "Wähle das Layout der Aufgabendetails. Liste gibt Priorität und zugewiesener Person eigene Zeilen. Projekt ist kompakt, und das Kästchen öffnet eine Auswahl, statt die Aufgabe abzuschließen.";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1407,7 +1417,7 @@
 "filters.name" = "Name";
 "filters.active_filters" = "Aktive Filter";
 "filters.sort_completed_first" = "Erledigte zuerst";
-"filters.sort_incomplete_first" = "Offene zuerst";
+"filters.sort_incomplete_first" = "Zu erledigende zuerst";
 "filters.save_failed" = "Speichern fehlgeschlagen: %@";
 "share.link_failed" = "Freigabelink konnte nicht erstellt werden. Bitte erneut versuchen.";
 
@@ -1429,7 +1439,7 @@
 "settings.connections.category.webhook" = "Webhook-Server";
 "settings.connections.category.unknown" = "Sonstige";
 /* Whose app it is, worn as a badge on an app row. Web: ...connections.owners. */
-"settings.connections.owner.you" = "Ihre";
+"settings.connections.owner.you" = "Deine";
 "settings.connections.owner.thirdParty" = "Drittanbieter";
 "settings.connections.owner.agent" = "Agent";
 "settings.connections.status.active" = "Active";
@@ -1593,3 +1603,361 @@
 "listInsights.duration.minutes" = "%@ Min.";
 "listInsights.duration.hours" = "%@ Std.";
 "listInsights.duration.days" = "%@ T.";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "Empfohlen";
+"decision.tap_row_hint" = "Tippe auf eine Option, um sie zu wählen.";
+"decision.confirm_title" = "Deine Wahl posten?";
+"decision.choose_option" = "%@ wählen";
+"tradeoff.very_poor" = "Ausschlusskriterium";
+"tradeoff.poor" = "Schlecht";
+"tradeoff.mixed" = "Gemischt";
+"tradeoff.good" = "Gut";
+"tradeoff.very_good" = "Entscheidend";
+"tradeoff.unrated" = "Nicht bewertet";
+"tasks.tradeoff_grid.full_screen" = "Vollbild";
+"tasks.tradeoff_grid.rotate_landscape" = "Quer drehen";
+"tasks.tradeoff_grid.rotate_upright" = "Hochkant drehen";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "Ideen/Posteingang";
+"board.status.ready" = "Bereit";
+"board.status.doing" = "In Arbeit";
+"board.status.waiting" = "Wartet";
+"board.status.done" = "Erledigt";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "Worauf wartet die Aufgabe?";
+"waiting.prompt.description" = "Eine wartende Aufgabe wartet auf ein Datum oder auf eine andere Aufgabe.";
+"waiting.prompt.descriptionFor" = "„%@“ wartet auf ein Datum oder auf eine andere Aufgabe.";
+"waiting.prompt.until" = "Warten bis…";
+"waiting.prompt.on" = "Warten auf…";
+"waiting.prompt.dateLabel" = "Bis";
+"waiting.prompt.dateInPast" = "Wähle einen Tag nach heute.";
+"waiting.prompt.taskLabel" = "Die Aufgabe, auf die sie wartet";
+"waiting.prompt.picked" = "Wartet auf %@";
+"waiting.prompt.keepAssignedToMe" = "Mir zugewiesen lassen";
+"waiting.prompt.keepAssignedTo" = "%@ zugewiesen lassen";
+"waiting.prompt.theAssignee" = "der zugewiesenen Person";
+"waiting.prompt.confirm" = "Nach „Warten“ verschieben";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "Projekte";
+"project_mode.open_board" = "Board %@ öffnen";
+"project_mode.show_lists" = "Listen in %@ anzeigen";
+"project_mode.hide_lists" = "Listen in %@ ausblenden";
+"project_mode.board_add_list" = "Liste hinzufügen";
+"project_mode.board_remove_row" = "%@ von diesem Board entfernen";
+"project_mode.board_empty" = "Ziehe eine Liste aus der Seitenleiste hierher oder nutze „Liste hinzufügen“.";
+"project_mode.board_no_candidates" = "Alle Listen sind bereits auf diesem Board.";
+"project_mode.board_save_failed" = "Die Listen dieses Boards konnten nicht gespeichert werden. Bitte versuche es erneut.";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "Projekt";
+"projects.none" = "Keins";
+"projects.new_project" = "Neues Projekt…";
+"projects.move_to" = "In Projekt verschieben";
+"projects.remove_from" = "Aus Projekt entfernen";
+"projects.new_list" = "Neue Liste…";
+"projects.new_list_in" = "Neue Liste im Projekt…";
+"projects.new_list_in_title" = "Neue Liste in %@";
+"projects.leave_confirm" = "%@ aus %@ entfernen?";
+"projects.leave_confirm_detail" = "Die Aufgaben wandern mit. Eine Aufgabe in einer eigenen Spalte dieses Projekts erscheint im Eingang, bis die Liste wieder einem Projekt mit dieser Spalte angehört.";
+"projects.move_forbidden" = "Um eine Liste zwischen Projekten zu verschieben, musst du Admin der Liste und jedes Projekts sein.";
+"projects.create_forbidden" = "Nur Eigentümer, Admins und Mitglieder des Projekts können ihm eine Liste hinzufügen.";
+"projects.delete_project" = "Projekt löschen…";
+"projects.delete_confirm" = "%@ löschen?";
+"projects.delete_confirm_detail" = "Die Listen bleiben erhalten, außerhalb jedes Projekts. Die eigenen Spalten des Boards werden mit gelöscht.";
+"projects.delete_forbidden" = "Nur der Eigentümer des Projekts kann es löschen.";
+"projects.new_project_title" = "Neues Projekt";
+"projects.project_name" = "Projektname";
+"projects.show_lists" = "Listen in %@ anzeigen";
+"projects.hide_lists" = "Listen in %@ ausblenden";
+"projects.rename_project" = "Projekt umbenennen…";
+"projects.rename_title" = "%@ umbenennen";
+"projects.edit_project" = "Projekt bearbeiten…";
+"projects.edit_title" = "Projekt bearbeiten";
+"projects.description" = "Beschreibung";
+"projects.color" = "Farbe";
+"projects.details" = "Details";
+"projects.edit_forbidden" = "Nur der Eigentümer und die Admins des Projekts können es ändern.";
+"projects.color_invalid" = "Diese Farbe ist nicht möglich. Wähle eine der Farben.";
+"projects.name_required" = "Ein Projekt braucht einen Namen.";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "Anderen Server verwenden";
+"server.picker_title" = "Mit einem Server verbinden";
+"server.picker_message" = "Gib die Adresse ein, die du von deiner Organisation erhalten hast. Du meldest dich auf deren Seite an, und die App kommuniziert nur mit diesem Server.";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "Verbinden";
+"server.current" = "Server: %@";
+"server.use_brand" = "%@-Server verwenden";
+"server.error_not_https" = "Verwende eine https://-Adresse.";
+"server.error_invalid" = "Das ist keine Serveradresse.";
+"server.error_not_astrid" = "%@ hat nicht wie ein kompatibler Server geantwortet.";
+"server.error_unreachable" = "%@ ist nicht erreichbar. Prüfe die Adresse und deine Verbindung.";
+"server.settings_title" = "Server";
+"server.switch_back_confirm" = "Abmelden und den %@-Server verwenden?";
+"server.switch_back_message" = "Die Kopie deiner Daten von %@ auf diesem Gerät wird entfernt. Dein Konto bleibt auf diesem Server.";
+"server.switch_back" = "Abmelden und wechseln";
+"auth.sign_in_on_server" = "Bei %@ anmelden";
+"server.error_too_old" = "%1$@ muss aktualisiert werden, um mit dieser Version von %2$@ zu funktionieren. Wende dich an die Betreiber oder verwende einen anderen Server.";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "Dieses Jahr";
+"board.done_since.all_time" = "Gesamte Zeit";
+"board.done_since.since_date" = "seit %@";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "%1$d erledigt, %2$@";
+"board.done_since.pick_date" = "Datum wählen…";
+"board.done_since.menu_title" = "Erledigt anzeigen seit";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "Als erledigt markieren";
+"tasks.mark_as_todo" = "Als To-do markieren";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "Ziele & Leitplanken";
+"project_goals.intro" = "Wofür dieses Projekt da ist und was es nicht tun darf. Alle, die hier arbeiten, Menschen wie Agenten, lesen beides, damit Anweisungen kurz bleiben können.";
+"project_goals.goals_heading" = "Ziele";
+"project_goals.guardrails_heading" = "Leitplanken";
+"project_goals.goal_placeholder" = "Ein Ziel, z. B. Langfristige Rendite maximieren";
+"project_goals.measure_placeholder" = "Kennzahl";
+"project_goals.target_placeholder" = "Zielwert";
+"project_goals.current_placeholder" = "Aktuell";
+"project_goals.guardrail_placeholder" = "Eine Leitplanke, z. B. Keine geltenden Gesetze brechen";
+"project_goals.kind_label" = "Wie sie geprüft wird";
+"project_goals.kind_hint" = "Formuliert: Menschen und Agenten beurteilen sie. Erzwungen: ein Programm prüft sie.";
+"project_goals.metric.remove" = "Kennzahl entfernen";
+"project_goals.metric.direction" = "Besser, wenn";
+"project_goals.metric.up" = "Höher ist besser";
+"project_goals.metric.down" = "Niedriger ist besser";
+"project_goals.metric.unit" = "Einheit";
+"project_goals.metric.baseline" = "Ausgangswert";
+"project_goals.metric.stale_after_hours" = "Veraltet nach (Stunden)";
+"project_goals.metric.source" = "Quelle";
+"project_goals.metric.no_source" = "Keine Quelle";
+"project_goals.metric.key" = "Kennzahlschlüssel";
+"project_goals.check.add" = "Mit einer Kennzahl prüfen";
+"project_goals.check.remove" = "Prüfung entfernen";
+"project_goals.check.op" = "Erfüllt, wenn";
+"project_goals.check.at_most" = "Höchstens";
+"project_goals.check.at_least" = "Mindestens";
+"project_goals.check.threshold" = "Schwellenwert";
+"project_goals.check.incomplete" = "Wähle eine Quelle, einen Kennzahlschlüssel und einen Schwellenwert, sonst wird sie nicht gespeichert.";
+"project_goals.kind_stated" = "Formuliert";
+"project_goals.kind_enforced" = "Erzwungen";
+"project_goals.add_goal" = "Ziel hinzufügen";
+"project_goals.add_guardrail" = "Leitplanke hinzufügen";
+"project_goals.remove" = "Entfernen";
+"project_goals.save_failed" = "Ziele und Leitplanken konnten nicht gespeichert werden. Bitte erneut versuchen.";
+"project_goals.goal_n" = "Ziel %d";
+"project_goals.guardrail_n" = "Leitplanke %d";
+"project_goals.field.goal" = "Ziel";
+"project_goals.field.guardrail" = "Leitplanke";
+"project_goals.field.target_date" = "Zieldatum";
+"project_goals.field.add_date" = "Datum hinzufügen";
+"project_goals.field.clear_date" = "Datum entfernen";
+"project_goals.field.more" = "Mehr";
+"project_goals.field.limit" = "Grenze";
+"project_goals.target_value" = "Zielwert: %@";
+"project_goals.current_value" = "Aktuell: %@";
+"project_goals.target_met" = "Ziel erreicht";
+"project_goals.progress_value" = "%@ %% des Ziels";
+"project_goals.source_name" = "Quelle: %@";
+"project_goals.updated_ago" = "Aktualisiert %@";
+"project_goals.stale_since" = "Veraltet · aktualisiert %@";
+"project_goals.sparkline_label" = "Verlauf von %@";
+"project_goals.work_served" = "%@ Aufgaben dienten diesem Ziel";
+"lists.sort_policy" = "Richtlinie";
+"goalSignals.section" = "Ziele";
+"goalSignals.estimate" = "Schätzung";
+"goalSignals.rough" = "Grobe Schätzung";
+"goalSignals.label.doNow" = "Jetzt umsetzen";
+"goalSignals.label.experimentFirst" = "Erst testen";
+"goalSignals.label.needsReview" = "Prüfung nötig";
+"goalSignals.label.dont" = "Nicht umsetzen";
+"goalSignals.level.low" = "niedrig";
+"goalSignals.level.medium" = "mittel";
+"goalSignals.level.high" = "hoch";
+"goalSignals.risk" = "Risiko: %@";
+"goalSignals.confidence" = "Sicherheit: %@";
+"goalSignals.impact" = "%1$@: %2$@";
+"goalSignals.impactRange" = "%1$@: %2$@ (%3$@ bis %4$@)";
+"goalSignals.guardrailNamed" = "Leitplanke %@";
+"goalSignals.viaList" = "Über die Liste";
+"goalSignals.reason.noEstimate" = "Noch keine Schätzung";
+"goalSignals.reason.stale" = "Die Schätzung ist veraltet";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@ wird wahrscheinlich verletzt (%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ könnte verletzt werden (%2$@)";
+"goalSignals.reason.risk" = "Risiko ist %@";
+"goalSignals.reason.riskUnknown" = "Das Risiko wurde nicht geschätzt";
+"goalSignals.reason.guardrailsUnknown" = "Nicht gegen die Leitplanken geprüft";
+"goalSignals.reason.confidenceLow" = "Die Sicherheit ist gering";
+"goalSignals.reason.experimentFirst" = "Nicht sicher genug für das Risiko";
+"goalSignals.reason.builtinCapped" = "Eine grobe Schätzung kann die Umsetzung nicht empfehlen";
+"goalSignals.reason.goalImproves" = "Verbessert „%@“";
+"goalSignals.reason.noGoalImproves" = "Kein Ziel wird sich voraussichtlich verbessern";
+"goalSignals.results.title" = "Ergebnisse ausstehend";
+"goalSignals.results.experiment" = "Experiment";
+"goalSignals.results.verification" = "Überprüfung";
+"goalSignals.results.state.pending" = "Nicht gestartet";
+"goalSignals.results.state.running" = "Läuft";
+"goalSignals.results.state.concluded" = "Abgeschlossen";
+"goalSignals.results.state.stopped" = "Gestoppt";
+"goalSignals.results.state.unknown" = "Unbekannt";
+"goalSignals.results.verdict.improving" = "Verbessert sich";
+"goalSignals.results.verdict.flat" = "Unverändert";
+"goalSignals.results.verdict.regressing" = "Verschlechtert sich";
+"goalSignals.results.verdict.inconclusive" = "Nicht eindeutig";
+"goalSignals.results.decideBy" = "Entscheiden bis %@";
+"goalSignals.results.stale" = "Seit 48 Stunden keine Daten";
+"goalSignals.estimate.button" = "Schätzen";
+"goalSignals.estimate.again" = "Erneut schätzen";
+"goalSignals.estimate.busy" = "Wird geschätzt…";
+"goalSignals.estimate.picker" = "Schätzen mit";
+"goalSignals.estimate.pending" = "Der Schätzer arbeitet noch. Die Schätzung erscheint hier, sobald sie fertig ist.";
+"goalSignals.estimate.noKey" = "Füge in Einstellungen → KI einen KI-Anbieterschlüssel hinzu, um den integrierten Schätzer zu nutzen.";
+"goalSignals.estimate.failed" = "Schätzung nicht möglich. Versuche es erneut.";
+"goalSignals.estimate.notGranted" = "Zielsignale sind für dein Konto nicht aktiviert.";
+"goalSignals.estimate.requestAccess" = "Zugang anfragen";
+"goalSignals.estimate.accessRequested" = "Zugang angefragt";
+"goalSignals.estimate.goals" = "Ziele";
+"goalSignals.estimate.guardrails" = "Leitplanken";
+"goalSignals.estimate.range" = "%1$@ bis %2$@";
+"goalSignals.estimate.reference" = "(Änderung bis zum Ziel %@)";
+"goalSignals.estimate.breach" = "%@ Risiko einer Verletzung";
+"goalSignals.estimate.riskChip" = "Risiko: %@";
+"goalSignals.estimate.impact" = "Wirkung";
+"goalSignals.estimate.cost" = "Kosten";
+"goalSignals.estimate.opportunity" = "Chance";
+"goalSignals.estimate.notEstimated" = "Nicht geschätzt";
+"goalSignals.estimate.effort" = "%@ Std. Aufwand";
+"goalSignals.estimate.opportunityRange" = "%1$@ bis %2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "Quelle: %@";
+"goalSignals.estimate.sourceBuiltin" = "Integriertes Modell";
+"goalSignals.estimate.sourceHuman" = "Eine Person";
+"goalSignals.estimate.age.now" = "gerade eben";
+"goalSignals.estimate.age.minutes" = "vor %d Min.";
+"goalSignals.estimate.age.hours" = "vor %d Std.";
+"goalSignals.estimate.age.days" = "vor %d T.";
+"goalSignals.experiment.title" = "Experiment";
+"goalSignals.experiment.none" = "Mit keinem Experiment und keiner Verifizierung verknüpft.";
+"goalSignals.experiment.addButton" = "Experiment verknüpfen oder verifizieren";
+"goalSignals.experiment.add" = "Hinzufügen";
+"goalSignals.experiment.linkExperiment" = "Experiment verknüpfen";
+"goalSignals.experiment.verifyFor" = "Verifizieren für";
+"goalSignals.experiment.days" = "Tage";
+"goalSignals.experiment.connectorLabel" = "Experimentquelle";
+"goalSignals.experiment.keyLabel" = "Experimentschlüssel";
+"goalSignals.experiment.linkFailed" = "Verknüpfen nicht möglich. Versuche es erneut.";
+"goalSignals.experiment.open" = "Öffnen";
+"goalSignals.experiment.remove" = "Diese Verknüpfung entfernen";
+"goalSignals.experiment.refresh" = "Aktualisieren";
+"goalSignals.experiment.refreshing" = "Wird aktualisiert…";
+"goalSignals.experiment.refreshFailed" = "Ergebnisse konnten nicht aktualisiert werden. Versuche es erneut.";
+"goalSignals.experiment.notSignificant" = "%@ (nicht signifikant)";
+"goalSignals.experiment.recommends" = "Empfiehlt: %@";
+"goalSignals.experiment.noDataSince" = "Keine Daten seit %@";
+"goalSignals.experiment.noDataYet" = "Noch keine Daten";
+"goalSignals.experiment.offer" = "Aufgaben wie diese in einer Spalte „Ergebnisse ausstehend“ halten, bis das Ergebnis da ist?";
+"goalSignals.experiment.offerAdd" = "Spalte hinzufügen";
+"goalSignals.experiment.offerDismiss" = "Nicht jetzt";
+"goalSignals.experiment.offerFailed" = "Spalte konnte nicht hinzugefügt werden. Versuche es erneut.";
+"goalSignals.experiment.action.start" = "starten";
+"goalSignals.experiment.action.continue" = "fortsetzen";
+"goalSignals.experiment.action.stop" = "stoppen";
+"goalSignals.experiment.action.ship" = "ausliefern";
+"goalSignals.experiment.action.rollback" = "zurückrollen";
+"decision_composer.title" = "Um eine Entscheidung bitten";
+"decision_composer.question" = "Frage";
+"decision_composer.question_placeholder" = "Was muss entschieden werden?";
+"decision_composer.options" = "Optionen";
+"decision_composer.option_placeholder" = "Option";
+"decision_composer.add_option" = "Option hinzufügen";
+"decision_composer.needs_two_options" = "Schreibe mindestens zwei Optionen.";
+"decision_composer.recommend_hint" = "Tippe auf den Stern, um eine zu empfehlen.";
+"decision_composer.criteria" = "Abwägungen (optional)";
+"decision_composer.criterion_placeholder" = "Kriterium, z. B. Kosten";
+"decision_composer.criterion_detail_placeholder" = "Was es bedeutet (optional)";
+"decision_composer.add_criterion" = "Kriterium hinzufügen";
+"decision_composer.criteria_hint" = "Bewerte jede Option je Kriterium von Rot bis Grün. Es gibt keine Punktzahl: Du entscheidest.";
+"decision_composer.reason_placeholder" = "Notiz (optional), z. B. 2 Tage Arbeit";
+"decision_composer.reason_needs_colour" = "Wähle für jede Begründung eine Farbe.";
+"decision_composer.post_to" = "Posten in";
+"decision_composer.as_comment" = "Kommentar";
+"decision_composer.in_description" = "Beschreibung";
+"decision_composer.comment_hint" = "Als Kommentar gepostet. Ein Tipp auf eine Option beantwortet sie im Verlauf.";
+"decision_composer.description_hint" = "Wird am Ende der Beschreibung angefügt.";
+"decision_composer.preview" = "Vorschau";
+"decision_composer.post" = "Posten";
+"decision_composer.add" = "Hinzufügen";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "Deployen";
+"orchestrationPolicy.action.experimentStart" = "Experimente starten";
+"orchestrationPolicy.action.experimentStop" = "Experimente beenden";
+"orchestrationPolicy.action.merge" = "Pull Requests mergen";
+"orchestrationPolicy.action.migrateAdditive" = "Additive Migrationen";
+"orchestrationPolicy.action.migrateDestructive" = "Destruktive Migrationen";
+"orchestrationPolicy.action.promoteIdea" = "Eine „Jetzt erledigen“-Idee auf Bereit setzen";
+"orchestrationPolicy.action.release" = "Store-Veröffentlichungen";
+"orchestrationPolicy.action.spend" = "Geld ausgeben";
+"orchestrationPolicy.autonomy.allowed" = "Erlaubt";
+"orchestrationPolicy.autonomy.ask" = "Erst fragen";
+"orchestrationPolicy.autonomy.never" = "Nie (eine Person macht es)";
+"orchestrationPolicy.default" = "Standard (%@)";
+"orchestrationPolicy.effective" = "Gilt für diese Liste";
+"orchestrationPolicy.escalation.label" = "Fragen gehen an";
+"orchestrationPolicy.escalation.listOwner" = "Den Listeninhaber";
+"orchestrationPolicy.escalation.taskCreator" = "Wer die Aufgabe erstellt hat";
+"orchestrationPolicy.help" = "Wer nicht zugewiesene bereite Aufgaben übernimmt, was Agenten selbst tun dürfen und wen sie fragen. Agenten lesen dies vor dem Mergen, Deployen oder Migrieren.";
+"orchestrationPolicy.inherit" = "Geerbt (%@)";
+"orchestrationPolicy.level.high" = "hoch";
+"orchestrationPolicy.level.low" = "niedrig";
+"orchestrationPolicy.level.medium" = "mittel";
+"orchestrationPolicy.line" = "%1$@: %2$@";
+"orchestrationPolicy.open" = "Agent-Richtlinie…";
+"orchestrationPolicy.routing.anyAgent" = "Beliebiger Agent (wer zuerst beansprucht)";
+"orchestrationPolicy.routing.label" = "Nicht zugewiesene bereite Aufgaben gehen an";
+"orchestrationPolicy.saveFailed" = "Die Agenten-Richtlinie konnte nicht gespeichert werden";
+"orchestrationPolicy.scope.list" = "Diese Liste";
+"orchestrationPolicy.scope.listHelp" = "Lege hier ein Feld fest, um es nur für diese Liste zu ändern. Nicht gesetzte Felder folgen dem Projekt oder dem Standard.";
+"orchestrationPolicy.scope.project" = "Dieses Projekt";
+"orchestrationPolicy.scope.projectHelp" = "Jede Liste im Projekt folgt dem, sofern sie nichts Eigenes festlegt.";
+"orchestrationPolicy.title" = "Agenten-Richtlinie";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "Erst experimentieren bei einem Vertrauen unter";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…und das Risiko mindestens";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "Nicht tun bei Überschreitungswahrscheinlichkeit";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "Prüfen bei Überschreitungswahrscheinlichkeit";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "Ein Agent darf befördern ab einem Vertrauen von mindestens";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "Nicht tun bei einem Risiko von mindestens";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "Prüfen bei einem Risiko von mindestens";
+"orchestrationPolicy.tradeoff.goalOrder" = "Zielpriorität";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "Ideen, die bei allem oben gleichauf liegen, werden danach geordnet, wie sie sich auf diese Ziele auswirken, das wichtigste zuerst.";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "Standardreihenfolge verwenden";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "Kennzeichnet jede geschätzte Idee (jetzt erledigen, erst experimentieren, Prüfung nötig, nicht tun) und bestimmt die Reihenfolge der Richtlinien-Sortierung. Ohne festgelegte Richtlinie wird nichts gekennzeichnet und es gibt keine Richtlinien-Sortierung.";
+"orchestrationPolicy.tradeoff.moveDown" = "%@ nach unten verschieben";
+"orchestrationPolicy.tradeoff.moveUp" = "%@ nach oben verschieben";
+"orchestrationPolicy.tradeoff.none" = "Keine festgelegt";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "Festgelegt";
+"orchestrationPolicy.tradeoff.switch" = "Eine Abwägungsrichtlinie festlegen";
+"orchestrationPolicy.tradeoff.title" = "Abwägungsrichtlinie";
+"orchestrationPolicy.unavailable" = "Die Agent-Richtlinie dieser Liste kann nicht gelesen werden.";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "Ziel verknüpfen";
+"projectMode.goals.unlinkGoal" = "%@ lösen";
+"projectMode.goals.viaList" = "Von der Liste";
+"projectMode.goals.linkFailed" = "Die Zielverknüpfung konnte nicht geändert werden. Versuche es erneut.";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "An %@ zurückgeben";
+"comments.reply_reassign_ready" = "Antworten, zuweisen & bereit";
+"comments.reassign_ready" = "Zuweisen & bereit";
+"comments.reply_reassign" = "Antworten & zuweisen";
+"comments.reassign" = "Zuweisen";
+"comments.hand_back_to" = "an %@";
+"lists.details" = "Details";

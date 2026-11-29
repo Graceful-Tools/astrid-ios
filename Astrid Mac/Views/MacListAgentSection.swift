@@ -21,6 +21,9 @@ import SwiftUI
 
 struct MacListAgentSection: View {
     let list: TaskList
+    /// Its own divider and heading, for a host that has none. A settings card (ADEV-398) titles
+    /// it itself.
+    var showsHeading = true
 
     @State private var agents: [AvailableAgent] = []
     @State private var selectedAgentId: String?
@@ -42,10 +45,12 @@ struct MacListAgentSection: View {
 
     var body: some View {
         if canEdit {
-            Divider()
+            if showsHeading { Divider() }
             VStack(alignment: .leading, spacing: 6) {
-                Text(NSLocalizedString("lists.ai_agent.section", comment: ""))
-                    .macFont(.caption).foregroundStyle(Theme.textSecondary)
+                if showsHeading {
+                    Text(NSLocalizedString("lists.ai_agent.section", comment: ""))
+                        .macFont(.caption).foregroundStyle(Theme.textSecondary)
+                }
 
                 if isLoading {
                     ProgressView().controlSize(.small)
@@ -64,7 +69,7 @@ struct MacListAgentSection: View {
 
                 if saveFailed {
                     Text(NSLocalizedString("mac.failed.save", comment: ""))
-                        .macFont(.caption).foregroundStyle(Theme.error)
+                        .macFont(.caption).foregroundStyle(Theme.errorInk)
                 }
             }
             .task { await load() }

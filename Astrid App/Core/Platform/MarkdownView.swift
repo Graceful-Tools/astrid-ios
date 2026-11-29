@@ -18,6 +18,8 @@ struct MarkdownStyle {
     var body: Font
     var heading: (Int) -> Font
     var code: Font
+    /// A dense table's cells and a colour key (AITD-578).
+    var small: Font
     var text: Color
     var muted: Color
     var codeBackground: Color
@@ -32,27 +34,55 @@ struct MarkdownStyle {
 }
 
 struct MarkdownView: View {
-    let blocks: [MarkdownBlock]
+    /// The blocks to draw, a decision's options and each trade-off grid already picked out by
+    /// astrid-core (AITD-641).
+    let blocks: [DecisionBlock]
     let style: MarkdownStyle
     /// Set by a comment thread or a chat (AITD-439); everywhere else task ids stay text.
     @Environment(\.taskIdentifierLinks) private var identifiers
+    /// Links are the accent as text, so they take its ink, not the fill (core DS25, AITD-615).
+    @ThemedPalette private var palette
 
     init(source: String, style: MarkdownStyle) {
-        self.init(blocks: CoreRules.markdown(source), style: style)
+        self.blocks = Decisions.blocks(source: source)
+        self.style = style
     }
 
+    /// Blocks with no source of their own — a quote's, a list item's. A decision is read from a
+    /// whole comment, never from inside one of its blocks, so only grids are picked out here.
     init(blocks: [MarkdownBlock], style: MarkdownStyle) {
-        self.blocks = blocks
+        self.blocks = Decisions.grids(blocks)
         self.style = style
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.blockSpacing) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                self.block(block)
+            // A decision's options and a trade-off grid are markdown too, drawn richer
+            // (AITD-579, AITD-578); everything else is the block as rendered.
+            // A decision with a grid of its options draws as the grid alone, rows to choose
+            // (ADEV-229); one without keeps its cards.
+            ForEach(Array(DecisionDisplay.arrange(blocks).enumerated()), id: \.offset) { _, shown in
+                switch shown {
+                case .block(.markdown(let block)):
+                    self.block(block)
+                case .block(.decision(let decision)):
+                    DecisionCardsView(decision: decision, style: style, inline: inline)
+                case .block(.tradeOff(let grid)):
+                    TradeOffGridView(grid: grid, style: style, inline: inline)
+                case .choosableGrid(let decision, let grid):
+                    VStack(alignment: .leading, spacing: style.blockSpacing * 2) {
+                        if !decision.question.isEmpty {
+                            inline(decision.question).font(style.body.bold())
+                        }
+                        TradeOffGridView(grid: grid, style: style, inline: inline, decision: decision)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("decision.choosableGrid")
+                }
             }
         }
         .multilineTextAlignment(.leading)
+        .tint(palette.accentInk)
         .frame(maxWidth: style.fillsWidth ? .infinity : nil, alignment: .leading)
     }
 
@@ -79,6 +109,9 @@ struct MarkdownView: View {
             return AnyView(Divider().padding(.vertical, 2))
         case .table(_, let header, let rows):
             return AnyView(table(header: header, rows: rows))
+        case .tradeoffGrid:
+            // `init(blocks:)` has already made every grid a `.tradeOff`; this is for completeness.
+            return AnyView(Decisions.tradeOff(block).map { TradeOffGridView(grid: $0, style: style, inline: inline) })
         }
     }
 
@@ -127,21 +160,35 @@ struct MarkdownView: View {
             .clipShape(RoundedRectangle(cornerRadius: style.codeCornerRadius))
     }
 
+    /// In place when it fits, even squeezed to its columns' floors; otherwise in a sideways
+    /// scroller that says where it is, so the iPad panel's swipe-to-close leaves the drag to it
+    /// (AITD-659, as the trade-off grid does — AITD-594/595). In place, a narrow table still hugs
+    /// its text in a comment bubble.
     private func table(header: [[MarkdownInline]], rows: [[[MarkdownInline]]]) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: style.markerSpacing * 2, verticalSpacing: style.blockSpacing) {
-            GridRow {
-                ForEach(Array(header.enumerated()), id: \.offset) { _, cell in
-                    inline(cell).font(style.body.bold())
+        ViewThatFits(in: .horizontal) {
+            tableLayout(header: header, rows: rows, scrolls: false)
+            ScrollView(.horizontal, showsIndicators: false) {
+                tableLayout(header: header, rows: rows, scrolls: true)
+            }
+            .reportsSidewaysScrollRegion()
+        }
+    }
+
+    private func tableLayout(header: [[MarkdownInline]], rows: [[[MarkdownInline]]], scrolls: Bool) -> some View {
+        let columns = max(header.count, rows.map(\.count).max() ?? 0)
+        func cells(_ row: [[MarkdownInline]]) -> [[MarkdownInline]] {
+            (0..<columns).map { $0 < row.count ? row[$0] : [] }
+        }
+        return MarkdownTableLayout(columns: columns, spacing: style.markerSpacing, scrolls: scrolls) {
+            ForEach(Array(cells(header).enumerated()), id: \.offset) { _, cell in
+                inline(cell).font(style.body.bold()).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ForEach(Array(cells(row).enumerated()), id: \.offset) { _, cell in
+                    inline(cell).font(style.body).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Divider()
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                GridRow {
-                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                        inline(cell).font(style.body)
-                    }
-                }
-            }
         }
     }
 }
@@ -175,9 +222,9 @@ enum MarkdownRendering {
     /// platform only.
     static func url(for reference: MarkdownReference, id: String) -> URL? {
         switch reference {
-        case .user: return URL(string: "astrid://users/\(id)")
-        case .list: return URL(string: "astrid://lists/\(id)")
-        case .task: return URL(string: "astrid://tasks/\(id)")
+        case .user: return Brand.appURL("users/\(id)")
+        case .list: return Brand.appURL("lists/\(id)")
+        case .task: return Brand.appURL("tasks/\(id)")
         }
     }
 
@@ -276,6 +323,15 @@ enum MarkdownRendering {
                 lines.append(AttributedString("—"))
             case .table(_, let header, let rows):
                 for row in [header] + rows {
+                    var line = AttributedString()
+                    for (index, cell) in row.enumerated() {
+                        if index > 0 { line += AttributedString(" · ") }
+                        line += attributed(cell, defaultColor: defaultColor, referenceFont: referenceFont)
+                    }
+                    lines.append(line)
+                }
+            case .tradeoffGrid(let header, let rows):
+                for row in [header] + rows.map({ [$0.name] + $0.cells.map(\.inlines) }) {
                     var line = AttributedString()
                     for (index, cell) in row.enumerated() {
                         if index > 0 { line += AttributedString(" · ") }

@@ -9,6 +9,7 @@
 //  cross-platform contract (both settings screens expose the hub, iOS-only views stay out of the
 //  Mac target).
 
+import AstridCore
 import XCTest
 @testable import Astrid_App
 
@@ -217,19 +218,6 @@ final class AgentHubTests: XCTestCase {
         XCTAssertNil(updated.webhookSecret)
     }
 
-    func testAITD297_CustomAgentRegistrationSendsListIdsOnlyWhenGiven() throws {
-        let withLists = try XCTUnwrap(JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(RegisterCustomAgentRequest(agentName: "buddy", listIds: ["l1"]))
-        ) as? [String: Any])
-        XCTAssertEqual(withLists["agentName"] as? String, "buddy")
-        XCTAssertEqual(withLists["listIds"] as? [String], ["l1"])
-
-        let without = try XCTUnwrap(JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(RegisterCustomAgentRequest(agentName: "buddy", listIds: nil))
-        ) as? [String: Any])
-        XCTAssertNil(without["listIds"])
-    }
-
     func testAITD297_CustomAgentNamesFollowTheServerRule() {
         XCTAssertTrue(CustomAgentNaming.isValid("buddy"))
         XCTAssertTrue(CustomAgentNaming.isValid("dev-bot.2"))
@@ -270,11 +258,28 @@ final class AgentHubTests: XCTestCase {
                        "https://astrid.cc/settings/agents")
     }
 
-    func testAITD297_ServerRunFilterIsAQueryParameter() {
-        XCTAssertEqual(AstridAPIClient.availableAgentsQueryItems(serverRunOnly: true),
-                       [URLQueryItem(name: "serverRun", value: "true")])
-        XCTAssertNil(AstridAPIClient.availableAgentsQueryItems(serverRunOnly: false),
+    /// Through astrid-core since AITD-620: the core's `availableAgents` turns `serverRunOnly` into
+    /// the route's `?serverRun=true`.
+    func testAITD297_ServerRunFilterIsAskedOfTheCore() throws {
+        func sent(_ command: CoreCommand) throws -> [String: Any] {
+            try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(try CoreJSON.encode(command).utf8)) as? [String: Any])
+        }
+        let filtered = try sent(AvailableAgentCommands.list(serverRunOnly: true))
+        XCTAssertEqual(filtered["kind"] as? String, "availableAgents")
+        XCTAssertEqual(filtered["serverRunOnly"] as? Bool, true)
+        let unfiltered = try sent(AvailableAgentCommands.list())
+        XCTAssertEqual(unfiltered["kind"] as? String, "availableAgents")
+        XCTAssertNil(unfiltered["serverRunOnly"],
                      "the unfiltered list is for assignee pickers and must stay unfiltered")
+    }
+
+    /// The core answers the route's own `{ agents }` rows.
+    func testTheCoresAvailableAgentsAnswerReads_AITD620() throws {
+        let answer = try JSONDecoder().decode(AvailableAgentsResponse.self, from: Data(#"""
+        {"agents":[{"id":"ai-agent-claude","name":"Claude Agent","email":"claude@astrid.cc","image":null,"service":"claude"}]}
+        """#.utf8))
+        XCTAssertEqual(answer.agents.first?.email, "claude@astrid.cc")
+        XCTAssertEqual(answer.agents.first?.service, "claude")
     }
 
     func testAITD297_CapabilitiesCarryCustomAgents() throws {
@@ -289,10 +294,10 @@ final class AgentHubTests: XCTestCase {
 
     func testAITD297_ClientUsesTheCustomAgentsNamesNotTheLegacyAliases() throws {
         let client = try source("Astrid App/Core/Networking/AstridAPIClient.swift")
-        XCTAssertTrue(client.contains("\"/api/v1/custom-agents/register\""))
-        XCTAssertTrue(client.contains("\"/api/v1/custom-agents/agents\""))
-        XCTAssertTrue(client.contains("\"/api/v1/custom-agents/agents/\\("))
-        XCTAssertTrue(client.contains("\"/api/v1/users/me/webhook-settings\""))
+        // Custom agents and the webhook transport went through astrid-core in AITD-620
+        // (`CustomAgentsCoreTests`, `WebhooksCoreTests`); the core spells the custom-agents paths.
+        XCTAssertFalse(client.contains("custom-agents"), "custom agents go through the core now")
+        XCTAssertFalse(client.contains("webhook-settings"), "webhooks go through the core now")
         XCTAssertTrue(client.contains("\"/api/mcp/user-tokens\""))
         XCTAssertFalse(client.contains("/api/v1/openclaw"), "openclaw paths are legacy aliases")
     }
@@ -430,7 +435,7 @@ extension AgentHubTests {
 // MARK: - Fake service
 
 @MainActor
-private final class FakeAgentHubService: AgentHubServicing {
+final class FakeAgentHubService: AgentHubServicing {
     var updateModeResult: Result<AgentModesResponse, Error> = .success(AgentModesResponse(agents: [], modes: [:], meta: nil))
     var updateModeCalls: [(agent: String, mode: AgentExecutionMode)] = []
     var onUpdateMode: ((String, AgentExecutionMode) -> Void)?
@@ -456,13 +461,22 @@ private final class FakeAgentHubService: AgentHubServicing {
         keysReads += 1
         return try keysResult.get()
     }
-    func saveAIAPIKey(serviceId: String, apiKey: String) async throws -> SaveAPIKeyResponse { SaveAPIKeyResponse(success: true) }
-    func testAIAPIKey(serviceId: String) async throws -> TestAPIKeyResponse { TestAPIKeyResponse(success: true, error: nil) }
-    func deleteAIAPIKey(serviceId: String) async throws -> DeleteAPIKeyResponse { DeleteAPIKeyResponse(success: true) }
+    var savedKeys: [(serviceId: String, key: String)] = []
+    var testResult = TestAPIKeyResponse(success: true, error: nil)
+    var deletedKeys: [String] = []
+    func saveAIAPIKey(serviceId: String, apiKey: String) async throws { savedKeys.append((serviceId, apiKey)) }
+    func testAIAPIKey(serviceId: String) async throws -> TestAPIKeyResponse { testResult }
+    func deleteAIAPIKey(serviceId: String) async throws { deletedKeys.append(serviceId) }
     func getCopilotIntegrationStatus() async throws -> CopilotIntegrationStatus {
         copilotReads += 1
         return try copilotResult.get()
     }
-    func getCopilotAuthorization() async throws -> CopilotAuthorizationResponse { CopilotAuthorizationResponse(url: "https://github.com/login") }
-    func disconnectCopilot() async throws -> CopilotIntegrationStatus { CopilotIntegrationStatus(connected: false) }
+    var authorization = CopilotAuthorizationResponse(url: "https://github.com/login")
+    var disconnects = 0
+    var disconnectError: Error?
+    func getCopilotAuthorization() async throws -> CopilotAuthorizationResponse { authorization }
+    func disconnectCopilot() async throws {
+        disconnects += 1
+        if let disconnectError { throw disconnectError }
+    }
 }

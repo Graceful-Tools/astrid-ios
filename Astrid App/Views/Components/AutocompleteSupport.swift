@@ -1,3 +1,4 @@
+import AstridCore
 import SwiftUI
 
 // MARK: - Shared Types (used by ChatInputView, CommentSection, QuickAddTaskView, InlineTextAreaEditor)
@@ -34,9 +35,10 @@ struct AutocompleteItem: Identifiable {
         }
     }
 
-    var iconColor: Color {
+    /// The icon's colour in a theme — an agent mention reads the palette's agent ink (ADEV-165).
+    func iconColor(in palette: AstridTokens.Palette) -> Color {
         switch type {
-        case .mention: return isAIAgent ? .purple : Theme.accent
+        case .mention: return isAIAgent ? palette.agentInk : Theme.accent
         case .list: return .green
         case .task: return completed ? .green : Theme.textMuted
         }
@@ -53,34 +55,21 @@ struct InsertedReference {
 // MARK: - Trigger Detection
 
 /// Detect @, #, or ! triggers in text. Returns (type, position, searchQuery) or nil.
+///
+/// astrid-core's `mentionTrigger` (AITD-657), the rule web and Windows share: the sigil nearest the
+/// end, at the start or after whitespace, with no whitespace after it. Each sigil is judged on its
+/// last occurrence alone, so `"@jo@b"` opens nothing. The core answers a UTF-16 offset; it is
+/// mapped back to a `String.Index` here so callers keep indexing by Character.
 func detectAutocompleteTrigger(in text: String) -> (type: AutocompleteItem.AutocompleteType, position: String.Index, search: String)? {
-    let triggerChars: [(Character, AutocompleteItem.AutocompleteType)] = [
-        ("@", .mention), ("#", .list), ("!", .task),
-    ]
-
-    var bestTrigger: AutocompleteItem.AutocompleteType?
-    var bestPos: String.Index?
-    var bestSearch: String = ""
-
-    for (char, type) in triggerChars {
-        guard let idx = text.lastIndex(of: char) else { continue }
-        if idx != text.startIndex {
-            let charBefore = text[text.index(before: idx)]
-            if !charBefore.isWhitespace && charBefore != "\n" { continue }
-        }
-        let afterTrigger = String(text[text.index(after: idx)...])
-        if afterTrigger.contains(" ") || afterTrigger.contains("\n") { continue }
-        if bestPos == nil || idx > bestPos! {
-            bestTrigger = type
-            bestPos = idx
-            bestSearch = afterTrigger
-        }
+    guard let hit = try? CoreRules.mentionTrigger(text: text),
+          let position = hit.utf16Index(in: text) else { return nil }
+    let type: AutocompleteItem.AutocompleteType
+    switch hit.kind {
+    case .mention: type = .mention
+    case .list: type = .list
+    case .task: type = .task
     }
-
-    if let trigger = bestTrigger, let pos = bestPos {
-        return (trigger, pos, bestSearch)
-    }
-    return nil
+    return (type, position, hit.query)
 }
 
 // MARK: - Filtering
@@ -249,6 +238,7 @@ func coloredAttributedString(text: String, references: [InsertedReference], defa
 
 /// Reusable autocomplete popup for @mentions, #lists, !tasks
 struct AutocompletePopupView: View {
+    @ThemedPalette private var palette
     let items: [AutocompleteItem]
     let activeTrigger: AutocompleteItem.AutocompleteType?
     let textColor: Color
@@ -301,10 +291,10 @@ struct AutocompletePopupView: View {
                                 if item.isAIAgent {
                                     Text("AI")
                                         .font(Theme.Typography.caption2())
-                                        .foregroundColor(.purple)
+                                        .foregroundColor(palette.agentInk)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(Color.purple.opacity(0.1))
+                                        .background(palette.agentBubble)
                                         .clipShape(RoundedRectangle(cornerRadius: 4))
                                 }
                                 if item.type == .task && item.completed {
@@ -376,11 +366,11 @@ struct AutocompletePopupView: View {
     private func fallbackIcon(_ item: AutocompleteItem) -> some View {
         ZStack {
             Circle()
-                .fill(item.iconColor.opacity(0.15))
+                .fill(item.iconColor(in: palette).opacity(0.15))
                 .frame(width: 24, height: 24)
             Image(systemName: item.icon)
                 .font(.system(size: 11))
-                .foregroundColor(item.iconColor)
+                .foregroundColor(item.iconColor(in: palette))
         }
     }
 }

@@ -2,22 +2,25 @@ Check the Astrid iOS to-do list and autonomously work every open task to complet
 
 ## Goal
 
-**Drive the iOS queue to empty — and clear `RECHECK` / `REVIEW` with it.** Unlike `/fixstuff`,
+**Drive the iOS queue to empty.** Unlike `/fixstuff`,
 this does not ask which task to work on — it takes them in the order the queue returns them and
 keeps going until nothing is left. It stops on its own when the queue is clear, so a scheduled
 re-run that finds an empty queue is a no-op, not busywork.
 
-**Waiting comes back on its own.** Every scheduled tick sweeps this board's lanes first
-(`--board ios` in `scripts/fixall-loop.sh`): a `Waiting` task whose date has arrived, or whose
-blockers are all done, returns to `Ready`; one waiting on an external condition surfaces as
-`RECHECK`. An interactive run gets the same sweep with
-`cd ../astrid-web && npx tsx scripts/ready-tasks.ts ios --harness claude-code`. Until 2026-09-30
-the iOS loop never swept, so nothing parked here ever came back by itself.
+**Waiting comes back on its own — the server does it, not this loop** (Jon, 2026-11-12;
+astrid-web PR #740, AITD-632). Waiting now means waiting on **a date or a task**, nothing else,
+and the rule lives in astrid-core (`astrid_rules::waiting`) with the server enforcing it: its
+settle job returns a `Waiting` task to `Ready` when its date arrives or its blockers are all
+done, and parks a Ready task with a future date. There is no client-side sweep any more, so no
+`RECHECK` / `REVIEW` sections: `ready-tasks.ts` is read-only (useful for looking, never needed
+for a run), and an external event is waited on as a **recheck date** — explain the event in a
+comment; when the server wakes the task, re-verify it and either work it or park it again with
+the next date. `--board ios` in `scripts/fixall-loop.sh` now only names the board.
 
-`READY_EMPTY` with a non-empty `RECHECK` or `REVIEW` section is **not a finished run**. Those
-are work: a `RECHECK` task's blocking condition has to be re-verified, and a `REVIEW` task is
-one sitting in `Waiting` with no date and no marker, which means nobody knows what it is waiting
-for.
+**Inbox work counts even when Ready is empty.** Read `attention.tasks` and list-chat attention
+from the same board-scoped queue. A scheduled run respects `ASTRID_FIXALL_MAX_TASKS` (the
+launcher defaults to one newly claimed task); that cap is not permission to ignore a question
+or the reply that woke it.
 
 **This runs on a schedule.** `cc.astrid.fixall` (see `scripts/launchd/cc.astrid.fixall.plist.template`,
 installed with `scripts/launchd/install.sh`)
@@ -27,10 +30,58 @@ Most ticks are no-ops, which is the design — see `scripts/fixall-loop.sh` for 
 
 **A quiet tick must not cost a session.** The runner asks
 `GET /api/v1/agent-queue` (via `scripts/agent-queue-status.ts`) *before* starting Claude, and
-skips on `empty`. Booting a session — this file, CLAUDE.md, the MCP tool schemas — to call
+skips only when the shared helper finds no Ready, inbox, or lane work. Booting a session —
+this file, CLAUDE.md, the MCP tool schemas — to call
 `get_agent_queue` once and learn there is no work is most of a day's tokens at two ticks an
 hour, for an answer one HTTP request already had. Inside a run the MCP tool is still the way to
 re-check after every task; the pre-check only decides whether there is a run at all.
+
+### The existing dedicated Apple device
+
+The iOS/Mac Claude Code launcher runs on the dedicated Apple device, **not on the coordinating
+Mac**. Upgrade that device's existing checkout/job in place at a quiet moment; do not install a
+second launcher or overwrite its credentials, permissions, or working configuration. The job
+continues to use Claude Code, the iOS board, and the `claude` mailbox. Other harnesses use their
+own shared harness/mailbox mapping and the same atomic claims; never impersonate Claude to
+consume another harness's attention.
+
+`ASTRID_WEB_DIR` may name an absolute path to that device's shared `astrid-web` tooling
+checkout; otherwise the launcher keeps the sibling-checkout default. It is exported to the
+agent too. In the commands below, substitute that path for `../astrid-web` when configured.
+**The loop keeps that checkout on `origin/main`** (ADEV-354): every tick,
+`scripts/update-web-tooling.sh` fast-forwards it when it is clean, detached or on `main`, and no
+live session holds either tree. It runs `npm ci` when the lockfile changed, rebuilds the MCP
+server, and puts the checkout back if any of that fails. So do not leave work in progress or a
+feature branch in the tooling checkout: it stops the updates, and `npm run fixall:status` will
+show it falling behind.
+
+Run the working-tree lock from the **iOS** checkout; run OAuth helpers from the **web tooling**
+checkout. Configure the session's existing Astrid MCP connection to use that same tooling;
+setting the path does not install dependencies, build MCP, or provision credentials.
+
+The launcher keeps private per-checkout recovery state under
+`~/Library/Application Support/Astrid/fixall-ios/<checkout-checksum>/active`
+(`FIXALL_RUN_STATE` overrides its parent directory). Claims, exact wake keys, output and
+phase receipts survive a wrapper crash/reboot or dependency reinstall. `TERM`/`INT` forwarded
+through the node shim stop the agent **and its descendants**, allow a short grace, then
+escalate before releasing the tree lock. A pending live child prevents a duplicate run.
+After an interrupted run, the next tick saves clean-start WIP on an unverified branch,
+then retries PR/claim bookkeeping and the original wake acknowledgement **before** its queue
+preflight, even if Ready is empty. A failed helper retains state and reports failure; it does
+not report OK or mute the wake. Successful bookkeeping phases are not repeated. The shared
+wake helper still owns bounded failed-run strikes, and shared claim recovery owns retry/
+handback policy; the Apple launcher does not invent another retry counter or task marker.
+Waiting tasks and tasks with an `**Awaiting build:**` report are excluded by shared claim
+recovery; they are not abandoned work.
+
+On-device rollout checks (not coordinator checks): pull the merged changes on the existing
+Apple host, confirm the configured tooling/MCP and mailbox, then let the existing schedule
+run (or deliberately restart that existing job when idle). Verify a Ready task claims only
+the iOS board; a question/reply wakes a run with no Ready tasks; interruption saves WIP and
+resumes bookkeeping without duplicate agents; and an awaiting-TestFlight task stays Doing
+until the existing build closer sees a VALID carrying build. Run `npm run predeploy` on that
+host, serializing simulator-sensitive work. These checks do not authorize an App Store
+submission or local upload.
 
 ## One session per working tree — take the lock first
 
@@ -131,16 +182,21 @@ Prisma) is for deep repair only** — Jon, 2026-08-29 — and never part of this
 visibility, the assignee handshake and the due-date gate, and a queue read that way hands back
 work that was deliberately scoped out.
 
-**What the MCP cannot do yet:** claim a task, move one to `Waiting`, or reassign it. For those
-board-etiquette steps only, use the OAuth scripts in astrid-web (not the DB):
+**What the MCP cannot do yet:** claim a task, move one to `Waiting`, or hand one back. For
+those board-etiquette steps only, use the OAuth scripts in astrid-web (not the DB):
 
 ```bash
 # CLAIMING — atomic. Requires Ready and writes Doing in one conditional update.
 cd ../astrid-web && npx tsx scripts/claim-fixall-task.ts <taskId> ready --agent claude
 
-# Everything else — still set-task-status.ts, which is correct for these.
-cd ../astrid-web && npx tsx scripts/set-task-status.ts <taskId> Waiting
-cd ../astrid-web && npx tsx scripts/assign-task.ts <taskId> jonparis@gmail.com
+# Blocked on time or another task → Waiting, WITH its condition (the server refuses Waiting
+# without one, 422 WAITING_NEEDS_CONDITION). Entering Waiting unassigns unless --keep-assignee;
+# keep it when the loop owns the recheck.
+cd ../astrid-web && npx tsx scripts/set-task-status.ts <taskId> Waiting --until 2026-12-01T09:00:00Z --keep-assignee --agent claude
+cd ../astrid-web && npx tsx scripts/set-task-status.ts <taskId> Waiting --blocked-by AITD-123 --keep-assignee --agent claude
+
+# Blocked on a PERSON → not Waiting: back to the Inbox, assigned to them, in one write.
+cd ../astrid-web && npx tsx scripts/assign-task.ts <taskId> jonparis@gmail.com --handback --agent claude
 ```
 
 **Exit `2` from the claim (`CLAIM_CONFLICT`) is not a failure — move to the next task
@@ -153,11 +209,113 @@ A Claude Code loop that omits it hands its own work to another harness.
 
 Reading the queue and then writing `Doing` as two steps is what this replaces: the window
 between them is how two sessions came to work AWTD-865 at the same time on 2026-09-09.
-`set-task-status.ts` is still exactly right for `Waiting` and for handing a task back — only
-the *claim* has to be atomic.
+`set-task-status.ts` is still right for `Waiting` (with its condition) and `assign-task.ts
+--handback` for handing a task back — only the *claim* has to be atomic.
 
-If those fail (OAuth flakiness), say so on the task with `add_comment` and carry on — a
-missing status change is a cosmetic gap; a task worked through the DB is not.
+If the atomic claim fails (other than a conflict), report it and **do not execute that task**.
+Never substitute a status update or database write for a successful claim. Failures of the
+other status/assignment helpers must also be reported on the task; they do not prove that a
+transition happened.
+
+### Questions and ordinary task-comment replies
+
+This adapter depends on the shared web handback/resume API **and** its matching
+`claim-fixall-task.ts` deployment. Until both are deployed, report missing resume support;
+do not simulate it with a manual status change, reassignment, or a fresh Ready claim.
+
+When the agent needs an answer, post the question as the actual agent mailbox in the Decision
+format (astrid-web `docs/DECISIONS.md`), with the exact line `AGENT-HANDBACK: claude` last:
+
+```markdown
+**Decision:** Should iOS and Mac get the editor now?
+
+- **1.** Leave it web-only and close this (recommended)
+- **2.** Build only the trade-off and autonomy parts
+- **3.** Build the full editor to match web
+
+Why 1: the people who edit it are on web, and Apple already reads the effective policy.
+
+AGENT-HANDBACK: claude
+```
+
+**Every option opens with a bold number, `- **1.** …`.** A plain list number before bold text
+(`1. **Leave it web-only.**`) is not a Decision: no client draws cards for it, and Jon has to type
+the answer (ADEV-336). Keep each option a short phrase — a tapped card posts it back verbatim —
+and put the reasoning in prose after the list, not inside the options. `(recommended)` goes at the
+end of exactly one option. `scripts/test-decision-format.mjs` holds this example to the shared
+contract fixture.
+
+Then hand it back with `assign-task.ts <taskId> <email> --handback --agent claude`: the **Inbox**,
+assigned to that human. Waiting on a person is not Waiting. Jon can answer in that task's
+ordinary comments; he need not issue a
+command or reassign the task. The marker is mailbox attribution, **not approval** for a
+submission, upload, or other privileged action.
+
+A qualifying human reply appears in `attention.tasks` with a `resume` object containing
+`listId`, `assigneeId`, `handbackCommentId`, `replyCommentId`, and `commentWatermark`. Read the
+task and its comments first; pass that **unchanged** resume object and watermark to the
+shared helper from the configured web tooling checkout:
+
+```bash
+npx tsx scripts/claim-fixall-task.ts <taskId> resume <commentWatermark> \
+  --agent claude --resume-context '<JSON resume object>'
+```
+
+Proceed only on exit 0. Exit 2 / `CLAIM_CONFLICT` means the task, reply or assignment changed;
+re-fetch rather than overriding it. The server checks board membership, mailbox/marker
+authorship, human assignee, Inbox state, due date and exact reply/watermark atomically.
+Never resume another board or another agent's question. Re-check the queue after responding,
+and use the usual strategy/progress/completion comments for the resumed work.
+
+### A command outside the allowlist is asked, not refused (ADEV-249)
+
+In the scheduled run, a tool call that `.claude/settings.json` does not allow is no longer
+simply refused. `scripts/fixall-loop.sh` installs a `PermissionRequest` hook
+(`scripts/fixall-permission-hook.mjs`, rules in `scripts/lib/permission-decision.mjs`). The hook
+posts the request on the run's claimed task as a decision signed by Claude: **1. Allow once / 2.
+Allow for this task / 3. Deny**. It then waits up to 20 minutes (`FIXALL_APPROVAL_WAIT_SECONDS`)
+for Jon to tap an answer on the phone, web or Mac.
+
+**Most requests never need to be asked, so write commands the allowlist can match.** It matches a
+command by its first words. The same work passes or stalls depending on how it is spelled:
+
+- **One plain command per call.** No `&&`, `;`, pipes, redirects, `$( )` or second lines. Use the
+  Read and Grep tools in place of `head`, `tail`, `sed` and `grep`. The one chain that is allowed
+  is the board helpers' own `cd ../astrid-web && npx tsx scripts/<helper>.ts …`.
+- **Relative paths to the sibling checkouts** (`../astrid-web`, `../astrid-core`), never absolute
+  ones. `git -C ../astrid-core fetch origin` is allowed; the same command with the absolute path
+  is not.
+- **In an astrid-core worktree, go through `scripts/core/worktree.sh`** (§astrid-core). Never
+  `cd` into one.
+
+A request that breaks the first two rules is not put to Jon the first time. The hook sends it
+straight back with the rewrite, and the run re-issues it in the plain form. Sending the identical
+request a second time does ask. ADEV-328 is why: two requests waited 20 minutes each on
+`git -C <absolute path> fetch && … | head`, the task was handed back twice, and it sat 13 hours
+on commands that were allowed all along.
+
+What the run sees:
+
+- **Sent back with its plain form:** re-issue it as the message says. Nobody was asked.
+- **Allowed:** the call runs.
+- **Denied:** the call fails with a reason. Do not retry it; find another way, or say why in the
+  report.
+- **A typed `allow`, `yes`, `allow for this task`, `deny` or `no`** counts as the option it
+  names, when it is the whole reply ("Allow." used to be read as a deny).
+- **Answered in any other words:** the call is denied and you are told to read the task's latest comments.
+  Do that, and treat the comment like any of Jon's instructions on the task.
+- **No answer in time:** do not retry it. Hand the task back as §Questions describes, saying the
+  run is waiting on that request. The question comment is already the Decision, so the handback
+  comment only needs to point at it. When Jon answers, the resumed run calls the hook again. The
+  hook finds the answer and allows or denies without asking a second time.
+
+Notes:
+
+- With no task claimed yet, there is nowhere to ask, so the request is denied.
+- "Allow for this task" covers the same request again, across runs. "Allow once" is used up by
+  one call; the used answers are listed in `~/Library/Application Support/Astrid/fixall-approvals-used`.
+- `FIXALL_APPROVALS=0` turns the hook off.
+- Interactive sessions never get the hook.
 
 ## The workflow itself is shared
 
@@ -178,6 +336,11 @@ with when it comes due). It answers `empty: true` when there is nothing to do.
   assigns the task and moves it to `Doing` atomically, so `CLAIM_CONFLICT` means a peer loop
   took it first. A task assigned to a person or another agent is never in the queue.
 - **`Doing` is ignored.** It never queues: another agent or a person is already working it.
+- **Inbox ideas come back too, as `inbox.ideas`** (with `includeUnassigned: true`, ADEV-227).
+  After the queue and your attention items, clarify them per
+  [FIXALL_WORKFLOW.md → *Clarifying Inbox ideas*](../../../astrid-web/docs/FIXALL_WORKFLOW.md):
+  promote a clear note to Ready, or post one Decision and hand it back to its creator. The
+  scripts run from astrid-web with `--agent claude`, as the claim does.
 - **A queue held up by the clock is not an idle one.** If `empty` but `held.scheduled` is
   non-empty, say when the next task comes due rather than just "empty".
 - **Re-check after every task with the same call** — never work from the opening snapshot. New
@@ -249,6 +412,13 @@ with when it comes due). It answers `empty: true` when there is nothing to do.
   Re-run them on the MERGED tree, not just the branch — a merge can break what neither side
   broke alone.
 
+- **The design counts only go down** (AITD-608). Predeploy fails when a change adds a colour,
+  size, duration, dark-scheme ternary or English sentence that should have come from
+  `Theme`/`AstridTokens` or `Localizable.strings` (`npm run design:metrics` shows the counts).
+  Use the token or key. Never raise `scripts/design-metrics.budget.json` to get a fix through.
+  If a change lowers a count, run `npm run design:metrics -- --update` in the same commit, so
+  the next change can't quietly spend the gain.
+
 - **A running gate is a reason to WAIT, not a reason to end the turn.** On 2026-09-22 the
   17:30 run wrote its fix, started the suite, said *"Fix applied; the green run is going.
   Waiting on it before the full gates"* — and then ended, leaving four modified files
@@ -257,7 +427,7 @@ with when it comes due). It answers `empty: true` when there is nothing to do.
   (AITD-426).
 
   **Never end a turn with uncommitted changes.** The tree you hand back is either committed
-  or it is not finished. If a gate is still running, wait for it — that is what the 75-minute
+  or it is not finished. If a gate is still running, wait for it — that is what the 120-minute
   watchdog and the budget cap are for, and a run that is killed by one of them is reported
   honestly, which is strictly better than one that exits 0 having left a mess. If you truly
   cannot finish, commit the work in progress on its branch and say so on the task, so the
@@ -274,6 +444,78 @@ with when it comes due). It answers `empty: true` when there is nothing to do.
 - **An App Store submission, deleting files, or a significant architecture change still needs
   asking.**
 
+## astrid-core: this loop works it (Jon, 2026-11-15)
+
+> *"Let's have Astrid web and iOS both take over core tasks, so we wait less on Windows. Windows
+> can focus on implementing the windows experience. But it is the least used, least mature, so it
+> should not hold dependencies for the other interfaces."*
+
+The canonical rule is astrid-web `docs/FIXALL_WORKFLOW.md` → *astrid-core is worked by web and
+iOS, never blocked on Windows*. What it means here:
+
+1. **Which board.** A core task whose first consumer is the Apple apps goes on **this** board,
+   and this loop works it. Every other core task goes on the web board. **Never file core work on
+   the Windows board**, and never park an Apple task waiting on a Windows one.
+2. **When an Apple task needs a core change, do the core half here.** Don't file it somewhere else
+   and wait. Work the core PR first, then the Apple half against the new pin.
+3. **How — in astrid-core, through `scripts/core/worktree.sh`:**
+
+   ```bash
+   scripts/core/worktree.sh start  <slug>          # fresh origin/main -> ../astrid-core-worktrees/<slug>, branch fix/<slug>
+   scripts/core/worktree.sh run    <slug> cargo test -p astrid-core adev_123
+   scripts/core/worktree.sh run    <slug> cargo xtask gen-schema
+   scripts/core/worktree.sh gate   <slug>          # the whole local gate, one RESULT: line
+   scripts/core/worktree.sh run    <slug> git add -A
+   scripts/core/worktree.sh run    <slug> git commit -F ../<slug>.msg
+   scripts/core/worktree.sh run    <slug> git push -u origin fix/<slug>
+   gh pr create --repo Graceful-Tools/astrid-core --head fix/<slug> --title "…" --body-file ../astrid-core-worktrees/<slug>.pr.md
+   gh pr checks <n> --repo Graceful-Tools/astrid-core --watch
+   gh pr merge  <n> --repo Graceful-Tools/astrid-core --merge --delete-branch
+   scripts/core/worktree.sh finish <slug>
+   ```
+
+   - **Why the script.** A scheduled run may only edit and `cd` inside the folders it was started
+     with. The loop adds `../astrid-core-worktrees` before the run, and the script is the one
+     allowlisted way to run `cargo`, `git` or `gh` inside a worktree there. A worktree anywhere
+     else (the old `../astrid-core-<slug>`) costs an approval request per edit and per command.
+   - Edit files in the worktree with the Edit and Write tools, by path
+     (`scripts/core/worktree.sh path <slug>` prints it).
+   - Write a commit message or PR body with the Write tool to `../astrid-core-worktrees/<slug>.msg`
+     / `<slug>.pr.md`, beside the worktree and not in it, and pass the file. A multi-line `-m` is
+     not a plain command.
+   - **Never edit or check out the shared `../astrid-core` checkout.** Other loops read it, and a
+     checkout there detaches its HEAD under their local commits. `start` only fetches there.
+   - Read astrid-core's `CLAUDE.md`. Its rules apply: `astrid-rules` stays pure, contracts are
+     fixtures (web first), and iOS wins a divergence.
+   - Write a RED test that names the task id, then make it green.
+   - **`gate` runs astrid-core's whole local gate** in its order: fmt, clippy, the tests with and
+     without default features, the `cargo xtask check-*` commands and the wasm build. It checks
+     contracts against astrid-web's `origin/main`, as CI does, so a stale local web checkout
+     cannot fail it. It stops at the first red step and names it.
+   - A wire type change means `cargo xtask gen-schema`. Read that diff, because it lists what the
+     clients must follow.
+   - Open the PR and wait for CI to go green. CI covers the Android NDK and wasm builds, so no
+     special toolchain is needed locally.
+   - Merge with a **merge commit**, then `finish`.
+   - astrid-core has no deploy: merged to `main` is done for the core half. Say so on the task,
+     with the PR and the merge sha.
+4. **Then bump the Apple pin here, as its own change.** Run
+   `scripts/core/release-xcframework.sh <merged core sha>`. It does three things:
+   - pins `core/Cargo.toml`
+   - builds and publishes the `core-<short>` xcframework release
+   - points `Packages/AstridCore/Package.swift` at the release by URL and checksum
+
+   Commit the three files it changes with the Swift side (`docs/CORE_MIGRATION.md`). Run
+   `npm run test:core` and the usual gates. Write the commit subject as
+   `bump core <old> -> <new>`, the way AITD-676 did.
+   - If only `core/Cargo.lock` changes, nothing new is in the binary: close it on the Core supply
+     chain CI and push `main` only.
+   - Otherwise the pin bump rides this run's single push and closes on its TestFlight build like
+     any other task.
+
+Worked example: web did exactly this for AWTD-1673 (core PR #55) and AWTD-1676 (core PR #56).
+AITD-676 then took core `6b660db` here and deleted `ProjectBoardRows.swift`.
+
 ## Pushing, at the end of the run
 
 Work lands on `main` (that is where the per-task branches merge), then both dev branches
@@ -282,11 +524,15 @@ expect one build to carry several tasks. That is the trade for not burning the a
 build no longer maps to a single change, so the completion reports have to carry the detail.
 
 ```bash
-git push origin main                                    # lands the work — builds nothing
-git checkout iosdev && git merge --ff-only main && git push origin iosdev
-git checkout macdev && git merge --ff-only main && git push origin macdev
-git checkout main
+npm run land            # PR -> required checks -> merge commit -> iosdev + macdev, one RESULT: line
 ```
+
+- **`main` takes no direct push** since 2026-11-27 (ruleset `socket_gate`: the required check
+  `socket / socket-package-gate` runs on pull requests only, so `git push origin main` is GH013).
+  `scripts/land-main.sh` does the PR for you and waits only for the required checks. It merges
+  with a merge commit, so the sha in an `**Awaiting build:**` line stays an ancestor of the build.
+  `npm run land -- --no-build` lands main without a TestFlight build (docs, scripts, a
+  lockfile-only core bump).
 
 - Xcode Cloud picks the push up by webhook, which has lagged 0 to ~36 minutes. That is normal —
   do not retrigger on a hunch. A manual `POST /v1/ciBuildRuns` **must** carry
@@ -333,6 +579,17 @@ Then **one `RESULT:` line** in the terminal and nothing else. `RESULT: OK — <n
 - **This holds interactively too** (Jon, 2026-09-15). The chat wrap-up is gone from every
   `/fixall` run, watched or not: the board is where he looks, and a summary that only exists in
   a terminal is gone as soon as the window is.
+
+## "Status?" is one command
+
+```bash
+npm run fixall:status
+```
+
+Read-only, no session needed. It prints who holds the tree and what is unpushed, what the queue
+holds, each Doing task and whether a VALID build carries it yet, the latest Xcode Cloud runs, how
+far the astrid-web tooling checkout is behind `origin/main`, and the loop's last results. Answer
+a status question from it; do not rebuild it from five calls.
 
 ## Interactive mode (`/fixstuff`, "let's fix stuff")
 

@@ -44,6 +44,11 @@ struct MacRootView: View {
     @State private var myTasksCount = 0            // memoized sidebar badge (was O(n) per body eval)
     @State private var listCounts: [String: Int] = [:]   // memoized per-list badges — see MacListCount
     @State private var selectedRowMidY: CGFloat?   // pop-out arrow tracks the selected row (a1cb6083)
+    /// The open board card's frame (global), so the pop-out's arrow follows it (AITD-679).
+    @State private var selectedCardFrame: CGRect?
+    /// The board card a click opened the pop-out from, and where it was then. The side is decided
+    /// from this once: a pop-out that hopped sides as the board scrolled would chase the card.
+    @State private var openedBoardCard: (taskId: String, frame: CGRect)?
     @State private var scrollAccum: CGFloat = 0    // accumulated scroll while the pop-out is open
     @State private var contentWidth: CGFloat = 0   // responsive 2/3-column (23c98550)
     @State private var windowWidth: CGFloat = 0    // decides the chat column — see chatColumnVisible
@@ -62,8 +67,34 @@ struct MacRootView: View {
     /// Tasks' VIRTUAL channel (the same one iOS and web resolve). nil = this selection has no chat.
     /// Where the pop-out unfolds from: the arrow's height inside the content area.
     private var revealAnchorY: CGFloat {
-        MacDetailReveal.anchor(rowMidY: selectedRowMidY,
+        MacDetailReveal.anchor(rowMidY: isBoardDetail ? selectedCardFrame?.midY : selectedRowMidY,
                                contentMinY: contentFrame.minY, contentHeight: contentFrame.height)
+    }
+
+    /// The detail is beside a board's cards rather than a list's rows.
+    private var isBoardDetail: Bool {
+        MacProjectSelection.projectId(from: selectedListId) != nil
+            || (contentMode == .board && selectedListId != Self.myTasksId)
+    }
+
+    /// A board card's pop-out: beside the card on the side with more room, its arrow's tip on the
+    /// card — astrid-core's callout rule (AITD-679). nil beside a list (docked trailing).
+    private var boardPopoutPlacement: BoardCardCallout.Placement? {
+        guard isBoardDetail, let opened = openedBoardCard, selectedTaskIds == [opened.taskId] else { return nil }
+        return MacTaskDetailPopout.placement(card: opened.frame, viewport: contentFrame, panelWidth:
+            MacLayout.resolvedDetailPanelWidth(chatColumnWidth: resolvedChatColumnWidth))
+    }
+
+    private var popoutSide: BoardCardCallout.Side { boardPopoutPlacement?.side ?? .trailing }
+
+    /// A board card was clicked: its details open beside it, or close if they are already its.
+    private func openBoardCard(_ taskId: String, frame: CGRect?) {
+        if selectedTaskIds == [taskId] {
+            selectedTaskIds.removeAll()
+            return
+        }
+        openedBoardCard = frame.map { (taskId, $0) }
+        selectedTaskIds = [taskId]
     }
 
     /// Cached once: `ProcessInfo.arguments` allocates on every read.
@@ -164,6 +195,8 @@ struct MacRootView: View {
     /// (AITD-388). A popover on the toolbar gear since AITD-553, so a click outside closes it.
     @State private var settingsOpen = false
     @State private var showPublicLists = false
+    @StateObject private var featureFlags = FeatureFlagService.shared
+    @StateObject private var capabilities = ServerCapabilityService.shared
     /// Public lists shown in the sidebar below your own (dfb037c7). Fetched once on appear —
     /// they change rarely and this is a browse affordance, not live data.
     @State private var publicLists: [TaskList] = []
@@ -201,7 +234,7 @@ struct MacRootView: View {
 
     private func listRow(_ list: TaskList) -> some View {
         Label {
-            Text(list.name)
+            HStack(spacing: AstridTokens.Space.s4) { Text(list.name); ListPrivacyGlyph(privacy: list.privacy) }
         } icon: {
             if list.isVirtual == true {
                 // Saved-filter (Smart) list — a funnel glyph distinguishes it from a real list.
@@ -214,8 +247,11 @@ struct MacRootView: View {
         .badge(listCounts[list.id] ?? 0)   // memoized: per-row counting is O(lists × tasks)
         .tag(Optional(list.id))
         // Drop tasks here to MOVE them, or hold Option to COPY — the macOS convention (83f45d49).
-        .dropDestination(for: String.self) { ids, _ in
+        .dropDestination(for: String.self) { payloads, _ in
             draggingTaskId = nil                // the drag ended on a list; retire the lines
+            // A dragged LIST (bound for a project board) is not a task to move (AITD-674).
+            let ids = payloads.filter { ProjectBoardListDrag.listId(from: $0) == nil }
+            guard !ids.isEmpty else { return false }
             switch MacDropAction.current {
             case .copy: copyTasks(Set(ids), to: list.id)
             case .move: move(Set(ids), to: list.id)
@@ -228,6 +264,16 @@ struct MacRootView: View {
         .contextMenu {
             MacListMenuContent(list: list, userId: auth.userId, actions: listMenuActions(list))
         }
+        // Drag a list onto a project board to make it a row (AITD-674). Only when Project Mode
+        // is on, so a list row stays a plain row for everyone else.
+        .modifier(MacListRowDrag(listId: list.id, enabled: projectsOffered && list.isVirtual != true))
+    }
+
+    // MARK: - Projects (AITD-674, web AWTD-1660)
+
+    private var projectsOffered: Bool {
+        MacProjectSelection.isOffered(deploymentShips: capabilities.capabilities.product.projectMode,
+                                      flagEnabled: featureFlags.isEnabled(.projectMode))
     }
 
     /// What the list menu's items DO here — the sheets and confirmations this view owns. Which
@@ -396,7 +442,7 @@ struct MacRootView: View {
     // Favorites vs the rest is the only split in the sidebar. There is no name filter here
     // (task 1b0f034d) — "Search" under My Tasks searches tasks, not list names.
     private var favoriteLists: [TaskList] {
-        listService.lists.filter { $0.isDomainList && ($0.isFavorite ?? false) }
+        SidebarFavorites.ordered(listService.lists)
     }
     private var regularLists: [TaskList] {
         listService.lists.filter { $0.isDomainList && !($0.isFavorite ?? false) }
@@ -466,12 +512,14 @@ struct MacRootView: View {
     /// The board. One definition, because it is drawn in two places — with the chat column and
     /// without it.
     ///
-    /// It used to carry the list's floating quick-add pinned under the whole board (e466eab8),
-    /// on top of the "+ Add task" at the foot of every column — two boxes for one job, and they
-    /// disagreed about what a new task would be. Each column now draws the list's own bar
-    /// (`MacQuickAddBar`), so the central one is gone (AITD-431).
+    /// No floating quick-add under the whole board (e466eab8): each column draws the list's own
+    /// bar (`MacQuickAddBar`), so two boxes no longer disagree about a new task (AITD-431).
     @ViewBuilder private func boardColumn(_ listId: String) -> some View {
-        MacBoardView(listId: listId)
+        MacBoardView(listId: listId,
+                     selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
+                     onOpenCard: { openBoardCard($0, frame: $1) }, openedCardFrame: openedBoardCard?.frame,
+                     onCardMoved: { openedBoardCard = MacTaskDetailPopout.reanchored(openedBoardCard, movedTaskId: $0,
+                         selectedTaskIds: selectedTaskIds, cardFrame: selectedCardFrame) })
     }
 
     /// A virtual/saved-filter list can't take a quick-add or a New Task (it owns no real tasks).
@@ -480,64 +528,14 @@ struct MacRootView: View {
             || listService.lists.first(where: { $0.id == selectedListId })?.isVirtual == true
     }
 
-    /// Floating detail pop-out: a rounded card on the trailing edge with a left-pointing arrow back
-    /// at the task list, plus a close button (2766d9a4). Replaces the permanent empty 3rd column.
+    /// Floating detail pop-out (2766d9a4) — `MacTaskDetailPopout`: at the core's box beside a board
+    /// card (AITD-679), docked trailing beside a list.
     private func taskDetailPopout(_ task: Task) -> some View {
-        // ✕ / "Task Details" / ⋯ live in the detail's own web-style header (df22157f).
-        MacTaskDetailView(task: task, onClose: { selectedTaskIds.removeAll() })
-            .frame(width: MacLayout.resolvedDetailPanelWidth(chatColumnWidth: resolvedChatColumnWidth),
-                   alignment: .top)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background(MacDetailChrome.background)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            // The SELECTION outline, not a neutral hairline (AITD-302). The panel unfolds out of
-            // the selected row, so it wears the same border that row wears — the same call, so
-            // the two cannot drift, and every theme follows Theme.accent for free. In the grey
-            // hairline it read as an unrelated card resting against the row.
-            .overlay(RoundedRectangle(cornerRadius: 14)
-                .stroke(MacSelectionStyle.borderColor(isSelected: true),
-                        lineWidth: MacSelectionStyle.selectedWidth))
-            .shadow(color: .black.opacity(0.18), radius: 16, x: -2, y: 4)
-            // The arrow is drawn ON TOP of the card, overlapping its edge by a point, so its base
-            // MERGES into the card surface. Previously it sat in its own column beside the card:
-            // the card's border stroke ran across the arrow's base (it looked cut off) and the
-            // arrow carried its own drop shadow, which tinted it darker than the card.
-            // Same fill as the card + no shadow of its own = it blends.
-            .overlay(alignment: .topLeading) {
-                GeometryReader { g in
-                    // Convert the row's content-space midY through the CARD's measured origin.
-                    // A hardcoded offset was wrong because the panel is centered, so its origin
-                    // moves with the panel's height — the arrow aimed at the wrong task (69fd1f19).
-                    // Global on BOTH sides (row + panel): a named-space mismatch offset the arrow
-                    // by about one row height, so it pointed one row below the tapped one.
-                    let originY = g.frame(in: .global).minY
-                    ZStack {
-                        // The fill erases the card's border along the 1pt overlap, which is what
-                        // lets the notch's mouth open into the card face — and is why the outline
-                        // has to be redrawn around the two outer edges, or the selection border
-                        // would simply stop for the arrow's height (AITD-302).
-                        MacPopoverArrow().fill(MacDetailChrome.background)
-                        MacPopoverArrowEdges()
-                            .stroke(MacSelectionStyle.borderColor(isSelected: true),
-                                    lineWidth: MacSelectionStyle.selectedWidth)
-                    }
-                        .frame(width: MacLayout.detailArrowWidth, height: 24)
-                        .position(x: -MacLayout.detailArrowWidth / 2 + MacLayout.arrowOverlap,
-                                  y: MacSelectionModel.arrowLocalY(rowMidY: selectedRowMidY,
-                                                                   panelOriginY: originY,
-                                                                   panelHeight: g.size.height))
-                        .animation(MacMotion.fast, value: selectedRowMidY)
-                }
-            }
-            .padding(.leading, MacLayout.detailArrowWidth + MacLayout.detailPanelMargin)
-            // One margin, always: the panel WIDTH grows with the chat column instead (AITD-334), so
-            // the card reaches the trailing margin while its leading edge — and the arrow's
-            // AITD-302 clearance from the row edge — stays exactly where it was.
-            .padding(.trailing, MacLayout.detailPopoutTrailingPadding)
-        .padding(.vertical, 14)
-        // FULL height, not centred-and-intrinsic: a shorter card cannot reach rows outside its own
-        // vertical extent, so the arrow clamped to the card's edge and pointed at the wrong row.
-        .frame(maxHeight: .infinity)
+        MacTaskDetailPopout(
+            task: task, placed: boardPopoutPlacement, viewport: contentFrame,
+            panelWidth: MacLayout.resolvedDetailPanelWidth(chatColumnWidth: resolvedChatColumnWidth),
+            besideBoard: isBoardDetail, selectedRowMidY: selectedRowMidY,
+            selectedCardFrame: selectedCardFrame, onClose: { selectedTaskIds.removeAll() })
     }
 
     /// Global search results view (Task 36587d3d) — full-text over all tasks incl. completed.
@@ -1026,18 +1024,18 @@ struct MacRootView: View {
     private func loadPublicLists() async {
         // Through the SERVICE, not the network client (ASTRID.md §0 rule 1, AITD-319). The guard
         // that catches this only walked `Astrid App/`, so the Mac target was invisible to it.
-        guard let response = try? await RemoteResourceService.shared.getPublicLists(limit: 10, sortBy: "popular")
+        guard let response = try? await RemoteResourceService.shared.getPublicLists(limit: 10)
         else { return }
         // The shared mapper. The hand-written one here dropped `owner`, which `role(for:)`
         // consults — a public list opened on the Mac knew less about itself than on iOS.
-        publicLists = response.lists.map(TaskList.init(publicList:))
+        publicLists = response.map(TaskList.init(publicList:))
     }
 
     /// A public list's tasks are not in the local store, so fetch them when one is opened. Cached
     /// per list for the session — browsing back and forth should not re-hit the network.
     private func loadPublicListTasksIfNeeded(_ id: String) async {
-        guard publicLists.contains(where: { $0.id == id }), publicListTasks[id] == nil else { return }
-        guard let tasks = try? await taskService.fetchTasksForListFromServer(id) else { return }
+        guard let list = publicLists.first(where: { $0.id == id }), publicListTasks[id] == nil else { return }
+        guard let tasks = try? await taskService.fetchFeaturedListTasks(id, list: list) else { return }
         publicListTasks[id] = tasks
     }
 
@@ -1055,6 +1053,32 @@ struct MacRootView: View {
                 }
             }
         }
+    }
+
+    /// The copy-only section, closed by the Public Lists entry (AITD-569). The entry stands in for
+    /// "see all" — both opened the same browser — and still shows, unheaded, when no copy-only
+    /// list came back, so the browser is always one click away.
+    @ViewBuilder private func browsablePublicSection(_ lists: [TaskList]) -> some View {
+        let rows = ForEach(MacSidebarActions.afterPublicLists, id: \.id) { sidebarActionRow($0) }
+        if lists.isEmpty {
+            Section { rows }
+        } else {
+            Section(NSLocalizedString("navigation.public_lists", comment: "")) {
+                ForEach(PublicListSections.sidebarRows(lists)) { listRow($0) }
+                rows
+            }
+        }
+    }
+
+    private func sidebarActionRow(_ action: MacSidebarActions.Action) -> some View {
+        Button {
+            if action == MacSidebarActions.addList { showNewList = true } else { showPublicLists = true }
+        } label: {
+            Label(action.title, systemImage: action.symbol)
+                .foregroundStyle(Theme.accent)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(action.id)
     }
 
     var body: some View {
@@ -1083,20 +1107,13 @@ struct MacRootView: View {
                 if !favoriteLists.isEmpty {
                     Section(NSLocalizedString("navigation.favorites", comment: "")) { ForEach(favoriteLists) { listRow($0) } }
                 }
+                MacProjectsSidebarSection(offered: projectsOffered,
+                                          selection: $selectedListId, lists: listService.lists) { listRow($0) }
                 Section(NSLocalizedString("navigation.lists", comment: "")) {
-                    // Add List / Public Lists live HERE, above the lists, the way iOS
-                    // (ListSidebarView.addListButton) and web do — not as unlabelled toolbar
-                    // glyphs (0fc546a8).
-                    ForEach(MacSidebarActions.all, id: \.id) { action in
-                        Button {
-                            if action.id == "sidebar.newList" { showNewList = true } else { showPublicLists = true }
-                        } label: {
-                            Label(action.title, systemImage: action.symbol)
-                                .foregroundStyle(Theme.accent)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(action.id)
-                    }
+                    // Add List lives HERE, above the lists, the way iOS
+                    // (ListSidebarView.addListButton) and web do — not as an unlabelled toolbar
+                    // glyph (0fc546a8). Public Lists closes the public sections below (AITD-569).
+                    ForEach(MacSidebarActions.aboveLists, id: \.id) { sidebarActionRow($0) }
                     ForEach(regularLists) { listRow($0) }
                 }
                 // Public lists sit BELOW your own (dfb037c7), matching iOS and web. Two sections,
@@ -1106,9 +1123,7 @@ struct MacRootView: View {
                 publicSection(NSLocalizedString("navigation.public_shared_lists", comment: ""),
                               seeAllKey: "navigation.see_all_collaborative",
                               lists: PublicListSections.collaborative(publicLists))
-                publicSection(NSLocalizedString("navigation.public_lists", comment: ""),
-                              seeAllKey: "navigation.see_all_suggested",
-                              lists: PublicListSections.browsable(publicLists))
+                browsablePublicSection(PublicListSections.browsable(publicLists))
             }
             .macScrollBars(showScrollBars)               // hidden by default (task 01d8cfa1)
             .scrollContentBackground(.hidden)            // pervasive theme background (Ocean cyan) in the sidebar
@@ -1129,6 +1144,7 @@ struct MacRootView: View {
             // window edge; without it the strip stops short and the material shows as a band.
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacSidebarHeader(background: sidebarChromeBackground,
+                                 band: MacSidebarChrome.headerBand(mode: themeMode.rawValue),
                                  isSearchActive: selectedListId == Self.searchId) {
                     selectedListId = Self.searchId   // where the Search row leads too (AITD-494)
                 }
@@ -1151,7 +1167,11 @@ struct MacRootView: View {
         } detail: {
             Group {
                 if let listId = selectedListId {
-                    if listId == Self.searchId {
+                    if let projectId = MacProjectSelection.projectId(from: listId) {
+                        MacProjectBoardView(projectId: projectId,
+                                            selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
+                                            onOpenTask: { openBoardCard($0, frame: $1) })
+                    } else if listId == Self.searchId {
                         searchView
                     } else if chatColumnVisible, let chatSource {
                         // 3-column (web ≥1100 parity): chat is ALWAYS visible as the right column;
@@ -1176,11 +1196,10 @@ struct MacRootView: View {
                     MacEmptyState(copy: .noListSelected).background(Theme.bgPrimary)
                 }
             }
-            // WHICH detail shows is the shared rule's call (9a98f996), not a condition here — the
-            // pop-out floats at the trailing edge and stays suppressed on a board, but full screen
-            // fills the content area and is allowed there. The old buried condition suppressed
-            // BOTH, which quietly made the board card's "Open full detail…" link do nothing.
-            .overlay(alignment: MacDetailPresentation.alignment(for: detailStyle)) {
+            // WHICH detail shows is the shared rule's call (9a98f996), not a condition here. The
+            // pop-out docks beside a list's rows, or beside a board card on the side with more
+            // room (AITD-679); full screen fills the content area.
+            .overlay(alignment: MacDetailPresentation.alignment(for: detailStyle, side: popoutSide)) {
                 if detailStyle != .none, let id = selectedTaskIds.first,
                    // O(1) only: `tasksForSelection` here would re-run the entire filter→sort→
                    // splice pipeline on every body evaluation (the cost 4e0ce183 removed).
@@ -1199,19 +1218,27 @@ struct MacRootView: View {
                             // panel grows horizontally from the arrow's position, which sits at the
                             // selected row. A plain slide/fade did not read as coming from the task.
                             .transition(.modifier(
-                                active: MacDetailReveal(progress: 0, anchorY: revealAnchorY),
-                                identity: MacDetailReveal(progress: 1, anchorY: revealAnchorY)))
+                                active: MacDetailReveal(progress: 0, anchorY: revealAnchorY,
+                                                        arrowOnTrailingEdge: popoutSide == .leading),
+                                identity: MacDetailReveal(progress: 1, anchorY: revealAnchorY,
+                                                          arrowOnTrailingEdge: popoutSide == .leading)))
                     }
                 }
             }
             .coordinateSpace(name: "contentArea")              // rows report frames in this space
             .onPreferenceChange(MacSelectedRowMidYKey.self) { selectedRowMidY = $0 }
+            .onPreferenceChange(MacSelectedCardFrameKey.self) { selectedCardFrame = $0 }
+            .onChange(of: selectedTaskIds) { _, ids in
+                if let opened = openedBoardCard, ids != [opened.taskId] { openedBoardCard = nil }
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
             .animation(MacMotion.medium, value: contentMode)   // list/board/chat switch eases (4c7b9f08)
             .navigationTitle(selectedListId == Self.searchId ? NSLocalizedString("navigation.search", comment: "")
                              : selectedListId == Self.myTasksId ? NSLocalizedString("navigation.my_tasks", comment: "")
-                             : (listService.lists.first { $0.id == selectedListId }?.name ?? NSLocalizedString("tasks.tasks", comment: "")))
+                             : MacProjectSelection.projectId(from: selectedListId).flatMap { ProjectService.shared.project(id: $0)?.name }
+                                ?? (listService.lists.first { $0.id == selectedListId }?.name ?? NSLocalizedString("tasks.tasks", comment: "")))
+            .macWindowHeaderBand(mode: themeMode.rawValue)   // one band across the window (ADEV-66)
             .toolbar {
                 // Two groups, drawn apart: the list/board picker, then sort / filter / settings
                 // (AITD-553). Fixed slots, so the groups never swap places between selections.
@@ -1270,7 +1297,7 @@ struct MacRootView: View {
                     ToolbarItem(placement: .primaryAction) { MacMessagesToggleButton(isHidden: $chatColumnHidden) }
                 }
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.85), value: selectedTaskIds)
+            .animation(ReducedMotion.panelSpring(), value: selectedTaskIds)
         }
         // 3-column mode (1a71c0e7) OPENS the sidebar when the window becomes wide enough — it must
         // not PIN it there. Snapping `.all` back on every change made the rail impossible to close:
@@ -1310,10 +1337,13 @@ struct MacRootView: View {
             selectedTaskIds.removeAll()                        // close the detail panel when switching lists
             if let id { _Concurrency.Task { await loadPublicListTasksIfNeeded(id) } }
             appModel.selectedListId = id                       // mirror selection for menu/shortcut commands
-            // The global SyncManager already loaded all lists' tasks; just refresh the opened
-            // real list for immediacy (My Tasks/virtual needs no per-list fetch).
-            guard let id, id != Self.myTasksId else { return }
-            _Concurrency.Task { _ = try? await taskService.fetchTasksForListFromServer(id) }
+            // Refresh what is being viewed: one throttled delta pass (AITD-570). This used to be a
+            // full-list fetch per click whose answer was thrown away.
+            if id != nil { appModel.refreshOnView() }
+        }
+        // Coming back to the window is viewing it again (AITD-570).
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            appModel.refreshOnView()
         }
         .modifier(MacDetailSelectionSync(selection: selectedTaskIds, appModel: appModel))
         // Apply selection requested by the command palette, then clear the request (Task 5003c622).

@@ -67,9 +67,37 @@ nonisolated struct ProjectBoardColumn: Equatable, Identifiable, Sendable {
     let name: String
     let description: String
     let kind: ProjectBoardColumnKind
+    /// The `board.empty.*` message the core chose for this column when empty (core ADEV-221);
+    /// nil for a column the core did not answer (a status picker's option, an older cached board).
+    var emptyMessageKey: String? = nil
 
     static func == (lhs: ProjectBoardColumn, rhs: ProjectBoardColumn) -> Bool {
         lhs.id == rhs.id && lhs.kind == rhs.kind
+    }
+}
+
+/// The column a board opens on (ADEV-128). Waiting sits to the LEFT of Inbox on every platform,
+/// but a phone still opens on Inbox — Waiting is what a right swipe passes on its way back to the
+/// sidebar. A multi-column board starts at its leading edge so nothing is hidden off to the left.
+/// With no columns yet it names Inbox; the board itself waits for them (`BoardOpening`).
+func initialBoardColumnId(_ columns: [ProjectBoardColumn], multiColumn: Bool) -> String {
+    if !multiColumn, let inbox = columns.first(where: { $0.kind == .inbox }) { return inbox.id }
+    return columns.first?.id ?? VIRTUAL_INBOX_COLUMN_ID
+}
+
+/// When a board scrolls to its opening column: once, the first time it has columns (ADEV-212).
+///
+/// The core answers the board asynchronously, so a first open draws no columns. Aiming
+/// `scrollPosition` at Inbox before they existed did nothing once they landed — the binding never
+/// changed — and the phone opened on Waiting. After that one scroll it answers nil for good, so a
+/// later answer (a task moved, a column renamed) never pulls the board back from where it was swiped.
+nonisolated struct BoardOpening: Equatable, Sendable {
+    private(set) var opened = false
+
+    mutating func columnToOpen(columns: [ProjectBoardColumn], multiColumn: Bool) -> String? {
+        guard !opened, !columns.isEmpty else { return nil }
+        opened = true
+        return initialBoardColumnId(columns, multiColumn: multiColumn)
     }
 }
 
@@ -103,10 +131,10 @@ func isTaskInProject(_ task: Task, lists: [TaskList]) -> Bool {
 /// landscape".
 ///
 /// `targetMinColumnWidth` is the smallest width we want any single
-/// column to be (defaults to 300pt — comfortable for two task chips
+/// column to be (defaults to core's `board-column-min-width`, 300pt — comfortable for two task chips
 /// plus a margin). The result is clamped to [1, 5].
 func boardColumnsVisible(availableWidth: CGFloat,
-                         targetMinColumnWidth: CGFloat = 300) -> Int {
+                         targetMinColumnWidth: CGFloat = AstridTokens.Layout.Comfortable.boardColumnMinWidth) -> Int {
     guard availableWidth > 0, targetMinColumnWidth > 0 else { return 1 }
     let raw = Int((availableWidth / targetMinColumnWidth).rounded(.down))
     return max(1, min(5, raw))

@@ -14,7 +14,7 @@ disagree, which is the only reason to trust a generated list at all.
 Regenerate: see the test — it prints the expected list on failure.
 
 **Most of the app's traffic is not here.** Tasks, lists, comments, chat, members, blockers,
-settings and the live stream go through astrid-core, whose paths are in
+settings, the live stream, Connections, webhooks, account delete/export, Custom Agents, public-list browse/copy, share links, list insights, the deployment's capabilities, Copilot connect/disconnect/status, agent modes, AI keys, available agents, contact sync, people search, contact autocomplete, recommended collaborators (AITD-620) and list ownership transfer (AITD-658) and the project board's rows (AITD-676) go through astrid-core, whose paths are in
 `astrid-core/crates/astrid-core/src/api/endpoints.rs` (see `docs/CORE_MIGRATION.md`). This list
 is what the Swift client still calls itself.
 
@@ -24,8 +24,13 @@ named in `APIEndpointInventoryTests.nonV1Exceptions` so a second one cannot appe
 passkey routes under `/api/auth/webauthn/*` are built by `PasskeyManager` through `AstridHTTP`,
 not by this client.)
 
+**The UI suite reads the server too.** `UITestAPI` (`UITestSupport/UITestAPI.swift`) asks
+`/api/v1/tasks`, `/api/v1/tasks/{id}`, `/api/v1/tasks/{id}/comments` and `/api/v1/lists` with the
+run's own session, to check what a journey persisted (AITD-527, AITD-528). That is test support,
+not the app, so those paths are named here rather than listed below.
 
-## `AstridAPIClient` — the only client (54 paths)
+
+## `AstridAPIClient` — the only client (18 paths)
 
 
 ### `/api/v1/app-version`
@@ -41,31 +46,13 @@ not by this client.)
 - `/api/v1/auth/mobile-signup`
 - `/api/v1/auth/signout`
 
-### `/api/v1/capabilities`
+### `/api/v1/empathy-art`
 
-- `/api/v1/capabilities`
+- `/api/v1/empathy-art`
 
-### `/api/v1/chat`
+### `/api/v1/feature-requests`
 
-- `/api/v1/chat/channels/{id}/agent-response`
-- `/api/v1/chat/channels/{id}/astrid-response`
-- `/api/v1/chat/channels/{id}/messages`
-
-### `/api/v1/comments`
-
-- `/api/v1/comments/{id}`
-
-### `/api/v1/contacts`
-
-- `/api/v1/contacts`
-- `/api/v1/contacts/recommended`
-- `/api/v1/contacts/search`
-
-### `/api/v1/custom-agents`
-
-- `/api/v1/custom-agents/agents`
-- `/api/v1/custom-agents/agents/{id}`
-- `/api/v1/custom-agents/register`
+- `/api/v1/feature-requests`
 
 ### `/api/v1/github`
 
@@ -74,46 +61,30 @@ not by this client.)
 
 ### `/api/v1/integrations`
 
-- `/api/v1/integrations/copilot/authorize`
-- `/api/v1/integrations/copilot/status`
 
 ### `/api/v1/lists`
 
-- `/api/v1/lists`
-- `/api/v1/lists/{id}`
-- `/api/v1/lists/{id}/copy`
-- `/api/v1/lists/{id}/insights`
-- `/api/v1/lists/{id}/leave`
-- `/api/v1/lists/{id}/transfer-ownership`
+- `/api/v1/lists/{id}/orchestration-policy`
 
-### `/api/v1/oauth`
-
-- `/api/v1/oauth/clients`
-- `/api/v1/oauth/clients/{id}`
 
 ### `/api/v1/projects`
 
-- `/api/v1/projects`
-- `/api/v1/projects/{id}`
+- `/api/v1/projects/{id}/connectors`
+- `/api/v1/projects/{id}/goals`
+- `/api/v1/projects/{id}/orchestration-policy`
+- `/api/v1/projects/{id}/statuses`
 
 ### `/api/v1/public`
 
-- `/api/v1/public/lists`
-
-### `/api/v1/shortcodes`
-
-- `/api/v1/shortcodes`
-- `/api/v1/shortcodes/{id}`
 
 ### `/api/v1/tasks`
 
-- `/api/v1/tasks`
-- `/api/v1/tasks/{id}`
-- `/api/v1/tasks/{id}/comments`
+- `/api/v1/tasks/{id}/estimates`
+- `/api/v1/tasks/{id}/experiment`
+- `/api/v1/tasks/{id}/experiment/refresh`
 
-The UI suite's `UITestAPI` (`Astrid AppUITests/UITestAPI.swift`) reads these three and
-`/api/v1/lists`, and only these, to check what a journey persisted (AITD-527, AITD-528). A new
-path there belongs in this list too.
+The app's client no longer reads it: a public list's tasks come from astrid-core's `featuredRows`
+(AITD-634).
 
 ### `/api/v1/upload`
 
@@ -122,18 +93,6 @@ path there belongs in this list too.
 ### `/api/v1/users`
 
 - `/api/v1/users/me`
-- `/api/v1/users/me/agent-modes`
-- `/api/v1/users/me/ai-credentials`
-- `/api/v1/users/me/ai-credentials/test`
 - `/api/v1/users/me/ai-preferences`
-- `/api/v1/users/me/available-agents`
-- `/api/v1/users/me/connections`
-- `/api/v1/users/me/connections/{id}/{id}`
-- `/api/v1/users/me/delete`
-- `/api/v1/users/me/export`
 - `/api/v1/users/me/settings`
-- `/api/v1/users/me/smart-tasks`
-- `/api/v1/users/me/verify-email`
-- `/api/v1/users/me/webhook-settings`
-- `/api/v1/users/search`
 - `/api/v1/users/{id}/profile`

@@ -74,6 +74,7 @@
 "tasks.new_task" = "새 작업";
 "tasks.add_task" = "작업 추가";
 "tasks.task_details" = "작업 상세 정보";
+"tasks.task_details_for_id" = "%@ 상세 정보";
 "tasks.edit_task" = "작업 편집";
 "tasks.delete_task" = "작업 삭제";
 "tasks.complete_task" = "완료하기 / 완료!";
@@ -88,8 +89,8 @@
 "board.project_state" = "프로젝트 상태";
 "tasks.assignee" = "누구";
 "mac.you" = "(나)";
-"tasks.completed" = "완료됨";
-"tasks.incomplete" = "미완료";
+"tasks.completed" = "완료";
+"tasks.incomplete" = "할 일";
 "tasks.overdue" = "기한 지남";
 "tasks.no_due_date" = "기한 없음";
 "tasks.no_reminder" = "알림 없음";
@@ -98,6 +99,8 @@
 "tasks.copy_task" = "작업 복사";
 "tasks.share_task" = "작업 공유";
 "tasks.delete_confirm" = "이 작업을 삭제하시겠습니까?";
+"tasks.confirm_complete_title" = "이 작업을 완료할까요?";
+"tasks.confirm_complete_unassigned" = "담당: 없음";
 "tasks.remove_from_board" = "보드에서 제거";
 "tasks.remove_from_board_confirm" = "이 작업을 보드에서 제거할까요? GitHub 이슈는 그대로 남습니다.";
 "tasks.loading" = "작업을 불러오는 중...";
@@ -170,6 +173,14 @@
 "empty_state.shared_list" = "협업을 시작해 보세요! 작업을 추가하여 공유 목록을 만들어 보세요.";
 "empty_state.list_with_name" = "\"%@\" 목록을 채워보세요! 첫 번째 작업을 추가하여 시작해 보세요.";
 "empty_state.default" = "생각을 기록할 준비가 되셨나요? 첫 번째 작업을 만들어 시작해 보세요!";
+"empty_state.board.inbox" = "정리할 새 작업이 없어요! 상태가 없는 작업이 여기에 들어옵니다.";
+"empty_state.board.ready" = "대기 중인 작업이 없어요! 시작할 준비가 된 작업을 여기로 옮기세요.";
+"empty_state.board.doing" = "진행 중인 작업이 없어요. 준비됨에서 하나 골라 시작해 보세요!";
+"empty_state.board.waiting" = "보류 중인 작업이 없어요! 날짜나 다른 작업을 기다리는 작업이 여기에 표시됩니다.";
+"empty_state.board.done" = "아직 완료한 작업이 없어요. 하나를 완료하고 여기서 축하하세요!";
+"board.card.completed_on" = "%@ 완료";
+"board.card.completed_pill" = "✓ %@";
+"empty_state.board.custom" = "아직 아무것도 없어요! 작업을 끌어와 진행해 보세요.";
 "empty_state.no_lists" = "아직 목록이 없습니다. 첫 번째 목록을 만들어 시작해 보세요!";
 
 /* Contacts */
@@ -240,6 +251,7 @@
 /* Assignee */
 "assignee.unassigned" = "미할당";
 "assignee.you" = "나";
+"assignee.clear" = "할당 해제";
 
 /* Reminders */
 "reminders.counting_on_you" = "사람들이 당신을 믿고 있어요!";
@@ -408,7 +420,7 @@
 "lists.due_date" = "마감일";
 "lists.created_date" = "생성일";
 "lists.task_completion" = "작업 완료";
-"lists.incomplete_completed_recently" = "미완료 + 최근 완료";
+"lists.incomplete_completed_recently" = "할 일 + 최근 완료";
 "lists.all" = "모두";
 "lists.me" = "나";
 "lists.not_me" = "나 외 (다른 사람)";
@@ -963,6 +975,8 @@
 "sync.sync_now" = "지금 동기화";
 "sync.unlink" = "연결 해제";
 "task_detail.completed_via" = "%@에서 완료됨";
+"task_detail.description.full_screen" = "전체 화면으로 열기";
+"task_detail.description.preview" = "미리보기";
 "sync.mode_bidirectional" = "모두 양방향으로 동기화 유지";
 "sync.mode_footer_bidirectional" = "Google Tasks 목록이 %1$@에 나타나고 %1$@ 목록이 Google Tasks에 나타납니다. 양쪽의 새 목록은 자동으로 추가되며, 이름이 같은 목록은 중복되지 않고 짝을 이룹니다.";
 
@@ -1242,10 +1256,6 @@
 "subtasks.outdent_drop_target" = "여기에 놓아 한 단계 밖으로 이동";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "작업 세부 정보";
-"settings.task_display.list" = "목록";
-"settings.task_display.project" = "프로젝트";
-"settings.appearance.task_details_footer" = "작업 세부 정보의 배치를 선택하세요. 목록은 우선순위와 담당자에게 각각의 행을 제공합니다. 프로젝트는 간결하며, 체크박스는 작업을 완료하는 대신 선택기를 엽니다.";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1408,8 +1418,8 @@
 // Everything else those screens say now reuses the existing filters.* / time.* keys.
 "filters.name" = "이름";
 "filters.active_filters" = "적용된 필터";
-"filters.sort_completed_first" = "완료된 항목 먼저";
-"filters.sort_incomplete_first" = "미완료 항목 먼저";
+"filters.sort_completed_first" = "완료 먼저";
+"filters.sort_incomplete_first" = "할 일 먼저";
 "filters.save_failed" = "저장하지 못했습니다: %@";
 "share.link_failed" = "공유 링크를 만들지 못했습니다. 다시 시도해 주세요.";
 
@@ -1595,3 +1605,361 @@
 "listInsights.duration.minutes" = "%@분";
 "listInsights.duration.hours" = "%@시간";
 "listInsights.duration.days" = "%@일";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "추천";
+"decision.tap_row_hint" = "선택지를 탭해 고르세요.";
+"decision.confirm_title" = "선택을 게시할까요?";
+"decision.choose_option" = "%@ 선택";
+"tradeoff.very_poor" = "탈락";
+"tradeoff.poor" = "나쁨";
+"tradeoff.mixed" = "보통";
+"tradeoff.good" = "좋음";
+"tradeoff.very_good" = "결정적";
+"tradeoff.unrated" = "평가 없음";
+"tasks.tradeoff_grid.full_screen" = "전체 화면";
+"tasks.tradeoff_grid.rotate_landscape" = "가로로 돌리기";
+"tasks.tradeoff_grid.rotate_upright" = "세로로 돌리기";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "아이디어/받은 편지함";
+"board.status.ready" = "준비됨";
+"board.status.doing" = "진행 중";
+"board.status.waiting" = "대기 중";
+"board.status.done" = "완료";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "무엇을 기다리고 있나요?";
+"waiting.prompt.description" = "대기 중인 작업은 날짜나 다른 작업을 기다립니다.";
+"waiting.prompt.descriptionFor" = "“%@”은(는) 날짜나 다른 작업을 기다립니다.";
+"waiting.prompt.until" = "날짜까지 대기…";
+"waiting.prompt.on" = "작업 대기…";
+"waiting.prompt.dateLabel" = "기한";
+"waiting.prompt.dateInPast" = "오늘 이후의 날짜를 선택하세요.";
+"waiting.prompt.taskLabel" = "기다리는 작업";
+"waiting.prompt.picked" = "%@ 대기 중";
+"waiting.prompt.keepAssignedToMe" = "나에게 계속 할당";
+"waiting.prompt.keepAssignedTo" = "%@에게 계속 할당";
+"waiting.prompt.theAssignee" = "담당자";
+"waiting.prompt.confirm" = "대기로 이동";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "프로젝트";
+"project_mode.open_board" = "%@ 보드 열기";
+"project_mode.show_lists" = "%@의 목록 표시";
+"project_mode.hide_lists" = "%@의 목록 숨기기";
+"project_mode.board_add_list" = "목록 추가";
+"project_mode.board_remove_row" = "이 보드에서 %@ 제거";
+"project_mode.board_empty" = "사이드바에서 목록을 여기로 끌어오거나 목록 추가를 사용하세요.";
+"project_mode.board_no_candidates" = "모든 목록이 이미 이 보드에 있습니다.";
+"project_mode.board_save_failed" = "이 보드의 목록을 저장하지 못했습니다. 다시 시도해 주세요.";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "프로젝트";
+"projects.none" = "없음";
+"projects.new_project" = "새 프로젝트…";
+"projects.move_to" = "프로젝트로 이동";
+"projects.remove_from" = "프로젝트에서 제거";
+"projects.new_list" = "새 목록…";
+"projects.new_list_in" = "프로젝트에 새 목록…";
+"projects.new_list_in_title" = "%@에 새 목록";
+"projects.leave_confirm" = "%@을(를) %@에서 제거할까요?";
+"projects.leave_confirm_detail" = "할 일도 함께 이동합니다. 이 프로젝트 고유 열에 있는 할 일은 목록이 그 열이 있는 프로젝트에 다시 들어갈 때까지 받은편지함에 표시됩니다.";
+"projects.move_forbidden" = "프로젝트 간에 목록을 옮기려면 목록과 각 프로젝트의 관리자여야 합니다.";
+"projects.create_forbidden" = "프로젝트의 소유자, 관리자, 멤버만 목록을 추가할 수 있습니다.";
+"projects.delete_project" = "프로젝트 삭제…";
+"projects.delete_confirm" = "%@을(를) 삭제할까요?";
+"projects.delete_confirm_detail" = "목록은 프로젝트 밖에 그대로 남습니다. 보드 고유의 열은 함께 삭제됩니다.";
+"projects.delete_forbidden" = "프로젝트 소유자만 삭제할 수 있습니다.";
+"projects.new_project_title" = "새 프로젝트";
+"projects.project_name" = "프로젝트 이름";
+"projects.show_lists" = "%@의 목록 표시";
+"projects.hide_lists" = "%@의 목록 숨기기";
+"projects.rename_project" = "프로젝트 이름 변경…";
+"projects.rename_title" = "%@ 이름 변경";
+"projects.edit_project" = "프로젝트 편집…";
+"projects.edit_title" = "프로젝트 편집";
+"projects.description" = "설명";
+"projects.color" = "색상";
+"projects.details" = "세부 정보";
+"projects.edit_forbidden" = "프로젝트 소유자와 관리자만 변경할 수 있습니다.";
+"projects.color_invalid" = "이 색상은 사용할 수 없습니다. 견본 중에서 선택하세요.";
+"projects.name_required" = "프로젝트에는 이름이 필요합니다.";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "다른 서버 사용";
+"server.picker_title" = "서버에 연결";
+"server.picker_message" = "조직에서 받은 주소를 입력하세요. 해당 페이지에서 로그인하며, 앱은 그 서버와만 통신합니다.";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "연결";
+"server.current" = "서버: %@";
+"server.use_brand" = "%@ 서버 사용";
+"server.error_not_https" = "https:// 주소를 사용하세요.";
+"server.error_invalid" = "서버 주소가 아닙니다.";
+"server.error_not_astrid" = "%@에서 호환되는 서버로 응답하지 않았습니다.";
+"server.error_unreachable" = "%@에 연결할 수 없습니다. 주소와 연결 상태를 확인하세요.";
+"server.settings_title" = "서버";
+"server.switch_back_confirm" = "로그아웃하고 %@ 서버를 사용할까요?";
+"server.switch_back_message" = "이 기기에 있는 %@의 데이터 사본이 삭제됩니다. 계정은 해당 서버에 남아 있습니다.";
+"server.switch_back" = "로그아웃 후 전환";
+"auth.sign_in_on_server" = "%@에서 로그인";
+"server.error_too_old" = "이 버전의 %2$@에서 사용하려면 %1$@ 서버를 업데이트해야 합니다. 서버 관리자에게 문의하거나 다른 서버를 사용하세요.";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "올해";
+"board.done_since.all_time" = "전체 기간";
+"board.done_since.since_date" = "%@ 이후";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "%1$d개 완료, %2$@";
+"board.done_since.pick_date" = "날짜 선택…";
+"board.done_since.menu_title" = "완료 표시 시작일";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "완료로 표시";
+"tasks.mark_as_todo" = "할 일로 표시";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "목표와 가드레일";
+"project_goals.intro" = "이 프로젝트의 목적과 해서는 안 되는 일입니다. 여기서 일하는 사람과 에이전트 모두 둘 다 읽으므로 지침은 짧게 유지할 수 있습니다.";
+"project_goals.goals_heading" = "목표";
+"project_goals.guardrails_heading" = "가드레일";
+"project_goals.goal_placeholder" = "목표 (예: 장기 수익 극대화)";
+"project_goals.measure_placeholder" = "지표";
+"project_goals.target_placeholder" = "목표치";
+"project_goals.current_placeholder" = "현재";
+"project_goals.guardrail_placeholder" = "가드레일 (예: 관련 법률을 위반하지 않기)";
+"project_goals.kind_label" = "확인 방식";
+"project_goals.kind_hint" = "명시: 사람과 에이전트가 판단합니다. 강제: 프로그램이 확인합니다.";
+"project_goals.metric.remove" = "지표 제거";
+"project_goals.metric.direction" = "더 나은 방향";
+"project_goals.metric.up" = "높을수록 좋음";
+"project_goals.metric.down" = "낮을수록 좋음";
+"project_goals.metric.unit" = "단위";
+"project_goals.metric.baseline" = "기준값";
+"project_goals.metric.stale_after_hours" = "만료 시간(시간)";
+"project_goals.metric.source" = "출처";
+"project_goals.metric.no_source" = "출처 없음";
+"project_goals.metric.key" = "지표 키";
+"project_goals.check.add" = "지표로 확인";
+"project_goals.check.remove" = "확인 제거";
+"project_goals.check.op" = "통과 조건";
+"project_goals.check.at_most" = "이하";
+"project_goals.check.at_least" = "이상";
+"project_goals.check.threshold" = "임계값";
+"project_goals.check.incomplete" = "출처, 지표 키, 임계값을 선택해야 저장됩니다.";
+"project_goals.kind_stated" = "명시";
+"project_goals.kind_enforced" = "강제";
+"project_goals.add_goal" = "목표 추가";
+"project_goals.add_guardrail" = "가드레일 추가";
+"project_goals.remove" = "제거";
+"project_goals.save_failed" = "목표와 가드레일을 저장하지 못했습니다. 다시 시도하세요.";
+"project_goals.goal_n" = "목표 %d";
+"project_goals.guardrail_n" = "가드레일 %d";
+"project_goals.field.goal" = "목표";
+"project_goals.field.guardrail" = "가드레일";
+"project_goals.field.target_date" = "목표 날짜";
+"project_goals.field.add_date" = "날짜 추가";
+"project_goals.field.clear_date" = "날짜 지우기";
+"project_goals.field.more" = "더 보기";
+"project_goals.field.limit" = "한도";
+"project_goals.target_value" = "목표치: %@";
+"project_goals.current_value" = "현재: %@";
+"project_goals.target_met" = "목표 달성";
+"project_goals.progress_value" = "목표의 %@%%";
+"project_goals.source_name" = "출처: %@";
+"project_goals.updated_ago" = "업데이트: %@";
+"project_goals.stale_since" = "오래됨 · 업데이트: %@";
+"project_goals.sparkline_label" = "%@ 추이";
+"project_goals.work_served" = "이 목표에 기여한 작업 %@개";
+"lists.sort_policy" = "정책";
+"goalSignals.section" = "목표";
+"goalSignals.estimate" = "추정";
+"goalSignals.rough" = "대략적 추정";
+"goalSignals.label.doNow" = "지금 실행";
+"goalSignals.label.experimentFirst" = "먼저 실험";
+"goalSignals.label.needsReview" = "검토 필요";
+"goalSignals.label.dont" = "실행하지 않음";
+"goalSignals.level.low" = "낮음";
+"goalSignals.level.medium" = "보통";
+"goalSignals.level.high" = "높음";
+"goalSignals.risk" = "위험: %@";
+"goalSignals.confidence" = "신뢰도: %@";
+"goalSignals.impact" = "%1$@: %2$@";
+"goalSignals.impactRange" = "%1$@: %2$@ (%3$@ ~ %4$@)";
+"goalSignals.guardrailNamed" = "가드레일 %@";
+"goalSignals.viaList" = "목록을 통해";
+"goalSignals.reason.noEstimate" = "아직 추정이 없습니다";
+"goalSignals.reason.stale" = "추정이 오래되었습니다";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@ 위반 가능성이 높습니다 (%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ 위반 가능성이 있습니다 (%2$@)";
+"goalSignals.reason.risk" = "위험: %@";
+"goalSignals.reason.riskUnknown" = "위험이 추정되지 않았습니다";
+"goalSignals.reason.guardrailsUnknown" = "가드레일과 대조하지 않았습니다";
+"goalSignals.reason.confidenceLow" = "신뢰도가 낮습니다";
+"goalSignals.reason.experimentFirst" = "위험에 비해 신뢰도가 부족합니다";
+"goalSignals.reason.builtinCapped" = "대략적 추정으로는 실행을 권장할 수 없습니다";
+"goalSignals.reason.goalImproves" = "“%@” 개선";
+"goalSignals.reason.noGoalImproves" = "개선이 예상되는 목표가 없습니다";
+"goalSignals.results.title" = "결과 대기 중";
+"goalSignals.results.experiment" = "실험";
+"goalSignals.results.verification" = "검증";
+"goalSignals.results.state.pending" = "시작 전";
+"goalSignals.results.state.running" = "진행 중";
+"goalSignals.results.state.concluded" = "완료";
+"goalSignals.results.state.stopped" = "중지됨";
+"goalSignals.results.state.unknown" = "알 수 없음";
+"goalSignals.results.verdict.improving" = "개선 중";
+"goalSignals.results.verdict.flat" = "변화 없음";
+"goalSignals.results.verdict.regressing" = "악화 중";
+"goalSignals.results.verdict.inconclusive" = "결론 없음";
+"goalSignals.results.decideBy" = "%@까지 결정";
+"goalSignals.results.stale" = "48시간 동안 데이터 없음";
+"goalSignals.estimate.button" = "추정";
+"goalSignals.estimate.again" = "다시 추정";
+"goalSignals.estimate.busy" = "추정 중…";
+"goalSignals.estimate.picker" = "추정 도구";
+"goalSignals.estimate.pending" = "추정 도구가 아직 작업 중입니다. 준비되면 여기에 표시됩니다.";
+"goalSignals.estimate.noKey" = "기본 추정 도구를 사용하려면 설정 → AI에서 AI 제공업체 키를 추가하세요.";
+"goalSignals.estimate.failed" = "추정을 가져오지 못했습니다. 다시 시도하세요.";
+"goalSignals.estimate.notGranted" = "이 계정에는 목표 신호가 켜져 있지 않습니다.";
+"goalSignals.estimate.requestAccess" = "접근 요청";
+"goalSignals.estimate.accessRequested" = "접근 요청됨";
+"goalSignals.estimate.goals" = "목표";
+"goalSignals.estimate.guardrails" = "가드레일";
+"goalSignals.estimate.range" = "%1$@~%2$@";
+"goalSignals.estimate.reference" = "(목표까지 변화 %@)";
+"goalSignals.estimate.breach" = "위반 가능성 %@";
+"goalSignals.estimate.riskChip" = "위험: %@";
+"goalSignals.estimate.impact" = "영향";
+"goalSignals.estimate.cost" = "비용";
+"goalSignals.estimate.opportunity" = "기회";
+"goalSignals.estimate.notEstimated" = "추정 안 됨";
+"goalSignals.estimate.effort" = "작업 %@시간";
+"goalSignals.estimate.opportunityRange" = "%1$@~%2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "출처: %@";
+"goalSignals.estimate.sourceBuiltin" = "기본 모델";
+"goalSignals.estimate.sourceHuman" = "사람";
+"goalSignals.estimate.age.now" = "방금";
+"goalSignals.estimate.age.minutes" = "%d분 전";
+"goalSignals.estimate.age.hours" = "%d시간 전";
+"goalSignals.estimate.age.days" = "%d일 전";
+"goalSignals.experiment.title" = "실험";
+"goalSignals.experiment.none" = "실험이나 검증에 연결되지 않았습니다.";
+"goalSignals.experiment.addButton" = "실험 연결 또는 검증";
+"goalSignals.experiment.add" = "추가";
+"goalSignals.experiment.linkExperiment" = "실험 연결";
+"goalSignals.experiment.verifyFor" = "검증 기간";
+"goalSignals.experiment.days" = "일";
+"goalSignals.experiment.connectorLabel" = "실험 출처";
+"goalSignals.experiment.keyLabel" = "실험 키";
+"goalSignals.experiment.linkFailed" = "연결하지 못했습니다. 다시 시도하세요.";
+"goalSignals.experiment.open" = "열기";
+"goalSignals.experiment.remove" = "이 연결 제거";
+"goalSignals.experiment.refresh" = "새로 고침";
+"goalSignals.experiment.refreshing" = "새로 고치는 중…";
+"goalSignals.experiment.refreshFailed" = "결과를 새로 고치지 못했습니다. 다시 시도하세요.";
+"goalSignals.experiment.notSignificant" = "%@ (유의하지 않음)";
+"goalSignals.experiment.recommends" = "권장: %@";
+"goalSignals.experiment.noDataSince" = "%@ 이후 데이터 없음";
+"goalSignals.experiment.noDataYet" = "아직 데이터 없음";
+"goalSignals.experiment.offer" = "결과가 나올 때까지 이런 작업을 결과 대기 열에 둘까요?";
+"goalSignals.experiment.offerAdd" = "열 추가";
+"goalSignals.experiment.offerDismiss" = "나중에";
+"goalSignals.experiment.offerFailed" = "열을 추가하지 못했습니다. 다시 시도하세요.";
+"goalSignals.experiment.action.start" = "시작";
+"goalSignals.experiment.action.continue" = "계속";
+"goalSignals.experiment.action.stop" = "중지";
+"goalSignals.experiment.action.ship" = "출시";
+"goalSignals.experiment.action.rollback" = "롤백";
+"decision_composer.title" = "결정 요청";
+"decision_composer.question" = "질문";
+"decision_composer.question_placeholder" = "무엇을 결정해야 하나요?";
+"decision_composer.options" = "선택지";
+"decision_composer.option_placeholder" = "선택지";
+"decision_composer.add_option" = "선택지 추가";
+"decision_composer.needs_two_options" = "선택지를 두 개 이상 입력하세요.";
+"decision_composer.recommend_hint" = "별을 탭해 하나를 추천하세요.";
+"decision_composer.criteria" = "장단점 (선택)";
+"decision_composer.criterion_placeholder" = "기준, 예: 비용";
+"decision_composer.criterion_detail_placeholder" = "의미(선택)";
+"decision_composer.add_criterion" = "기준 추가";
+"decision_composer.criteria_hint" = "각 기준에서 선택지를 빨강부터 초록까지 평가하세요. 점수는 없습니다. 결정은 당신이 합니다.";
+"decision_composer.reason_placeholder" = "메모(선택), 예: 작업 2일";
+"decision_composer.reason_needs_colour" = "입력한 이유마다 색을 고르세요.";
+"decision_composer.post_to" = "게시 위치";
+"decision_composer.as_comment" = "댓글";
+"decision_composer.in_description" = "설명";
+"decision_composer.comment_hint" = "댓글로 게시됩니다. 선택지를 탭하면 스레드에서 답할 수 있습니다.";
+"decision_composer.description_hint" = "설명 끝에 추가됩니다.";
+"decision_composer.preview" = "미리보기";
+"decision_composer.post" = "게시";
+"decision_composer.add" = "추가";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "배포";
+"orchestrationPolicy.action.experimentStart" = "실험 시작";
+"orchestrationPolicy.action.experimentStop" = "실험 중지";
+"orchestrationPolicy.action.merge" = "풀 리퀘스트 병합";
+"orchestrationPolicy.action.migrateAdditive" = "추가형 마이그레이션";
+"orchestrationPolicy.action.migrateDestructive" = "파괴적 마이그레이션";
+"orchestrationPolicy.action.promoteIdea" = "'지금 하기' 아이디어를 준비됨으로 이동";
+"orchestrationPolicy.action.release" = "스토어 출시";
+"orchestrationPolicy.action.spend" = "비용 지출";
+"orchestrationPolicy.autonomy.allowed" = "허용";
+"orchestrationPolicy.autonomy.ask" = "먼저 묻기";
+"orchestrationPolicy.autonomy.never" = "안 함 (사람이 함)";
+"orchestrationPolicy.default" = "기본값 (%@)";
+"orchestrationPolicy.effective" = "이 목록에 적용 중";
+"orchestrationPolicy.escalation.label" = "질문 받는 사람";
+"orchestrationPolicy.escalation.listOwner" = "목록 소유자";
+"orchestrationPolicy.escalation.taskCreator" = "작업을 만든 사람";
+"orchestrationPolicy.help" = "할당되지 않은 준비 작업을 누가 맡는지, 에이전트가 스스로 할 수 있는 일, 누구에게 묻는지. 에이전트는 병합, 배포, 마이그레이션 전에 이것을 읽습니다.";
+"orchestrationPolicy.inherit" = "상속됨 (%@)";
+"orchestrationPolicy.level.high" = "높음";
+"orchestrationPolicy.level.low" = "낮음";
+"orchestrationPolicy.level.medium" = "보통";
+"orchestrationPolicy.line" = "%1$@: %2$@";
+"orchestrationPolicy.open" = "에이전트 정책…";
+"orchestrationPolicy.routing.anyAgent" = "아무 에이전트 (먼저 가져가는 쪽)";
+"orchestrationPolicy.routing.label" = "할당되지 않은 준비 작업 담당";
+"orchestrationPolicy.saveFailed" = "에이전트 정책을 저장하지 못했습니다";
+"orchestrationPolicy.scope.list" = "이 목록";
+"orchestrationPolicy.scope.listHelp" = "여기서 항목을 설정하면 이 목록에만 적용됩니다. 설정하지 않은 항목은 프로젝트나 기본값을 따릅니다.";
+"orchestrationPolicy.scope.project" = "이 프로젝트";
+"orchestrationPolicy.scope.projectHelp" = "목록이 따로 정하지 않으면 프로젝트의 모든 목록이 이것을 따릅니다.";
+"orchestrationPolicy.title" = "에이전트 정책";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "신뢰도가 다음 미만이면 먼저 실험";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…그리고 위험도가 다음 이상";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "위반 확률이 다음일 때 하지 않기";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "위반 확률이 다음일 때 검토";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "신뢰도가 다음 이상이면 에이전트가 승격 가능";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "위험도가 다음 이상이면 하지 않기";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "위험도가 다음 이상이면 검토";
+"orchestrationPolicy.tradeoff.goalOrder" = "목표 우선순위";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "위 기준이 모두 같은 아이디어는 이 목표들에 미치는 영향이 큰 순서대로 정렬됩니다.";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "기본 순서 사용";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "추정된 각 아이디어에 라벨(지금 하기, 먼저 실험, 검토 필요, 하지 않기)을 붙이고 정책 정렬 순서를 정합니다. 지정하지 않으면 라벨이 붙지 않고 정책 정렬도 없습니다.";
+"orchestrationPolicy.tradeoff.moveDown" = "%@ 아래로 이동";
+"orchestrationPolicy.tradeoff.moveUp" = "%@ 위로 이동";
+"orchestrationPolicy.tradeoff.none" = "지정 안 됨";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "지정됨";
+"orchestrationPolicy.tradeoff.switch" = "트레이드오프 정책 지정";
+"orchestrationPolicy.tradeoff.title" = "트레이드오프 정책";
+"orchestrationPolicy.unavailable" = "이 목록의 에이전트 정책을 읽을 수 없습니다.";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "목표 연결";
+"projectMode.goals.unlinkGoal" = "%@ 연결 해제";
+"projectMode.goals.viaList" = "목록에서";
+"projectMode.goals.linkFailed" = "목표 연결을 변경할 수 없습니다. 다시 시도하세요.";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "%@에게 돌려주기";
+"comments.reply_reassign_ready" = "답장, 재할당 및 준비";
+"comments.reassign_ready" = "재할당 및 준비";
+"comments.reply_reassign" = "답장 및 재할당";
+"comments.reassign" = "재할당";
+"comments.hand_back_to" = "%@에게";
+"lists.details" = "세부 정보";

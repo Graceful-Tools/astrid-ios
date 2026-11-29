@@ -19,6 +19,8 @@ allows. Otherwise push the dev branches and wait.
 ## The commands
 
 Two of them. Pick by platform. Run them from the repo root.
+First set `ASC_ENV_FILE` to your private App Store Connect credentials file outside this public
+repository, for example `export ASC_ENV_FILE=/path/to/private/credentials.env`.
 
 | What you were asked for | Command |
 |---|---|
@@ -26,6 +28,7 @@ Two of them. Pick by platform. Run them from the repo root.
 | Check that Mac builds — nothing sent to Apple | `npm run release:mac` |
 | Send an iOS build to Apple | `npm run release:ios:upload` |
 | Send a Mac build to Apple | `npm run release:mac:upload` |
+| Build and sign a **partner's** app (white label) | `ASC_ENV_FILE=<partner creds> ./scripts/appstore-release.sh ios --brand <profile>` (or `mac`); see docs/BRAND_VARIANT.md |
 
 Each takes 5–20 minutes. **Run it in the background and wait** — do not re-run it because it seems
 slow, and do not run iOS and Mac at the same time.
@@ -155,10 +158,10 @@ one-line change in the astrid-web repo.
 
 ## Background for whoever maintains this
 
-- Credentials are read from `.env.local` by name — `APPLE_ASC_KEY_ID`, `APPLE_ASC_ISSUER_ID`,
-  `APPLE_ASC_PRIVATE_KEY`, `APPLE_APP_STORE_APP_ID`. Never inline, echo, or commit a key or token.
-  The signing key is written mode-600 under `build/` and deleted on every exit path. If it is
-  missing: `cp ../astrid-web/.env.local .env.local`.
+- Credentials are read from the external `ASC_ENV_FILE` by name — `APPLE_ASC_KEY_ID`,
+  `APPLE_ASC_ISSUER_ID`, `APPLE_ASC_PRIVATE_KEY`, `APPLE_APP_STORE_APP_ID`. Never inline, echo, or
+  save a key or token anywhere in the repository. The signing key is written mode-600 in a private
+  temporary directory outside the repository and removed on exit; `TMPDIR` must also be outside.
 - Signing is automatic via `-allowProvisioningUpdates` plus the API key, which stands in for the
   Xcode account the CLI does not have. If signing ever fails with "No Accounts", those flags were
   dropped from the xcodebuild command.

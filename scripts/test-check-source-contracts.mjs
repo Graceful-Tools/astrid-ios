@@ -5,6 +5,7 @@
 // which must not.
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -69,6 +70,16 @@ const trips = {
     'Astrid App/Views/V.swift': '// URLSession.shared is wrong, says this comment\n',
     'Astrid App/Utilities/U.swift': '', 'Astrid App/ViewModels/M.swift': '', 'Astrid Mac/M.swift': '',
   }),
+  'initials-in-accent-text': () => fixture({
+    'Astrid App/Views/Row.swift': [
+      'Text(assignee.initials)',
+      '    .font(.caption)',
+      '    .foregroundColor(.white)',
+      'Text(user.initials).foregroundStyle(Theme.accentText)',
+      'Text(name).foregroundColor(.white) // not initials',
+      '// Text(user.initials).foregroundColor(.white) in a comment',
+    ].join('\n') + '\n',
+  }),
   'ui-calls-a-service': () => fixture({
     'Astrid App/Views/V.swift': 'let x = AstridAPIClient.shared\n', 'Astrid App/ViewModels/M.swift': '',
     'Astrid App/Utilities/U.swift': '', 'Astrid Mac/App/A.swift': '', 'Astrid Mac/Views/W.swift': '',
@@ -92,6 +103,33 @@ const trips = {
     'Astrid App/Core/Services/AttachmentService.swift': 'AnalyticsPlatformHeader',
     'Astrid App/Core/Authentication/OAuthManager.swift': 'AnalyticsPlatformHeader',
     'Astrid App/Core/Networking/AstridAPIClient.swift': 'AnalyticsPlatformHeader',
+  }),
+  'brand-url-scheme': () => fixture({
+    'Astrid App/Links.swift': 'let u = URL(string: "astrid://tasks/\\(id)")\nif url.scheme == "astrid" {}\n'
+      + 'present(url: u, callbackScheme: "astrid")\n// astrid:// in a comment is fine\nlet ok = Brand.appURL("tasks/x")\n',
+    'Astrid Mac/M.swift': 'static let callbackScheme = "astrid"\nlet service = "astrid" // an agent id, not a scheme\n',
+  }),
+  'core-base-url-required': () => fixture({
+    'Packages/AstridCore/Sources/AstridCore/CoreSession.swift': 'public init(cachePath: String, baseURL: String? = nil) {}\n'
+      + 'static func configJSON(cachePath: String, baseURL: String) {}\n// baseURL: String? in a comment is fine\n',
+  }),
+  'brand-art-catalogs': () => fixture({
+    'Astrid App/Assets.xcassets/AstridCharacter.imageset/Contents.json': '{}',
+    'Astrid App/AstridArt-iOS.xcassets/Contents.json': '{}', 'Astrid App/PartnerArt-iOS.xcassets/Contents.json': '{}',
+    'Astrid Mac/AstridArt-Mac.xcassets/Contents.json': '{}', 'Astrid Mac/PartnerArt-Mac.xcassets/Contents.json': '{}',
+    'Astrid App.xcodeproj/project.pbxproj': 'isa = XCBuildConfiguration;\n CODE_SIGN_ENTITLEMENTS = "Astrid App/Astrid App.entitlements";\n'
+      + ' EXCLUDED_SOURCE_FILE_NAMES = "PartnerArt-*.xcassets AstridArt-Mac.xcassets";\n name = Debug;\n'
+      + 'isa = XCBuildConfiguration;\n CODE_SIGN_ENTITLEMENTS = "Brands/Whitelabel/Whitelabel-iOS.entitlements";\n name = Whitelabel;\n',
+  }),
+  'german-informal-address': () => fixture({
+    'Astrid App/Resources/Localizations/de.lproj/Localizable.strings':
+      '"a" = "Sind Sie sicher?";\n"b" = "Bist du sicher?";\n"c" = "wenn sie gelöscht wurden";\n"d" = "Ihre Aufgaben";\n',
+    'Astrid App/Resources/Localizations/de.lproj/InfoPlist.strings': '"NSCameraUsageDescription" = "Astrid nutzt deine Kamera.";\n',
+  }),
+  'talks-only-to-its-server': () => fixture({
+    'Astrid App/Core/Services/Telemetry.swift': 'let url = URL(string: "https://metrics.astrid.cc/collect")!\n',
+    'Astrid App/Core/Services/Side.swift': 'let s = URLSession(configuration: .default)\n',
+    'Astrid App/Core/Services/Fine.swift': '// https://astrid.cc in a comment is fine\nlet help = URL(string: "https://docs.github.com/x")\n',
   }),
   'private-network-address': () => fixture({ 'Astrid App/Dev.swift': 'let url = "http://192.168.50.254:3000"\n' }),
   'due-day-names': () => fixture({
@@ -117,6 +155,12 @@ const trips = {
     'Astrid App/Big.swift': 'a\nb\nc\nd\ne\n',
   }),
   'mac-hardcoded-strings': () => fixture({ 'Astrid Mac/V.swift': view('Text("Save changes")') }),
+  'springs-honour-reduce-motion': () => fixture({ 'Astrid App/Views/Drawer.swift': 'withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { open = true }\n', 'Astrid Mac/Views/x.swift': '', 'Shared/x.swift': '' }),
+  'ios-ui-tests-send-no-hardware-keys': () => fixture({ 'Astrid AppUITests/Journey.swift': 'field.typeKey("a", modifierFlags: .command)\n' }),
+  'photo-library-uses-system-picker': () => fixture({
+    'Astrid App/Views/Profile.swift': 'picker.sourceType = .photoLibrary\n',
+    'Astrid App/Views/Components/CameraCapturePicker.swift': 'picker.sourceType = available ? .camera : .photoLibrary\n',
+  }),
   'mac-role-labels': () => fixture({ 'Astrid Mac/Views/Members.swift': 'Text(isOwner ? "Owner" : member.role.capitalized)\n' }),
   'api-v1-is-complete': () => fixture({ 'Astrid App/Old.swift': 'let x = 1 // not here: TODO add to API v1 when it exists\nlet y = 2 /* TODO: API v1 lacks this */\n' }),
   'search-total': () => fixture({ 'Astrid App/Search.swift': 'let p = "/api/v1/search"\nstruct R: Decodable { let total: Int }\n' }),
@@ -149,10 +193,29 @@ const trips = {
     'Astrid App/V.swift': 'Text(NSLocalizedString("present.key", comment: ""))\nText(NSLocalizedString("missing.key", comment: ""))\n',
   }),
   // A PNG header whose IHDR colour type (byte 25) is 3, indexed — enough for the rule to read.
+  'design-tokens-vendored': () => fixture({
+    'Astrid App/Utilities/AstridTokens.swift': '// GENERATED by `cargo xtask gen-design` from astrid-core design/tokens.json. Do not edit.\n'
+      + '// body-sha256: ' + '0'.repeat(64) + '\nimport SwiftUI\n',
+  }),
   'no-palette-pngs': () => fixture({
     'Astrid App/Assets.xcassets/ai-x.imageset/x.png': Buffer.from([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
       0, 0, 0, 4, 0, 0, 0, 4, 8, 3, 0, 0, 0]),
+  }),
+  // ADEV-164: a vendored SVG edited by hand no longer matches its declared body hash.
+  'design-art-vendored': () => fixture({
+    'Astrid App/Resources/AstridDesign.xcassets/checkbox-box.imageset/checkbox-box.svg':
+      '<!-- GENERATED by `cargo xtask gen-design` from astrid-core design/assets. Do not edit. -->\n'
+      + '<!-- body-sha256: ' + '0'.repeat(64) + ' -->\n<svg/>\n',
+  }),
+  // ADEV-165: the agent's purple is the palette's, never the system's.
+  'agent-colour-is-a-token': () => fixture({
+    'Astrid Mac/Views/Bubble.swift': 'if isAgent { return Color.purple.opacity(0.14) }\n',
+    'Astrid App/Views/Chat/Name.swift': 'Text(name).foregroundColor(.purple)\n',
+  }),
+  // ADEV-164: the checkbox is core's art, never a per-priority PNG again.
+  'no-checkbox-pngs': () => fixture({
+    'Astrid Mac/Assets.xcassets/check_box_2.imageset/Contents.json': '{}',
   }),
   'keyboard-shortcuts-match-web': () => {
     const root = fixture({ 'ios/Astrid Mac/Keyboard/KeyboardShortcuts.swift':
@@ -177,6 +240,38 @@ for (const [id, build] of Object.entries(trips)) {
 test('shared-url-session ignores comments and the networking layer itself', () => {
   const found = violations(trips['shared-url-session'](), 'shared-url-session')
   assert.deepEqual(found.map((v) => v.file), ['Astrid App/Core/Services/Thing.swift'])
+})
+
+test('initials-in-accent-text trips on white initials and leaves accent-text initials, other white text and comments alone', () => {
+  const found = violations(trips['initials-in-accent-text'](), 'initials-in-accent-text')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Row.swift:1'])
+})
+
+test('photo-library-uses-system-picker leaves the camera picker\'s simulator fallback alone (AITD-675)', () => {
+  const found = violations(trips['photo-library-uses-system-picker'](), 'photo-library-uses-system-picker')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Profile.swift:1'])
+})
+
+test('brand-url-scheme trips on scheme literals and leaves comments and other "astrid" strings alone', () => {
+  const found = violations(trips['brand-url-scheme'](), 'brand-url-scheme')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Links.swift:1', 'Astrid App/Links.swift:2', 'Astrid App/Links.swift:3', 'Astrid Mac/M.swift:1'])
+})
+
+test('core-base-url-required trips on an optional server and leaves a required one alone', () => {
+  const found = violations(trips['core-base-url-required'](), 'core-base-url-required')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Packages/AstridCore/Sources/AstridCore/CoreSession.swift:1'])
+})
+
+test('brand-art-catalogs: brand art in the shared catalog, and a configuration that compiles the other brand\'s', () => {
+  const found = violations(trips['brand-art-catalogs'](), 'brand-art-catalogs').map((v) => v.message)
+  assert.equal(found.length, 3, found.join('\n'))
+  assert.ok(found[0].startsWith('is brand art in the shared catalog'))
+  assert.ok(found.slice(1).every((m) => m.startsWith('Whitelabel configuration')))
+})
+
+test('german-informal-address: formal "Sie"/"Ihr…" trips, "du" and lowercase "sie" (they) do not', () => {
+  const found = violations(trips['german-informal-address'](), 'german-informal-address')
+  assert.deepEqual(found.map((v) => v.line), [1, 4])
 })
 
 test('private-network-address leaves TEST-NET-1, public hosts and localhost alone', () => {
@@ -234,8 +329,51 @@ test('keyboard parity skips visibly when astrid-web is not checked out', () => {
   assert.equal(result.notes.length, 1)
 })
 
+test('AITD-447: keyboard parity reads the explicitly configured web checkout', () => {
+  const root = fixture({
+    'ios/Astrid Mac/Keyboard/KeyboardShortcuts.swift': '',
+    'nested-web/hooks/useKeyboardShortcuts.ts':
+      'export const KEYBOARD_SHORTCUTS = [{ key: "x", description: "", action: "onCompleteTask" }] as const\n',
+  })
+  const result = spawnSync(process.execPath, [
+    path.join(repo, 'scripts/check-source-contracts.mjs'),
+    '--root', path.join(root, 'ios'), '--only', 'keyboard-shortcuts-match-web',
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, ASTRID_WEB_DIR: path.join(root, 'nested-web') },
+  })
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout, /web key "x"/)
+})
+
+test('AITD-447: a missing explicitly configured keyboard contract fails visibly', () => {
+  const root = fixture({ 'ios/Astrid Mac/Keyboard/KeyboardShortcuts.swift': '' })
+  const result = spawnSync(process.execPath, [
+    path.join(repo, 'scripts/check-source-contracts.mjs'),
+    '--root', path.join(root, 'ios'), '--only', 'keyboard-shortcuts-match-web',
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, ASTRID_WEB_DIR: path.join(root, 'missing-web') },
+  })
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout, /ASTRID_WEB_DIR/)
+})
+
 test('source-file-size reports growth and a stale ceiling', () => {
   const messages = violations(trips['source-file-size'](), 'source-file-size').map((v) => `${v.file}: ${v.message}`)
   assert.ok(messages.some((m) => m.startsWith('Astrid App/Big.swift: 5 lines, ceiling 3')))
   assert.ok(messages.some((m) => m.startsWith('Astrid App/Gone.swift: has a ceiling but is gone')))
+})
+
+test('ADEV-123: a new host or a new URLSession fails; a listed host or a comment does not', () => {
+  const sessionFiles = rules.find((r) => r.id === 'talks-only-to-its-server').sessionFiles
+  const root = fixture({
+    'docs/NETWORK_POLICY.md': 'policy\n',
+    ...Object.fromEntries(sessionFiles.map((f) => [f, 'let s = URLSession(configuration: c)\n'])),
+    'Astrid App/Core/Services/Telemetry.swift': 'let url = URL(string: "https://metrics.astrid.cc/collect")!\n',
+    'Astrid Mac/Side.swift': 'let s = URLSession(configuration: .default)\n',
+    'Astrid App/Core/Services/Fine.swift': '// https://astrid.cc in a comment is fine\nlet help = URL(string: "https://docs.github.com/x")\n',
+  })
+  const found = violations(root, 'talks-only-to-its-server').map((v) => `${v.file}:${v.line}`)
+  assert.deepEqual(found.sort(), ['Astrid App/Core/Services/Telemetry.swift:1', 'Astrid Mac/Side.swift:1'])
 })

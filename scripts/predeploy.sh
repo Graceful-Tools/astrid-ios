@@ -152,8 +152,13 @@ gate "Source contracts hold" "Source contracts broken" node "$SCRIPT_DIR/check-s
 # Its own gate, not folded into the unit tests, so a whitelabel regression is reported
 # as itself rather than as one failure among 1200. A brand literal is invisible on an
 # Astrid build and only surfaces on a partner's, where nobody is watching.
-step "Checking brand literals..."
+step "Checking brand literals and design budgets..."
 gate "Brand checks passed" "Brand checks failed" "$SCRIPT_DIR/check-brand.sh"
+# The design ratchet (AITD-608), in the same step: colours, sizes, durations and copy typed out
+# instead of asked of Theme/AstridTokens and Localizable.strings. Counted per target against
+# scripts/design-metrics.budget.json, and a count may only fall. Mirror of web's check:design.
+gate "Design counts within budget" "Design counts rose above budget — use the token or string key, do not raise the budget" \
+    node "$SCRIPT_DIR/report-design-metrics.mjs" --check
 
 # Step 5: The astrid-core framework (docs/CORE_MIGRATION.md)
 # The apps link a prebuilt Rust framework: a local build when one is present, the pinned release
@@ -164,6 +169,14 @@ step "Checking the astrid-core framework..."
 gate "astrid-core framework matches the pinned release" \
     "astrid-core framework mismatch — see the message above" \
     "$SCRIPT_DIR/core/check-framework.sh"
+# The download every Xcode Cloud run pays for, and the slices a local build links (AITD-625).
+gate "astrid-core framework within its size budget" \
+    "astrid-core framework over its size budget — see scripts/core/size-budget.json" \
+    node "$SCRIPT_DIR/core/check-size.mjs"
+# A local framework must link the system SQLite, like the release built by the same script (AITD-644).
+gate "astrid-core framework links the system SQLite" \
+    "astrid-core framework bundles its own SQLite — see scripts/core/check-sqlite.mjs" \
+    node "$SCRIPT_DIR/core/check-sqlite.mjs"
 
 # Step 6: Build verification (unless skipped). Quick mode builds too, after the cheap checks.
 if [[ "$SKIP_BUILD" != "true" ]]; then
@@ -194,10 +207,19 @@ if [[ "$QUICK_MODE" != "true" ]]; then
         "$SCRIPT_DIR/test-fixall-loop.sh"
     gate "iOS destination script tests passed" "iOS destination script tests failed" \
         "$SCRIPT_DIR/test-ios-destination.sh"
+    gate "simulator keyboard script tests passed" "simulator keyboard script tests failed" \
+        "$SCRIPT_DIR/test-sim-keyboard.sh"
     gate "xcresult summary script tests passed" "xcresult summary script tests failed" \
         "$SCRIPT_DIR/test-xcresult-summary.sh"
     gate "monkey verdict script tests passed" "monkey verdict script tests failed" \
         "$SCRIPT_DIR/test-monkey-verdict.sh"
+    gate "brand variant smoke check tests passed" "brand variant smoke check tests failed" \
+        "$SCRIPT_DIR/test-brand-variant-smoke.sh"
+    gate "Apple signing script tests passed" "Apple signing script tests failed" \
+        node --test "$SCRIPT_DIR/test-developer-id.mjs" "$SCRIPT_DIR/test-appstore-release.mjs"
+    gate "Gate safety and workflow tests passed" "Gate safety or workflow tests failed" \
+        node --test "$SCRIPT_DIR/test-brand-audit-snapshot.mjs" "$SCRIPT_DIR/test-test-runner-safety.mjs" \
+        "$SCRIPT_DIR/test-predeploy-workflow.mjs"
     # The AstridCore package's tests and the Rust binding tests, which nothing ran (AITD-541).
     gate "astrid-core package and binding tests passed" "astrid-core package or binding tests failed" \
         "$SCRIPT_DIR/test-core.sh"

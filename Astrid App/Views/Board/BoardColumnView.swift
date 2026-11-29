@@ -77,7 +77,7 @@ private struct BoardColumnDropDelegate: DropDelegate {
     private func track(_ info: DropInfo) {
         let index = boardDropInsertionIndex(dropY: info.location.y, slots: slots)
         if hoveringIndex != index {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) {
+            withAnimation(ReducedMotion.standardSpring()) {
                 hoveringIndex = index
             }
         }
@@ -112,7 +112,10 @@ private struct BoardColumnDropDelegate: DropDelegate {
 /// upstream data source, until the data source catches up.
 struct BoardColumnView: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @AppStorage("themeMode") private var themeMode: String = "ocean"
+    /// The cached hi-fi empathy frame, when there is one (ADEV-127).
+    @ObservedObject private var empathyArt = EmpathyArtService.shared
 
     let column: ProjectBoardColumn
     let tasks: [Task]
@@ -122,16 +125,18 @@ struct BoardColumnView: View {
     /// Parent callback: persist the drop. `index` is the desired slot
     /// in the column AFTER the drop (0 = top; tasks.count = end).
     let onDropAt: (BoardCardPayload, Int) -> Void
-    /// How to open a tapped task. The iPad split view supplies this to route into
-    /// its side panel (keeping the board visible); when nil we fall back to the
-    /// global TaskPresenter (full-screen push, used on iPhone).
-    var onTaskTap: ((Task) -> Void)?
+    /// A card was tapped: open its details — on iPad the panel beside the card, on iPhone the
+    /// push (`BoardCardCallout.route`). The card never opens inline any more (AITD-679).
+    var onOpenCard: ((Task) -> Void)?
     /// The task currently open in the detail panel (for the selected highlight).
     var selectedTaskId: String?
     /// Live drag point in global coordinates while a card hovers this column
     /// (nil when it leaves or lands). The board uses it to auto-advance columns
     /// when the drag reaches its edges — task 233ec244.
     var onDragMoved: ((CGPoint?) -> Void)?
+    /// Pull-to-refresh for this column's cards (AITD-670) — the same refresh the list's pull
+    /// runs. Nil leaves the column without one.
+    var onRefresh: (() async -> Void)?
 
     @State private var isTargeted = false
     /// Insertion index the drag is currently aiming at, if any. Drives the
@@ -147,8 +152,17 @@ struct BoardColumnView: View {
     /// auto-cleared once the parent's `tasks` prop catches up.
     @State private var pendingTaskOrder: [String] = []
 
+    /// How far back the Done column goes (ADEV-131): the board's, which asks the core for exactly
+    /// those cards (ADEV-140) and keeps it per person and list.
+    @Binding var doneSince: DoneSince
+
+    /// The column's cards: the core's, and on Done only those finished since `doneSince`.
+    private var columnTasks: [Task] {
+        column.kind == .done ? doneSince.filter(tasks) : tasks
+    }
+
     private var effectiveTheme: String {
-        themeMode == "auto" ? (colorScheme == .dark ? "dark" : "light") : themeMode
+        ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
     /// The column's "frame" surface — the rounded outer rectangle. The
@@ -183,7 +197,7 @@ struct BoardColumnView: View {
 
     /// Width of the white side border between the column edge and the
     /// cyan interior — roughly double the previous 3pt stroke.
-    private let columnBorderWidth: CGFloat = 6
+    private let columnBorderWidth: CGFloat = AstridTokens.Layout.Comfortable.boardColumnWall
 
     /// The column's own coordinate space. Card frames and the drag location are
     /// both measured in it, so they can be compared directly — and because it
@@ -212,6 +226,7 @@ struct BoardColumnView: View {
     /// dropped; tasks not yet in the override (e.g. just-arrived
     /// cross-column drops) are appended in their parent order.
     private var displayedTasks: [Task] {
+        let tasks = columnTasks
         guard !pendingTaskOrder.isEmpty else { return tasks }
         let byId = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         var seen = Set<String>()
@@ -228,23 +243,44 @@ struct BoardColumnView: View {
         return result
     }
 
+    /// The open task, and whether its card is in this column (`column.id`) or elsewhere ("").
+    private var selectedCardSpot: BoardCardCallout.Spot? {
+        guard let selectedTaskId else { return nil }
+        return .init(taskId: selectedTaskId,
+                     columnId: tasks.contains { $0.id == selectedTaskId } ? column.id : "")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            ScrollViewReader { cardsProxy in
             ScrollView {
-                LazyVStack(spacing: 6) {
+                LazyVStack(spacing: AstridTokens.Layout.Comfortable.boardCardGap) {
                     ForEach(Array(displayedTasks.enumerated()), id: \.element.id) { index, task in
                         cardSlot(for: task, at: index)
                     }
                     appendSlot
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 8)
-                .animation(.spring(response: 0.28, dampingFraction: 0.88),
+                .padding(.horizontal, AstridTokens.Layout.Comfortable.boardColumnBodyPaddingX)
+                .padding(.vertical, AstridTokens.Layout.Comfortable.boardColumnBodyPaddingY)
+                .animation(ReducedMotion.standardSpring(),
                            value: displayedTasks.map { $0.id })
-                .animation(.spring(response: 0.2, dampingFraction: 0.85),
+                .animation(ReducedMotion.standardSpring(),
                            value: hoveringIndex)
             }
+            // The open card arriving in this column — completed into Done, marked to-do out of it
+            // — scrolls into view, so the panel's arrow has a card to point at (ADEV-175).
+            .onChange(of: selectedCardSpot) { old, new in
+                guard let moved = BoardCardCallout.moved(from: old, to: new),
+                      moved.columnId == column.id else { return }
+                withAnimation(ReducedMotion.standardSpring()) {
+                    cardsProxy.scrollTo(moved.taskId, anchor: .center)
+                }
+            }
+            } // ScrollViewReader
+            // The pull lives on the column's own vertical scroll, never the board's page, so the
+            // carousel cannot bounce on a refresh control while swiping columns (AITD-670).
+            .modifier(ConditionalRefreshable(action: onRefresh))
             .frame(minHeight: 160)
             // Cyan interior, inset from the column edges by the border
             // width — the frame colour shows through as the side walls.
@@ -272,14 +308,14 @@ struct BoardColumnView: View {
         // The whole column is the white frame; the header, side
         // borders and footer are all this one surface.
         .background(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardColumnRadius)
                 .fill(frameColor)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardColumnRadius))
         .overlay(
             // Accent ring only while a drag is hovering — the resting
             // frame is the column background itself, not an overlay.
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardColumnRadius)
                 .strokeBorder(isTargeted ? Color.accentColor : Color.clear,
                               lineWidth: 3)
         )
@@ -304,7 +340,7 @@ struct BoardColumnView: View {
         .onPreferenceChange(BoardColumnOriginKey.self) { columnOrigin = $0 }
         // ONE drop target for the whole column — header, cards, gaps and
         // footer alike. Every point resolves to a slot.
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardColumnRadius))
         .onDrop(of: [BoardCardPayload.contentType],
                 delegate: BoardColumnDropDelegate(
                     slots: slotFrames,
@@ -347,56 +383,58 @@ struct BoardColumnView: View {
     /// where a release lands. The card reports its own extent so it can.
     @ViewBuilder
     private func cardSlot(for task: Task, at index: Int) -> some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.spacing2) {
             BoardTaskCardView(task: task, hiddenListIds: rowHiddenListIds,
                               isSelected: task.id == selectedTaskId)
-                // Tap opens the task detail — same as tapping a row in
-                // the flat list. Routed through the global TaskPresenter,
-                // which TaskListView (the board's host) already wires up
-                // via `.withTaskPresentation()`. The checkbox Button
-                // inside the card intercepts its own taps first, so a
-                // completion toggle doesn't also open the detail.
-                .onTapGesture {
-                    if let onTaskTap {
-                        onTaskTap(task)
-                    } else {
-                        TaskPresenter.shared.showTask(task)
-                    }
-                }
-                .draggable(BoardCardPayload(taskId: task.id)) {
-                    Text(task.title)
-                        .font(.body)
-                        .padding(12)
-                        .frame(maxWidth: 260, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color(.systemBackground))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(Color(.separator), lineWidth: 0.5)
-                        )
-                        .opacity(0.92)
-                }
-                .background(
-                    GeometryReader { proxy in
-                        let frame = proxy.frame(in: .named(columnSpaceName))
-                        Color.clear.preference(
-                            key: BoardCardSlotsKey.self,
-                            value: [BoardCardSlot(taskId: task.id,
-                                                  minY: frame.minY,
-                                                  maxY: frame.maxY)]
-                        )
-                    }
-                )
+            // The Pending results column draws each card's experiment results (ADEV-323).
+            if column.id == GoalSignalsWording.resultsColumnRole {
+                PendingResultsCardStrip(taskId: task.id)
+            }
+            // An idea card's one-tap Estimate (ADEV-329); nothing on any other card.
+            EstimateCardControl(task: task)
+                .font(Theme.Typography.caption1())
+                .padding(.horizontal, Theme.spacing8)
         }
+            // A tap opens the details the way a list row does — the panel beside the card on
+            // iPad, the push on iPhone — never inline in the column (AITD-679). The leading control
+            // inside the card intercepts its own taps first, so picking a status doesn't also open
+            // the card.
+            .modifier(BoardCardCalloutAnchor(taskId: task.id,
+                                             isSelected: task.id == selectedTaskId) {
+                if let onOpenCard { onOpenCard(task) } else { TaskPresenter.shared.showTask(task) }
+            })
+            .draggable(BoardCardPayload(taskId: task.id)) {
+                Text(task.title)
+                    .font(.body)
+                    .padding(12)
+                    .frame(maxWidth: 260, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
+                            .fill(Color(.systemBackground))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
+                            .stroke(Color(.separator), lineWidth: 0.5)
+                    )
+                    .opacity(0.92)
+            }
+            .background(
+                GeometryReader { proxy in
+                    let frame = proxy.frame(in: .named(columnSpaceName))
+                    Color.clear.preference(
+                        key: BoardCardSlotsKey.self,
+                        value: [BoardCardSlot(taskId: task.id,
+                                              minY: frame.minY,
+                                              maxY: frame.maxY)]
+                    )
+                }
+            )
     }
 
-    /// Empty-column placeholder message. Reuses the same Astrid
-    /// empty-state copy the flat list view shows so the board and the
-    /// list feel like the same app.
+    /// Empty-column placeholder message, in Astrid's voice but about THIS
+    /// column's state — Waiting, Doing, Ready… (ADEV-81).
     private var emptyColumnMessage: String {
-        NSLocalizedString("empty_state.default", comment: "")
+        BoardColumnEmptyMessage.decide(column).text
     }
 
     /// Breathing room under the last card. Releases here resolve to "append"
@@ -409,11 +447,12 @@ struct BoardColumnView: View {
                 // Same EmptyStateView (Astrid + speech bubble) the flat
                 // list view uses — board columns get the same friendly
                 // empty state instead of a bare "No tasks" label.
-                EmptyStateView(message: emptyColumnMessage)
+                EmptyStateView(message: emptyColumnMessage,
+                               character: empathyArt.frame(listId: selectedList?.id, column: column))
                     .padding(.vertical, 8)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: displayedTasks.isEmpty ? 260 : 24)
+        .frame(maxWidth: .infinity, minHeight: displayedTasks.isEmpty ? AstridTokens.Layout.Comfortable.emptyColumnMinHeight : 24)
         .allowsHitTesting(false)
     }
 
@@ -435,26 +474,18 @@ struct BoardColumnView: View {
         let target = max(0, min(index, newIds.count))
         newIds.insert(taskId, at: target)
 
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
+        withAnimation(ReducedMotion.standardSpring()) {
             pendingTaskOrder = newIds
         }
 
         onDropAt(payload, index)
     }
 
-    /// Task-count pill — same treatment as the list count badge in the
-    /// left sidebar (`ListRowView`): caption text in a soft capsule.
+    /// Task-count pill — the shared board header badge (ADEV-166), the same capsule the Mac board
+    /// and the Done menu use.
     @ViewBuilder
     private var countBadge: some View {
-        Text("\(displayedTasks.count)")
-            .font(Theme.Typography.caption1())
-            .foregroundColor(colorScheme == .dark ? Theme.Dark.textSecondary : Theme.textSecondary)
-            .padding(.horizontal, Theme.spacing8)
-            .padding(.vertical, Theme.spacing4)
-            .background(
-                Capsule()
-                    .fill(colorScheme == .dark ? Theme.Dark.bgTertiary : Color.gray.opacity(0.1))
-            )
+        BoardHeaderBadge { Text(verbatim: "\(displayedTasks.count)") }
     }
 
     @ViewBuilder
@@ -464,21 +495,71 @@ struct BoardColumnView: View {
                 Text(column.name)
                     .font(.headline)
                     .accessibilityIdentifier("board.column.\(column.id)")
-                Spacer()
-                countBadge
+                if column.kind == .done {
+                    // "Done … 15 ✓ This week", on the right where every other column's count
+                    // sits; a tap picks how far back (ADEV-131, ADEV-134).
+                    Spacer()
+                    DoneSinceMenu(since: $doneSince, count: displayedTasks.count) { text in
+                        BoardHeaderBadge {
+                            HStack(spacing: Theme.spacing4) {
+                                Text(verbatim: text)
+                                Image(systemName: "chevron.down").imageScale(.small)
+                            }
+                        }
+                    }
+                    // The capsule IS the button. The system's own menu-button chrome drew a
+                    // second pill inside it (ADEV-134).
+                    .buttonStyle(.plain)
+                } else {
+                    Spacer()
+                    countBadge
+                }
             }
-            if !column.description.isEmpty {
+            // Done says what it counts in its own line instead (ADEV-131).
+            if column.kind != .done && !column.description.isEmpty {
                 Text(column.description)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.horizontal, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingX)
+        .padding(.top, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingTop)
+        .padding(.bottom, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingBottom)
         .frame(maxWidth: .infinity, alignment: .leading)
         // No own background — the header sits directly on the column
         // frame, so it's the same surface as the side borders/footer.
+    }
+}
+
+/// Where a board card is on screen, for the details panel that opens beside it (AITD-679). A tap
+/// tells the split layout's reporter where the card was, which decides the panel's side; while
+/// the card is the panel's task it keeps reporting its frame, so the arrow follows it as the
+/// column scrolls. No reporter (iPhone) and only the tap matters.
+private struct BoardCardCalloutAnchor: ViewModifier {
+    let taskId: String
+    let isSelected: Bool
+    let onTap: () -> Void
+    @Environment(\.selectedRowReporter) private var reporter
+    @State private var frame: CGRect = .zero
+    /// This card view. A task moving column is drawn by a new view in its new column, which
+    /// reports before this one disappears; naming the view keeps that disappearance from erasing
+    /// where the card went (ADEV-175).
+    @State private var source = UUID().uuidString
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
+                frame = newFrame
+                if isSelected { reporter?.reportCard(taskId: taskId, frame: newFrame, source: source) }
+            }
+            .onChange(of: isSelected) { _, selected in
+                if selected { reporter?.reportCard(taskId: taskId, frame: frame, source: source) }
+            }
+            .onDisappear { reporter?.clear(taskId: taskId, source: source) }
+            .onTapGesture {
+                reporter?.openCard(taskId: taskId, frame: frame, source: source)
+                onTap()
+            }
     }
 }

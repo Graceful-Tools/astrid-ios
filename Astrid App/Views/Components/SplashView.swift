@@ -8,10 +8,7 @@ struct SplashView: View {
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
-        if themeMode == "auto" {
-            return colorScheme == .dark ? "dark" : "light"
-        }
-        return themeMode
+        ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
     private var isOceanTheme: Bool {
@@ -70,9 +67,7 @@ struct SplashView: View {
     private var bottomBar: some View {
         HStack(alignment: .center, spacing: Theme.spacing12) {
             // Checkbox (neutral/gray)
-            Image("check_box_0")
-                .resizable()
-                .frame(width: 34, height: 34)
+            TaskCheckboxArt(priority: 0, completed: false, repeating: false)
 
             // Empty text input field (no placeholder)
             Rectangle()

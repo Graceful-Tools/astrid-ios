@@ -15,6 +15,13 @@ import Foundation
 /// Swift's synthesized `init(from:)` THROWS on a missing key even when the property has
 /// a default value, so a server that omits a section — an older deployment, or a newer
 /// one that has reorganised — would fail the whole decode and blank out every capability.
+/// One estimator the deployment offers (`/api/v1/capabilities` → `goalSignals.estimators`).
+nonisolated struct EstimatorChoice: Codable, Equatable, Hashable, Sendable, Identifiable {
+    let key: String
+    let name: String
+    var id: String { key }
+}
+
 struct ServerCapabilities: Codable, Equatable {
 
     struct Auth: Codable, Equatable {
@@ -142,13 +149,11 @@ struct ServerCapabilities: Codable, Equatable {
     /// `Brand` supplies the defaults — what the app shows before the first fetch, and
     /// what it falls back to for anything the server does not send.
     ///
-    /// TEXT ONLY, and every field is validated — defence in depth, stated accurately
-    /// because an earlier version of this comment overstated it. A release build only
-    /// ever talks to `Brand.productionBaseURL`; the server picker is `#if DEBUG` and
-    /// offers three fixed options, so this is not attacker-chosen input. It is still
-    /// input from the network rendered directly into the app's chrome, and the cost of
-    /// validating it is nil, so blank, overlong, control and bidi-override values fall
-    /// back rather than render.
+    /// TEXT ONLY, and every field is validated. Since ADEV-118 a person can point a
+    /// release build at any https server from the sign-in screen, so this IS input the
+    /// person (or whoever talked them into typing an address) chose, rendered directly
+    /// into the app's chrome. Blank, overlong, control and bidi-override values fall back
+    /// rather than render.
     ///
     /// Deliberately NOT here:
     ///   host / agentEmailDomain — trust boundaries. A server claiming a different brand
@@ -166,6 +171,11 @@ struct ServerCapabilities: Codable, Equatable {
         var wordmark: String?
         var slogan: String?
         var agentName: String?
+        /// The public list Report an Issue opens, or nil when this deployment names none —
+        /// then the app opens the deployment's web instead (AITD-571). A list id is a row in
+        /// the deployment's own database, so only the server can name it: the compiled-in
+        /// constant it replaces sent white-label users to Astrid's own feedback board.
+        var feedbackListId: String?
 
         init() {}
 
@@ -175,6 +185,17 @@ struct ServerCapabilities: Codable, Equatable {
             wordmark = Self.sanitize(try c.decodeIfPresent(String.self, forKey: .wordmark))
             slogan = Self.sanitize(try c.decodeIfPresent(String.self, forKey: .slogan))
             agentName = Self.sanitize(try c.decodeIfPresent(String.self, forKey: .agentName))
+            feedbackListId = Self.sanitizeListId(try c.decodeIfPresent(String.self, forKey: .feedbackListId))
+        }
+
+        /// Blank is how a brand profile turns the feature off, not an id. The id is put into
+        /// a URL path, so only id characters pass — the same alphabet as uuids and cuids.
+        static func sanitizeListId(_ raw: String?) -> String? {
+            guard let trimmed = sanitize(raw) else { return nil }
+            let allowed = CharacterSet(charactersIn:
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+            guard trimmed.unicodeScalars.allSatisfy(allowed.contains) else { return nil }
+            return trimmed
         }
 
         /// Trim, then reject anything that cannot be a brand value.
@@ -255,6 +276,35 @@ struct ServerCapabilities: Codable, Equatable {
     var product = Product()
     var brand = BrandInfo()
     var copy: BrandCopy?
+    var meta = Meta()
+    var goalSignals = GoalSignalsOffering()
+
+    /// What goal signals offers on this deployment (ADEV-329; web `goalSignalsOffering`). Empty
+    /// and absent both mean "offer nothing" — the opposite of the groups above, because every
+    /// entry here names a service that has to be configured, and a button for one that is not
+    /// would only fail.
+    struct GoalSignalsOffering: Codable, Equatable {
+        var estimators: [EstimatorChoice] = []
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            estimators = (try? c.decodeIfPresent([EstimatorChoice].self, forKey: .estimators)) ?? []
+        }
+    }
+
+    /// Which API this server speaks (ADEV-121). `apiLevel` rises by one whenever the server
+    /// gains behaviour a client may depend on (astrid-web `lib/api-level.ts`); a server older
+    /// than the field sends none, read as level 0.
+    struct Meta: Codable, Equatable {
+        var apiVersion: String?
+        var apiLevel: Int?
+
+        init() {}
+
+        var level: Int { apiLevel ?? 0 }
+    }
 
     /// Assume everything is available.
     ///
@@ -275,5 +325,7 @@ struct ServerCapabilities: Codable, Equatable {
         product = try c.decodeIfPresent(Product.self, forKey: .product) ?? Product()
         brand = try c.decodeIfPresent(BrandInfo.self, forKey: .brand) ?? BrandInfo()
         copy = try c.decodeIfPresent(BrandCopy.self, forKey: .copy)
+        meta = (try? c.decodeIfPresent(Meta.self, forKey: .meta)) ?? Meta()
+        goalSignals = (try? c.decodeIfPresent(GoalSignalsOffering.self, forKey: .goalSignals)) ?? GoalSignalsOffering()
     }
 }

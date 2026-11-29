@@ -1,4 +1,5 @@
 import AstridCore
+import CryptoKit
 import Foundation
 import AuthenticationServices
 import Combine
@@ -72,7 +73,45 @@ class AuthManager: ObservableObject {
         return !userId.hasPrefix(localUserIdPrefix)
     }
 
+    /// Whether launch may restore the cached user offline-first (AITD-576).
+    ///
+    /// Not when the run was handed a session: that cookie names the account, and the cached user
+    /// is whoever the previous run signed in as. The Mac UI-test app keeps its own container
+    /// between runs while each run mints a new account, so restoring the old user made every sync
+    /// pass fail the isolation check and the shell stayed empty. Such a run asks the server who
+    /// it is, the way a first launch does.
+    ///
+    /// ADEV-213: unless the cached user was written by THIS session. Refusing the cache outright
+    /// also signed out a relaunch that was handed the same cookie, and the Outbox journey
+    /// relaunches offline, where the server cannot answer, so it landed on the welcome screen.
+    /// A matching fingerprint means the same account, so offline-first applies as it does for a
+    /// person.
+    nonisolated static func trustsCachedIdentity(injectedCookie: String?,
+                                                 cachedSessionFingerprint: String?) -> Bool {
+        guard let injectedCookie else { return true }
+        return cachedSessionFingerprint == sessionFingerprint(injectedCookie)
+    }
+
+    /// Names a session without storing it: UserDefaults is a plist on disk, so it holds a hash,
+    /// not the credential (ADEV-213).
+    nonisolated static func sessionFingerprint(_ cookie: String) -> String {
+        SHA256.hash(data: Data(cookie.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     private func checkLocalAuthentication() -> Bool {
+        let injectedCookie = UITestSession.injectedCookie
+        guard Self.trustsCachedIdentity(
+            injectedCookie: injectedCookie,
+            cachedSessionFingerprint: defaults.string(forKey: Constants.UserDefaults.uiTestSessionFingerprint)
+        ) else {
+            for key in [Constants.UserDefaults.userId, Constants.UserDefaults.userEmail,
+                        Constants.UserDefaults.userName, Constants.UserDefaults.userImage,
+                        Constants.UserDefaults.uiTestSessionFingerprint] {
+                defaults.removeObject(forKey: key)
+            }
+            return false
+        }
+
         // Check UserDefaults for cached user ID
         guard let userId = defaults.string(forKey: Constants.UserDefaults.userId),
               !userId.isEmpty else {
@@ -171,6 +210,12 @@ class AuthManager: ObservableObject {
                 }
                 if let image = response.user.image {
                     defaults.set(image, forKey: Constants.UserDefaults.userImage)
+                }
+                // Marks the cached user as this session's, so a relaunch handed the same
+                // cookie may restore it offline-first (ADEV-213).
+                if let injectedCookie = UITestSession.injectedCookie {
+                    defaults.set(Self.sessionFingerprint(injectedCookie),
+                                 forKey: Constants.UserDefaults.uiTestSessionFingerprint)
                 }
 
                 // Set authenticated (session-based auth, no token needed)
@@ -493,7 +538,9 @@ class AuthManager: ObservableObject {
     /// GitHub and SSO sign-in via the desktop hand-off (AITD-465, spec §6.5): the deployment's own
     /// sign-in page runs in an ASWebAuthenticationSession, hands back a one-time code, and the code
     /// plus this attempt's PKCE verifier is exchanged for a session. No provider SDK in the app.
-    func signInWithBrowser(provider: SignInProvider) async throws {
+    /// A nil provider opens the deployment's own sign-in page: the only way in on a partner's
+    /// server (ADEV-119).
+    func signInWithBrowser(provider: SignInProvider?) async throws {
         PrivacyLogger.debug("AuthManager", "browser_sign_in=started")
         isLoading = true
         errorMessage = nil
@@ -724,6 +771,10 @@ class AuthManager: ObservableObject {
         GitHubSyncService.shared.resetForSignOut()
         GoogleTasksSyncService.shared.resetForSignOut()
         FeatureFlagService.shared.clearCache(userId: departingUserId)
+        ProjectBoardRowsService.shared.clear()
+        ProjectGoalsService.shared.clear()
+        ListTradeoffPolicyService.shared.clear()
+        OrchestrationPolicyService.shared.clear()
 
         // Clear user preferences and settings
         MyTasksPreferencesService.shared.clearData()
@@ -733,8 +784,10 @@ class AuthManager: ObservableObject {
         // Clear all user-related caches to prevent data leakage between users
         UserImageCache.shared.clearCache()
         ProfileCache.shared.clearAllCache()
+        SelfProfileOverride.shared.clear()
         ImageCache.shared.clearCache()
         AIAgentCache.shared.clear()
+        EmpathyArtService.shared.clear()
 
         AppLog.debug("✅ [AuthManager] All user data cleared successfully")
 
@@ -761,6 +814,12 @@ class AuthManager: ObservableObject {
         } else {
             defaults.removeObject(forKey: Constants.UserDefaults.userImage)
         }
+
+        // Every other copy of this user — list members, assignees, the profile card — redraws
+        // with the saved name and photo now, not after a sync that never refreshes them (AITD-669).
+        UserImageCache.shared.setImageURL(user.image, for: user.id)
+        ProfileCache.shared.clearCache(userId: user.id)
+        SelfProfileOverride.shared.set(SelfProfile(userId: user.id, name: user.name, image: user.image))
 
         AppLog.debug("✅ [AuthManager] Current user updated")
     }

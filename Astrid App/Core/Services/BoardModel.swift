@@ -20,15 +20,24 @@ import Foundation
 @MainActor
 final class BoardModel: ObservableObject {
     /// Which board: the list it was opened from (its manual order and Done window arrange the
-    /// cards) or, for a board whose list the shell has not got, the project alone.
+    /// cards) or, for a board whose list the shell has not got, the project alone. With
+    /// `rowOfProjectId`, one row of that project's multi-list board: `listId`'s cards under the
+    /// PROJECT's columns (the core's `projectBoardRow`, AITD-676, CONTRACTS D67).
     nonisolated struct Query: Equatable, Sendable {
         var listId: String?
         var projectId: String?
+        var rowOfProjectId: String?
+        /// How far back Done reaches — the period the Done header names, as `DoneSince.wireValue`
+        /// (ADEV-140). nil leaves Done to the list's own window.
+        var doneSince: String?
         /// The Done window reads the clock.
         var minute = Int(Date().timeIntervalSince1970 / 60)
 
         /// The board's identity — what an answer is remembered under.
-        var key: String { listId ?? "project:\(projectId ?? "")" }
+        var key: String {
+            if let rowOfProjectId { return "row:\(rowOfProjectId):\(listId ?? "")" }
+            return listId ?? "project:\(projectId ?? "")"
+        }
     }
 
     /// One column as the core answered it: what it is, and its cards' ids in order.
@@ -38,9 +47,12 @@ final class BoardModel: ObservableObject {
         let description: String
         let kind: ProjectBoardColumnKind
         let ids: [String]
+        /// What the column says when empty, as a core catalogue key (core ADEV-221).
+        var emptyMessageKey: String?
 
         var column: ProjectBoardColumn {
-            ProjectBoardColumn(id: id, name: name, description: description, kind: kind)
+            ProjectBoardColumn(id: id, name: name, description: description, kind: kind,
+                               emptyMessageKey: emptyMessageKey)
         }
     }
 
@@ -134,10 +146,11 @@ final class BoardModel: ObservableObject {
     }
 
     nonisolated static func command(for query: Query) -> CoreCommand {
-        var command = CoreCommand(kind: "board")
+        var command = CoreCommand(kind: query.rowOfProjectId == nil ? "board" : "projectBoardRow")
         command.set("listId", query.listId)
-        command.set("projectId", query.projectId)
+        command.set("projectId", query.rowOfProjectId ?? query.projectId)
         command.set("idsOnly", true)
+        command.set("doneSince", query.doneSince)
         return command
     }
 }

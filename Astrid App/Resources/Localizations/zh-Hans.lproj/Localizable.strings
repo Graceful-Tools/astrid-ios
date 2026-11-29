@@ -74,6 +74,7 @@
 "tasks.new_task" = "新任务";
 "tasks.add_task" = "添加任务";
 "tasks.task_details" = "任务详情";
+"tasks.task_details_for_id" = "%@ 详情";
 "tasks.edit_task" = "编辑任务";
 "tasks.delete_task" = "删除任务";
 "tasks.complete_task" = "完成 / 已完成！";
@@ -89,7 +90,7 @@
 "tasks.assignee" = "谁";
 "mac.you" = "（我）";
 "tasks.completed" = "已完成";
-"tasks.incomplete" = "未完成";
+"tasks.incomplete" = "待办";
 "tasks.overdue" = "已逾期";
 "tasks.no_due_date" = "无截止日期";
 "tasks.no_reminder" = "无提醒";
@@ -98,6 +99,8 @@
 "tasks.copy_task" = "复制任务";
 "tasks.share_task" = "分享任务";
 "tasks.delete_confirm" = "删除此任务？";
+"tasks.confirm_complete_title" = "完成此任务？";
+"tasks.confirm_complete_unassigned" = "未指派给任何人";
 "tasks.remove_from_board" = "从看板移除";
 "tasks.remove_from_board_confirm" = "要从看板移除此任务吗？GitHub 议题会保留。";
 "tasks.loading" = "正在加载任务...";
@@ -170,6 +173,14 @@
 "empty_state.shared_list" = "开始协作！添加任务以启动此共享清单。";
 "empty_state.list_with_name" = "让我们填满 \"%@\"！添加您的第一个任务开始吧。";
 "empty_state.default" = "准备好记录您的想法了吗？创建您的第一个任务开始吧！";
+"empty_state.board.inbox" = "没有需要整理的新任务！没有状态的任务会出现在这里。";
+"empty_state.board.ready" = "队列是空的！任务准备好开始时，把它移到这里。";
+"empty_state.board.doing" = "没有进行中的任务。从“就绪”中挑一个开始吧！";
+"empty_state.board.waiting" = "没有搁置的任务！等待日期或其他任务的任务会显示在这里。";
+"empty_state.board.done" = "还没有完成的任务。完成一个，在这里庆祝吧！";
+"board.card.completed_on" = "完成于 %@";
+"board.card.completed_pill" = "✓ %@";
+"empty_state.board.custom" = "这里还没有任务！拖一个任务进来推进它吧。";
 "empty_state.no_lists" = "暂无清单。创建您的第一个清单开始吧！";
 
 /* Contacts */
@@ -240,6 +251,7 @@
 /* Assignee */
 "assignee.unassigned" = "未分配";
 "assignee.you" = "您";
+"assignee.clear" = "取消分配";
 
 /* Reminders */
 "reminders.counting_on_you" = "这些人正指望着您！";
@@ -408,7 +420,7 @@
 "lists.due_date" = "截止日期";
 "lists.created_date" = "创建日期";
 "lists.task_completion" = "任务完成";
-"lists.incomplete_completed_recently" = "未完成 + 最近完成";
+"lists.incomplete_completed_recently" = "待办 + 最近完成";
 "lists.all" = "全部";
 "lists.me" = "我";
 "lists.not_me" = "非我（其他人）";
@@ -961,6 +973,8 @@
 "sync.sync_now" = "立即同步";
 "sync.unlink" = "取消关联";
 "task_detail.completed_via" = "通过 %@ 完成";
+"task_detail.description.full_screen" = "全屏打开";
+"task_detail.description.preview" = "预览";
 "sync.mode_bidirectional" = "保持全部双向同步";
 "sync.mode_footer_bidirectional" = "您的 Google Tasks 列表会出现在 %1$@ 中，%1$@ 列表也会出现在 Google Tasks 中。双方的新列表会自动加入，同名列表会配对而不会重复。";
 
@@ -1240,10 +1254,6 @@
 "subtasks.outdent_drop_target" = "拖放到此处以向外移动一级";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "任务详情";
-"settings.task_display.list" = "列表";
-"settings.task_display.project" = "项目";
-"settings.appearance.task_details_footer" = "选择任务详情的布局。列表为优先级和负责人各设一行。项目更紧凑，勾选框会打开选择器而不是完成任务。";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1407,7 +1417,7 @@
 "filters.name" = "名称";
 "filters.active_filters" = "已启用的筛选条件";
 "filters.sort_completed_first" = "已完成的优先";
-"filters.sort_incomplete_first" = "未完成的优先";
+"filters.sort_incomplete_first" = "待办优先";
 "filters.save_failed" = "保存失败：%@";
 "share.link_failed" = "无法生成分享链接，请重试。";
 
@@ -1593,3 +1603,361 @@
 "listInsights.duration.minutes" = "%@ 分钟";
 "listInsights.duration.hours" = "%@ 小时";
 "listInsights.duration.days" = "%@ 天";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "推荐";
+"decision.tap_row_hint" = "点按一个选项即可选择。";
+"decision.confirm_title" = "发布你的选择？";
+"decision.choose_option" = "选择 %@";
+"tradeoff.very_poor" = "一票否决";
+"tradeoff.poor" = "差";
+"tradeoff.mixed" = "一般";
+"tradeoff.good" = "好";
+"tradeoff.very_good" = "决定性";
+"tradeoff.unrated" = "未评分";
+"tasks.tradeoff_grid.full_screen" = "全屏";
+"tasks.tradeoff_grid.rotate_landscape" = "横向显示";
+"tasks.tradeoff_grid.rotate_upright" = "竖向显示";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "创意/收件箱";
+"board.status.ready" = "就绪";
+"board.status.doing" = "进行中";
+"board.status.waiting" = "等待中";
+"board.status.done" = "已完成";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "它在等待什么？";
+"waiting.prompt.description" = "等待中的任务在等待一个日期或另一项任务。";
+"waiting.prompt.descriptionFor" = "“%@”将等待一个日期或另一项任务。";
+"waiting.prompt.until" = "等待到…";
+"waiting.prompt.on" = "等待任务…";
+"waiting.prompt.dateLabel" = "截至";
+"waiting.prompt.dateInPast" = "请选择今天之后的日期。";
+"waiting.prompt.taskLabel" = "它等待的任务";
+"waiting.prompt.picked" = "正在等待 %@";
+"waiting.prompt.keepAssignedToMe" = "仍分配给我";
+"waiting.prompt.keepAssignedTo" = "仍分配给 %@";
+"waiting.prompt.theAssignee" = "负责人";
+"waiting.prompt.confirm" = "移至等待";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "项目";
+"project_mode.open_board" = "打开 %@ 看板";
+"project_mode.show_lists" = "显示 %@ 中的列表";
+"project_mode.hide_lists" = "隐藏 %@ 中的列表";
+"project_mode.board_add_list" = "添加列表";
+"project_mode.board_remove_row" = "从此看板移除 %@";
+"project_mode.board_empty" = "从侧边栏将列表拖到这里，或使用“添加列表”。";
+"project_mode.board_no_candidates" = "所有列表都已在此看板上。";
+"project_mode.board_save_failed" = "无法保存此看板的列表，请重试。";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "项目";
+"projects.none" = "无";
+"projects.new_project" = "新建项目…";
+"projects.move_to" = "移至项目";
+"projects.remove_from" = "从项目中移除";
+"projects.new_list" = "新建列表…";
+"projects.new_list_in" = "在项目中新建列表…";
+"projects.new_list_in_title" = "在 %@ 中新建列表";
+"projects.leave_confirm" = "要将 %@ 从 %@ 中移除吗？";
+"projects.leave_confirm_detail" = "任务会随列表一起移动。位于此项目专属列中的任务会显示在收件箱中，直到列表重新加入拥有该列的项目。";
+"projects.move_forbidden" = "要在项目之间移动列表，你需要是该列表和每个项目的管理员。";
+"projects.create_forbidden" = "只有项目的所有者、管理员和成员可以向其中添加列表。";
+"projects.delete_project" = "删除项目…";
+"projects.delete_confirm" = "删除“%@”？";
+"projects.delete_confirm_detail" = "其列表会保留，不属于任何项目。看板自有的列会一并删除。";
+"projects.delete_forbidden" = "只有项目所有者可以删除它。";
+"projects.new_project_title" = "新建项目";
+"projects.project_name" = "项目名称";
+"projects.show_lists" = "显示 %@ 中的列表";
+"projects.hide_lists" = "隐藏 %@ 中的列表";
+"projects.rename_project" = "重命名项目…";
+"projects.rename_title" = "重命名“%@”";
+"projects.edit_project" = "编辑项目…";
+"projects.edit_title" = "编辑项目";
+"projects.description" = "描述";
+"projects.color" = "颜色";
+"projects.details" = "详细信息";
+"projects.edit_forbidden" = "只有项目的所有者和管理员可以更改它。";
+"projects.color_invalid" = "无法使用该颜色。请从色板中选择。";
+"projects.name_required" = "项目需要一个名称。";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "使用其他服务器";
+"server.picker_title" = "连接到服务器";
+"server.picker_message" = "输入你的组织提供的地址。你将在其页面上登录，应用只会与该服务器通信。";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "连接";
+"server.current" = "服务器：%@";
+"server.use_brand" = "使用 %@ 服务器";
+"server.error_not_https" = "请使用 https:// 地址。";
+"server.error_invalid" = "这不是服务器地址。";
+"server.error_not_astrid" = "%@ 未以兼容服务器的方式响应。";
+"server.error_unreachable" = "无法连接到 %@。请检查地址和网络连接。";
+"server.settings_title" = "服务器";
+"server.switch_back_confirm" = "退出登录并使用 %@ 服务器？";
+"server.switch_back_message" = "此设备上来自 %@ 的数据副本将被删除。你的账户仍保留在该服务器上。";
+"server.switch_back" = "退出登录并切换";
+"auth.sign_in_on_server" = "在 %@ 上登录";
+"server.error_too_old" = "%1$@ 需要更新才能与此版本的 %2$@ 配合使用。请联系其管理员，或使用其他服务器。";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "今年";
+"board.done_since.all_time" = "全部时间";
+"board.done_since.since_date" = "自 %@ 起";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "已完成 %1$d 项，%2$@";
+"board.done_since.pick_date" = "选择日期…";
+"board.done_since.menu_title" = "显示完成的起始时间";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "标记为已完成";
+"tasks.mark_as_todo" = "标记为待办";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "目标与护栏";
+"project_goals.intro" = "这个项目要实现什么,以及不能做什么。在这里工作的人和智能体都会阅读两者,因此指令可以保持简短。";
+"project_goals.goals_heading" = "目标";
+"project_goals.guardrails_heading" = "护栏";
+"project_goals.goal_placeholder" = "一个目标,例如:最大化长期回报";
+"project_goals.measure_placeholder" = "衡量指标";
+"project_goals.target_placeholder" = "目标值";
+"project_goals.current_placeholder" = "当前";
+"project_goals.guardrail_placeholder" = "一条护栏,例如:不违反任何适用法律";
+"project_goals.kind_label" = "检查方式";
+"project_goals.kind_hint" = "声明:由人和智能体判断。强制:由程序检查。";
+"project_goals.metric.remove" = "移除指标";
+"project_goals.metric.direction" = "更好的方向";
+"project_goals.metric.up" = "越高越好";
+"project_goals.metric.down" = "越低越好";
+"project_goals.metric.unit" = "单位";
+"project_goals.metric.baseline" = "基线";
+"project_goals.metric.stale_after_hours" = "过期时间（小时）";
+"project_goals.metric.source" = "来源";
+"project_goals.metric.no_source" = "无来源";
+"project_goals.metric.key" = "指标键";
+"project_goals.check.add" = "用指标检查";
+"project_goals.check.remove" = "移除检查";
+"project_goals.check.op" = "通过条件";
+"project_goals.check.at_most" = "不超过";
+"project_goals.check.at_least" = "不少于";
+"project_goals.check.threshold" = "阈值";
+"project_goals.check.incomplete" = "请选择来源、指标键和阈值，否则不会保存。";
+"project_goals.kind_stated" = "声明";
+"project_goals.kind_enforced" = "强制";
+"project_goals.add_goal" = "添加目标";
+"project_goals.add_guardrail" = "添加护栏";
+"project_goals.remove" = "移除";
+"project_goals.save_failed" = "无法保存目标与护栏。请重试。";
+"project_goals.goal_n" = "目标 %d";
+"project_goals.guardrail_n" = "护栏 %d";
+"project_goals.field.goal" = "目标";
+"project_goals.field.guardrail" = "护栏";
+"project_goals.field.target_date" = "目标日期";
+"project_goals.field.add_date" = "添加日期";
+"project_goals.field.clear_date" = "清除日期";
+"project_goals.field.more" = "更多";
+"project_goals.field.limit" = "限值";
+"project_goals.target_value" = "目标值:%@";
+"project_goals.current_value" = "当前:%@";
+"project_goals.target_met" = "目标已达成";
+"project_goals.progress_value" = "已达目标的 %@%%";
+"project_goals.source_name" = "来源：%@";
+"project_goals.updated_ago" = "更新于%@";
+"project_goals.stale_since" = "已过期 · 更新于%@";
+"project_goals.sparkline_label" = "%@ 的历史";
+"project_goals.work_served" = "%@ 个任务服务于此目标";
+"lists.sort_policy" = "策略";
+"goalSignals.section" = "目标";
+"goalSignals.estimate" = "估算";
+"goalSignals.rough" = "粗略估算";
+"goalSignals.label.doNow" = "立即执行";
+"goalSignals.label.experimentFirst" = "先做实验";
+"goalSignals.label.needsReview" = "需要审核";
+"goalSignals.label.dont" = "不要执行";
+"goalSignals.level.low" = "低";
+"goalSignals.level.medium" = "中";
+"goalSignals.level.high" = "高";
+"goalSignals.risk" = "风险:%@";
+"goalSignals.confidence" = "置信度:%@";
+"goalSignals.impact" = "%1$@:%2$@";
+"goalSignals.impactRange" = "%1$@:%2$@(%3$@ 至 %4$@)";
+"goalSignals.guardrailNamed" = "护栏 %@";
+"goalSignals.viaList" = "通过所在列表";
+"goalSignals.reason.noEstimate" = "尚无估算";
+"goalSignals.reason.stale" = "估算已过时";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@ 很可能被违反(%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ 可能被违反(%2$@)";
+"goalSignals.reason.risk" = "风险为%@";
+"goalSignals.reason.riskUnknown" = "未估算风险";
+"goalSignals.reason.guardrailsUnknown" = "未对照护栏检查";
+"goalSignals.reason.confidenceLow" = "置信度低";
+"goalSignals.reason.experimentFirst" = "置信度不足以承担该风险";
+"goalSignals.reason.builtinCapped" = "粗略估算无法建议执行";
+"goalSignals.reason.goalImproves" = "改善“%@”";
+"goalSignals.reason.noGoalImproves" = "预计没有目标会改善";
+"goalSignals.results.title" = "等待结果";
+"goalSignals.results.experiment" = "实验";
+"goalSignals.results.verification" = "验证";
+"goalSignals.results.state.pending" = "未开始";
+"goalSignals.results.state.running" = "进行中";
+"goalSignals.results.state.concluded" = "已结束";
+"goalSignals.results.state.stopped" = "已停止";
+"goalSignals.results.state.unknown" = "未知";
+"goalSignals.results.verdict.improving" = "正在改善";
+"goalSignals.results.verdict.flat" = "持平";
+"goalSignals.results.verdict.regressing" = "正在变差";
+"goalSignals.results.verdict.inconclusive" = "无定论";
+"goalSignals.results.decideBy" = "于%@前决定";
+"goalSignals.results.stale" = "48 小时无数据";
+"goalSignals.estimate.button" = "估算";
+"goalSignals.estimate.again" = "重新估算";
+"goalSignals.estimate.busy" = "正在估算…";
+"goalSignals.estimate.picker" = "估算工具";
+"goalSignals.estimate.pending" = "估算工具仍在处理。准备好后会显示在这里。";
+"goalSignals.estimate.noKey" = "在设置 → AI 中添加 AI 服务商密钥，即可使用内置估算工具。";
+"goalSignals.estimate.failed" = "无法获取估算。请重试。";
+"goalSignals.estimate.notGranted" = "你的账户未开启目标信号。";
+"goalSignals.estimate.requestAccess" = "申请访问";
+"goalSignals.estimate.accessRequested" = "已申请访问";
+"goalSignals.estimate.goals" = "目标";
+"goalSignals.estimate.guardrails" = "护栏";
+"goalSignals.estimate.range" = "%1$@ 至 %2$@";
+"goalSignals.estimate.reference" = "（距目标的变化 %@）";
+"goalSignals.estimate.breach" = "违反概率 %@";
+"goalSignals.estimate.riskChip" = "风险：%@";
+"goalSignals.estimate.impact" = "影响";
+"goalSignals.estimate.cost" = "成本";
+"goalSignals.estimate.opportunity" = "机会";
+"goalSignals.estimate.notEstimated" = "未估算";
+"goalSignals.estimate.effort" = "工作量 %@ 小时";
+"goalSignals.estimate.opportunityRange" = "%1$@ 至 %2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "来源：%@";
+"goalSignals.estimate.sourceBuiltin" = "内置模型";
+"goalSignals.estimate.sourceHuman" = "某人";
+"goalSignals.estimate.age.now" = "刚刚";
+"goalSignals.estimate.age.minutes" = "%d 分钟前";
+"goalSignals.estimate.age.hours" = "%d 小时前";
+"goalSignals.estimate.age.days" = "%d 天前";
+"goalSignals.experiment.title" = "实验";
+"goalSignals.experiment.none" = "未关联实验或验证。";
+"goalSignals.experiment.addButton" = "关联实验或验证";
+"goalSignals.experiment.add" = "添加";
+"goalSignals.experiment.linkExperiment" = "关联实验";
+"goalSignals.experiment.verifyFor" = "验证天数";
+"goalSignals.experiment.days" = "天";
+"goalSignals.experiment.connectorLabel" = "实验来源";
+"goalSignals.experiment.keyLabel" = "实验键";
+"goalSignals.experiment.linkFailed" = "无法关联。请重试。";
+"goalSignals.experiment.open" = "打开";
+"goalSignals.experiment.remove" = "移除此关联";
+"goalSignals.experiment.refresh" = "刷新";
+"goalSignals.experiment.refreshing" = "正在刷新…";
+"goalSignals.experiment.refreshFailed" = "无法刷新结果。请重试。";
+"goalSignals.experiment.notSignificant" = "%@（不显著）";
+"goalSignals.experiment.recommends" = "建议：%@";
+"goalSignals.experiment.noDataSince" = "自 %@ 起无数据";
+"goalSignals.experiment.noDataYet" = "尚无数据";
+"goalSignals.experiment.offer" = "在结果出来之前，将此类任务保留在“等待结果”列中？";
+"goalSignals.experiment.offerAdd" = "添加列";
+"goalSignals.experiment.offerDismiss" = "以后再说";
+"goalSignals.experiment.offerFailed" = "无法添加列。请重试。";
+"goalSignals.experiment.action.start" = "开始";
+"goalSignals.experiment.action.continue" = "继续";
+"goalSignals.experiment.action.stop" = "停止";
+"goalSignals.experiment.action.ship" = "发布";
+"goalSignals.experiment.action.rollback" = "回滚";
+"decision_composer.title" = "请求决定";
+"decision_composer.question" = "问题";
+"decision_composer.question_placeholder" = "需要决定什么？";
+"decision_composer.options" = "选项";
+"decision_composer.option_placeholder" = "选项";
+"decision_composer.add_option" = "添加选项";
+"decision_composer.needs_two_options" = "请至少写两个选项。";
+"decision_composer.recommend_hint" = "点按星标推荐一个。";
+"decision_composer.criteria" = "权衡（可选）";
+"decision_composer.criterion_placeholder" = "标准，例如：成本";
+"decision_composer.criterion_detail_placeholder" = "含义（可选）";
+"decision_composer.add_criterion" = "添加标准";
+"decision_composer.criteria_hint" = "按每个标准将每个选项从红到绿评级。没有分数：由你决定。";
+"decision_composer.reason_placeholder" = "备注（可选），如：2 天工作量";
+"decision_composer.reason_needs_colour" = "请为每条理由选择颜色。";
+"decision_composer.post_to" = "发布到";
+"decision_composer.as_comment" = "评论";
+"decision_composer.in_description" = "描述";
+"decision_composer.comment_hint" = "以评论发布。点按选项即可在讨论中回答。";
+"decision_composer.description_hint" = "添加到描述末尾。";
+"decision_composer.preview" = "预览";
+"decision_composer.post" = "发布";
+"decision_composer.add" = "添加";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "部署";
+"orchestrationPolicy.action.experimentStart" = "开始实验";
+"orchestrationPolicy.action.experimentStop" = "停止实验";
+"orchestrationPolicy.action.merge" = "合并拉取请求";
+"orchestrationPolicy.action.migrateAdditive" = "增量迁移";
+"orchestrationPolicy.action.migrateDestructive" = "破坏性迁移";
+"orchestrationPolicy.action.promoteIdea" = "将“立即做”的想法移至就绪";
+"orchestrationPolicy.action.release" = "应用商店发布";
+"orchestrationPolicy.action.spend" = "花钱";
+"orchestrationPolicy.autonomy.allowed" = "允许";
+"orchestrationPolicy.autonomy.ask" = "先询问";
+"orchestrationPolicy.autonomy.never" = "从不（由人来做）";
+"orchestrationPolicy.default" = "默认（%@）";
+"orchestrationPolicy.effective" = "在此列表生效";
+"orchestrationPolicy.escalation.label" = "问题发给";
+"orchestrationPolicy.escalation.listOwner" = "列表所有者";
+"orchestrationPolicy.escalation.taskCreator" = "任务创建者";
+"orchestrationPolicy.help" = "谁来接手未分配的就绪任务、智能体可以自行做什么，以及向谁询问。智能体在合并、部署或迁移前会读取此设置。";
+"orchestrationPolicy.inherit" = "继承（%@）";
+"orchestrationPolicy.level.high" = "高";
+"orchestrationPolicy.level.low" = "低";
+"orchestrationPolicy.level.medium" = "中";
+"orchestrationPolicy.line" = "%1$@：%2$@";
+"orchestrationPolicy.open" = "代理策略…";
+"orchestrationPolicy.routing.anyAgent" = "任意智能体（先认领者得）";
+"orchestrationPolicy.routing.label" = "未分配的就绪任务交给";
+"orchestrationPolicy.saveFailed" = "无法保存智能体策略";
+"orchestrationPolicy.scope.list" = "此列表";
+"orchestrationPolicy.scope.listHelp" = "在此设置某项只会改变此列表。未设置的项遵循项目或默认值。";
+"orchestrationPolicy.scope.project" = "此项目";
+"orchestrationPolicy.scope.projectHelp" = "除非列表自行设置，否则项目中的每个列表都遵循此设置。";
+"orchestrationPolicy.title" = "智能体策略";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "置信度低于以下值时先做实验";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…且风险至少为";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "违规概率达到以下值时不做";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "违规概率达到以下值时审核";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "置信度至少达到以下值时，智能体可以提升";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "风险至少达到以下值时不做";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "风险至少达到以下值时审核";
+"orchestrationPolicy.tradeoff.goalOrder" = "目标优先级";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "以上各项都相同的想法，按其对这些目标的影响排序，最重要的排在前面。";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "使用默认顺序";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "为每个已估算的想法打上标签（立即做、先做实验、需要审核、不做），并决定策略排序的顺序。未设定时，不打标签，也没有策略排序。";
+"orchestrationPolicy.tradeoff.moveDown" = "下移 %@";
+"orchestrationPolicy.tradeoff.moveUp" = "上移 %@";
+"orchestrationPolicy.tradeoff.none" = "未设定";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "已设定";
+"orchestrationPolicy.tradeoff.switch" = "设定权衡策略";
+"orchestrationPolicy.tradeoff.title" = "权衡策略";
+"orchestrationPolicy.unavailable" = "无法读取此列表的代理策略。";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "关联目标";
+"projectMode.goals.unlinkGoal" = "取消关联 %@";
+"projectMode.goals.viaList" = "来自列表";
+"projectMode.goals.linkFailed" = "无法更改目标关联。请重试。";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "交还给 %@";
+"comments.reply_reassign_ready" = "回复、重新分配并就绪";
+"comments.reassign_ready" = "重新分配并就绪";
+"comments.reply_reassign" = "回复并重新分配";
+"comments.reassign" = "重新分配";
+"comments.hand_back_to" = "给 %@";
+"lists.details" = "详细信息";

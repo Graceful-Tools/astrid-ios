@@ -15,31 +15,21 @@ final class AppCore: ObservableObject {
     static let shared = AppCore()
 
     /// The running core. Started on first use, so every service reaches the same one.
-    let session: CoreSession
+    ///
+    /// Replaced only by `restart()`, when the person points the app at another server
+    /// (ADEV-118); services read it through this property each time rather than keeping one.
+    nonisolated var session: CoreSession { current.value { fatalError("AppCore session read before start") } }
+
+    private let current = ResolvedValueCache<CoreSession>()
 
     private let relay = ChangeRelay()
 
     private init() {
-        let testing = Self.isRunningUnitTests
-        let cachePath = Self.cachePath(unitTesting: testing, uiTesting: UITestSession.isUITesting)
-        do {
-            session = try CoreSession(
-                // A unit-test run gets a throwaway cache and no background loops, so no test can
-                // reach the network or someone's real data. A UI-test run gets a scratch file.
-                cachePath: cachePath,
-                baseURL: Constants.API.baseURL,
-                platform: Self.platform,
-                credentials: CoreCredentials(),
-                background: !testing)
-        } catch {
-            // The cache could not be opened — a corrupt file, a full disk. Starting over is better
-            // than a data layer that is not there: the server has everything but unsent writes.
-            AppLog.debug("❌ [AppCore] could not open the cache (\(error)); starting a fresh one")
-            try? FileManager.default.removeItem(atPath: cachePath)
-            session = try! CoreSession(
-                cachePath: cachePath, baseURL: Constants.API.baseURL,
-                platform: Self.platform, credentials: CoreCredentials(), background: !testing)
-        }
+        // Before the core starts and sends the saved session anywhere: if the server changed
+        // while the app was not running, that session belongs to the old one (ADEV-122).
+        let serverChanged = Self.wipeSignInIfServerChanged()
+        let session = Self.makeSession()
+        current.replace(with: session)
         session.subscribe(relay)
         // The one answer to the network coming back: writes that waited for it go now, delivery
         // wakes, and the live stream starts over rather than waiting out a backoff chosen offline.
@@ -48,12 +38,79 @@ final class AppCore: ObservableObject {
         ) { _ in
             _Concurrency.Task { @MainActor in AppCore.shared.networkRestored() }
         }
+        if serverChanged {
+            // The rest of a sign-out (caches, preferences, the services' memory) needs the app up.
+            _Concurrency.Task { @MainActor in try? await AuthManager.shared.signOut() }
+        }
+        if !Self.isRunningUnitTests {
+            _Concurrency.Task { @MainActor in ServerSwitcher.shared.watchManagedConfiguration() }
+        }
         // The first launch after the move: carry Core Data's cache and the Swift Outbox's unsent
         // task and list writes over before anything reads the cache.
-        if Self.runsUpgrade(unitTesting: testing, uiTesting: UITestSession.isUITesting) {
+        if Self.runsUpgrade(unitTesting: Self.isRunningUnitTests, uiTesting: UITestSession.isUITesting) {
             CoreUpgrade.runIfNeeded(session)
             GoogleLedgerUpgrade.start(session)
         }
+    }
+
+    /// The server changed while the app was not running (device management pushed a new one, or
+    /// the debug server moved): drop the saved session and the cache before the core can send
+    /// that session to the new server or show the old one's data. Test runs bring their own.
+    private static func wipeSignInIfServerChanged() -> Bool {
+        guard !isRunningUnitTests, !UITestSession.isUITesting,
+              SessionServerGuard.serverChanged(current: Constants.API.baseURL, defaults: .standard)
+        else { return false }
+        AppLog.debug("🔁 [AppCore] server changed since the last run; signing out of the previous one")
+        let keychain = KeychainService.shared
+        try? keychain.deleteSessionCookie()
+        keychain.deleteOAuthClientSecret()
+        try? keychain.deleteOAuthAccessToken()
+        try? FileManager.default.removeItem(at: cacheURL)
+        return true
+    }
+
+    /// A core for `Constants.API.baseURL`, on this run's cache.
+    private static func makeSession() -> CoreSession {
+        let testing = isRunningUnitTests
+        let cachePath = Self.cachePath(unitTesting: testing, uiTesting: UITestSession.isUITesting)
+        do {
+            return try CoreSession(
+                // A unit-test run gets a throwaway cache and no background loops, so no test can
+                // reach the network or someone's real data. A UI-test run gets a scratch file.
+                cachePath: cachePath,
+                baseURL: Constants.API.baseURL,
+                platform: platform,
+                // The brand's scheme and hand-off client, so a white-label build's browser sign-in
+                // comes back to it rather than to Astrid (AITD-616).
+                urlScheme: Brand.urlScheme,
+                handoffClientId: DesktopHandoff.clientId,
+                credentials: CoreCredentials(),
+                background: !testing)
+        } catch {
+            // The cache could not be opened — a corrupt file, a full disk. Starting over is better
+            // than a data layer that is not there: the server has everything but unsent writes.
+            AppLog.debug("❌ [AppCore] could not open the cache (\(error)); starting a fresh one")
+            try? FileManager.default.removeItem(atPath: cachePath)
+            return try! CoreSession(
+                cachePath: cachePath, baseURL: Constants.API.baseURL,
+                platform: platform, urlScheme: Brand.urlScheme, handoffClientId: DesktopHandoff.clientId,
+                credentials: CoreCredentials(), background: !testing)
+        }
+    }
+
+    /// Start over against the server `Constants.API.baseURL` now names (ADEV-118).
+    ///
+    /// The core takes its server once, at start, so a switch needs a new one. The old core's
+    /// cache and journal are wiped first (its `signOut`), so nothing the previous server sent,
+    /// and no write meant for it, reaches the next one. Signed out by then: `ServerSwitcher`
+    /// signs out before calling this.
+    func restart() async {
+        let old = session
+        _ = try? await old.run(CoreCommand(kind: "signOut"))
+        old.stop()
+        let fresh = Self.makeSession()
+        current.replace(with: fresh)
+        fresh.subscribe(relay)
     }
 
     /// Which cache a run opens (AITD-448).
@@ -115,7 +172,7 @@ final class AppCore: ObservableObject {
 
     /// The services a change can concern.
     enum Audience: CaseIterable, Hashable {
-        case lists, tasks, comments, chat, projects, members
+        case lists, tasks, comments, chat, projects, members, goalSignals
     }
 
     /// Which services a change concerns (AITD-454).
@@ -153,6 +210,8 @@ final class AppCore: ObservableObject {
             if !delivery.commentTaskIds.isEmpty { audiences.insert(.comments) }
             if !delivery.channelIds.isEmpty { audiences.insert(.chat) }
             return audiences
+        case .taskGoalSignals:
+            return [.goalSignals]
         case .unknown:
             return Set(Audience.allCases)
         case .remindersDue, .notifications, .stream:
@@ -169,6 +228,7 @@ final class AppCore: ObservableObject {
         if audiences.contains(.chat) { ChatService.shared.coreDidChange(change) }
         if audiences.contains(.projects) { ProjectService.shared.coreDidChange(change) }
         if audiences.contains(.members) { ListMemberService.shared.coreDidChange(change) }
+        if audiences.contains(.goalSignals) { GoalSignalsService.shared.coreDidChange(change) }
         switch change {
         case .delivered(let delivery) where !delivery.undescribed:
             // The journal's counts came with the change: one answer for every badge, rather than

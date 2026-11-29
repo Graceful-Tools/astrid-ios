@@ -1,3 +1,4 @@
+import AstridCore
 import SwiftUI
 
 /// Outer chrome for QuickAddTaskView.
@@ -94,10 +95,7 @@ struct QuickAddTaskView: View {
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: ThemeMode {
-        if themeMode == .auto {
-            return colorScheme == .dark ? .dark : .light
-        }
-        return themeMode
+        themeMode.resolved(for: colorScheme)
     }
 
     var body: some View {
@@ -290,37 +288,55 @@ struct QuickAddTaskView: View {
                                                    members: availableMembers,
                                                    taskAssignee: nil,
                                                    agents: AIAgentCache.shared.load() ?? []) {
-            // Show assignee avatar with priority-colored border
-            CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
-                image
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } placeholder: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Theme.accent)
-                    Text(assignee.initials)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Theme.accentText)
+            if draftRepeats {
+                // The list's default repeat: the photo, full size, bordered by the repeat arrows —
+                // the same mark the task row draws (AITD-602, AITD-612).
+                RepeatFramedMark(priority: selectedPriority) {
+                    quickAddAssigneePhoto(assignee, initialsSize: 14)
                 }
+                .id(AssigneeResolver.avatarIdentity(for: selectedAssigneeId))
+            } else {
+                // Show assignee avatar with priority-colored border
+                quickAddAssigneePhoto(assignee, initialsSize: 14)
+                    // 34pt, the same as the task row's — this control is meant to read as that control.
+                    .frame(width: 34, height: 34)
+                    // Keyed on the assignee so SwiftUI redraws it when the person changes (42013da7).
+                    .id(AssigneeResolver.avatarIdentity(for: selectedAssigneeId))
+                    // Rounded rectangle with a priority-colored border — matches the
+                    // web's assigned-task avatar (rounded-lg square, border-2).
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(priorityColor, lineWidth: 2)
+                    )
             }
-            // 34pt, the same as the task row's — this control is meant to read as that control.
-            .frame(width: 34, height: 34)
-            // Keyed on the assignee so SwiftUI redraws it when the person changes (42013da7).
-            .id(AssigneeResolver.avatarIdentity(for: selectedAssigneeId))
-            // Rounded rectangle with a priority-colored border — matches the
-            // web's assigned-task avatar (rounded-lg square, border-2).
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(priorityColor, lineWidth: 2)
-            )
         } else {
-            // Show priority-colored checkbox (unchecked state)
-            Image("check_box_\(selectedPriority.rawValue)")
+            // Show priority-colored checkbox (unchecked state) — the repeat arrows when the
+            // destination list's default repeats, as the Mac's add bar shows (ca13c94b).
+            TaskCheckboxArt(priority: selectedPriority.rawValue, completed: false, repeating: draftRepeats)
+        }
+    }
+
+    /// Whether the task being added will repeat — the destination list's default repeat.
+    private var draftRepeats: Bool {
+        ListQuickAddDefaults.resolve(selectedList, currentUserId: nil).repeating != nil
+    }
+
+    /// The assignee's photo, or initials while it loads. Unsized and unclipped: the square and
+    /// the repeat frame each give it their own shape.
+    private func quickAddAssigneePhoto(_ assignee: User, initialsSize: CGFloat) -> some View {
+        CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
+            image
                 .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 34, height: 34)
+                .aspectRatio(contentMode: .fill)
+        } placeholder: {
+            ZStack {
+                Rectangle()
+                    .fill(Theme.accent)
+                Text(assignee.initials)
+                    .font(.system(size: initialsSize, weight: .semibold))
+                    .foregroundColor(Theme.accentText)
+            }
         }
     }
 
@@ -618,28 +634,36 @@ struct QuickAddTaskView: View {
                     listIdsToAdd.append(extraId)
                 }
 
-                // Create task with defaults applied
-                let createdTask = try await taskService.createTask(
-                    listIds: listIdsToAdd,
-                    title: title,
-                    description: "",
-                    priority: priority,
-                    whenDate: whenDate,      // The date
-                    whenTime: whenTime,      // The time (nil for all-day tasks)
-                    assigneeId: assigneeId,
-                    isPrivate: isPrivate,
-                    repeating: repeating != "never" ? repeating : nil,
-                    // Carry the parsed custom recurrence (e.g. "weekly Monday") so the
-                    // task is actually created repeating, not just with a Monday due date.
-                    repeatingData: repeating == "custom" ? parsedRepeatingData : nil,
-                    statusRole: statusRole
-                )
-
-                // Navigate to task details only when explicitly requested (+ button tap)
-                // TaskService already creates optimistic task, so createdTask is available instantly
-                if navigateToDetails {
-                    await MainActor.run {
-                        onTaskCreated?(createdTask)
+                // Create task with defaults applied. Typed into the Waiting column, the core asks
+                // what it waits for (AITD-631): the prompt creates it with the answer, and Cancel
+                // creates nothing.
+                let customRepeat = repeating == "custom" ? parsedRepeatingData : nil
+                let repeatRule = repeating != "never" ? repeating : nil
+                let draft = Task(id: "new-task", title: title, assigneeId: assigneeId)
+                let navigate = navigateToDetails
+                let onTaskCreated = onTaskCreated
+                let role = statusRole
+                try await WaitingPromptPresenter.shared.move(draft) { wait in
+                    let createdTask = try await taskService.createTask(
+                        listIds: listIdsToAdd,
+                        title: title,
+                        description: "",
+                        priority: priority,
+                        whenDate: whenDate,      // The date
+                        whenTime: whenTime,      // The time (nil for all-day tasks)
+                        assigneeId: assigneeId,
+                        isPrivate: isPrivate,
+                        repeating: repeatRule,
+                        // Carry the parsed custom recurrence (e.g. "weekly Monday") so the
+                        // task is actually created repeating, not just with a Monday due date.
+                        repeatingData: customRepeat,
+                        statusRole: role,
+                        wait: wait
+                    )
+                    // Navigate to task details only when explicitly requested (+ button tap)
+                    // TaskService already creates optimistic task, so createdTask is available instantly
+                    if navigate {
+                        await MainActor.run { onTaskCreated?(createdTask) }
                     }
                 }
                 // For quick add, haptic already fired and user can keep typing

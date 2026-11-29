@@ -15,6 +15,8 @@
 //
 //  The Mac's Developer ID build cannot carry the Sign in with Apple entitlement at all; that is
 //  a property of the BUILD, so it arrives as `appleEntitled` and both conditions must hold.
+//  Google is the same: a build with no OAuth client of its own (a partner that set none,
+//  AITD-617) cannot sign in with it, so `googleConfigured` must hold too.
 //
 
 import Foundation
@@ -61,18 +63,39 @@ struct SignInMethods: Equatable {
         }
     }
 
-    static func offered(by auth: ServerCapabilities.Auth, appleEntitled: Bool = true) -> SignInMethods {
+    static func offered(by auth: ServerCapabilities.Auth, appleEntitled: Bool = true,
+                        googleConfigured: Bool = Brand.googleClientId != nil) -> SignInMethods {
         guard let listed = auth.providers else {
-            return SignInMethods(google: auth.google, passkey: auth.passkey, apple: auth.apple && appleEntitled,
-                                 github: auth.github, sso: auth.sso)
+            return SignInMethods(google: auth.google && googleConfigured, passkey: auth.passkey,
+                                 apple: auth.apple && appleEntitled, github: auth.github, sso: auth.sso)
         }
         return SignInMethods(
-            google: listed.contains(.google),
+            google: listed.contains(.google) && googleConfigured,
             passkey: listed.contains(.passkey),
             apple: listed.contains(.apple) && appleEntitled,
             github: listed.contains(.github),
             sso: listed.contains(.sso),
             order: listed
         )
+    }
+}
+
+/// How the sign-in screen signs in (ADEV-119).
+///
+/// On the build's own server: its native buttons, as the server lists them. On anyone else's,
+/// one button that opens that server's own sign-in page in the browser. The native flows cannot
+/// work there: passkeys and Universal Links are bound to the domains in this app's entitlements,
+/// and Google and Apple sign-in to this app's own client ids. The server's page offers whatever
+/// it has, passkeys on its own domain included.
+enum SignInPlan: Equatable {
+    case native(SignInMethods)
+    /// Sign in on this host's page.
+    case serverPage(host: String)
+
+    static func forServer(isCustom: Bool, host: String, auth: ServerCapabilities.Auth,
+                          appleEntitled: Bool = true,
+                          googleConfigured: Bool = Brand.googleClientId != nil) -> SignInPlan {
+        if isCustom { return .serverPage(host: host) }
+        return .native(.offered(by: auth, appleEntitled: appleEntitled, googleConfigured: googleConfigured))
     }
 }

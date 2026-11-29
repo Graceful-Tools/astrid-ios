@@ -3,20 +3,16 @@ import SwiftUI
 struct TaskRowView: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.usesSplitLayout) private var usesSplitLayout
+    @Environment(\.selectedRowReporter) private var selectedRowReporter
     @AppStorage("themeMode") private var themeMode: String = "ocean"
     @EnvironmentObject var authManager: AuthManager
-    /// The row follows the display mode too (task 132d7b3f) — the task box in rows and boards
-    /// behaves like the one in task details.
-    @StateObject private var userSettings = UserSettingsService.shared
-
-    private var displayMode: TaskDisplayMode {
-        TaskDisplayMode(stored: userSettings.settings.taskDisplayMode)
-    }
+    /// The lists decide whether the task is on a board at all (the status pill, AITD-613).
+    @ObservedObject private var listService = ListService.shared
 
     private var leadingKind: TaskLeadingControl {
         TaskLeadingControl.kind(assigneeId: task.assigneeId,
                                 currentUserId: authManager.currentUser?.id,
-                                displayMode: displayMode)
+                                completed: task.completed)
     }
 
     /// Whether the leading control is a face rather than a checkbox or the unassigned mark.
@@ -25,22 +21,22 @@ struct TaskRowView: View {
         return false
     }
 
-    /// In project mode the leading control opens the quick changer instead of completing —
-    /// the same thing it does in task details (task 132d7b3f). Rows and boards were the
-    /// surfaces where the same control still meant something else.
+    /// Whether the leading control opens the quick changer instead of completing.
     ///
     /// Asked of the SHARED rule rather than spelled here, because a board card and a list row
     /// answer it differently: this view draws BOTH (the board's cards are this row inside card
-    /// chrome), so a single `displayMode` question gave list mode's "the checkbox completes"
-    /// to board cards too — the trapdoor task 9be8cb1b removed from the board (task f9d7ed42).
+    /// chrome), and "the checkbox completes" on a board card is the trapdoor task 9be8cb1b
+    /// removed from the board (task f9d7ed42).
     private var opensQuickChanger: Bool {
         TaskLeadingControl.action(surface: surface,
-                                  kind: leadingKind,
-                                  displayMode: displayMode,
-                                  currentUserId: authManager.currentUser?.id) == .openPicker
+                                  assigneeId: task.assigneeId,
+                                  currentUserId: authManager.currentUser?.id,
+                                  completed: task.completed) == .openPicker
     }
 
     @State private var showingQuickChanger = false
+    /// The checkbox pop on the tap that completes (DS16, ADEV-163) — the Mac's, from the same token.
+    @State private var checkPop = false
 
     /// One decision for all three faces. Each branch used to complete the task directly, which
     /// is why "same behavior as task details" could not simply be switched on — the rule was
@@ -74,6 +70,14 @@ struct TaskRowView: View {
         } else {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
+        // The pop answers the tap even when completing re-sorts the row away. None under Reduce
+        // Motion (AITD-624).
+        if ReducedMotion.allowsPop() {
+            checkPop = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + AstridTokens.Motion.fastDuration) {
+                checkPop = false
+            }
+        }
         onToggle()
     }
 
@@ -98,10 +102,7 @@ struct TaskRowView: View {
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
-        if themeMode == "auto" {
-            return colorScheme == .dark ? "dark" : "light"
-        }
-        return themeMode
+        ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
     // Check if task belongs to any PUBLIC list
@@ -131,6 +132,8 @@ struct TaskRowView: View {
             // would mean going above/below (the AITD-391 complaint) or a much narrower popover,
             // which is a design call, not a fix.
             leadingControl
+                .scaleEffect(ReducedMotion.popScale(checkPop))
+                .animation(ReducedMotion.standardSpring(), value: checkPop)
                 .popover(isPresented: $showingQuickChanger,
                          arrowEdge: QuickPickerGeometry.arrowEdge) {
                     TaskQuickChanger(task: task, onDismiss: { showingQuickChanger = false })
@@ -170,6 +173,13 @@ struct TaskRowView: View {
                     }
                 }
 
+                // A Done card's completed date, as a pill under the title (Jon, 2026-11-19). A
+                // finished card is only ever in Done; a list row never draws it.
+                if surface == .boardCard, let completedOn = CompletedOnLabel.text(for: task) {
+                    CompletedOnPill(text: completedOn)
+                        .font(Theme.Typography.subheadline())
+                }
+
                 // Combined metadata row: date first (left), then lists - matching web
                 // Drop the row entirely when there's nothing useful to show
                 // (no chips after context-filtering AND no due date). Without
@@ -180,7 +190,12 @@ struct TaskRowView: View {
                 let hasDateToShow = task.dueDateTime != nil && !isPublicListTask
                 // The task id, muted, on board cards only (AITD-437, spec §7) — never in a list.
                 let boardIdentifier = surface == .boardCard ? TaskIdentifiers.boardCardLabel(for: task) : nil
-                if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil {
+                // The board column as a coloured pill, on list rows only (AITD-613) — a board
+                // card's column header already says it.
+                let boardStatus = surface == .boardCard ? nil
+                    : TaskBoardStatus.of(task, lists: listService.lists,
+                                         projects: ProjectService.shared.projects)
+                if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardStatus != nil {
                     HStack(spacing: Theme.spacing8) {
                         if let boardIdentifier {
                             Text(boardIdentifier)
@@ -205,6 +220,11 @@ struct TaskRowView: View {
                                         .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
                                 }
                             }
+                        }
+
+                        if let boardStatus {
+                            TaskBoardStatusPill(status: boardStatus)
+                                .font(Theme.Typography.subheadline())
                         }
 
                         // Lists (after date) - only show when full list objects are available.
@@ -270,38 +290,44 @@ struct TaskRowView: View {
         // inset is cut by the same amount the card's outer margin grew
         // (LazyVStack padding in BoardColumnView) so the checkbox stays
         // put while the card itself gets narrower. List view: 14 / 16.
-        .padding(.vertical, embeddedInCard ? 12 : 14)
-        .padding(.horizontal, embeddedInCard ? 10 : Theme.spacing16)
+        .padding(.vertical, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingY : 14)
+        .padding(.horizontal, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingX : Theme.spacing16)
         .frame(minHeight: 76)  // Min height: title(~22pt) + spacing(6pt) + metadata(~18pt) + padding(28pt)
         .background(
-            // Main card background + selection arrow for iPad.
-            // Suppressed when embedded in a board card — the host
+            // Main card background. Suppressed when embedded in a board card — the host
             // supplies the single card background there.
-            ZStack(alignment: .trailing) {
+            ZStack {
                 if !embeddedInCard {
                     cardBackground
                 }
-
-                // Arrow indicator pointing to task details (iPad only, when selected)
-                if isSelected && usesSplitLayout {
-                    SelectionArrow(color: getCardBackground())
-                        .offset(x: 20)  // Position arrow at right edge, extending into gap
-                }
             }
         )
+        // The arrow to the details belongs to the PANEL now, as on the Mac and web (AITD-607):
+        // the row only says where it is, and the panel points at it and follows it.
+        .background {
+            if isSelected && usesSplitLayout, let selectedRowReporter {
+                GeometryReader { g in
+                    let midY = g.frame(in: .global).midY
+                    Color.clear
+                        .onAppear { selectedRowReporter.report(taskId: task.id, midY: midY) }
+                        .onChange(of: midY) { _, y in selectedRowReporter.report(taskId: task.id, midY: y) }
+                        .onDisappear { selectedRowReporter.clear(taskId: task.id) }
+                }
+            }
+        }
         .contentShape(Rectangle())
         .overlay(
             // Card border with rounded corners. Suppressed when
             // embedded in a board card so there's just ONE border.
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.rowRadius)
                 .stroke(
                     embeddedInCard
                         ? Color.clear
-                        : (isSelected ? Color.accentColor : getBorderColor()),
-                    lineWidth: isSelected ? 2.5 : 0.5
+                        : (isSelected ? DetailPanelChrome.selectionOutlineColor : getBorderColor()),
+                    lineWidth: isSelected ? Self.selectedBorderWidth : 0.5
                 )
         )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.rowRadius))
         // Lets a UI test say "a task row" and mean it (task 44a9cea5).
         //
         // The suite had no way to name one. It asked for `app.cells`, which also returns the
@@ -322,6 +348,9 @@ struct TaskRowView: View {
             }
         }
     }
+
+    /// The selected row's outline — the same one the iPad details panel wears (AITD-607).
+    static let selectedBorderWidth: CGFloat = DetailPanelChrome.selectionOutlineWidth
 
     /// What a UI test matches on to find task rows. Referenced by `UITestLaunch.taskRows`.
     static let accessibilityIdentifier = "taskRow"
@@ -390,33 +419,26 @@ struct TaskRowView: View {
         // the mode without the row knowing what the modes are.
         else if let assignee = effectiveAssignee,
            showsAssigneeFace {
-            // Show assignee avatar instead of checkbox for shared list tasks
-            // Use cachedImageURL to leverage UserImageCache from list member data
-            CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
-                image
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } placeholder: {
-                // Show initials placeholder for loading or failed states
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Theme.accent)
-                    Text(assignee.initials)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+            // Show assignee avatar instead of checkbox for shared list tasks.
+            // A repeating task puts the photo, round, inside the repeat arrows (AITD-602) —
+            // the same arrows your own repeating checkbox shows.
+            Group {
+                if showsRepeatFrame {
+                    RepeatFramedMark(priority: task.priority) {
+                        assigneePhoto(assignee, initialsSize: 14)
+                    }
+                } else {
+                    assigneePhoto(assignee, initialsSize: 14)
+                        .frame(width: 34, height: 34)
+                        // Rounded rectangle with a priority-colored border — matches the
+                        // web's assigned-task avatar (rounded-lg square, border-2).
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(priorityColor, lineWidth: 2)
+                        )
                 }
             }
-            // Keyed on the person: CachedAsyncImage keeps its loaded image while its identity
-            // holds, so without this a reassignment could keep the old face (AITD-442).
-            .id(AssigneeResolver.avatarIdentity(for: assignee.id))
-            .frame(width: 34, height: 34)
-            // Rounded rectangle with a priority-colored border — matches the
-            // web's assigned-task avatar (rounded-lg square, border-2).
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(priorityColor, lineWidth: 2)
-            )
             .assigneeOverflowBadge(for: task, avatarSize: 34)
             // The avatar had NO gesture, which was harmless while a face only ever meant
             // someone else's task. In project mode your own task is a face too, so without
@@ -429,14 +451,25 @@ struct TaskRowView: View {
         // still completes the task — the mark changes, the action does not.
         else if leadingKind == .unassigned {
             Button(action: { handleLeadingTap() }) {
-                Text(TaskLeadingControl.unassignedGlyph)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(priorityColor)
-                    .frame(width: 34, height: 34)
-                    .overlay(RoundedRectangle(cornerRadius: 8)
-                        .stroke(priorityColor, lineWidth: 2))
-                    .strikethrough(task.completed)
-                    .opacity(task.completed ? 0.5 : 1)
+                Group {
+                    if showsRepeatFrame {
+                        // Repeating: the U sits inside the repeat arrows (AITD-602).
+                        RepeatFramedMark(priority: task.priority) {
+                            Text(TaskLeadingControl.unassignedGlyph)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(priorityColor)
+                        }
+                    } else {
+                        Text(TaskLeadingControl.unassignedGlyph)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(priorityColor)
+                            .frame(width: 34, height: 34)
+                            .overlay(RoundedRectangle(cornerRadius: 8)
+                                .stroke(priorityColor, lineWidth: 2))
+                    }
+                }
+                .strikethrough(task.completed)
+                .opacity(task.completed ? 0.5 : 1)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(NSLocalizedString("assignee.unassigned", comment: "")))
@@ -450,13 +483,32 @@ struct TaskRowView: View {
         }
     }
 
+    /// Whether the face or U is drawn inside the repeat arrows (AITD-602). The shared rule decides.
+    private var showsRepeatFrame: Bool {
+        TaskLeadingControl.showsRepeatFrame(kind: leadingKind, repeating: task.repeating)
+    }
+
+    /// The assignee's photo, or their initials while it loads. Unsized and unclipped: the square
+    /// and the repeat frame each give it their own shape.
+    private func assigneePhoto(_ assignee: User, initialsSize: CGFloat) -> some View {
+        // Use cachedImageURL to leverage UserImageCache from list member data
+        CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
+            image
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        } placeholder: {
+            // Show initials placeholder for loading or failed states
+            InitialsAvatar(initials: assignee.initials, shape: Rectangle(), font: .system(size: initialsSize, weight: .semibold))
+        }
+        // Keyed on the person: CachedAsyncImage keeps its loaded image while its identity
+        // holds, so without this a reassignment could keep the old face (AITD-442).
+        .id(AssigneeResolver.avatarIdentity(for: assignee.id))
+    }
+
     /// Get card background color (20% transparent white on Ocean theme for subtle cyan show-through)
     private func getCardBackground() -> Color {
-        if effectiveTheme == "ocean" {
-            // Selected row is solid white; the rest are 20% translucent.
-            return Color.white.opacity(isSelected ? 1.0 : 0.8)
-        }
-        return effectiveTheme == "dark" ? Theme.Dark.bgPrimary : Theme.bgPrimary
+        // The board card's fill too: `surface`, `surface-hover` when selected (ADEV-194).
+        TaskCardFill.color(theme: effectiveTheme, isSelected: isSelected)
     }
 
     /// Get border color based on current theme
@@ -494,26 +546,10 @@ struct TaskRowView: View {
         }
     }
 
-    /// Custom checkbox image matching mobile web design
+    /// The shared checkbox art (ADEV-148), drawn from astrid-core's layers (ADEV-164).
     private var checkboxImage: some View {
-        let priorityValue = task.priority.rawValue
-        let isRepeating = task.repeating != nil && task.repeating != .never
-        let isChecked = task.completed
-
-        // Build image name: check_box[_repeat][_checked]_<priority>
-        var imageName = "check_box"
-        if isRepeating {
-            imageName += "_repeat"
-        }
-        if isChecked {
-            imageName += "_checked"
-        }
-        imageName += "_\(priorityValue)"
-
-        return Image(imageName)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 34, height: 34)
+        TaskCheckboxArt(priority: task.priority.rawValue, completed: task.completed,
+                        repeating: TaskCheckboxAsset.isRepeating(task.repeating))
     }
 
     /// Format date + time in short form (e.g., "Jan 5 6:26 PM")
@@ -530,32 +566,8 @@ struct TaskRowView: View {
 
 }
 
-// MARK: - Selection Arrow (points to task details on iPad)
 
 /// Arrow indicator that points from selected task row to task details pane
-struct SelectionArrow: View {
-    let color: Color
-
-    var body: some View {
-        Triangle()
-            .fill(color)
-            .frame(width: 12, height: 24)
-            .shadow(color: .black.opacity(0.1), radius: 2, x: 1, y: 0)
-    }
-}
-
-/// Triangle shape pointing to the right
-struct Triangle: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: 0))
-        path.addLine(to: CGPoint(x: rect.width, y: rect.midY))
-        path.addLine(to: CGPoint(x: 0, y: rect.height))
-        path.closeSubpath()
-        return path
-    }
-}
-
 #Preview {
     let task = Task(
         id: "1",

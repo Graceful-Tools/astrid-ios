@@ -10,17 +10,14 @@ final class V1APIContractIntegrationTests: XCTestCase {
         let clientURL = root.appendingPathComponent("Astrid App/Core/Networking/AstridAPIClient.swift")
         let source = try String(contentsOf: clientURL)
 
+        // Lists, task writes, comments, chat and smart-task settings go through astrid-core;
+        // their client methods were deleted once nothing called them (AITD-654), so only the
+        // paths the Swift client still spends are pinned here. Their server routes stay in the
+        // check below. available-agents is the core's `availableAgents` since AITD-620.
         let expectedPaths = [
             "/api/v1/tasks",
-            "/api/v1/lists",
-            "/api/v1/tasks/\\(taskId)/comments",
-            "/api/v1/chat/channels",
             "/api/v1/users/me/settings",
-            "/api/v1/users/me/smart-tasks",
-            "/api/v1/users/me/my-tasks-preferences",
-            "/api/v1/users/me/available-agents",
-            "/api/v1/users/me/ai-preferences",
-            "/api/v1/shortcodes"
+            "/api/v1/users/me/ai-preferences"
         ]
 
         for path in expectedPaths {
@@ -38,20 +35,6 @@ final class V1APIContractIntegrationTests: XCTestCase {
         let source = try String(contentsOf: serviceURL)
         XCTAssertTrue(source.contains("\"createBoardForList\""),
                       "a board for a list should be one core command, not a create then a list update")
-    }
-
-    /// `resolveShortcode` was the one core endpoint still on a non-v1 path
-    /// (`api/shortcodes/<code>`). It must use the v1 path like every other
-    /// service call, and must not retain the legacy unversioned form.
-    func testResolveShortcodeUsesV1Path() throws {
-        let root = try RepositoryLocator.repositoryRoot()
-        let clientURL = root.appendingPathComponent("Astrid App/Core/Networking/AstridAPIClient.swift")
-        let source = try String(contentsOf: clientURL)
-
-        XCTAssertTrue(source.contains("/api/v1/shortcodes/\\(code)"),
-                      "resolveShortcode should request the v1 shortcode path")
-        XCTAssertFalse(source.contains("\"api/shortcodes/"),
-                       "resolveShortcode must not use the legacy non-v1 shortcode path")
     }
 
     func testSiblingWebRepoHasV1RoutesIOSConsumes() throws {

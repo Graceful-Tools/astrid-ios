@@ -74,6 +74,7 @@
 "tasks.new_task" = "新しいタスク";
 "tasks.add_task" = "タスクを追加";
 "tasks.task_details" = "タスクの詳細";
+"tasks.task_details_for_id" = "%@ の詳細";
 "tasks.edit_task" = "タスクを編集";
 "tasks.delete_task" = "タスクを削除";
 "tasks.complete_task" = "完了する / 完了済み！";
@@ -88,8 +89,8 @@
 "board.project_state" = "プロジェクトの状態";
 "tasks.assignee" = "誰";
 "mac.you" = "（自分）";
-"tasks.completed" = "完了済み";
-"tasks.incomplete" = "未完了";
+"tasks.completed" = "完了";
+"tasks.incomplete" = "やること";
 "tasks.overdue" = "期限切れ";
 "tasks.no_due_date" = "期限なし";
 "tasks.no_reminder" = "リマインダーなし";
@@ -98,6 +99,8 @@
 "tasks.copy_task" = "タスクをコピー";
 "tasks.share_task" = "タスクを共有";
 "tasks.delete_confirm" = "このタスクを削除しますか？";
+"tasks.confirm_complete_title" = "このタスクを完了しますか？";
+"tasks.confirm_complete_unassigned" = "担当: なし";
 "tasks.remove_from_board" = "ボードから外す";
 "tasks.remove_from_board_confirm" = "このタスクをボードから外しますか？GitHub の Issue は残ります。";
 "tasks.loading" = "タスクを読み込み中...";
@@ -170,6 +173,14 @@
 "empty_state.shared_list" = "コラボレーションを始めましょう！タスクを追加して共有リストを開始しましょう。";
 "empty_state.list_with_name" = "\"%@\"を埋めましょう！最初のタスクを追加して始めましょう。";
 "empty_state.default" = "考えを記録する準備はできましたか？最初のタスクを作成して始めましょう！";
+"empty_state.board.inbox" = "整理するものはありません！ステータスのないタスクはここに入ります。";
+"empty_state.board.ready" = "待機中のタスクはありません！始められるタスクをここに移動しましょう。";
+"empty_state.board.doing" = "進行中のタスクはありません。「準備完了」から選んで始めましょう！";
+"empty_state.board.waiting" = "保留中のタスクはありません！日付や他のタスクを待っているタスクがここに表示されます。";
+"empty_state.board.done" = "完了したタスクはまだありません。ひとつ完了して、ここでお祝いしましょう！";
+"board.card.completed_on" = "%@ に完了";
+"board.card.completed_pill" = "✓ %@";
+"empty_state.board.custom" = "まだ何もありません！タスクをドラッグして進めましょう。";
 "empty_state.no_lists" = "リストがまだありません。最初のリストを作成して始めましょう！";
 
 /* Contacts */
@@ -240,6 +251,7 @@
 /* Assignee */
 "assignee.unassigned" = "未割り当て";
 "assignee.you" = "あなた";
+"assignee.clear" = "割り当てを解除";
 
 /* Reminders */
 "reminders.counting_on_you" = "みんながあなたを頼りにしています！";
@@ -408,7 +420,7 @@
 "lists.due_date" = "期限日";
 "lists.created_date" = "作成日";
 "lists.task_completion" = "タスク完了";
-"lists.incomplete_completed_recently" = "未完了 + 最近完了";
+"lists.incomplete_completed_recently" = "やること + 最近完了";
 "lists.all" = "すべて";
 "lists.me" = "自分";
 "lists.not_me" = "自分以外（他のユーザー）";
@@ -961,6 +973,8 @@
 "sync.sync_now" = "今すぐ同期";
 "sync.unlink" = "リンク解除";
 "task_detail.completed_via" = "%@ で完了";
+"task_detail.description.full_screen" = "全画面で開く";
+"task_detail.description.preview" = "プレビュー";
 "sync.mode_bidirectional" = "すべてを双方向で同期";
 "sync.mode_footer_bidirectional" = "Google Tasks のリストが %1$@ に、%1$@ のリストが Google Tasks に表示されます。どちら側の新しいリストも自動的に追加され、同名のリストは重複せずペアになります。";
 
@@ -1240,10 +1254,6 @@
 "subtasks.outdent_drop_target" = "ここにドロップして1階層上に移動";
 
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
-"settings.appearance.task_details" = "タスクの詳細";
-"settings.task_display.list" = "リスト";
-"settings.task_display.project" = "プロジェクト";
-"settings.appearance.task_details_footer" = "タスク詳細のレイアウトを選びます。リストでは優先度と担当者がそれぞれの行に表示されます。プロジェクトはコンパクトで、チェックボックスはタスクを完了せずに選択メニューを開きます。";
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
@@ -1406,8 +1416,8 @@
 // Everything else those screens say now reuses the existing filters.* / time.* keys.
 "filters.name" = "名前";
 "filters.active_filters" = "適用中のフィルタ";
-"filters.sort_completed_first" = "完了したものを先に";
-"filters.sort_incomplete_first" = "未完了のものを先に";
+"filters.sort_completed_first" = "完了を先に";
+"filters.sort_incomplete_first" = "やることを先に";
 "filters.save_failed" = "保存できませんでした: %@";
 "share.link_failed" = "共有リンクを作成できませんでした。もう一度お試しください。";
 
@@ -1593,3 +1603,361 @@
 "listInsights.duration.minutes" = "%@ 分";
 "listInsights.duration.hours" = "%@ 時間";
 "listInsights.duration.days" = "%@ 日";
+
+/* Decisions and trade-off grids (AITD-579, AITD-578) */
+"decision.recommended" = "おすすめ";
+"decision.tap_row_hint" = "選択肢をタップして選びます。";
+"decision.confirm_title" = "選択を投稿しますか？";
+"decision.choose_option" = "%@ を選ぶ";
+"tradeoff.very_poor" = "除外";
+"tradeoff.poor" = "悪い";
+"tradeoff.mixed" = "どちらとも言えない";
+"tradeoff.good" = "良い";
+"tradeoff.very_good" = "決め手";
+"tradeoff.unrated" = "未評価";
+"tasks.tradeoff_grid.full_screen" = "全画面表示";
+"tasks.tradeoff_grid.rotate_landscape" = "横向きにする";
+"tasks.tradeoff_grid.rotate_upright" = "縦向きにする";
+
+/* AITD-613: board status pill on list rows */
+"board.status.inbox" = "アイデア/受信箱";
+"board.status.ready" = "準備完了";
+"board.status.doing" = "作業中";
+"board.status.waiting" = "待機中";
+"board.status.done" = "完了";
+
+/* Waiting needs a date or a task (AITD-631) — web's waiting.prompt.* keys, PRODUCT_CONTRACT §2 */
+"waiting.prompt.title" = "何を待っていますか？";
+"waiting.prompt.description" = "待機中のタスクは、日付または別のタスクを待ちます。";
+"waiting.prompt.descriptionFor" = "「%@」は日付または別のタスクを待ちます。";
+"waiting.prompt.until" = "日付まで待機…";
+"waiting.prompt.on" = "タスクを待機…";
+"waiting.prompt.dateLabel" = "期日";
+"waiting.prompt.dateInPast" = "今日より後の日を選んでください。";
+"waiting.prompt.taskLabel" = "待機するタスク";
+"waiting.prompt.picked" = "%@ を待機中";
+"waiting.prompt.keepAssignedToMe" = "自分に割り当てたままにする";
+"waiting.prompt.keepAssignedTo" = "%@ に割り当てたままにする";
+"waiting.prompt.theAssignee" = "担当者";
+"waiting.prompt.confirm" = "待機中に移動";
+
+/* Project Mode: the Projects sidebar section and the project board (AITD-674, web AWTD-1660) */
+"project_mode.projects_heading" = "プロジェクト";
+"project_mode.open_board" = "%@ のボードを開く";
+"project_mode.show_lists" = "%@ のリストを表示";
+"project_mode.hide_lists" = "%@ のリストを隠す";
+"project_mode.board_add_list" = "リストを追加";
+"project_mode.board_remove_row" = "%@ をこのボードから外す";
+"project_mode.board_empty" = "サイドバーからリストをここへドラッグするか、「リストを追加」を使ってください。";
+"project_mode.board_no_candidates" = "すべてのリストがすでにこのボードにあります。";
+"project_mode.board_save_failed" = "このボードのリストを保存できませんでした。もう一度お試しください。";
+
+/* Moving lists into and out of projects (AITD-681) */
+"projects.project" = "プロジェクト";
+"projects.none" = "なし";
+"projects.new_project" = "新規プロジェクト…";
+"projects.move_to" = "プロジェクトへ移動";
+"projects.remove_from" = "プロジェクトから外す";
+"projects.new_list" = "新規リスト…";
+"projects.new_list_in" = "プロジェクトに新規リスト…";
+"projects.new_list_in_title" = "%@ に新規リスト";
+"projects.leave_confirm" = "%@ を %@ から外しますか？";
+"projects.leave_confirm_detail" = "タスクも一緒に移動します。このプロジェクト独自の列にあるタスクは、その列を持つプロジェクトにリストが戻るまで受信箱に表示されます。";
+"projects.move_forbidden" = "プロジェクト間でリストを移動するには、リストと各プロジェクトの管理者である必要があります。";
+"projects.create_forbidden" = "プロジェクトにリストを追加できるのは、そのオーナー、管理者、メンバーだけです。";
+"projects.delete_project" = "プロジェクトを削除…";
+"projects.delete_confirm" = "%@を削除しますか？";
+"projects.delete_confirm_detail" = "リストはプロジェクト外にそのまま残ります。ボード独自の列は一緒に削除されます。";
+"projects.delete_forbidden" = "プロジェクトを削除できるのはオーナーだけです。";
+"projects.new_project_title" = "新規プロジェクト";
+"projects.project_name" = "プロジェクト名";
+"projects.show_lists" = "%@ のリストを表示";
+"projects.hide_lists" = "%@ のリストを隠す";
+"projects.rename_project" = "プロジェクト名を変更…";
+"projects.rename_title" = "%@の名前を変更";
+"projects.edit_project" = "プロジェクトを編集…";
+"projects.edit_title" = "プロジェクトを編集";
+"projects.description" = "説明";
+"projects.color" = "色";
+"projects.details" = "詳細";
+"projects.edit_forbidden" = "プロジェクトのオーナーと管理者だけが変更できます。";
+"projects.color_invalid" = "この色は使えません。見本から選んでください。";
+"projects.name_required" = "プロジェクトには名前が必要です。";
+
+/* Bring your own server (ADEV-118) */
+"server.use_different" = "別のサーバーを使用";
+"server.picker_title" = "サーバーに接続";
+"server.picker_message" = "組織から提供されたアドレスを入力してください。そのページでサインインし、アプリはそのサーバーとだけ通信します。";
+"server.address_placeholder" = "tasks.example.com";
+"server.connect" = "接続";
+"server.current" = "サーバー: %@";
+"server.use_brand" = "%@のサーバーを使用";
+"server.error_not_https" = "https:// のアドレスを使用してください。";
+"server.error_invalid" = "サーバーのアドレスではありません。";
+"server.error_not_astrid" = "%@ は互換性のあるサーバーとして応答しませんでした。";
+"server.error_unreachable" = "%@ に接続できませんでした。アドレスと接続を確認してください。";
+"server.settings_title" = "サーバー";
+"server.switch_back_confirm" = "サインアウトして%@のサーバーを使用しますか?";
+"server.switch_back_message" = "このデバイス上の %@ のデータのコピーは削除されます。アカウントはそのサーバーに残ります。";
+"server.switch_back" = "サインアウトして切り替え";
+"auth.sign_in_on_server" = "%@ でサインイン";
+"server.error_too_old" = "%1$@ をこのバージョンの %2$@ で使うには、サーバーの更新が必要です。管理者に問い合わせるか、別のサーバーを使用してください。";
+
+/* Board Done column: since when (ADEV-131) */
+"board.done_since.this_year" = "今年";
+"board.done_since.all_time" = "すべての期間";
+"board.done_since.since_date" = "%@ 以降";
+"board.done_since.header" = "%1$d ✓ %2$@";
+"board.done_since.accessibility" = "%1$d 件完了、%2$@";
+"board.done_since.pick_date" = "日付を選択…";
+"board.done_since.menu_title" = "完了の表示期間";
+
+/* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
+"tasks.mark_as_done" = "完了にする";
+"tasks.mark_as_todo" = "やることに戻す";
+
+/* Project goals and guardrails (ADEV-183, web ADEV-179) */
+"project_goals.title" = "目標とガードレール";
+"project_goals.intro" = "このプロジェクトの目的と、してはいけないこと。ここで働く人もエージェントも両方を読むので、指示は短くできます。";
+"project_goals.goals_heading" = "目標";
+"project_goals.guardrails_heading" = "ガードレール";
+"project_goals.goal_placeholder" = "目標(例: 長期的なリターンを最大化する)";
+"project_goals.measure_placeholder" = "指標";
+"project_goals.target_placeholder" = "目標値";
+"project_goals.current_placeholder" = "現在";
+"project_goals.guardrail_placeholder" = "ガードレール(例: 適用される法律に違反しない)";
+"project_goals.kind_label" = "確認方法";
+"project_goals.kind_hint" = "明示: 人とエージェントが判断します。強制: プログラムが確認します。";
+"project_goals.metric.remove" = "指標を削除";
+"project_goals.metric.direction" = "良い方向";
+"project_goals.metric.up" = "高いほど良い";
+"project_goals.metric.down" = "低いほど良い";
+"project_goals.metric.unit" = "単位";
+"project_goals.metric.baseline" = "基準値";
+"project_goals.metric.stale_after_hours" = "古くなるまで(時間)";
+"project_goals.metric.source" = "ソース";
+"project_goals.metric.no_source" = "ソースなし";
+"project_goals.metric.key" = "指標キー";
+"project_goals.check.add" = "指標でチェック";
+"project_goals.check.remove" = "チェックを削除";
+"project_goals.check.op" = "合格条件";
+"project_goals.check.at_most" = "以下";
+"project_goals.check.at_least" = "以上";
+"project_goals.check.threshold" = "しきい値";
+"project_goals.check.incomplete" = "ソース、指標キー、しきい値を選ばないと保存されません。";
+"project_goals.kind_stated" = "明示";
+"project_goals.kind_enforced" = "強制";
+"project_goals.add_goal" = "目標を追加";
+"project_goals.add_guardrail" = "ガードレールを追加";
+"project_goals.remove" = "削除";
+"project_goals.save_failed" = "目標とガードレールを保存できませんでした。もう一度お試しください。";
+"project_goals.goal_n" = "目標 %d";
+"project_goals.guardrail_n" = "ガードレール %d";
+"project_goals.field.goal" = "目標";
+"project_goals.field.guardrail" = "ガードレール";
+"project_goals.field.target_date" = "目標日";
+"project_goals.field.add_date" = "日付を追加";
+"project_goals.field.clear_date" = "日付をクリア";
+"project_goals.field.more" = "詳細";
+"project_goals.field.limit" = "上限";
+"project_goals.target_value" = "目標値: %@";
+"project_goals.current_value" = "現在: %@";
+"project_goals.target_met" = "目標達成";
+"project_goals.progress_value" = "目標の%@%%";
+"project_goals.source_name" = "ソース: %@";
+"project_goals.updated_ago" = "更新: %@";
+"project_goals.stale_since" = "古い · 更新: %@";
+"project_goals.sparkline_label" = "%@ の推移";
+"project_goals.work_served" = "この目標に貢献したタスク: %@件";
+"lists.sort_policy" = "ポリシー";
+"goalSignals.section" = "目標";
+"goalSignals.estimate" = "見積もり";
+"goalSignals.rough" = "概算";
+"goalSignals.label.doNow" = "今すぐ実施";
+"goalSignals.label.experimentFirst" = "まず実験";
+"goalSignals.label.needsReview" = "要確認";
+"goalSignals.label.dont" = "実施しない";
+"goalSignals.level.low" = "低";
+"goalSignals.level.medium" = "中";
+"goalSignals.level.high" = "高";
+"goalSignals.risk" = "リスク: %@";
+"goalSignals.confidence" = "確度: %@";
+"goalSignals.impact" = "%1$@: %2$@";
+"goalSignals.impactRange" = "%1$@: %2$@(%3$@〜%4$@)";
+"goalSignals.guardrailNamed" = "ガードレール %@";
+"goalSignals.viaList" = "リスト経由";
+"goalSignals.reason.noEstimate" = "まだ見積もりがありません";
+"goalSignals.reason.stale" = "見積もりが古くなっています";
+"goalSignals.reason.guardrailAtRefuse" = "%1$@ に違反する可能性が高い(%2$@)";
+"goalSignals.reason.guardrailAtReview" = "%1$@ に違反するおそれがあります(%2$@)";
+"goalSignals.reason.risk" = "リスクは%@";
+"goalSignals.reason.riskUnknown" = "リスクが見積もられていません";
+"goalSignals.reason.guardrailsUnknown" = "ガードレールとの照合が行われていません";
+"goalSignals.reason.confidenceLow" = "確度が低い";
+"goalSignals.reason.experimentFirst" = "リスクに対して確度が足りません";
+"goalSignals.reason.builtinCapped" = "概算では実施を推奨できません";
+"goalSignals.reason.goalImproves" = "「%@」が改善";
+"goalSignals.reason.noGoalImproves" = "改善が見込まれる目標はありません";
+"goalSignals.results.title" = "結果待ち";
+"goalSignals.results.experiment" = "実験";
+"goalSignals.results.verification" = "検証";
+"goalSignals.results.state.pending" = "未開始";
+"goalSignals.results.state.running" = "実行中";
+"goalSignals.results.state.concluded" = "完了";
+"goalSignals.results.state.stopped" = "停止";
+"goalSignals.results.state.unknown" = "不明";
+"goalSignals.results.verdict.improving" = "改善中";
+"goalSignals.results.verdict.flat" = "横ばい";
+"goalSignals.results.verdict.regressing" = "悪化中";
+"goalSignals.results.verdict.inconclusive" = "結論なし";
+"goalSignals.results.decideBy" = "%@までに判断";
+"goalSignals.results.stale" = "48時間データがありません";
+"goalSignals.estimate.button" = "見積もる";
+"goalSignals.estimate.again" = "もう一度見積もる";
+"goalSignals.estimate.busy" = "見積もり中…";
+"goalSignals.estimate.picker" = "見積もりツール";
+"goalSignals.estimate.pending" = "見積もりツールが処理中です。準備ができるとここに表示されます。";
+"goalSignals.estimate.noKey" = "組み込みの見積もりツールを使うには、設定 → AI で AI プロバイダーのキーを追加してください。";
+"goalSignals.estimate.failed" = "見積もりを取得できませんでした。もう一度お試しください。";
+"goalSignals.estimate.notGranted" = "このアカウントではゴールシグナルが有効になっていません。";
+"goalSignals.estimate.requestAccess" = "アクセスをリクエスト";
+"goalSignals.estimate.accessRequested" = "リクエスト済み";
+"goalSignals.estimate.goals" = "ゴール";
+"goalSignals.estimate.guardrails" = "ガードレール";
+"goalSignals.estimate.range" = "%1$@〜%2$@";
+"goalSignals.estimate.reference" = "(目標までの変化 %@)";
+"goalSignals.estimate.breach" = "違反の可能性 %@";
+"goalSignals.estimate.riskChip" = "リスク: %@";
+"goalSignals.estimate.impact" = "インパクト";
+"goalSignals.estimate.cost" = "コスト";
+"goalSignals.estimate.opportunity" = "機会";
+"goalSignals.estimate.notEstimated" = "見積もりなし";
+"goalSignals.estimate.effort" = "作業 %@ 時間";
+"goalSignals.estimate.opportunityRange" = "%1$@〜%2$@ %3$@ / %4$@";
+"goalSignals.estimate.source" = "ソース: %@";
+"goalSignals.estimate.sourceBuiltin" = "組み込みモデル";
+"goalSignals.estimate.sourceHuman" = "人";
+"goalSignals.estimate.age.now" = "たった今";
+"goalSignals.estimate.age.minutes" = "%d 分前";
+"goalSignals.estimate.age.hours" = "%d 時間前";
+"goalSignals.estimate.age.days" = "%d 日前";
+"goalSignals.experiment.title" = "実験";
+"goalSignals.experiment.none" = "実験や検証にリンクされていません。";
+"goalSignals.experiment.addButton" = "実験をリンクまたは検証";
+"goalSignals.experiment.add" = "追加";
+"goalSignals.experiment.linkExperiment" = "実験をリンク";
+"goalSignals.experiment.verifyFor" = "検証期間";
+"goalSignals.experiment.days" = "日";
+"goalSignals.experiment.connectorLabel" = "実験のソース";
+"goalSignals.experiment.keyLabel" = "実験キー";
+"goalSignals.experiment.linkFailed" = "リンクできませんでした。もう一度お試しください。";
+"goalSignals.experiment.open" = "開く";
+"goalSignals.experiment.remove" = "このリンクを削除";
+"goalSignals.experiment.refresh" = "更新";
+"goalSignals.experiment.refreshing" = "更新中…";
+"goalSignals.experiment.refreshFailed" = "結果を更新できませんでした。もう一度お試しください。";
+"goalSignals.experiment.notSignificant" = "%@(有意ではない)";
+"goalSignals.experiment.recommends" = "推奨: %@";
+"goalSignals.experiment.noDataSince" = "%@以降データなし";
+"goalSignals.experiment.noDataYet" = "まだデータがありません";
+"goalSignals.experiment.offer" = "結果が出るまで、このようなタスクを「結果待ち」列に保持しますか？";
+"goalSignals.experiment.offerAdd" = "列を追加";
+"goalSignals.experiment.offerDismiss" = "今はしない";
+"goalSignals.experiment.offerFailed" = "列を追加できませんでした。もう一度お試しください。";
+"goalSignals.experiment.action.start" = "開始";
+"goalSignals.experiment.action.continue" = "継続";
+"goalSignals.experiment.action.stop" = "停止";
+"goalSignals.experiment.action.ship" = "リリース";
+"goalSignals.experiment.action.rollback" = "ロールバック";
+"decision_composer.title" = "決定を依頼";
+"decision_composer.question" = "質問";
+"decision_composer.question_placeholder" = "何を決めますか？";
+"decision_composer.options" = "選択肢";
+"decision_composer.option_placeholder" = "選択肢";
+"decision_composer.add_option" = "選択肢を追加";
+"decision_composer.needs_two_options" = "選択肢を2つ以上入力してください。";
+"decision_composer.recommend_hint" = "星をタップしておすすめを1つ選びます。";
+"decision_composer.criteria" = "比較（任意）";
+"decision_composer.criterion_placeholder" = "基準（例：費用）";
+"decision_composer.criterion_detail_placeholder" = "意味（任意）";
+"decision_composer.add_criterion" = "基準を追加";
+"decision_composer.criteria_hint" = "各基準で各選択肢を赤から緑で評価します。点数はありません。決めるのはあなたです。";
+"decision_composer.reason_placeholder" = "メモ（任意）例：作業2日";
+"decision_composer.reason_needs_colour" = "入力した理由ごとに色を選んでください。";
+"decision_composer.post_to" = "投稿先";
+"decision_composer.as_comment" = "コメント";
+"decision_composer.in_description" = "説明";
+"decision_composer.comment_hint" = "コメントとして投稿します。選択肢をタップするとスレッドで回答できます。";
+"decision_composer.description_hint" = "説明の最後に追加します。";
+"decision_composer.preview" = "プレビュー";
+"decision_composer.post" = "投稿";
+"decision_composer.add" = "追加";
+
+/* ADEV-333: the agent (orchestration) policy editor — web orchestrationPolicy.* */
+"orchestrationPolicy.action.deploy" = "デプロイ";
+"orchestrationPolicy.action.experimentStart" = "実験の開始";
+"orchestrationPolicy.action.experimentStop" = "実験の停止";
+"orchestrationPolicy.action.merge" = "プルリクエストのマージ";
+"orchestrationPolicy.action.migrateAdditive" = "追加的なマイグレーション";
+"orchestrationPolicy.action.migrateDestructive" = "破壊的なマイグレーション";
+"orchestrationPolicy.action.promoteIdea" = "「今すぐやる」のアイデアを準備完了にする";
+"orchestrationPolicy.action.release" = "ストアへのリリース";
+"orchestrationPolicy.action.spend" = "支出";
+"orchestrationPolicy.autonomy.allowed" = "許可";
+"orchestrationPolicy.autonomy.ask" = "先に確認";
+"orchestrationPolicy.autonomy.never" = "しない（人が行う）";
+"orchestrationPolicy.default" = "デフォルト（%@）";
+"orchestrationPolicy.effective" = "このリストで適用中";
+"orchestrationPolicy.escalation.label" = "質問の宛先";
+"orchestrationPolicy.escalation.listOwner" = "リストのオーナー";
+"orchestrationPolicy.escalation.taskCreator" = "タスクの作成者";
+"orchestrationPolicy.help" = "未割り当ての準備完了タスクを誰が引き受けるか、エージェントが単独で何をしてよいか、誰に確認するか。エージェントはマージ、デプロイ、マイグレーションの前にこれを読みます。";
+"orchestrationPolicy.inherit" = "継承（%@）";
+"orchestrationPolicy.level.high" = "高";
+"orchestrationPolicy.level.low" = "低";
+"orchestrationPolicy.level.medium" = "中";
+"orchestrationPolicy.line" = "%1$@: %2$@";
+"orchestrationPolicy.open" = "エージェントポリシー…";
+"orchestrationPolicy.routing.anyAgent" = "任意のエージェント（先に取得した方）";
+"orchestrationPolicy.routing.label" = "未割り当ての準備完了タスクの担当";
+"orchestrationPolicy.saveFailed" = "エージェントポリシーを保存できませんでした";
+"orchestrationPolicy.scope.list" = "このリスト";
+"orchestrationPolicy.scope.listHelp" = "ここで項目を設定すると、このリストだけが変わります。未設定の項目はプロジェクトまたはデフォルトに従います。";
+"orchestrationPolicy.scope.project" = "このプロジェクト";
+"orchestrationPolicy.scope.projectHelp" = "リストが独自に設定しない限り、プロジェクト内のすべてのリストがこれに従います。";
+"orchestrationPolicy.title" = "エージェントポリシー";
+"orchestrationPolicy.tradeoff.field.confidenceBelow" = "確信度が次を下回るときまず実験";
+"orchestrationPolicy.tradeoff.field.experimentRiskAtLeast" = "…かつリスクが次以上";
+"orchestrationPolicy.tradeoff.field.guardrailRefuse" = "違反確率が次のときやらない";
+"orchestrationPolicy.tradeoff.field.guardrailReview" = "違反確率が次のときレビュー";
+"orchestrationPolicy.tradeoff.field.minConfidenceToAct" = "確信度が次以上ならエージェントが昇格可能";
+"orchestrationPolicy.tradeoff.field.riskRefuseAt" = "リスクが次以上のときやらない";
+"orchestrationPolicy.tradeoff.field.riskReviewAt" = "リスクが次以上のときレビュー";
+"orchestrationPolicy.tradeoff.goalOrder" = "目標の優先度";
+"orchestrationPolicy.tradeoff.goalOrderHelp" = "上記がすべて同じアイデアは、これらの目標への影響が大きい順に並べます。";
+"orchestrationPolicy.tradeoff.goalOrderReset" = "デフォルトの順序に戻す";
+"orchestrationPolicy.tradeoff.goalRank" = "%1$d. %2$@";
+"orchestrationPolicy.tradeoff.help" = "見積もり済みの各アイデアにラベル（今すぐやる、まず実験、要レビュー、やらない）を付け、ポリシー順の並び順を決めます。未設定の場合、ラベルは付かず、ポリシー順もありません。";
+"orchestrationPolicy.tradeoff.moveDown" = "%@ を下へ移動";
+"orchestrationPolicy.tradeoff.moveUp" = "%@ を上へ移動";
+"orchestrationPolicy.tradeoff.none" = "未設定";
+"orchestrationPolicy.tradeoff.probability" = "%d%%";
+"orchestrationPolicy.tradeoff.stated" = "設定済み";
+"orchestrationPolicy.tradeoff.switch" = "トレードオフポリシーを設定する";
+"orchestrationPolicy.tradeoff.title" = "トレードオフポリシー";
+"orchestrationPolicy.unavailable" = "このリストのエージェントポリシーを読み込めません。";
+
+/* Goal links on a task or list, web GoalChips (ADEV-328) */
+"projectMode.goals.linkGoal" = "目標をリンク";
+"projectMode.goals.unlinkGoal" = "%@ のリンクを解除";
+"projectMode.goals.viaList" = "リストから";
+"projectMode.goals.linkFailed" = "目標のリンクを変更できませんでした。もう一度お試しください。";
+
+/* Reply, then return the task to whoever asked (ADEV-360) */
+"comments.hand_back" = "%@ に戻す";
+"comments.reply_reassign_ready" = "返信・再割り当て・準備完了";
+"comments.reassign_ready" = "再割り当て・準備完了";
+"comments.reply_reassign" = "返信・再割り当て";
+"comments.reassign" = "再割り当て";
+"comments.hand_back_to" = "%@ へ";
+"lists.details" = "詳細";

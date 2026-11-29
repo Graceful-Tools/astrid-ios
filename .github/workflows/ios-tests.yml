@@ -31,6 +31,28 @@ concurrency:
 # automatic failover. Use a manual dispatch with macos-latest for the hosted backup.
 
 jobs:
+  # The design ratchet (AITD-608, ADEV-167): hand-written colours, sizes, spacing, opacity and copy,
+  # counted per target against scripts/design-metrics.budget.json; a count may only fall. Node
+  # built-ins only, so it runs on a hosted runner in seconds instead of queueing behind the
+  # simulator jobs on the dedicated one. predeploy runs the same check locally.
+  design-ratchet:
+    name: 'Design ratchet'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Self-test the counts
+        run: node --test scripts/test-design-metrics.mjs
+
+      - name: Check the counts against their budgets
+        run: node scripts/report-design-metrics.mjs --check
+
   unit-tests:
     name: 'Unit Tests'
     runs-on: ${{ fromJSON(inputs.runner == 'macos-latest' && '["macos-latest"]' || '["self-hosted","astrid-ios"]') }}
@@ -97,14 +119,14 @@ jobs:
           repository: Graceful-Tools/astrid-web
           # A tag astrid-web moves when the UI-test seeder's shape changes (AITD-527), not a
           # bare sha that silently drifts from what run-tests.sh expects.
-          ref: uitest-run-accounts-v1
+          ref: uitest-run-accounts-v2
           path: astrid-web
           persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: astrid-web/.nvmrc
           cache: 'npm'
           cache-dependency-path: |
             package-lock.json
@@ -228,14 +250,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Graceful-Tools/astrid-web
-          ref: uitest-run-accounts-v1
+          ref: uitest-run-accounts-v2
           path: astrid-web
           persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: astrid-web/.nvmrc
           cache: 'npm'
           cache-dependency-path: |
             package-lock.json
@@ -298,3 +320,31 @@ jobs:
       - name: Build (simulator)
         run: npm run build
         timeout-minutes: 20
+
+  # A client's brand variant: a non-default identity on a host that is not astrid.cc, built for
+  # the simulator and launched (ADEV-109). The other checks compare files. Only this one compiles
+  # a re-identified app and runs it. It does not sign in. The variant's host is compiled in and
+  # has no ATS exception, so it can only reach a public HTTPS server. Signing in against a
+  # partner's own server is in docs/BRAND_VARIANT.md, "Smoke-testing against your own server".
+  # Main and dispatch only: the build takes minutes on the one runner.
+  brand-variant:
+    name: 'Brand Variant (build + launch)'
+    runs-on: ${{ fromJSON(inputs.runner == 'macos-latest' && '["macos-latest"]' || '["self-hosted","astrid-ios"]') }}
+    needs: build-check
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and launch a client variant
+        run: npm run smoke:brand-variant
+        timeout-minutes: 30

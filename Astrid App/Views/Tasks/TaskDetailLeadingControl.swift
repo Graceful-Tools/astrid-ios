@@ -8,7 +8,7 @@
 //  plus completion, which is what the checkbox always meant.
 //
 //  Behaviour is unchanged by the extraction. Which of the three things a tap does is decided by
-//  the SHARED `TaskLeadingControl.action(surface:kind:displayMode:)`, never here, so the row, the
+//  the SHARED `TaskLeadingControl.action(surface:kind:currentUserId:)`, never here, so the row, the
 //  board card, this screen and the Mac panel cannot answer it four different ways.
 
 import SwiftUI
@@ -29,10 +29,6 @@ struct TaskDetailLeadingControl: View {
 
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
-    /// Observed, so changing the mode in Appearance redraws an open detail rather than waiting
-    /// for it to be reopened.
-    @StateObject private var userSettings = UserSettingsService.shared
-
     @State private var showingPicker = false
 
     var body: some View {
@@ -66,49 +62,66 @@ struct TaskDetailLeadingControl: View {
     /// row shows, decided by the same helper (42013da7).
     @ViewBuilder private var face: some View {
         if let assignee = effectiveAssignee, showsAssigneeFace {
-            CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
-                image.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8).fill(Theme.accent)
-                    Text(assignee.initials)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+            Group {
+                if showsRepeatFrame {
+                    // Repeating: the photo sits inside the repeat arrows (AITD-602).
+                    RepeatFramedMark(priority: priority) {
+                        assigneePhoto(assignee, initialsSize: 14)
+                    }
+                } else {
+                    assigneePhoto(assignee, initialsSize: 14)
+                        .frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .stroke(priorityColor, lineWidth: 2))
                 }
             }
-            .frame(width: 34, height: 34)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8)
-                .stroke(priorityColor, lineWidth: 2))
             // Keyed on the assignee: SwiftUI reuses a view whose identity has not changed, which
             // is the other half of "the photo didn't change" (42013da7).
             .id(AssigneeResolver.avatarIdentity(for: assigneeId))
             .accessibilityLabel(Text(assignee.displayName))
         } else if leadingKind == .unassigned {
             // Nobody assigned gets "U", the same mark the assignee list uses (42013da7).
-            Text(TaskLeadingControl.unassignedGlyph)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(priorityColor)
-                .frame(width: 34, height: 34)
-                .overlay(RoundedRectangle(cornerRadius: 8)
-                    .stroke(priorityColor, lineWidth: 2))
-                .accessibilityLabel(Text(NSLocalizedString("assignee.unassigned", comment: "")))
+            Group {
+                if showsRepeatFrame {
+                    RepeatFramedMark(priority: priority) {
+                        Text(TaskLeadingControl.unassignedGlyph)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(priorityColor)
+                    }
+                } else {
+                    Text(TaskLeadingControl.unassignedGlyph)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(priorityColor)
+                        .frame(width: 34, height: 34)
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .stroke(priorityColor, lineWidth: 2))
+                }
+            }
+            .accessibilityLabel(Text(NSLocalizedString("assignee.unassigned", comment: "")))
         } else {
             checkboxImage
         }
     }
 
-    private var checkboxImage: some View {
-        // check_box[_repeat][_checked]_<priority>
-        var imageName = "check_box"
-        if repeating != nil && repeating != .never { imageName += "_repeat" }
-        if isCompleted { imageName += "_checked" }
-        imageName += "_\(priority.rawValue)"
+    /// Whether the face or U is drawn inside the repeat arrows (AITD-602). Uses the EDITED
+    /// repeat setting, so changing it here redraws the mark straight away.
+    private var showsRepeatFrame: Bool {
+        TaskLeadingControl.showsRepeatFrame(kind: leadingKind, repeating: repeating)
+    }
 
-        return Image(imageName)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 34, height: 34)
+    private func assigneePhoto(_ assignee: User, initialsSize: CGFloat) -> some View {
+        CachedAsyncImage(url: assignee.cachedImageURL.flatMap { URL(string: $0) }) { image in
+            image.resizable().aspectRatio(contentMode: .fill)
+        } placeholder: {
+            InitialsAvatar(initials: assignee.initials, shape: Rectangle(), font: .system(size: initialsSize, weight: .semibold))
+        }
+    }
+
+    /// The shared checkbox art (ADEV-148), drawn from astrid-core's layers (ADEV-164).
+    private var checkboxImage: some View {
+        TaskCheckboxArt(priority: priority.rawValue, completed: isCompleted,
+                        repeating: TaskCheckboxAsset.isRepeating(repeating))
     }
 
     // MARK: - What it holds
@@ -140,13 +153,11 @@ struct TaskDetailLeadingControl: View {
                 showLabel: false
             )
 
-            // Board state, in PROJECT mode only (task 729a190e) — the third thing the quick
-            // changer holds. List mode does not offer it: priority and assignee are rows of
-            // their own there, and a board column is a project idea. Offering it in both would
-            // rebuild the hybrid layout this setting exists to end.
-            if TaskLeadingControl.pickerShowsProjectState(displayMode: displayMode,
-                                                          surface: .detail,
-                                                          isSomeoneElses: isSomeoneElsesTask) {
+            // Board state, for someone else's task (AITD-375). Your own task's detail already
+            // has its priority and assignee as rows, and its board state as a row on a board.
+            if TaskLeadingControl.pickerShowsProjectState(surface: .detail,
+                                                          assigneeId: assigneeId,
+                                                          currentUserId: AuthManager.shared.currentUser?.id) {
                 Divider()
                 VStack(alignment: .leading, spacing: Theme.spacing8) {
                     Text(NSLocalizedString("board.project_state", comment: ""))
@@ -160,25 +171,21 @@ struct TaskDetailLeadingControl: View {
 
             Divider()
 
-            Button {
+            // One row for every task (ADEV-152). A task that is not yours — someone else's or
+            // nobody's — says whose it is under the label, and the row is the confirmation: the
+            // checkbox, then the row (ADEV-79; ADEV-70, web ADEV-56). Reopening never asks.
+            MarkDoneQuickSetRow(
+                completed: isCompleted, priority: priority.rawValue,
+                repeating: TaskCheckboxAsset.isRepeating(repeating),
+                note: MarkDoneQuickSet.note(
+                    needsConfirmation: TaskLeadingControl.completionNeedsConfirmation(
+                        assigneeId: assigneeId,
+                        currentUserId: AuthManager.shared.currentUser?.id,
+                        completed: isCompleted),
+                    assigneeLabel: CompletionConfirmation.assigneeLabel(for: task, assigneeId: assigneeId))) {
                 showingPicker = false
-                // Completes, whoever it belongs to (AITD-381). Someone else's task cannot reach
-                // this button by accident — the tap that opened this popover is the one that used
-                // to complete it — so a sheet repeating the question was a step that only ever
-                // got tapped through.
                 onToggleCompletion()
-            } label: {
-                Label(isCompleted ? NSLocalizedString("mac.mark_incomplete", comment: "")
-                                  : NSLocalizedString("tasks.complete_task", comment: ""),
-                      systemImage: isCompleted ? "arrow.uturn.backward" : "checkmark.circle.fill")
-                    .font(Theme.Typography.body())
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Theme.spacing12)
-                    .background(Theme.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
             }
-            .buttonStyle(.plain)
         }
         .padding(Theme.spacing16)
         .frame(width: 320)
@@ -186,14 +193,10 @@ struct TaskDetailLeadingControl: View {
 
     // MARK: - The shared rules, asked rather than spelled
 
-    private var displayMode: TaskDisplayMode {
-        TaskDisplayMode(stored: userSettings.settings.taskDisplayMode)
-    }
-
     private var leadingKind: TaskLeadingControl {
         TaskLeadingControl.kind(assigneeId: assigneeId,
                                 currentUserId: AuthManager.shared.currentUser?.id,
-                                displayMode: displayMode)
+                                completed: isCompleted)
     }
 
     /// What tapping does here: complete, open the picker, or ask first.
@@ -203,17 +206,9 @@ struct TaskDetailLeadingControl: View {
     /// `MacLeadingControlButton`.
     private var leadingControlAction: TaskLeadingControlAction {
         TaskLeadingControl.action(surface: .detail,
-                                  kind: leadingKind,
-                                  displayMode: displayMode,
-                                  currentUserId: AuthManager.shared.currentUser?.id)
-    }
-
-    /// Whether this task belongs to someone else, which is what turns the popover into the full
-    /// project-mode set of choices (AITD-375).
-    private var isSomeoneElsesTask: Bool {
-        TaskLeadingControl.isSomeoneElsesTask(
-            assigneeId: assigneeId,
-            currentUserId: AuthManager.shared.currentUser?.id)
+                                  assigneeId: assigneeId,
+                                  currentUserId: AuthManager.shared.currentUser?.id,
+                                  completed: isCompleted)
     }
 
     /// Whether the leading control is a face rather than a checkbox or the unassigned mark.

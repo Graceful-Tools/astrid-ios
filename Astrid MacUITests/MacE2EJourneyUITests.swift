@@ -154,6 +154,106 @@ final class MacE2EJourneyUITests: XCTestCase {
                       "the server has the comment (had \(before), now \(comments.count))")
     }
 
+    // MARK: - 6b. A decision with traffic lights
+
+    /// The comment bar writes a decision rated in traffic lights, as on iOS (ADEV-243), and the
+    /// server has it as the decision markdown with its grid.
+    @MainActor
+    func test06b_ADecisionWithTrafficLightsReachesTheServer() throws {
+        let fixture = try named("withComment")
+        let app = try launchSignedIn(selecting: fixture.id)
+        try openMyTasks(app)
+
+        _ = try element(app, "comment.input", timeout: 30)
+        try element(app, "taskDetail.askForDecision").click()
+        let question = "Mac decision \(tag)?"
+        let questionField = try element(app, "decisionComposer.question")
+        questionField.click()
+        questionField.typeText(question)
+        let options = app.descendants(matching: .any).matching(identifier: "decisionComposer.option")
+        for (i, text) in ["Left", "Right"].enumerated() {
+            options.element(boundBy: i).click()
+            options.element(boundBy: i).typeText(text)
+        }
+        try element(app, "decisionComposer.addCriterion").click()
+        let criterion = try element(app, "decisionComposer.criterion")
+        criterion.click()
+        criterion.typeText("Cost")
+        try element(app, "decisionComposer.light.4").click()
+        attachScreenshot(app, "Mac decision composer")
+        try element(app, "decisionComposer.done").click()
+
+        let deadline = Date().addingTimeInterval(20)
+        var posted: String?
+        repeat {
+            posted = try UITestAPI.comments(taskId: fixture.id)
+                .compactMap { $0["content"] as? String }
+                .first { $0.contains(question) }
+            if posted != nil { break }
+            Thread.sleep(forTimeInterval: 1)
+        } while Date() < deadline
+        let markdown = try XCTUnwrap(posted, "the server has the decision")
+        XCTAssertTrue(markdown.contains("**Decision:**"), markdown)
+        XCTAssertTrue(markdown.contains("++"), "the picked light is in its grid: \(markdown)")
+        attachScreenshot(app, "Mac decision posted")
+    }
+
+    // MARK: - 7. A change made elsewhere
+
+    /// A task added on another device appears in the list on screen with no click, no ⌘R and no
+    /// trip through the sidebar (AITD-574). The live stream carries it in seconds; the core's
+    /// sixty-second pass is only the floor for when the stream is down, so the wait is shorter.
+    @MainActor
+    func test07_ATaskAddedElsewhereAppearsInTheOpenList() throws {
+        let app = try launchSignedIn()
+        try openList(app, named: fixtures.lists.main.name)
+        // The list is on screen and settled: its existing fixture rows have drawn.
+        try waitForText(app, fixtures.lists.main.name, "the open list")
+        Thread.sleep(forTimeInterval: 3)
+
+        let title = "T-\(fixtures.runId)-elsewhere-\(tag)"
+        let started = Date()
+        try UITestAPI.createTask(titled: title, inList: fixtures.lists.main.id)
+        let appeared = app.staticTexts[title].firstMatch.waitForExistence(timeout: 90)
+        let seconds = Int(Date().timeIntervalSince(started))
+        print("AITD-574: the task added elsewhere \(appeared ? "appeared after \(seconds)s" : "never appeared")")
+        guard appeared else {
+            attachScreenshot(app, "never appeared")
+            throw UITestFailure("A task added on the server never reached the open list in 90s")
+        }
+        // Measured 2026-11-02: 53 s, the core's sixty-second pass and not the stream, because the
+        // server left the actor out of task_created. AWTD-1497 put them back in.
+        XCTAssertLessThanOrEqual(seconds, 20,
+                                 "the task appeared after \(seconds)s: the live stream did not carry it, the timer did")
+    }
+
+    /// An edit made on another of the account's devices reaches the open list live (AITD-574).
+    /// The server sends the actor's own edits to their other devices only when the write names
+    /// the client that made it; the Apple apps name theirs since astrid-core 3677cfb, so this
+    /// rename names one too.
+    @MainActor
+    func test08_ATaskEditedElsewhereChangesInTheOpenList() throws {
+        let title = "T-\(fixtures.runId)-edited-\(tag)"
+        let task = try UITestAPI.createTask(titled: title, inList: fixtures.lists.main.id)
+        let app = try launchSignedIn()
+        try openList(app, named: fixtures.lists.main.name)
+        try waitForText(app, title, "the task before the edit")
+        Thread.sleep(forTimeInterval: 3)
+
+        let renamed = title + "-renamed"
+        let started = Date()
+        try UITestAPI.renameTaskFromAnotherDevice(id: task.id, to: renamed)
+        let appeared = app.staticTexts[renamed].firstMatch.waitForExistence(timeout: 90)
+        let seconds = Int(Date().timeIntervalSince(started))
+        print("AITD-574: the edit made elsewhere \(appeared ? "appeared after \(seconds)s" : "never appeared")")
+        guard appeared else {
+            attachScreenshot(app, "edit never appeared")
+            throw UITestFailure("A rename made on another device never reached the open list in 90s")
+        }
+        XCTAssertLessThanOrEqual(seconds, 20,
+                                 "the edit appeared after \(seconds)s: the live stream did not carry it, the timer did")
+    }
+
     // MARK: - Helpers
 
     /// Launch with this run's session and wait for the shell. Signed out WITH a session is the
