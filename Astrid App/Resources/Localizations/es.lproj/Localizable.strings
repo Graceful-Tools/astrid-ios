@@ -1976,3 +1976,4 @@
 "comments.reply_reassign" = "Responder y reasignar";
 "comments.reassign" = "Reasignar";
 "comments.hand_back_to" = "a %@";
+"lists.details" = "Detalles";

@@ -77,15 +77,13 @@ struct MacListMembershipTab: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                membersSection
-                if canManageMembers { inviteSection }
-                if canManage { agentsSection }
-                if canManage { privacySection }
-                leaveSection
-            }
-            .padding(.vertical, 4)
+        // Settings cards in the readable column (ADEV-398), as every Mac settings surface.
+        MacSettingsColumn(padding: 0) {
+            membersSection
+            if canManageMembers { inviteSection }
+            if canManage { agentsSection }
+            if canManage { privacySection }
+            leaveSection
         }
         .sheet(item: $profileTarget) { MacUserProfileView(userId: $0.id) }
         .task {
@@ -102,9 +100,7 @@ struct MacListMembershipTab: View {
     // MARK: - Members
 
     private var membersSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(NSLocalizedString("lists.members", comment: ""))
-                .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
+        MacSettingsCard(systemImage: "person.2", title: NSLocalizedString("lists.members", comment: "")) {
 
             if members.isEmpty, !loadingMembers {
                 // An empty roster is ambiguous: a non-member viewing a PUBLIC list gets 200 with
@@ -204,7 +200,7 @@ struct MacListMembershipTab: View {
     // MARK: - Invite
 
     private var inviteSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        MacSettingsCard(systemImage: "envelope", title: NSLocalizedString("mac.invite", comment: "")) {
             if !contactSuggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(contactSuggestions) { c in
@@ -241,10 +237,7 @@ struct MacListMembershipTab: View {
     /// Agents you have keys for, added to or removed from the list like any other member — which
     /// is what they are. Mac could only ever DISPLAY an agent that was already a member.
     private var agentsSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Divider()
-            Text(NSLocalizedString("lists.ai_agents", comment: ""))
-                .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
+        MacSettingsCard(systemImage: "sparkles", title: NSLocalizedString("lists.ai_agents", comment: "")) {
 
             if loadingAgents {
                 Text(NSLocalizedString("lists.loading_ai_agents", comment: ""))
@@ -290,11 +283,12 @@ struct MacListMembershipTab: View {
     /// "Collaborative / Copy only" with no hint of the consequence — and those five labels were
     /// hardcoded English besides (ASTRID.md rule 8). Web spells each one out; so does this.
     private var privacySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Divider()
+        MacSettingsCard(systemImage: "lock", title: NSLocalizedString("mac.privacy", comment: "")) {
             Picker(NSLocalizedString("mac.privacy", comment: ""), selection: $privacy) {
                 ForEach(MacListPrivacy.privacy) { Text($0.label).tag($0.value) }
             }
+            .labelsHidden()
+            .fixedSize()
             .onChange(of: privacy) { savePrivacy() }
 
             Text(MacListPrivacy.privacyDescription(privacy))
@@ -305,6 +299,7 @@ struct MacListMembershipTab: View {
                 Picker(NSLocalizedString("lists.public_type", comment: ""), selection: $publicType) {
                     ForEach(MacListPrivacy.publicType) { Text($0.label).tag($0.value) }
                 }
+                .fixedSize()
                 .onChange(of: publicType) { savePrivacy() }
 
                 Text(MacListPrivacy.publicTypeDescription(publicType))
@@ -320,8 +315,8 @@ struct MacListMembershipTab: View {
     private var leaveSection: some View {
         switch leaveOption {
         case .leave:
-            VStack(alignment: .leading, spacing: 6) {
-                Divider()
+            MacSettingsCard(systemImage: "exclamationmark.triangle",
+                            title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
                 Button(NSLocalizedString("lists.leave_list", comment: ""), role: .destructive) {
                     confirmingLeave = true
                 }
@@ -338,8 +333,8 @@ struct MacListMembershipTab: View {
             // An owner cannot simply leave — ownership is what `canDelete` keys on, so it has to
             // be handed over explicitly. Which of these four the server says decides what shows;
             // `.unavailable` is the pre-deploy state and keeps the old explanation (AITD-392).
-            VStack(alignment: .leading, spacing: 6) {
-                Divider()
+            MacSettingsCard(systemImage: "exclamationmark.triangle",
+                            title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
                 switch transferAvailability {
                 case .unavailable:
                     Text(NSLocalizedString("lists.owner_cannot_leave_yet", comment: ""))

@@ -38,6 +38,26 @@ enum MacSettingsLayout {
     }
 }
 
+/// The scrolling column on its own (ADEV-398): web's readable width, centred, cards stacked in
+/// it. For settings that save as they change (the Settings window's panels, List Settings' tabs),
+/// which have no Save to pin, and for a host that draws its own header.
+struct MacSettingsColumn<Content: View>: View {
+    var padding: CGFloat = Theme.spacing24
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacing20) {
+                content()
+            }
+            .frame(maxWidth: MacSettingsLayout.columnMaxWidth, alignment: .leading)
+            .padding(padding)
+            .frame(maxWidth: .infinity)
+        }
+        .macThemedSurface()
+    }
+}
+
 /// The page: header, scrolling column of cards, and a pinned action bar.
 struct MacSettingsPage<Content: View, Actions: View>: View {
     let systemImage: String
@@ -47,14 +67,9 @@ struct MacSettingsPage<Content: View, Actions: View>: View {
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.spacing20) {
-                MacSettingsHeader(systemImage: systemImage, title: title, subtitle: subtitle)
-                content()
-            }
-            .frame(maxWidth: MacSettingsLayout.columnMaxWidth, alignment: .leading)
-            .padding(Theme.spacing24)
-            .frame(maxWidth: .infinity)
+        MacSettingsColumn {
+            MacSettingsHeader(systemImage: systemImage, title: title, subtitle: subtitle)
+            content()
         }
         // The action bar sits below the scroll, never inside it, so Save never scrolls away.
         .safeAreaInset(edge: .bottom) {
@@ -99,21 +114,32 @@ struct MacSettingsHeader: View {
     }
 }
 
+/// How a card reads: an ordinary group of settings, or one that destroys or leaves (web's
+/// Danger Zone card, with a red title and border).
+enum MacSettingsCardTone: Equatable {
+    case standard, danger
+}
+
 /// A titled card: what a group of settings is, a muted line about it, then its controls.
 struct MacSettingsCard<Content: View>: View {
     var systemImage: String?
     let title: String
     var description: String?
+    var tone: MacSettingsCardTone = .standard
     @ViewBuilder var content: () -> Content
+
+    private var titleColor: Color { tone == .danger ? Theme.errorInk : Theme.textPrimary }
+    private var iconColor: Color { tone == .danger ? Theme.errorInk : Theme.textSecondary }
+    private var borderColor: Color { tone == .danger ? Theme.errorInk : Theme.border }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing12) {
             VStack(alignment: .leading, spacing: Theme.spacing4) {
                 Label {
-                    Text(title).macFont(.headline).foregroundStyle(Theme.textPrimary)
+                    Text(title).macFont(.headline).foregroundStyle(titleColor)
                 } icon: {
                     if let systemImage {
-                        Image(systemName: systemImage).macFont(.headline).foregroundStyle(Theme.textSecondary)
+                        Image(systemName: systemImage).macFont(.headline).foregroundStyle(iconColor)
                     }
                 }
                 .accessibilityAddTraits(.isHeader)
@@ -124,12 +150,17 @@ struct MacSettingsCard<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            content()
+            // The controls take the Mac text size too: a Picker, Toggle or LabeledContent sets no
+            // font of its own, so without this only the card's title followed View ▸ Bigger.
+            VStack(alignment: .leading, spacing: Theme.spacing12) {
+                content()
+            }
+            .macFont(.body)
         }
         .padding(Theme.spacing16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.bgSecondary, in: RoundedRectangle(cornerRadius: Theme.radiusLarge))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(Theme.border))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(borderColor))
     }
 }
 

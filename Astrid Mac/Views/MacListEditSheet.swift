@@ -15,6 +15,8 @@ struct MacListEditSheet: View {
     /// because name, description and colour are still an explicit commit here. One editor, two
     /// hosts: a second copy of these fields is exactly what ASTRID.md rule 8 is about.
     var embedded: Bool = false
+    /// More controls for the AI card when embedded: List Settings puts the agent policy there.
+    var aiExtra: (() -> AnyView)?
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var listDescription = ""
@@ -36,117 +38,149 @@ struct MacListEditSheet: View {
     private var isValid: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: embedded ? Theme.spacing20 : Theme.spacing16) {
             if !embedded {
                 Text(existing == nil ? NSLocalizedString("lists.new_list", comment: "") : NSLocalizedString("lists.edit_list", comment: ""))
                     .macFont(.headline).foregroundStyle(Theme.textPrimary)
             }
 
-            TextField(NSLocalizedString("lists.list_name", comment: ""), text: $name)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("listEdit.name")
-                .onSubmit { if isValid { save() } }
+            group(systemImage: "pencil", titleKey: "lists.details") {
+                field(labelKey: "lists.list_name") {
+                    TextField(embedded ? "" : NSLocalizedString("lists.list_name", comment: ""), text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("listEdit.name")
+                        .onSubmit { if isValid { save() } }
+                }
 
-            TextField(NSLocalizedString("tasks.description", comment: ""), text: $listDescription, axis: .vertical)
-                .lineLimit(1...4)
-                .textFieldStyle(.roundedBorder)
+                field(labelKey: "tasks.description") {
+                    TextField(embedded ? "" : NSLocalizedString("tasks.description", comment: ""),
+                              text: $listDescription, axis: .vertical)
+                        .lineLimit(embedded ? 3...6 : 1...4)
+                        .textFieldStyle(.roundedBorder)
+                }
 
-            // Image upload — only for an existing list (upload needs the list id). Task 383b96af.
-            if let e = existing {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(NSLocalizedString("mac.image", comment: "")).macFont(.caption).foregroundStyle(Theme.textSecondary)
-                    HStack(spacing: 10) {
-                        imagePreview
-                        Button(uploadingImage ? NSLocalizedString("image_picker.uploading", comment: "") : NSLocalizedString("mac.choose_image", comment: "")) { pickImage(for: e) }
-                            .disabled(uploadingImage)
-                        if imageUrl != nil {
-                            Button(NSLocalizedString("actions.remove", comment: "")) { setImage(nil, for: e) }.foregroundStyle(Theme.errorInk)
-                        }
+                // Embedded, Save commits the Details card, so it sits in that card; the pickers
+                // below save themselves.
+                if embedded {
+                    HStack {
+                        Spacer()
+                        saveButton
                     }
                 }
             }
 
-            // A LIST IMAGE, not a colour picker (task 9a9d24bd). Same 16 placeholders iOS and
-            // web offer, read from the shared palette so the platforms cannot drift apart.
-            // Unlike an upload these are just paths, so one can be chosen while CREATING a list,
-            // which the upload button below cannot do (it needs a list id to post to).
-            VStack(alignment: .leading, spacing: 6) {
-                Text(NSLocalizedString("mac.image", comment: "")).macFont(.caption).foregroundStyle(Theme.textSecondary)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8),
-                          spacing: 6) {
-                    ForEach(ListImagePlaceholders.all) { placeholder in
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(Color(hex: placeholder.colorHex) ?? .gray)
-                            .frame(height: 26)
-                            .overlay(RoundedRectangle(cornerRadius: 5)
-                                .strokeBorder(Theme.accent,
-                                              lineWidth: imageUrl == placeholder.path ? 2 : 0))
-                            .contentShape(RoundedRectangle(cornerRadius: 5))
-                            .onTapGesture { choosePlaceholder(placeholder) }
-                            .help(placeholder.name)
-                            .accessibilityLabel(Text(placeholder.name))
+            group(systemImage: "photo", titleKey: "mac.image") {
+                // Image upload — only for an existing list (upload needs the list id). Task 383b96af.
+                if let e = existing {
+                    VStack(alignment: .leading, spacing: Theme.spacing8) {
+                        if !embedded {
+                            Text(NSLocalizedString("mac.image", comment: "")).macFont(.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                        HStack(spacing: 10) {
+                            imagePreview
+                            Button(uploadingImage ? NSLocalizedString("image_picker.uploading", comment: "") : NSLocalizedString("mac.choose_image", comment: "")) { pickImage(for: e) }
+                                .disabled(uploadingImage)
+                            if imageUrl != nil {
+                                Button(NSLocalizedString("actions.remove", comment: "")) { setImage(nil, for: e) }.foregroundStyle(Theme.errorInk)
+                            }
+                        }
+                    }
+                }
+
+                // A LIST IMAGE, not a colour picker (task 9a9d24bd). Same 16 placeholders iOS and
+                // web offer, read from the shared palette so the platforms cannot drift apart.
+                // Unlike an upload these are just paths, so one can be chosen while CREATING a list,
+                // which the upload button below cannot do (it needs a list id to post to).
+                VStack(alignment: .leading, spacing: Theme.spacing8) {
+                    if !embedded {
+                        Text(NSLocalizedString("mac.image", comment: "")).macFont(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8),
+                              spacing: 6) {
+                        ForEach(ListImagePlaceholders.all) { placeholder in
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(Color(hex: placeholder.colorHex) ?? .gray)
+                                .frame(height: 26)
+                                .overlay(RoundedRectangle(cornerRadius: 5)
+                                    .strokeBorder(Theme.accent,
+                                                  lineWidth: imageUrl == placeholder.path ? 2 : 0))
+                                .contentShape(RoundedRectangle(cornerRadius: 5))
+                                .onTapGesture { choosePlaceholder(placeholder) }
+                                .help(placeholder.name)
+                                .accessibilityLabel(Text(placeholder.name))
+                        }
                     }
                 }
             }
 
             // Default task settings — applied to new tasks in this list (edit mode). Task c82173ff.
             if let existingList = existing {
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(NSLocalizedString("mac.new_task_defaults", comment: "")).macFont(.caption).foregroundStyle(Theme.textSecondary)
-                    // A default the list refuses is not offered (AITD-491): `createTask` drops it,
-                    // so the picker would look as if it worked and change nothing.
-                    if TaskCapabilities.allows(.priority, on: existingList) {
-                        Picker(NSLocalizedString("tasks.priority", comment: ""), selection: $defPriority) {
-                            ForEach(MacTaskVisuals.allPriorities, id: \.self) { p in
-                                Text(MacTaskVisuals.priorityLabel(p)).tag(p.rawValue)
-                            }
-                        }.onChange(of: defPriority) { saveDefaults() }
-                    }
-                    Picker(NSLocalizedString("Repeat", comment: ""), selection: $defRepeating) {
-                        ForEach(MacListDefaults.repeating) { Text($0.label).tag($0.value) }
-                    }.onChange(of: defRepeating) { saveDefaults() }
-                    if TaskCapabilities.allows(.dueDate, on: existingList) {
-                        Picker(NSLocalizedString("lists.due_date", comment: ""), selection: $defDueDate) {
-                            ForEach(MacListDefaults.dueDate) { Text($0.label).tag($0.value) }
-                        }.onChange(of: defDueDate) { saveDefaults() }
-                        // Was missing on Mac entirely (task 545812e6).
-                        Picker(NSLocalizedString("tasks.due_time", comment: ""), selection: $defDueTime) {
-                            ForEach(MacListDefaults.dueTime, id: \.value) { Text($0.label).tag($0.value) }
-                        }.onChange(of: defDueTime) { saveDueTime() }
+                if !embedded { Divider() }
+                group(systemImage: "calendar.badge.plus", titleKey: "mac.new_task_defaults") {
+                    VStack(alignment: .leading, spacing: Theme.spacing8) {
+                        if !embedded {
+                            Text(NSLocalizedString("mac.new_task_defaults", comment: "")).macFont(.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                        // A default the list refuses is not offered (AITD-491): `createTask` drops it,
+                        // so the picker would look as if it worked and change nothing.
+                        if TaskCapabilities.allows(.priority, on: existingList) {
+                            Picker(NSLocalizedString("tasks.priority", comment: ""), selection: $defPriority) {
+                                ForEach(MacTaskVisuals.allPriorities, id: \.self) { p in
+                                    Text(MacTaskVisuals.priorityLabel(p)).tag(p.rawValue)
+                                }
+                            }.onChange(of: defPriority) { saveDefaults() }
+                        }
+                        Picker(NSLocalizedString("Repeat", comment: ""), selection: $defRepeating) {
+                            ForEach(MacListDefaults.repeating) { Text($0.label).tag($0.value) }
+                        }.onChange(of: defRepeating) { saveDefaults() }
+                        if TaskCapabilities.allows(.dueDate, on: existingList) {
+                            Picker(NSLocalizedString("lists.due_date", comment: ""), selection: $defDueDate) {
+                                ForEach(MacListDefaults.dueDate) { Text($0.label).tag($0.value) }
+                            }.onChange(of: defDueDate) { saveDefaults() }
+                            // Was missing on Mac entirely (task 545812e6).
+                            Picker(NSLocalizedString("tasks.due_time", comment: ""), selection: $defDueTime) {
+                                ForEach(MacListDefaults.dueTime, id: \.value) { Text($0.label).tag($0.value) }
+                            }.onChange(of: defDueTime) { saveDueTime() }
+                        }
                     }
                 }
 
                 // Recently completed window — the shared presets, so Mac shows the same nine
                 // options in the same order as iOS and web rather than its own list.
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Picker(NSLocalizedString("lists.recently_completed", comment: ""),
-                           selection: $recentlyCompleted) {
-                        ForEach(RECENTLY_COMPLETED_PRESETS, id: \.id) { Text($0.label).tag($0.id) }
-                    }.onChange(of: recentlyCompleted) { saveRecentlyCompleted() }
-                    if recentlyCompleted == .sinceSpecificDate {
-                        DatePicker(NSLocalizedString("mac.since", comment: ""),
-                                   selection: $recentlyCompletedDate, displayedComponents: [.date])
-                            .onChange(of: recentlyCompletedDate) { saveRecentlyCompleted() }
+                if !embedded { Divider() }
+                group(systemImage: "checkmark.circle", titleKey: "lists.recently_completed") {
+                    VStack(alignment: .leading, spacing: Theme.spacing8) {
+                        Picker(NSLocalizedString("lists.recently_completed", comment: ""),
+                               selection: $recentlyCompleted) {
+                            ForEach(RECENTLY_COMPLETED_PRESETS, id: \.id) { Text($0.label).tag($0.id) }
+                        }
+                        .onChange(of: recentlyCompleted) { saveRecentlyCompleted() }
+                        if recentlyCompleted == .sinceSpecificDate {
+                            DatePicker(NSLocalizedString("mac.since", comment: ""),
+                                       selection: $recentlyCompletedDate, displayedComponents: [.date])
+                                .onChange(of: recentlyCompletedDate) { saveRecentlyCompleted() }
+                        }
                     }
                 }
 
                 // Which AI model answers in THIS list (AITD-380). Its own view: it saves itself
                 // through ListService rather than riding this sheet's Save, exactly as the
                 // pickers above do, and Mac had no way to set it at all before.
-                MacListAgentSection(list: existingList)
+                group(systemImage: "sparkles", titleKey: "mac.ai") {
+                    MacListAgentSection(list: existingList, showsHeading: !embedded)
+                    aiExtra?()
+                }
             }
 
-            HStack {
-                Spacer()
-                if !embedded {
+            if !embedded {
+                HStack {
+                    Spacer()
                     Button(NSLocalizedString("actions.cancel", comment: "")) { dismiss() }.keyboardShortcut(.escape, modifiers: [])
+                    saveButton
                 }
-                saveButton
             }
         }
-        .padding(embedded ? 0 : 20)
+        .padding(embedded ? 0 : Theme.spacing20)
         .frame(width: embedded ? nil : 340)
         .background(embedded ? Color.clear : Theme.bgPrimary)
         .onAppear {
@@ -163,6 +197,31 @@ struct MacListEditSheet: View {
                 let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
                 recentlyCompletedDate = f.date(from: day) ?? Date()
             }
+        }
+    }
+
+    /// Embedded in List Settings, each group is a settings card (ADEV-398); in the New List
+    /// sheet it is the plain stack it always was.
+    @ViewBuilder
+    private func group<C: View>(systemImage: String, titleKey: String,
+                                @ViewBuilder _ content: @escaping () -> C) -> some View {
+        if embedded {
+            MacSettingsCard(systemImage: systemImage, title: NSLocalizedString(titleKey, comment: "")) {
+                content()
+            }
+        } else {
+            content()
+        }
+    }
+
+    /// Embedded, a field's label sits above it (web's settings design); in the sheet the
+    /// placeholder names it.
+    @ViewBuilder
+    private func field<C: View>(labelKey: String, @ViewBuilder _ content: @escaping () -> C) -> some View {
+        if embedded {
+            MacSettingsField(label: NSLocalizedString(labelKey, comment: "")) { content() }
+        } else {
+            content()
         }
     }
 

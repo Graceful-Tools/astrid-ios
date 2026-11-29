@@ -42,7 +42,7 @@ final class MacListAgentSectionTests: XCTestCase {
         // `if let existingList = existing` branch is what guarantees that.
         let sheet = try source("Astrid Mac/Views/MacListEditSheet.swift")
         let branch = try XCTUnwrap(sheet.range(of: "if let existingList = existing"))
-        let call = try XCTUnwrap(sheet.range(of: "MacListAgentSection(list: existingList)"))
+        let call = try XCTUnwrap(sheet.range(of: "MacListAgentSection(list: existingList"))
         XCTAssertTrue(branch.lowerBound < call.lowerBound,
                       "the section must sit inside the existing-list branch")
     }

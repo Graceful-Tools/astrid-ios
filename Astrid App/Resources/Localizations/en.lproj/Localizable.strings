@@ -1968,3 +1968,4 @@
 "comments.reply_reassign" = "Reply & Reassign";
 "comments.reassign" = "Reassign";
 "comments.hand_back_to" = "to %@";
+"lists.details" = "Details";

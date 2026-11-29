@@ -1962,3 +1962,4 @@
 "comments.reply_reassign" = "回覆並重新指派";
 "comments.reassign" = "重新指派";
 "comments.hand_back_to" = "給 %@";
+"lists.details" = "詳細資訊";

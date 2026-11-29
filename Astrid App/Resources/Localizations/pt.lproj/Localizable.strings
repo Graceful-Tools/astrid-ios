@@ -1960,3 +1960,4 @@
 "comments.reply_reassign" = "Responder e reatribuir";
 "comments.reassign" = "Reatribuir";
 "comments.hand_back_to" = "para %@";
+"lists.details" = "Detalhes";
