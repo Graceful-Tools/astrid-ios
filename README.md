@@ -231,7 +231,7 @@ cutting a second release or it collides with the previous tag.
 
 ```
 SwiftUI views ── Services (Astrid App/Core/Services) ── AstridCore (Packages/AstridCore)
-                                                            │ UniFFI (core/astrid-apple)
+                                                            │ UniFFI (astrid-core crates/astrid-uniffi)
                                                             ▼
                                                   astrid-core, pinned by revision
                                                             │ HTTPS /api/v1/*
