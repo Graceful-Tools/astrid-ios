@@ -1968,3 +1968,33 @@
 "settings.agents_connections.app_can_access" = "%@ 可访问";
 "agents.status.connected" = "已连接";
 "agents.status.not_connected" = "未连接";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "连接";
+"settings.agents_connections.manage" = "管理";
+"settings.agents_connections.add" = "添加";
+"settings.agents_connections.test" = "测试";
+"settings.agents_connections.done" = "完成";
+"settings.agents_connections.paste_this" = "粘贴此内容";
+"settings.agents_connections.connect_title" = "连接 %@";
+"settings.agents_connections.connect_description" = "%1$@ 以 %2$@ 的身份工作。由谁运行？";
+"settings.agents_connections.self_description" = "你自己的 %1$@ 工具完成工作并访问 %2$@。";
+"settings.agents_connections.app_description" = "%@ 使用你提供的密钥完成工作。";
+"settings.agents_connections.no_steps" = "此处没有 %@ 的设置步骤。";
+"settings.agents_connections.key_in_use" = "%1$@ 的密钥已在“%2$@ 可访问”中。%2$@ 将使用它。";
+"settings.agents_connections.key_needed" = "%1$@ 需要 %2$@ 的密钥。粘贴一个即可连接。";
+"settings.agents_connections.add_title_inbound" = "添加可访问 %@ 的工具";
+"settings.agents_connections.add_title_outbound" = "添加 %@ 可访问的服务";
+"settings.agents_connections.search" = "搜索工具";
+"settings.agents_connections.add_empty" = "没有匹配项。试试“其他”。";
+"settings.agents_connections.something_else" = "其他";
+"settings.agents_connections.something_else_description" = "脚本、服务器、自定义代理或你自己的应用。";
+"settings.agents_connections.oauth_app" = "你自己的应用（OAuth 应用）";
+"settings.agents_connections.oauth_app_description" = "手动创建具有自己的重定向地址和权限的 OAuth 应用。";
+"settings.agents_connections.works_as_title" = "%@ 以你的身份工作，还是以代理身份工作？";
+"settings.agents_connections.works_as_me" = "以我的身份工作";
+"settings.agents_connections.works_as_me_description" = "它可以做你能做的事，其操作显示为你的操作。";
+"settings.agents_connections.works_as_agent" = "以 %@ 的身份工作";
+"settings.agents_connections.works_as_agent_description" = "其操作显示为此代理，连接归档在该代理下。";
+"settings.agents_connections.make_key" = "创建访问密钥";
+"settings.agents_connections.not_reached" = "尚无内容通过连接到达 %@。完成步骤后再测试一次。";

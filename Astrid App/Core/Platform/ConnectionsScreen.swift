@@ -97,10 +97,13 @@ struct ConnectionRows: View {
     }
 }
 
-/// "Can access Astrid" and "Astrid can access", the two sections under the agents.
+/// "Can access Astrid" and "Astrid can access", the two sections under the agents. Each is
+/// always drawn, with its empty line and its Add (design spec), which opens core's catalog.
 struct AgentConnectionsSections: View {
     let layout: AgentConnectionsLayout
     @ObservedObject var model: ConnectionsModel
+    /// Open Add for "Can access Astrid" (true) or "Astrid can access" (false), ADEV-467.
+    let onAdd: (_ inbound: Bool) -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -123,9 +126,9 @@ struct AgentConnectionsSections: View {
             }
             ConnectionRows(connections: layout.accessAstrid, model: model)
             Button {
-                model.editorMode = .create
+                onAdd(true)
             } label: {
-                Label(NSLocalizedString("settings.connections.new", comment: ""), systemImage: "plus")
+                Label(ConnectionFlowCopy.text("add"), systemImage: "plus")
             }
             if let web = AgentHubLinks.webConnections(origin: Constants.API.baseURL) {
                 Button {
@@ -138,9 +141,17 @@ struct AgentConnectionsSections: View {
             Text(AgentConnectionsCopy.canAccessAstrid)
         }
 
-        if !layout.astridAccesses.isEmpty {
-            Section(AgentConnectionsCopy.astridCanAccess) {
-                ConnectionRows(connections: layout.astridAccesses, model: model)
+        Section(AgentConnectionsCopy.astridCanAccess) {
+            if layout.astridAccesses.isEmpty && !model.isLoading {
+                Text(NSLocalizedString("settings.connections.empty", comment: ""))
+                    .font(Theme.Typography.caption1())
+                    .foregroundStyle(.secondary)
+            }
+            ConnectionRows(connections: layout.astridAccesses, model: model)
+            Button {
+                onAdd(false)
+            } label: {
+                Label(ConnectionFlowCopy.text("add"), systemImage: "plus")
             }
         }
     }

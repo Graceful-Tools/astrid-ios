@@ -17,6 +17,8 @@ struct AgentHubView: View {
     @StateObject private var model = AgentHubModel()
     @StateObject private var capabilities = ServerCapabilityService.shared
     @StateObject private var connections = ConnectionsModel()
+    /// Connect / Manage on an agent row, or Add on a section (ADEV-467).
+    @State private var flow: ConnectionFlow?
 
     @State private var keyInputs: [String: String] = [:]
     @State private var editingKeyServices: Set<String> = []
@@ -70,7 +72,9 @@ struct AgentHubView: View {
                     customAgentsSection(layout: layout)
                 }
 
-                AgentConnectionsSections(layout: layout, model: connections)
+                AgentConnectionsSections(layout: layout, model: connections) { inbound in
+                    flow = .add(inbound: inbound)
+                }
                 assistantModelSection
                 githubSection
             }
@@ -88,6 +92,9 @@ struct AgentHubView: View {
             _ = await (agents, list)
         }
         .connectionActions(connections)
+        .sheet(item: $flow) { flow in
+            ConnectionFlowSheet(flow: flow, hub: model, connections: connections)
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !model.isLoading else { return }
             _Concurrency.Task { await model.refreshCopilotStatus() }
@@ -144,6 +151,12 @@ struct AgentHubView: View {
                 if model.savingRowID == row.id {
                     ProgressView().controlSize(.small)
                 }
+                // One action: Connect when Not connected, Manage when Connected (design spec).
+                Button(ConnectionFlowCopy.text(status?.connected == true ? "manage" : "connect")) {
+                    flow = .connectAgent(rowID: row.id)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
 
             Picker("", selection: Binding(
