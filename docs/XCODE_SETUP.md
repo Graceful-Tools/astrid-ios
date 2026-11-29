@@ -33,6 +33,30 @@ npm run predeploy        # the standard gate; steps listed in CLAUDE.md §Qualit
 npm run build            # build only
 ```
 
+### Mac UI tests and the weekly monkey
+
+Mac UI tests (`npm run test:mac:ui`, `npm run monkey:mac`, the weekly monkey) run unattended only
+after two one-time grants on the machine that runs them. Both need an admin password once:
+
+```bash
+sudo DevToolsSecurity -enable                                   # developer mode
+sudo automationmodetool enable-automationmode-without-authentication
+```
+
+Without developer mode the runner cannot attach (`monkey-test.sh` stops with a `RESULT: FAILED`
+naming the fix). Without the second, every run waits on an automation-mode dialog nobody answers
+and fails with "Timed out while enabling automation mode". `automationmodetool` with no arguments
+should say it **DOES NOT REQUIRE** user authentication. An OS update can revert either grant.
+If a launcher still gets a permission prompt, allow it once in
+**System Settings → Privacy & Security → Accessibility** for whatever starts `xcodebuild`
+(Terminal, the LaunchAgent's shell).
+
+Run `npm run monkey:mac -- --actions 2` by hand before installing the weekly job
+(`./scripts/launchd/install.sh cc.astrid.monkey.weekly`). After that the weekly script keeps each
+platform's last successful run in `build/monkey/last-success-<platform>.txt`, so a lapsed grant
+shows up as "Mac monkey has not run successfully since …" in its output, digest, board post and a
+macOS notification, rather than as one more failed week.
+
 The root `CLAUDE.md` owns the quality-gate commands and the deploy workflow (work lands on
 `main`; pushing `iosdev` / `macdev` makes a TestFlight build; App Store submissions are manual).
 

@@ -75,6 +75,11 @@ final class MacMonkeyUITests: XCTestCase {
         }
 
         XCTAssertEqual(app.state, .runningForeground, "The app did not survive the monkey run")
+        // No window at the end means the clicks and typing before it landed on nothing: the run
+        // stressed far less than it claims. scripts/monkey-test.sh also fails on the summary's
+        // windows=0, for a run whose log is all that is left (ADEV-447, AITD-296 part B).
+        XCTAssertGreaterThan(app.windows.count, 0,
+                             "The app ended with no window, so most actions landed on nothing. Replay: MONKEY_SEED=\(seed)")
         XCTAssertTrue(app.descendants(matching: .any).firstMatch.waitForExistence(timeout: 20),
                       "The app is running but has no accessible UI left — wedged. Replay: MONKEY_SEED=\(seed)")
 

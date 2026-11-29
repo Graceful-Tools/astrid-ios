@@ -27,6 +27,49 @@ check "a skipped monkey is FAILED" failed 0 \
 check "exit 0 with no passing test is FAILED" failed 0 "nothing here"
 check "a pass is OK" ok 0 \
   "Test Case '-[Astrid_AppUITests.MonkeyUITests testMonkey]' passed (80.0 seconds)."
+# ADEV-447 (AITD-296 part B): a Mac run that ends with no window clicked into nothing for most
+# of its actions. The summary said windows=0 and the run still said OK.
+check "ADEV-447: a pass that ends with no window is FAILED" failed 0 \
+  "MONKEY_SUMMARY actions=200 seed=7 slowest=1.20s action=click windows=0
+Test Case '-[Astrid_MacUITests.MacMonkeyUITests testMonkeyStressesTheMacAppWithoutCrashingOrHanging]' passed (80.0 seconds)."
+check "ADEV-447: a pass that ends with a window is OK" ok 0 \
+  "MONKEY_SUMMARY actions=200 seed=7 slowest=1.20s action=click windows=1
+Test Case '-[Astrid_MacUITests.MacMonkeyUITests testMonkeyStressesTheMacAppWithoutCrashingOrHanging]' passed (80.0 seconds)."
+check "ADEV-447: windows=10 is not windows=0" ok 0 \
+  "MONKEY_SUMMARY actions=200 seed=7 slowest=1.20s action=click windows=10
+Test Case '-[Astrid_MacUITests.MacMonkeyUITests testMonkey]' passed (80.0 seconds)."
+
+# ADEV-447 (AITD-293): an iOS run whose session mint failed runs OFFLINE, which never touches the
+# signed-in paths. It used to end in a plain RESULT: OK that read exactly like a full run.
+label() {  # name, expected, target, mode
+  local got; got=$(./scripts/monkey-test.sh --ok-label "$3" "$4" 2>&1)
+  if [ "$got" = "$2" ]; then echo "  ✓ $1"; else echo "  ✗ $1 — expected \"$2\", got: \"$got\""; FAILS=$((FAILS+1)); fi
+}
+echo "monkey-test.sh OK label"
+label "ADEV-447: an offline iOS run says so" "OK (OFFLINE — signed-in paths not stressed)" ios offline
+label "ADEV-447: a signed-in iOS run is plain OK" "OK" ios signed-in
+label "ADEV-447: the Mac run is hermetic, plain OK" "OK" mac offline
+
+# ADEV-447 (AITD-295): the weekly Mac half failed for weeks with nothing saying since when.
+# `monkey-weekly.sh --record <target> <rc> <dir>` keeps a per-platform last-success timestamp
+# and prints the note a failure carries.
+echo "monkey-weekly.sh last success"
+REC="$TMP/rec"; mkdir -p "$REC"
+record() { ./scripts/monkey-weekly.sh --record "$@" 2>&1; }
+got=$(record mac 1 "$REC")
+if [[ "$got" == "Mac monkey has not run successfully since"*"no successful run recorded"* ]]; then echo "  ✓ ADEV-447: a first failure says no success is on record"
+else echo "  ✗ ADEV-447: first failure — got: \"$got\""; FAILS=$((FAILS+1)); fi
+got=$(record mac 0 "$REC")
+if [ -z "$got" ] && [ -s "$REC/last-success-mac.txt" ]; then echo "  ✓ ADEV-447: a pass records its time and prints nothing"
+else echo "  ✗ ADEV-447: pass — got: \"$got\", file: $(cat "$REC/last-success-mac.txt" 2>/dev/null)"; FAILS=$((FAILS+1)); fi
+stamp=$(cat "$REC/last-success-mac.txt" 2>/dev/null)
+got=$(record mac 3 "$REC")
+if [ "$got" = "Mac monkey has not run successfully since $stamp." ]; then echo "  ✓ ADEV-447: a later HARNESS run names the last success"
+else echo "  ✗ ADEV-447: later harness — got: \"$got\""; FAILS=$((FAILS+1)); fi
+got=$(record ios 1 "$REC")
+if [[ "$got" == "iOS monkey has not run successfully since"* ]] && [ "$(cat "$REC/last-success-mac.txt")" = "$stamp" ]; then
+  echo "  ✓ ADEV-447: platforms keep separate timestamps"
+else echo "  ✗ ADEV-447: per platform — got: \"$got\""; FAILS=$((FAILS+1)); fi
 
 # The capture level (AITD-548). At `debug` the stream itself switches on every framework's debug
 # logging in the app process; XCTest's per-action accessibility snapshots then emit ~1.5M lines
