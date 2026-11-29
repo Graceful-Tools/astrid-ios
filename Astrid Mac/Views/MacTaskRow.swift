@@ -37,6 +37,10 @@ struct MacTaskRow: View {
 
     @ObservedObject private var listService = ListService.shared
     @ObservedObject private var auth = AuthManager.shared
+    @Environment(\.macTextScale) private var textScale
+
+    /// The leading control grows with the text beside it (ADEV-406).
+    private var checkboxSize: CGFloat { MacTaskVisuals.rowCheckboxSize(scale: textScale) }
 
     /// The assignee to surface as an avatar (task.assignee, or a minimal User from the id so the
     /// shared UserImageCache can still resolve a picture) — nil for own/unassigned tasks.
@@ -116,9 +120,9 @@ struct MacTaskRow: View {
             Group {
             if let assignee = avatarAssignee {
                 // Assigned to someone else → show their avatar in place of the checkbox (iOS parity).
-                MacAssigneeAvatar(user: assignee, priority: task.priority, size: MacTaskVisuals.rowCheckboxSize,
+                MacAssigneeAvatar(user: assignee, priority: task.priority, size: checkboxSize,
                                   repeating: MacCheckboxAsset.isRepeating(task.repeating))
-                    .assigneeOverflowBadge(for: task, avatarSize: MacTaskVisuals.rowCheckboxSize)
+                    .assigneeOverflowBadge(for: task, avatarSize: checkboxSize)
                     // Someone else's face opens the quick changer (AITD-375).
                     .contentShape(Rectangle())
                     .onTapGesture { handleLeadingTap() }
@@ -129,7 +133,7 @@ struct MacTaskRow: View {
                 // iOS, from the same shared helper, so a task cannot look different per platform.
                 // Clicking still completes: the mark changes, the action does not. A tap gesture
                 // rather than a Button for the same reason as the checkbox below.
-                MacUnassignedMark(priority: task.priority, size: MacTaskVisuals.rowCheckboxSize,
+                MacUnassignedMark(priority: task.priority, size: checkboxSize,
                                   repeating: MacCheckboxAsset.isRepeating(task.repeating))
                     .strikethrough(task.completed)
                     .opacity(task.completed ? 0.5 : 1)
@@ -147,7 +151,7 @@ struct MacTaskRow: View {
                 // is replaced rather than updated in place and the animation never runs. A local
                 // scale "pop" fires on the tap itself, so the click always gets visible feedback.
                 MacTaskCheckbox(completed: task.completed, priority: task.priority,
-                                size: MacTaskVisuals.rowCheckboxSize,
+                                size: checkboxSize,
                                 repeating: MacCheckboxAsset.isRepeating(task.repeating))
                     .scaleEffect(ReducedMotion.popScale(checkPop))
                     .animation(MacMotion.spring, value: checkPop)
@@ -170,14 +174,14 @@ struct MacTaskRow: View {
             }
             }
             // Pinned where the add bar's checkbox sits, not centred in the column (AITD-508).
-            .padding(.leading, MacRowHitArea.checkboxGlyphLeading(glyph: MacTaskVisuals.rowCheckboxSize))
+            .padding(.leading, MacRowHitArea.checkboxGlyphLeading(glyph: checkboxSize))
             }
             // The SAME quick changer the detail panel and the board card show, so "same
             // behavior" is one view rather than three that have to agree (task 132d7b3f).
             .popover(isPresented: $showingQuickChanger, arrowEdge: .bottom) {
                 MacQuickChanger(task: task, onDismiss: { showingQuickChanger = false })
             }
-            .frame(width: MacRowHitArea.checkboxColumnWidth(glyph: MacTaskVisuals.rowCheckboxSize),
+            .frame(width: MacRowHitArea.checkboxColumnWidth(glyph: checkboxSize),
                    alignment: .leading)
             .padding(.vertical, MacRowHitArea.verticalPadding)
 

@@ -52,6 +52,7 @@ struct QuickEntryView: View {
     @State private var assigneeOverride: String?      // "unassigned" = explicitly no one
     @State private var showingOptions = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.macTextScale) private var textScale   // the box grows with the text (ADEV-406)
 
     /// The priority this task would get right now. There is no list here — the quick-add window
     /// adds to My Tasks (AITD-387) — so there is no list default to fall back to.
@@ -65,7 +66,7 @@ struct QuickEntryView: View {
                 // The same checkbox-as-options-button the add bar uses: it previews what the task
                 // will start as, and opens the picker (AITD-387).
                 MacTaskCheckbox(completed: false, priority: resolvedPriority,
-                                size: MacTaskVisuals.rowCheckboxSize,
+                                size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
                                 repeating: false)
                     .contentShape(Rectangle())
                     .onTapGesture { showingOptions = true }

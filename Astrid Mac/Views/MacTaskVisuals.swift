@@ -12,6 +12,11 @@ enum MacTaskVisuals {
     static let rowCheckboxSize = AstridTokens.Size.Compact.leadingControl   // 17 (AITD-610: core tokens)
     static let detailCheckboxSize = AstridTokens.Size.Compact.leadingControlDetail   // 19
 
+    /// The row's leading control at the app's text size (ADEV-406). It grows with View ▸ Bigger,
+    /// as web's grows with browser zoom: a fixed 17pt box beside a 200% title reads as a dot.
+    /// Rows read `@Environment(\.macTextScale)` and pass it here; 100% is `rowCheckboxSize` exactly.
+    static func rowCheckboxSize(scale: CGFloat) -> CGFloat { rowCheckboxSize * scale }
+
     /// Priority glyphs, matching iOS PriorityButton (○ / ! / !! / !!!).
     /// Deferred to the shared glyphs (task c8a1ff51). The "!"/"!!"/"!!!" convention was written
     /// out in half a dozen places, and a convention spelled six times is one that drifts.

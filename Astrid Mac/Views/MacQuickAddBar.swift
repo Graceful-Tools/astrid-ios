@@ -38,6 +38,8 @@ struct MacQuickAddBar: View {
 
     @ObservedObject private var auth = AuthManager.shared
     @ObservedObject private var memberService = ListMemberService.shared
+    /// The add row's control grows with the text, in step with the rows above it (ADEV-406).
+    @Environment(\.macTextScale) private var textScale
     @State private var draftTitle = ""
     /// Priority the user picked on the checkbox for the NEXT task. nil = follow the list's default
     /// (iOS behaves the same: the checkbox shows the default and can override it).
@@ -61,11 +63,11 @@ struct MacQuickAddBar: View {
             Group {
                 if let assignee = draftAssignee {
                     MacAssigneeAvatar(user: assignee, priority: draftPriority,
-                                      size: MacTaskVisuals.rowCheckboxSize,
+                                      size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
                                       repeating: draftRepeats)
                 } else {
                     MacTaskCheckbox(completed: false, priority: draftPriority,
-                                    size: MacTaskVisuals.rowCheckboxSize,
+                                    size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
                                     // The add-row previews what the task will be, repeat
                                     // included — the list's default repeat (ca13c94b).
                                     repeating: draftRepeats)
