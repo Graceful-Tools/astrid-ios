@@ -71,6 +71,31 @@ if [[ "$got" == "iOS monkey has not run successfully since"* ]] && [ "$(cat "$RE
   echo "  ✓ ADEV-447: platforms keep separate timestamps"
 else echo "  ✗ ADEV-447: per platform — got: \"$got\""; FAILS=$((FAILS+1)); fi
 
+# ADEV-471: the weekly monkey takes the per-machine lock, and waits for it before giving up.
+echo "monkey-weekly.sh machine lock"
+cat > "$TMP/tsx-held" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$LOCK_CALLS"
+case "$*" in *acquire*--machine*) exit 2 ;; esac
+exit 0
+STUB
+chmod +x "$TMP/tsx-held"
+export LOCK_CALLS="$TMP/lock-calls.log"; : > "$LOCK_CALLS"
+got=$(FIXALL_TSX="$TMP/tsx-held" MONKEY_LOCK_WAIT_MINUTES=0 ./scripts/monkey-weekly.sh 2>&1 | tail -1)
+if [ "$got" = "RESULT: SKIPPED — another unattended run held this machine for 0m" ] \
+   && grep -q "acquire --machine --pid [0-9]* --harness monkey" "$LOCK_CALLS"; then
+  echo "  ✓ ADEV-471: a held machine skips the week once the wait runs out"
+else echo "  ✗ ADEV-471: held machine — got: \"$got\", calls: $(cat "$LOCK_CALLS")"; FAILS=$((FAILS+1)); fi
+cat > "$TMP/tsx-broken" <<'STUB'
+#!/bin/bash
+exit 1
+STUB
+chmod +x "$TMP/tsx-broken"
+got=$(FIXALL_TSX="$TMP/tsx-broken" ./scripts/monkey-weekly.sh 2>&1 | tail -1)
+if [ "$got" = "RESULT: FAILED — could not take the machine lock (exit 1)" ]; then
+  echo "  ✓ ADEV-471: an unreadable machine lock fails loudly"
+else echo "  ✗ ADEV-471: broken lock — got: \"$got\""; FAILS=$((FAILS+1)); fi
+
 # The capture level (AITD-548). At `debug` the stream itself switches on every framework's debug
 # logging in the app process; XCTest's per-action accessibility snapshots then emit ~1.5M lines
 # in 200 actions and the OS quarantines the app's log, hiding everything after. The sweep reads

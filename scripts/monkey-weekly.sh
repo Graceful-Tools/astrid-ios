@@ -70,6 +70,37 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# One unattended run per machine (ADEV-471, web ADEV-450). The monkey is unattended and heavy
+# (a simulator and a Mac UI run back to back), the same load the lock keeps from piling onto a
+# scheduled /fixall run's predeploy. Being weekly, it WAITS for the lock rather than skipping at
+# once: a skipped week is a week with no monkey. MONKEY_LOCK_WAIT_MINUTES bounds the wait.
+TSX="${FIXALL_TSX:-${ASTRID_WEB_DIR:-$ROOT/../astrid-web}/node_modules/.bin/tsx}"
+SESSION_SCRIPT="${ASTRID_WEB_DIR:-$ROOT/../astrid-web}/scripts/fixall-session.ts"
+LOCK_WAIT_MINUTES="${MONKEY_LOCK_WAIT_MINUTES:-120}"
+if [ -x "$TSX" ]; then
+  waited=0
+  while :; do
+    set +e
+    "$TSX" "$SESSION_SCRIPT" acquire --machine --pid $$ --harness monkey >/dev/null 2>&1
+    lock=$?
+    set -e
+    [ "$lock" -eq 0 ] && break
+    if [ "$lock" -ne 2 ]; then
+      echo "RESULT: FAILED — could not take the machine lock (exit $lock)"
+      exit 1
+    fi
+    if [ "$waited" -ge "$LOCK_WAIT_MINUTES" ]; then
+      echo "RESULT: SKIPPED — another unattended run held this machine for ${LOCK_WAIT_MINUTES}m"
+      exit 0
+    fi
+    sleep 60
+    waited=$((waited + 1))
+  done
+  trap '"$TSX" "$SESSION_SCRIPT" release --machine --pid $$ >/dev/null 2>&1' EXIT
+else
+  echo "  ⚠️  no tsx at $TSX — running without the machine lock"
+fi
+
 WEEK=$(date +%Y-W%V)
 SEED=$(date +%Y%V)          # same every day within a week, different next week
 DIGEST="$ROOT/build/monkey/weekly-$WEEK.md"
