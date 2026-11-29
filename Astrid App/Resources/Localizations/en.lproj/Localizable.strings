@@ -1976,3 +1976,33 @@
 "settings.agents_connections.app_can_access" = "%@ can access";
 "agents.status.connected" = "Connected";
 "agents.status.not_connected" = "Not connected";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "Connect";
+"settings.agents_connections.manage" = "Manage";
+"settings.agents_connections.add" = "Add";
+"settings.agents_connections.test" = "Test";
+"settings.agents_connections.done" = "Done";
+"settings.agents_connections.paste_this" = "Paste this";
+"settings.agents_connections.connect_title" = "Connect %@";
+"settings.agents_connections.connect_description" = "%1$@ works as %2$@. Who runs it?";
+"settings.agents_connections.self_description" = "Your own %1$@ tool does the work and reaches into %2$@.";
+"settings.agents_connections.app_description" = "%@ does the work with a key you give it.";
+"settings.agents_connections.no_steps" = "No setup steps are available for %@ here.";
+"settings.agents_connections.key_in_use" = "A key for %1$@ is already under “%2$@ can access”. %2$@ will use it.";
+"settings.agents_connections.key_needed" = "%1$@ needs a key for %2$@. Paste one to connect it.";
+"settings.agents_connections.add_title_inbound" = "Add a tool that can access %@";
+"settings.agents_connections.add_title_outbound" = "Add a service %@ can access";
+"settings.agents_connections.search" = "Search tools";
+"settings.agents_connections.add_empty" = "Nothing matches. Try “Something else”.";
+"settings.agents_connections.something_else" = "Something else";
+"settings.agents_connections.something_else_description" = "A script, a server, a custom agent or your own app.";
+"settings.agents_connections.oauth_app" = "Your own app (OAuth app)";
+"settings.agents_connections.oauth_app_description" = "Make an OAuth app by hand with its own redirect addresses and permissions.";
+"settings.agents_connections.works_as_title" = "Does %@ work as you or as an agent?";
+"settings.agents_connections.works_as_me" = "Works as me";
+"settings.agents_connections.works_as_me_description" = "It can do what you can do, and its actions show as yours.";
+"settings.agents_connections.works_as_agent" = "Works as %@";
+"settings.agents_connections.works_as_agent_description" = "Its actions show as this agent, and the connection is filed on the agent.";
+"settings.agents_connections.make_key" = "Make an access key";
+"settings.agents_connections.not_reached" = "Nothing has reached %@ through a connection yet. Finish the steps, then test again.";

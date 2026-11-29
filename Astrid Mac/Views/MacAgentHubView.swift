@@ -17,6 +17,8 @@ struct MacAgentHubView: View {
     @StateObject private var model = AgentHubModel()
     @StateObject private var capabilities = ServerCapabilityService.shared
     @StateObject private var connections = ConnectionsModel()
+    /// Connect / Manage on an agent row, or Add on a section (ADEV-467).
+    @State private var flow: ConnectionFlow?
     @State private var keyDrafts: [String: String] = [:]
     @State private var showWebhook = false
     @State private var showCustomAgents = false
@@ -74,7 +76,9 @@ struct MacAgentHubView: View {
                     }
                 }
 
-                AgentConnectionsSections(layout: layout, model: connections)
+                AgentConnectionsSections(layout: layout, model: connections) { inbound in
+                    flow = .add(inbound: inbound)
+                }
 
                 MacAssistantModelSection()
                 GitHubConnectionSection()
@@ -84,6 +88,9 @@ struct MacAgentHubView: View {
         .task { await model.load() }
         .task { await connections.load() }
         .connectionActions(connections)
+        .sheet(item: $flow) { flow in
+            ConnectionFlowSheet(flow: flow, hub: model, connections: connections)
+        }
         .sheet(isPresented: $showWebhook) {
             MacAgentHubSheet(title: WebhookSettingsScreen.title) { WebhookSettingsScreen() }
         }
@@ -124,6 +131,10 @@ struct MacAgentHubView: View {
                 }
                 Spacer()
                 if model.savingRowID == row.id { ProgressView().controlSize(.small) }
+                // One action: Connect when Not connected, Manage when Connected (design spec).
+                Button(ConnectionFlowCopy.text(status?.connected == true ? "manage" : "connect")) {
+                    flow = .connectAgent(rowID: row.id)
+                }
                 Picker("", selection: Binding(
                     get: { ownership },
                     set: { newValue in _Concurrency.Task { await model.select(newValue, for: row) } }

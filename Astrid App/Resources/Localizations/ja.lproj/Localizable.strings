@@ -1968,3 +1968,33 @@
 "settings.agents_connections.app_can_access" = "%@がアクセスできる";
 "agents.status.connected" = "接続済み";
 "agents.status.not_connected" = "未接続";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "接続";
+"settings.agents_connections.manage" = "管理";
+"settings.agents_connections.add" = "追加";
+"settings.agents_connections.test" = "テスト";
+"settings.agents_connections.done" = "完了";
+"settings.agents_connections.paste_this" = "これを貼り付け";
+"settings.agents_connections.connect_title" = "%@を接続";
+"settings.agents_connections.connect_description" = "%1$@は%2$@として動作します。誰が実行しますか？";
+"settings.agents_connections.self_description" = "あなた自身の%1$@ツールが作業し、%2$@にアクセスします。";
+"settings.agents_connections.app_description" = "%@が、あなたが渡したキーで作業します。";
+"settings.agents_connections.no_steps" = "ここには%@のセットアップ手順がありません。";
+"settings.agents_connections.key_in_use" = "%1$@のキーはすでに「%2$@がアクセスできる」にあります。%2$@はそれを使います。";
+"settings.agents_connections.key_needed" = "%1$@には%2$@のキーが必要です。貼り付けて接続してください。";
+"settings.agents_connections.add_title_inbound" = "%@にアクセスできるツールを追加";
+"settings.agents_connections.add_title_outbound" = "%@がアクセスできるサービスを追加";
+"settings.agents_connections.search" = "ツールを検索";
+"settings.agents_connections.add_empty" = "一致するものがありません。「その他」をお試しください。";
+"settings.agents_connections.something_else" = "その他";
+"settings.agents_connections.something_else_description" = "スクリプト、サーバー、カスタムエージェント、または独自のアプリ。";
+"settings.agents_connections.oauth_app" = "独自のアプリ（OAuthアプリ）";
+"settings.agents_connections.oauth_app_description" = "独自のリダイレクトアドレスと権限を持つOAuthアプリを手動で作成します。";
+"settings.agents_connections.works_as_title" = "%@はあなたとして動作しますか、それともエージェントとしてですか？";
+"settings.agents_connections.works_as_me" = "自分として動作";
+"settings.agents_connections.works_as_me_description" = "あなたができることを実行でき、その操作はあなたのものとして表示されます。";
+"settings.agents_connections.works_as_agent" = "%@として動作";
+"settings.agents_connections.works_as_agent_description" = "その操作はこのエージェントとして表示され、接続はエージェントに登録されます。";
+"settings.agents_connections.make_key" = "アクセスキーを作成";
+"settings.agents_connections.not_reached" = "接続経由でまだ何も%@に届いていません。手順を終えてからもう一度テストしてください。";

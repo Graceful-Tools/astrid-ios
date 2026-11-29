@@ -1970,3 +1970,33 @@
 "settings.agents_connections.app_can_access" = "%@ 可存取";
 "agents.status.connected" = "已連接";
 "agents.status.not_connected" = "未連接";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "連接";
+"settings.agents_connections.manage" = "管理";
+"settings.agents_connections.add" = "新增";
+"settings.agents_connections.test" = "測試";
+"settings.agents_connections.done" = "完成";
+"settings.agents_connections.paste_this" = "貼上此內容";
+"settings.agents_connections.connect_title" = "連接 %@";
+"settings.agents_connections.connect_description" = "%1$@ 以 %2$@ 的身分運作。由誰執行？";
+"settings.agents_connections.self_description" = "你自己的 %1$@ 工具完成工作並存取 %2$@。";
+"settings.agents_connections.app_description" = "%@ 使用你提供的金鑰完成工作。";
+"settings.agents_connections.no_steps" = "此處沒有 %@ 的設定步驟。";
+"settings.agents_connections.key_in_use" = "%1$@ 的金鑰已在「%2$@ 可存取」中。%2$@ 將使用它。";
+"settings.agents_connections.key_needed" = "%1$@ 需要 %2$@ 的金鑰。貼上一個即可連接。";
+"settings.agents_connections.add_title_inbound" = "新增可存取 %@ 的工具";
+"settings.agents_connections.add_title_outbound" = "新增 %@ 可存取的服務";
+"settings.agents_connections.search" = "搜尋工具";
+"settings.agents_connections.add_empty" = "沒有符合項目。試試「其他」。";
+"settings.agents_connections.something_else" = "其他";
+"settings.agents_connections.something_else_description" = "腳本、伺服器、自訂代理或你自己的 App。";
+"settings.agents_connections.oauth_app" = "你自己的 App（OAuth App）";
+"settings.agents_connections.oauth_app_description" = "手動建立具有自己的重新導向位址和權限的 OAuth App。";
+"settings.agents_connections.works_as_title" = "%@ 以你的身分運作，還是以代理身分運作？";
+"settings.agents_connections.works_as_me" = "以我的身分運作";
+"settings.agents_connections.works_as_me_description" = "它可以做你能做的事，其操作顯示為你的操作。";
+"settings.agents_connections.works_as_agent" = "以 %@ 的身分運作";
+"settings.agents_connections.works_as_agent_description" = "其操作顯示為此代理，連接歸檔在該代理下。";
+"settings.agents_connections.make_key" = "建立存取金鑰";
+"settings.agents_connections.not_reached" = "尚無內容透過連接到達 %@。完成步驟後再測試一次。";

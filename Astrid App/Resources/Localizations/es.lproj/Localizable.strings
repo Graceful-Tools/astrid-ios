@@ -1984,3 +1984,33 @@
 "settings.agents_connections.app_can_access" = "%@ puede acceder a";
 "agents.status.connected" = "Conectado";
 "agents.status.not_connected" = "No conectado";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "Conectar";
+"settings.agents_connections.manage" = "Gestionar";
+"settings.agents_connections.add" = "Añadir";
+"settings.agents_connections.test" = "Probar";
+"settings.agents_connections.done" = "Listo";
+"settings.agents_connections.paste_this" = "Pega esto";
+"settings.agents_connections.connect_title" = "Conectar %@";
+"settings.agents_connections.connect_description" = "%1$@ funciona como %2$@. ¿Quién lo ejecuta?";
+"settings.agents_connections.self_description" = "Tu propia herramienta %1$@ hace el trabajo y accede a %2$@.";
+"settings.agents_connections.app_description" = "%@ hace el trabajo con una clave que le das.";
+"settings.agents_connections.no_steps" = "No hay pasos de configuración para %@ aquí.";
+"settings.agents_connections.key_in_use" = "Ya hay una clave para %1$@ en “%2$@ puede acceder”. %2$@ la usará.";
+"settings.agents_connections.key_needed" = "%1$@ necesita una clave para %2$@. Pega una para conectarlo.";
+"settings.agents_connections.add_title_inbound" = "Añadir una herramienta que puede acceder a %@";
+"settings.agents_connections.add_title_outbound" = "Añadir un servicio al que %@ puede acceder";
+"settings.agents_connections.search" = "Buscar herramientas";
+"settings.agents_connections.add_empty" = "Nada coincide. Prueba “Otra cosa”.";
+"settings.agents_connections.something_else" = "Otra cosa";
+"settings.agents_connections.something_else_description" = "Un script, un servidor, un agente personalizado o tu propia app.";
+"settings.agents_connections.oauth_app" = "Tu propia app (app OAuth)";
+"settings.agents_connections.oauth_app_description" = "Crea una app OAuth a mano con sus propias direcciones de redirección y permisos.";
+"settings.agents_connections.works_as_title" = "¿%@ funciona como tú o como un agente?";
+"settings.agents_connections.works_as_me" = "Funciona como yo";
+"settings.agents_connections.works_as_me_description" = "Puede hacer lo que tú puedes hacer y sus acciones aparecen como tuyas.";
+"settings.agents_connections.works_as_agent" = "Funciona como %@";
+"settings.agents_connections.works_as_agent_description" = "Sus acciones aparecen como este agente y la conexión se archiva en el agente.";
+"settings.agents_connections.make_key" = "Crear una clave de acceso";
+"settings.agents_connections.not_reached" = "Todavía no ha llegado nada a %@ por una conexión. Termina los pasos y vuelve a probar.";

@@ -1970,3 +1970,33 @@
 "settings.agents_connections.app_can_access" = "%@이(가) 액세스 가능";
 "agents.status.connected" = "연결됨";
 "agents.status.not_connected" = "연결 안 됨";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "연결";
+"settings.agents_connections.manage" = "관리";
+"settings.agents_connections.add" = "추가";
+"settings.agents_connections.test" = "테스트";
+"settings.agents_connections.done" = "완료";
+"settings.agents_connections.paste_this" = "이것을 붙여넣기";
+"settings.agents_connections.connect_title" = "%@ 연결";
+"settings.agents_connections.connect_description" = "%1$@은(는) %2$@(으)로 작동합니다. 누가 실행하나요?";
+"settings.agents_connections.self_description" = "내 %1$@ 도구가 작업을 하고 %2$@에 접근합니다.";
+"settings.agents_connections.app_description" = "%@이(가) 제공한 키로 작업합니다.";
+"settings.agents_connections.no_steps" = "여기에는 %@의 설정 단계가 없습니다.";
+"settings.agents_connections.key_in_use" = "%1$@의 키가 이미 “%2$@이(가) 액세스 가능”에 있습니다. %2$@이(가) 그것을 사용합니다.";
+"settings.agents_connections.key_needed" = "%1$@에는 %2$@의 키가 필요합니다. 키를 붙여넣어 연결하세요.";
+"settings.agents_connections.add_title_inbound" = "%@에 액세스할 수 있는 도구 추가";
+"settings.agents_connections.add_title_outbound" = "%@이(가) 액세스할 수 있는 서비스 추가";
+"settings.agents_connections.search" = "도구 검색";
+"settings.agents_connections.add_empty" = "일치하는 항목이 없습니다. “기타”를 시도해 보세요.";
+"settings.agents_connections.something_else" = "기타";
+"settings.agents_connections.something_else_description" = "스크립트, 서버, 사용자 지정 에이전트 또는 직접 만든 앱.";
+"settings.agents_connections.oauth_app" = "직접 만든 앱(OAuth 앱)";
+"settings.agents_connections.oauth_app_description" = "자체 리디렉션 주소와 권한을 가진 OAuth 앱을 직접 만듭니다.";
+"settings.agents_connections.works_as_title" = "%@이(가) 나로 작동하나요, 에이전트로 작동하나요?";
+"settings.agents_connections.works_as_me" = "나로 작동";
+"settings.agents_connections.works_as_me_description" = "내가 할 수 있는 일을 할 수 있고, 그 작업은 내 것으로 표시됩니다.";
+"settings.agents_connections.works_as_agent" = "%@(으)로 작동";
+"settings.agents_connections.works_as_agent_description" = "작업은 이 에이전트로 표시되고, 연결은 에이전트에 보관됩니다.";
+"settings.agents_connections.make_key" = "액세스 키 만들기";
+"settings.agents_connections.not_reached" = "아직 연결을 통해 %@에 도달한 것이 없습니다. 단계를 마친 후 다시 테스트하세요.";

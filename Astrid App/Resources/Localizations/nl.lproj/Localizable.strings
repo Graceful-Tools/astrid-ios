@@ -1968,3 +1968,33 @@
 "settings.agents_connections.app_can_access" = "%@ heeft toegang tot";
 "agents.status.connected" = "Verbonden";
 "agents.status.not_connected" = "Niet verbonden";
+
+/* Connect an agent and Add a connection, from core's catalog (ADEV-467). */
+"settings.agents_connections.connect" = "Verbinden";
+"settings.agents_connections.manage" = "Beheren";
+"settings.agents_connections.add" = "Toevoegen";
+"settings.agents_connections.test" = "Testen";
+"settings.agents_connections.done" = "Klaar";
+"settings.agents_connections.paste_this" = "Plak dit";
+"settings.agents_connections.connect_title" = "%@ verbinden";
+"settings.agents_connections.connect_description" = "%1$@ werkt als %2$@. Wie voert het uit?";
+"settings.agents_connections.self_description" = "Je eigen %1$@-tool doet het werk en heeft toegang tot %2$@.";
+"settings.agents_connections.app_description" = "%@ doet het werk met een sleutel die jij geeft.";
+"settings.agents_connections.no_steps" = "Er zijn hier geen installatiestappen voor %@.";
+"settings.agents_connections.key_in_use" = "Er staat al een sleutel voor %1$@ onder ‘%2$@ heeft toegang tot’. %2$@ gebruikt die.";
+"settings.agents_connections.key_needed" = "%1$@ heeft een sleutel voor %2$@ nodig. Plak er een om het te verbinden.";
+"settings.agents_connections.add_title_inbound" = "Een tool toevoegen die toegang heeft tot %@";
+"settings.agents_connections.add_title_outbound" = "Een dienst toevoegen waar %@ toegang toe heeft";
+"settings.agents_connections.search" = "Tools zoeken";
+"settings.agents_connections.add_empty" = "Niets gevonden. Probeer ‘Iets anders’.";
+"settings.agents_connections.something_else" = "Iets anders";
+"settings.agents_connections.something_else_description" = "Een script, een server, een eigen agent of je eigen app.";
+"settings.agents_connections.oauth_app" = "Je eigen app (OAuth-app)";
+"settings.agents_connections.oauth_app_description" = "Maak met de hand een OAuth-app met eigen doorstuuradressen en rechten.";
+"settings.agents_connections.works_as_title" = "Werkt %@ als jij of als een agent?";
+"settings.agents_connections.works_as_me" = "Werkt als mij";
+"settings.agents_connections.works_as_me_description" = "Het kan doen wat jij kunt, en zijn acties verschijnen als de jouwe.";
+"settings.agents_connections.works_as_agent" = "Werkt als %@";
+"settings.agents_connections.works_as_agent_description" = "Zijn acties verschijnen als deze agent, en de verbinding wordt bij de agent opgeborgen.";
+"settings.agents_connections.make_key" = "Toegangssleutel maken";
+"settings.agents_connections.not_reached" = "Er is nog niets via een verbinding bij %@ aangekomen. Rond de stappen af en test opnieuw.";
