@@ -67,10 +67,9 @@ struct SettingsPageView: View {
         // The Agent Hub replaced AIAssistantSettingsView (AITD-297); the deep links kept pointing
         // at the old screen, and api-access at the provider-key manager, which is not what the
         // web page of that name ever was.
-        case .agents, .chatgpt:
+        // Agents and connections are one screen since ADEV-442.
+        case .agents, .chatgpt, .apiAccess, .connections:
             AgentHubView()
-        case .apiAccess, .connections:
-            ConnectionsScreen()
         case .appearance:
             AppearanceSettingsView()
         case .language:

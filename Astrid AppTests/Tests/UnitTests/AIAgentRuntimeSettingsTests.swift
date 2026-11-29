@@ -235,7 +235,9 @@ final class AIAgentRuntimeSettingsTests: XCTestCase {
         )
 
         XCTAssertTrue(source.contains("AgentHubView()"))
-        XCTAssertTrue(source.contains("\"settings.agents.title\""))
+        // One entry, Agents & Connections, since ADEV-442; the separate Connections link is gone.
+        XCTAssertTrue(source.contains("AgentConnectionsCopy.title"))
+        XCTAssertFalse(source.contains("ConnectionsScreen()"))
     }
 
     // MARK: - AITD-428: the row as the server actually returns it

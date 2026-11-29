@@ -30,7 +30,8 @@ struct MacLeadingControlButton: View {
     private var kind: TaskLeadingControl {
         TaskLeadingControl.kind(assigneeId: task.assigneeId,
                                 currentUserId: AuthManager.shared.userId,
-                                completed: task.completed)
+                                completed: task.completed,
+                                surface: surface)
     }
 
     /// Asked of the SHARED rule rather than spelled here, so the board card, the list row and

@@ -82,18 +82,9 @@ struct SettingsView: View {
 
                 // Exploratory Features section
                 Section(NSLocalizedString("exploratory_features", comment: "")) {
+                    // One entry for agents and connections (ADEV-442), as on web.
                     NavigationLink(destination: LazyView { AgentHubView() }) {
-                        Label(
-                            NSLocalizedString("settings.agents.title", comment: ""),
-                            systemImage: "cpu"
-                        )
-                    }
-
-                    NavigationLink(destination: LazyView { ConnectionsScreen() }) {
-                        Label(
-                            NSLocalizedString("settings.connections.title", comment: ""),
-                            systemImage: "link"
-                        )
+                        Label(AgentConnectionsCopy.title, systemImage: "cpu")
                     }
 
                     NavigationLink(destination: LazyView { AppleRemindersSettingsView() }) {

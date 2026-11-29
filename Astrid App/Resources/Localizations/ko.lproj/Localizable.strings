@@ -1963,3 +1963,10 @@
 "comments.reassign" = "재할당";
 "comments.hand_back_to" = "%@에게";
 "lists.details" = "세부 정보";
+
+/* Agents & Connections, one screen (ADEV-442). The status words are astrid-core's (core ADEV-441). */
+"settings.agents_connections.title" = "에이전트 및 연결";
+"settings.agents_connections.can_access_app" = "%@에 액세스 가능";
+"settings.agents_connections.app_can_access" = "%@이(가) 액세스 가능";
+"agents.status.connected" = "연결됨";
+"agents.status.not_connected" = "연결 안 됨";

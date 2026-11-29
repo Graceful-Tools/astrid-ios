@@ -1,10 +1,14 @@
 //  AgentHubView.swift
-//  The iOS Agent Hub (AITD-297) — native equivalent of astrid-web's Agent Hub.
+//  The iOS Agents & Connections screen (AITD-297; one screen since ADEV-442) — native equivalent
+//  of astrid-web's Agents & Connections page. Each connection is drawn once: on the agent row it
+//  works as, under "Can access Astrid", or under "Astrid can access" (core decides which), and
+//  each agent says Connected or Not connected by core's rule.
 //
 //  Per provider row the first question is who owns the runtime; the transport appears only
 //  under "I run it". State and every rule live in `AgentHubModel` (shared with Mac); this file
 //  is layout plus the two iOS-only mechanics: the in-app OAuth sheet and the pasteboard.
 
+import AstridCore
 import SwiftUI
 
 struct AgentHubView: View {
@@ -12,6 +16,7 @@ struct AgentHubView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = AgentHubModel()
     @StateObject private var capabilities = ServerCapabilityService.shared
+    @StateObject private var connections = ConnectionsModel()
 
     @State private var keyInputs: [String: String] = [:]
     @State private var editingKeyServices: Set<String> = []
@@ -20,6 +25,7 @@ struct AgentHubView: View {
     private var origin: String { Constants.API.baseURL }
 
     var body: some View {
+        let layout = connections.layout
         Form {
             introSection
 
@@ -57,24 +63,31 @@ struct AgentHubView: View {
                 }
 
                 ForEach(model.rows) { row in
-                    agentSection(row)
+                    agentSection(row, layout: layout)
                 }
 
                 if capabilities.capabilities.integrations.customAgents {
-                    customAgentsSection
+                    customAgentsSection(layout: layout)
                 }
 
-                connectionsSection
+                AgentConnectionsSections(layout: layout, model: connections)
                 assistantModelSection
                 githubSection
             }
         }
         .scrollContentBackground(.hidden)
         .themedBackgroundPrimary()
-        .navigationTitle(NSLocalizedString("settings.agents.title", comment: ""))
+        .navigationTitle(AgentConnectionsCopy.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showCustomAgents) { CustomAgentsScreen() }
         .task { await model.load() }
+        .task { await connections.load() }
+        .refreshable {
+            async let agents: Void = model.load()
+            async let list: Void = connections.load()
+            _ = await (agents, list)
+        }
+        .connectionActions(connections)
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !model.isLoading else { return }
             _Concurrency.Task { await model.refreshCopilotStatus() }
@@ -108,25 +121,24 @@ struct AgentHubView: View {
     }
 
     @ViewBuilder
-    private func agentSection(_ row: AgentRuntimeRow) -> some View {
+    private func agentSection(_ row: AgentRuntimeRow, layout: AgentConnectionsLayout) -> some View {
         let mode = model.mode(for: row)
         let ownership = mode.ownership
+        let attached = layout.attached(to: row.id)
+        let status = model.status(for: row, attached: attached, webhookActive: layout.webhookActive)
 
         Section {
             HStack(spacing: Theme.spacing12) {
                 agentIcon(row)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: Theme.spacing8) {
-                        Text(row.label)
-                        if !model.isConfigured(row) && mode != .off {
-                            Text(NSLocalizedString("settings.agents.needs_setup", comment: ""))
-                                .font(Theme.Typography.caption2())
-                                .foregroundStyle(.orange)
-                        }
-                    }
+                    Text(row.label)
                     Text("\(row.identityMailbox(for: mode))@\(Brand.agentEmailDomain)")
                         .font(Theme.Typography.caption2())
                         .foregroundStyle(.secondary)
+                    // Core's one rule (ADEV-437), the same word web and the pickers show.
+                    if let status {
+                        AgentStatusBadge(status: status)
+                    }
                 }
                 Spacer(minLength: 0)
                 if model.savingRowID == row.id {
@@ -167,6 +179,9 @@ struct AgentHubView: View {
             }
 
             modeContent(mode, row: row)
+
+            // The connections that work as this agent: here and nowhere else (ADEV-442).
+            ConnectionRows(connections: attached, model: connections)
         }
         .opacity(mode == .off ? 0.65 : 1)
     }
@@ -216,7 +231,7 @@ struct AgentHubView: View {
         }
     }
 
-    private var customAgentsSection: some View {
+    private func customAgentsSection(layout: AgentConnectionsLayout) -> some View {
         Section {
             NavigationLink(destination: CustomAgentsScreen()) {
                 HStack(spacing: Theme.spacing12) {
@@ -233,27 +248,7 @@ struct AgentHubView: View {
                     }
                 }
             }
-        }
-    }
-
-    /// Everything that can act as the account — the credentials the rows above mint, the apps
-    /// approved on the consent page, and a Revoke for each. Native twin of the web's Connections.
-    private var connectionsSection: some View {
-        Section {
-            NavigationLink(destination: ConnectionsScreen()) {
-                HStack(spacing: Theme.spacing12) {
-                    Image(systemName: "link")
-                        .font(.title3)
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 30, height: 30)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(NSLocalizedString("settings.connections.title", comment: ""))
-                        Text(NSLocalizedString("settings.connections.subtitle", comment: ""))
-                            .font(Theme.Typography.caption2())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
+            ConnectionRows(connections: layout.attached(to: CoreRules.customAgentsRowKey), model: connections)
         }
     }
 

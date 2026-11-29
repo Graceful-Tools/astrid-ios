@@ -28,8 +28,11 @@ final class LeadingControlRuleTests: XCTestCase {
         XCTAssertEqual(answer(""), .init(kind: .unassigned, action: .openPicker))
     }
 
+    /// A board card never completes, even your own; and since ADEV-455 (core ADEV-457) your own
+    /// open card is your face, like anyone else's, not a checkbox that does not complete.
     func testAITD622_aBoardCardNeverCompletes_evenYourOwn() {
-        XCTAssertEqual(answer("me", on: "boardCard"), .init(kind: .checkbox, action: .openPicker))
+        XCTAssertEqual(answer("me", on: "boardCard"), .init(kind: .avatar("me"), action: .openPicker))
+        XCTAssertEqual(answer("me", on: "listRow"), .init(kind: .checkbox, action: .complete))
     }
 
     func testAITD375_nobodySignedInMakesEveryAssignedTaskSomeoneElses() {

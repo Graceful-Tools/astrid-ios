@@ -294,17 +294,17 @@ final class OAuthClientEditorTests: XCTestCase {
     func testOnlyAnOAuthClientThisScreenOwnsIsEditableHere() {
         let editable = Connection(id: "c1", kind: .oauthClient, name: "My script",
                                   manageIn: "connections", detail: ConnectionDetail(clientId: "astrid_client_abc"))
-        XCTAssertEqual(ConnectionsScreen.editableClientId(editable), "astrid_client_abc")
+        XCTAssertEqual(ConnectionEditing.editableClientId(editable), "astrid_client_abc")
 
         let agentOwned = Connection(id: "c2", kind: .oauthClient, name: "Webhook transport",
                                     manageIn: "agents", detail: ConnectionDetail(clientId: "astrid_client_xyz"))
-        XCTAssertNil(ConnectionsScreen.editableClientId(agentOwned), "the Agent Hub owns this one; two owners disagree")
+        XCTAssertNil(ConnectionEditing.editableClientId(agentOwned), "the Agent Hub owns this one; two owners disagree")
 
         let approvedApp = Connection(id: "c3", kind: .authorizedApp, name: "Claude Code",
                                      manageIn: "connections", detail: ConnectionDetail(activeTokens: 2))
-        XCTAssertNil(ConnectionsScreen.editableClientId(approvedApp), "an approved app has no redirect URIs of ours to change")
+        XCTAssertNil(ConnectionEditing.editableClientId(approvedApp), "an approved app has no redirect URIs of ours to change")
 
         let noClientId = Connection(id: "c4", kind: .oauthClient, name: "Mystery", manageIn: "connections", detail: nil)
-        XCTAssertNil(ConnectionsScreen.editableClientId(noClientId), "no client id is a row this build cannot address")
+        XCTAssertNil(ConnectionEditing.editableClientId(noClientId), "no client id is a row this build cannot address")
     }
 }

@@ -1969,3 +1969,10 @@
 "comments.reassign" = "Reassign";
 "comments.hand_back_to" = "to %@";
 "lists.details" = "Details";
+
+/* Agents & Connections, one screen (ADEV-442). The status words are astrid-core's (core ADEV-441). */
+"settings.agents_connections.title" = "Agents & Connections";
+"settings.agents_connections.can_access_app" = "Can access %@";
+"settings.agents_connections.app_can_access" = "%@ can access";
+"agents.status.connected" = "Connected";
+"agents.status.not_connected" = "Not connected";

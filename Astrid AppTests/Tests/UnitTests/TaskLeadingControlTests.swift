@@ -17,8 +17,8 @@ final class TaskLeadingControlTests: XCTestCase {
 
     /// THE BUG: nobody assigned is its own state and gets its own mark.
     func testUnassignedIsItsOwnControl() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: false), .unassigned)
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "", currentUserId: me, completed: false), .unassigned,
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: false, surface: .listRow), .unassigned)
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "", currentUserId: me, completed: false, surface: .listRow), .unassigned,
                        "an empty id is unassigned, not a user whose id is empty")
     }
 
@@ -26,7 +26,7 @@ final class TaskLeadingControlTests: XCTestCase {
     /// Your own task is the checkbox — it is how you complete it (ADEV-70 removed the Project
     /// layout, where it showed your photo).
     func testYourOwnTaskIsTheCheckbox() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false),
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false, surface: .listRow),
                        .checkbox)
     }
 
@@ -35,25 +35,25 @@ final class TaskLeadingControlTests: XCTestCase {
     /// Mine keeps the checkbox — it is the one case where the leading control is also the thing
     /// you tap to finish the task.
     func testMineIsTheCheckbox() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false), .checkbox)
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false, surface: .listRow), .checkbox)
     }
 
     /// Someone else keeps their photo.
     func testSomeoneElseIsTheirAvatar() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false), .avatar("u2"))
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false, surface: .listRow), .avatar("u2"))
     }
 
     /// Signed out, an assigned task still shows that person rather than pretending it is yours.
     func testNoCurrentUserStillDistinguishesAssignedFromUnassigned() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: nil, completed: false), .avatar("u2"))
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: nil, completed: false), .unassigned)
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: nil, completed: false, surface: .listRow), .avatar("u2"))
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: nil, completed: false, surface: .listRow), .unassigned)
     }
 
     /// The three states are mutually exclusive — the whole point is that they stop looking alike.
     func testTheThreeStatesAreDistinct() {
-        let mine = TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false)
-        let theirs = TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false)
-        let nobody = TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: false)
+        let mine = TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false, surface: .listRow)
+        let theirs = TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false, surface: .listRow)
+        let nobody = TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: false, surface: .listRow)
         XCTAssertNotEqual(mine, theirs)
         XCTAssertNotEqual(mine, nobody)
         XCTAssertNotEqual(theirs, nobody)
@@ -343,17 +343,17 @@ final class TaskLeadingControlUnassignedTapTests: XCTestCase {
     /// Jon: "It should have completed checkmark next to task title in task details, mode and
     /// list mode for completed tasks. Same as if completed by current user."
     func testADEV147_someoneElsesCompletedTaskIsTheCheckbox() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: true),
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: true, surface: .listRow),
                        .checkbox)
     }
 
     func testADEV147_nobodysCompletedTaskIsTheCheckbox() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: true),
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: true, surface: .listRow),
                        .checkbox)
     }
 
     func testADEV147_anOpenTaskStillShowsWhoseItIs() {
-        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false),
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false, surface: .listRow),
                        .avatar("u2"))
     }
 
@@ -372,5 +372,45 @@ final class TaskLeadingControlUnassignedTapTests: XCTestCase {
         XCTAssertEqual(TaskLeadingControl.action(surface: .listRow, assigneeId: me,
                                                  currentUserId: me, completed: true),
                        .complete)
+    }
+
+    // MARK: - ADEV-455: on a board card your own open task is your face
+
+    /// Jon: "In project / board view assigned to current user should show users face, just like
+    /// assigned to agent, or other user ... Should not have 'regular checkbox' and other user on
+    /// same list." Core/web ADEV-457 made the rule; `kind` hardcoded `listRow` and never saw it.
+    func testADEV_455MyOpenTaskOnABoardCardIsMyFace() {
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false,
+                                               surface: .boardCard),
+                       .avatar(me))
+    }
+
+    /// Only the board card changes: a list row and the detail keep the checkbox for your task.
+    func testADEV_455ListRowAndDetailKeepTheCheckbox() {
+        for surface in [TaskLeadingControlSurface.listRow, .detail] {
+            XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false,
+                                                   surface: surface),
+                           .checkbox, "\(surface)")
+        }
+    }
+
+    /// A finished task is still the checked box on a card (ADEV-147); others and nobody unchanged.
+    func testADEV_455BoardCardKeepsTheOtherMarks() {
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: true,
+                                               surface: .boardCard), .checkbox)
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: "u2", currentUserId: me, completed: false,
+                                               surface: .boardCard), .avatar("u2"))
+        XCTAssertEqual(TaskLeadingControl.kind(assigneeId: nil, currentUserId: me, completed: false,
+                                               surface: .boardCard), .unassigned)
+    }
+
+    /// My face on a card is still MY task: the tap opens the picker as before, and nothing
+    /// treats it as someone else's (no "Complete this task?" and no assignee-only popover).
+    func testADEV_455MyFaceIsStillMine() {
+        let kind = TaskLeadingControl.kind(assigneeId: me, currentUserId: me, completed: false,
+                                           surface: .boardCard)
+        XCTAssertFalse(kind.isSomeoneElses(currentUserId: me))
+        XCTAssertEqual(TaskLeadingControl.action(surface: .boardCard, kind: kind, currentUserId: me),
+                       .openPicker)
     }
 }

@@ -42,7 +42,7 @@ struct MacSettingsView: View {
             }
 
             MacAgentHubView()
-                .tabItem { Label(NSLocalizedString("mac.ai", comment: ""), systemImage: "sparkles") }
+                .tabItem { Label(AgentConnectionsCopy.title, systemImage: "sparkles") }
                 .tag(MacSettingsTab.ai)
 
             MacLanguageSettingsView()
@@ -123,8 +123,8 @@ enum MacSettingsTab: String {
     /// Set by a Connections link; the Agent Hub opens its Connections sheet and clears it (AITD-458).
     static let connectionsRequestKey = "macSettingsOpenConnections"
 
-    /// The tab a web settings page lives on. Agents and Connections are the AI tab
-    /// (MacAgentHubView); pages the Mac has no screen for open General.
+    /// The tab a web settings page lives on. Agents and Connections are one tab, Agents &
+    /// Connections (MacAgentHubView, ADEV-442); pages the Mac has no screen for open General.
     init(page: SettingsPage) {
         switch page {
         case .agents, .chatgpt, .connections, .apiAccess: self = .ai

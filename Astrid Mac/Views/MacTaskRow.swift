@@ -128,7 +128,8 @@ struct MacTaskRow: View {
                     .onTapGesture { handleLeadingTap() }
             } else if TaskLeadingControl.kind(assigneeId: task.assigneeId,
                                               currentUserId: AuthManager.shared.userId,
-                                              completed: task.completed) == .unassigned {
+                                              completed: task.completed,
+                                              surface: .listRow) == .unassigned {
                 // Nobody assigned → "U", not the checkbox (42013da7). Same three-state rule as
                 // iOS, from the same shared helper, so a task cannot look different per platform.
                 // Clicking still completes: the mark changes, the action does not. A tap gesture
