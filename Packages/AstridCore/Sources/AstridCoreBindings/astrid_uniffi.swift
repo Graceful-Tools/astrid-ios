@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -664,7 +686,9 @@ fileprivate struct UniffiCallbackInterfaceChangeListener {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let changeJson = changeJson
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeChangeListener.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -752,7 +776,7 @@ public func FfiConverterTypeChangeListener_lift(_ handle: UInt64) throws -> Chan
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeChangeListener_lower(_ value: ChangeListener) -> UInt64 {
+@Sendable public func FfiConverterTypeChangeListener_lower(_ value: ChangeListener) -> UInt64 {
     return FfiConverterTypeChangeListener.lower(value)
 }
 
@@ -986,7 +1010,7 @@ public func FfiConverterTypeCoreClient_lift(_ handle: UInt64) throws -> CoreClie
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCoreClient_lower(_ value: CoreClient) -> UInt64 {
+@Sendable public func FfiConverterTypeCoreClient_lower(_ value: CoreClient) -> UInt64 {
     return FfiConverterTypeCoreClient.lower(value)
 }
 
@@ -1148,7 +1172,9 @@ fileprivate struct UniffiCallbackInterfaceCredentialStore {
             uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let key = key
+
+            let makeCall: @Sendable () throws -> String? = {
                 () throws -> String? in
                 guard let uniffiObj = try? FfiConverterTypeCredentialStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1173,7 +1199,10 @@ fileprivate struct UniffiCallbackInterfaceCredentialStore {
             uniffiOutReturn: UnsafeMutablePointer<Int8>,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let key = key
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () throws -> Bool = {
                 () throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeCredentialStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1198,7 +1227,9 @@ fileprivate struct UniffiCallbackInterfaceCredentialStore {
             uniffiOutReturn: UnsafeMutablePointer<Int8>,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let key = key
+
+            let makeCall: @Sendable () throws -> Bool = {
                 () throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeCredentialStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1286,7 +1317,7 @@ public func FfiConverterTypeCredentialStore_lift(_ handle: UInt64) throws -> Cre
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCredentialStore_lower(_ value: CredentialStore) -> UInt64 {
+@Sendable public func FfiConverterTypeCredentialStore_lower(_ value: CredentialStore) -> UInt64 {
     return FfiConverterTypeCredentialStore.lower(value)
 }
 
@@ -1366,7 +1397,7 @@ public func FfiConverterTypeStartError_lift(_ buf: RustBuffer) throws -> StartEr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStartError_lower(_ value: StartError) -> RustBuffer {
+@Sendable public func FfiConverterTypeStartError_lower(_ value: StartError) -> RustBuffer {
     return FfiConverterTypeStartError.lower(value)
 }
 
@@ -1488,46 +1519,46 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_astrid_uniffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_func_core_version() != 52825) {
+    if (uniffi_astrid_uniffi_checksum_func_core_version() != 32216) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_func_platform_tls_ready() != 54842) {
+    if (uniffi_astrid_uniffi_checksum_func_platform_tls_ready() != 25425) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_func_run_rule() != 40909) {
+    if (uniffi_astrid_uniffi_checksum_func_run_rule() != 65504) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_changelistener_on_change() != 55532) {
+    if (uniffi_astrid_uniffi_checksum_method_changelistener_on_change() != 47303) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_coreclient_run() != 56543) {
+    if (uniffi_astrid_uniffi_checksum_method_coreclient_run() != 43783) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_coreclient_run_blocking() != 65011) {
+    if (uniffi_astrid_uniffi_checksum_method_coreclient_run_blocking() != 920) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_coreclient_stop() != 19552) {
+    if (uniffi_astrid_uniffi_checksum_method_coreclient_stop() != 25441) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_coreclient_subscribe() != 7516) {
+    if (uniffi_astrid_uniffi_checksum_method_coreclient_subscribe() != 30396) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_credentialstore_get() != 21623) {
+    if (uniffi_astrid_uniffi_checksum_method_credentialstore_get() != 40195) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_credentialstore_set() != 52710) {
+    if (uniffi_astrid_uniffi_checksum_method_credentialstore_set() != 39574) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_method_credentialstore_delete() != 34922) {
+    if (uniffi_astrid_uniffi_checksum_method_credentialstore_delete() != 25751) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_constructor_coreclient_start() != 36189) {
+    if (uniffi_astrid_uniffi_checksum_constructor_coreclient_start() != 52649) {
         return InitializationResult.apiChecksumMismatch
     }
 
