@@ -260,8 +260,13 @@ $(echo "$pr_out" | grep 'PR: FAILED')"
     touch "$ACTIVE_RUN/claims-released" || return 1
   fi
   if [ ! -f "$ACTIVE_RUN/wake-recorded" ]; then
-    local keys outcome=failed
-    keys=$(cat "$ACTIVE_RUN/keys") || return 1
+    local keys="" outcome=failed
+    # No keys file means there is no wake left to record: it was recorded and the folder's
+    # removal failed after, or the run never took one. Failing here wedged every later tick
+    # (ADEV-484); an unreadable keys file that IS there still fails.
+    if [ -e "$ACTIVE_RUN/keys" ]; then
+      keys=$(cat "$ACTIVE_RUN/keys") || return 1
+    fi
     [ ! -f "$ACTIVE_RUN/outcome" ] || outcome=$(cat "$ACTIVE_RUN/outcome")
     local -a failed_args
     failed_args=()
@@ -275,7 +280,12 @@ $(echo "$pr_out" | grep 'PR: FAILED')"
   rm -f "$ACTIVE_RUN/claims" "$ACTIVE_RUN/keys" "$ACTIVE_RUN/outcome" "$ACTIVE_RUN/run.out" \
     "$ACTIVE_RUN/child.pid" "$ACTIVE_RUN/child.started" "$ACTIVE_RUN/guard-clean" "$ACTIVE_RUN/prs-done" \
     "$ACTIVE_RUN/claims-released" "$ACTIVE_RUN/wake-recorded" "$ACTIVE_RUN/watchdog-fired" \
-    "$ACTIVE_RUN/saved-branch" "$ACTIVE_RUN/permission-settings.json" "$ACTIVE_RUN/heartbeat.log" || return 1
+    "$ACTIVE_RUN/saved-branch" "$ACTIVE_RUN/permission-settings.json" "$ACTIVE_RUN/heartbeat.log" \
+    "$ACTIVE_RUN/permission-hinted" || return 1
+  # Every phase is done, so anything else in the folder is the run's own debris (a helper's
+  # scratch file). It must not keep the folder alive: a folder that outlives its run is
+  # recovered on every later tick (ADEV-484, the permission hook's permission-hinted).
+  find "$ACTIVE_RUN" -mindepth 1 -maxdepth 1 -type f -delete || return 1
   rmdir "$ACTIVE_RUN"
 }
 

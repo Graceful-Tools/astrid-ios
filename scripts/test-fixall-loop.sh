@@ -655,6 +655,32 @@ run 0 3
 called "an interrupted run strikes its original wake key" "--mark-seen" "--failed" '["comment:interrupted"]'
 not_called "^claude " "interrupted-run bookkeeping needs no new agent"
 
+# ADEV-484: the permission hook writes permission-hinted into the run's state folder. It was not
+# in finalize_run's list, so the rmdir failed after keys was gone, and every later tick died in
+# recovery on `cat keys` (39 ticks from 2026-11-28 18:30). A run's own extra files must not wedge
+# the loop, and a folder whose wake was already handled recovers instead of failing.
+cat > "$TMP/bin/claude-hinted" <<'STUB'
+#!/bin/bash
+echo "claude $*" >> "$CALLS"
+[ -n "$ASTRID_FIXALL_CLAIMS_FILE" ] && echo "sig" > "$(dirname "$ASTRID_FIXALL_CLAIMS_FILE")/permission-hinted"
+exit 0
+STUB
+chmod +x "$TMP/bin/claude-hinted"
+TEST_CLAUDE_BIN="$TMP/bin/claude-hinted" run 0 0
+if [ ! -d "$TMP/run-state/active" ]; then ok
+else bad "ADEV-484: a run that leaves permission-hinted still clears its state folder" "$(ls -A "$TMP/run-state/active")"; fi
+
+# The exact wedge found on the Apple host: receipts done, keys gone, a stray file left.
+mkdir -p "$TMP/run-state/active"
+touch "$TMP/run-state/active/prs-done" "$TMP/run-state/active/claims-released"
+echo "sig" > "$TMP/run-state/active/permission-hinted"
+run 0 3
+if ! echo "$OUT" | grep -q "could not recover"; then ok
+else bad "ADEV-484: a folder with no keys left recovers instead of failing every tick" "$OUT"; fi
+if [ ! -d "$TMP/run-state/active" ]; then ok
+else bad "ADEV-484: …and the folder is cleared" "$(ls -A "$TMP/run-state/active")"; fi
+not_called "--mark-seen" "ADEV-484: no keys means no wake to acknowledge"
+
 # Tooling may live anywhere on the dedicated Apple machine, not beside this worktree.
 mkdir -p "$TMP/shared-tooling"
 ASTRID_WEB_DIR="$TMP/shared-tooling" run 0 3
