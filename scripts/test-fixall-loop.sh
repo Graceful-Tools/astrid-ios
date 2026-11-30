@@ -221,6 +221,8 @@ not_called "--spill-list" "ADEV-469: FIXALL_SPILL=0 asks for the iOS board only"
 if grep -q "^claude SPILL=none" "$CALLS"; then ok
 else bad "ADEV-469: …and the session is not told to spill" "$(cat "$CALLS")"; fi
 run 0 0
+called "ADEV-489: the session may edit in the web worktrees folder, made before it starts" \
+       "claude -p" "--add-dir" "/astrid-web-worktrees"
 
 # --- One unattended run per machine (ADEV-471) --------------------------------------
 called "ADEV-471: the loop takes the machine lock" "fixall-session.ts" "acquire" "--machine"
