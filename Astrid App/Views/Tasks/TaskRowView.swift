@@ -293,7 +293,10 @@ struct TaskRowView: View {
         // (LazyVStack padding in BoardColumnView) so the checkbox stays
         // put while the card itself gets narrower. List view: 14 / 16.
         .padding(.vertical, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingY : 14)
-        .padding(.horizontal, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingX : RowTextColumn.paddingX)
+        // A board card's leading padding puts its checkbox and title in the list's columns
+        // (BoardColumnGeometry, ADEV-483); its trailing side keeps the card padding.
+        .padding(.leading, embeddedInCard ? BoardColumnGeometry.cardLeadingPadding : RowTextColumn.paddingX)
+        .padding(.trailing, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingX : RowTextColumn.paddingX)
         .frame(minHeight: 76)  // Min height: title(~22pt) + spacing(6pt) + metadata(~18pt) + padding(28pt)
         .background(
             // Main card background. Suppressed when embedded in a board card — the host

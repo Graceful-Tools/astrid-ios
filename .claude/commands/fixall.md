@@ -174,7 +174,7 @@ astrid-web uses — so it authenticates from the client-credentials pair in
 
 | Need | Tool |
 |------|------|
-| The queue | `get_agent_queue` `{ agent: "claude", listId: "aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36", includeUnassigned: true }` |
+| The queue | `get_agent_queue` `{ agent: "claude", listId: "aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36", includeUnassigned: true, spillListIds: ["a623f322-4c3c-49b5-8a94-d2d9f00c82ba"], capabilities: ["xcode", "node", "cargo"] }` (drop the last two when `FIXALL_SPILL=0`; see *Web and core work when the iOS queue is empty*) |
 | Read a task | `get_task` `{ taskId }` and `get_task_comments` `{ taskId }` |
 | Comment (strategy, progress, report) | `add_comment` `{ taskId, content, type: "MARKDOWN" }` |
 | Working on it | `update_task` `{ taskId, statusRole: "doing" }` — where a task stays until its build is ready |
@@ -371,6 +371,34 @@ with when it comes due). It answers `empty: true` when there is nothing to do.
 - **Re-check after every task with the same call** — never work from the opening snapshot. New
   tasks arrive mid-run and a REOPENED task looks exactly like one never done; a reopened task
   means the previous fix missed, so find a different cause.
+
+### Web and core work when the iOS queue is empty (ADEV-469)
+
+The queue call names the web board as a **spill** board, with this Mac's capabilities
+(`xcode`, `node`, `cargo`). iOS work and attention always come first. The server offers a web
+task only when this board is idle, the web task has waited long enough, and its declared needs
+fit (web ADEV-452; the launcher's preflight asks the same, web ADEV-481). An offered item carries
+`board.home: false`, and `spill.boards` says why each board was or wasn't offered.
+
+A spilled web or core task is worked **the way a cloud worker works it**, by astrid-web's
+`docs/FIXALL_WORKFLOW.md` and `docs/FIXALL_WEB.md`, never in this checkout or in the shared
+`../astrid-web` tooling checkout:
+
+1. Claim it from astrid-web as usual (`claim-fixall-task.ts <id> ready --agent claude`).
+2. Work in **its own worktree**: `cd ../astrid-web && npm run work:start -- <slug> --branch
+   agent/claude-code/<KEY>-<slug>` for web, or `scripts/core/worktree.sh start <slug>` for
+   astrid-core.
+3. Run **that repo's gate** (web `npm run predeploy`, core `worktree.sh gate`), open **one PR**,
+   and hand off with `AWAITING-DEPLOY: <full sha>` (web) or `AWAITING-MERGE` (core), as the web
+   workflow says. The ship workflow lands and deploys it. No production credentials are needed.
+4. Do **not** run the web board's landing sweep or its stale-Doing sweep. Those stay with the web
+   board's own loops.
+5. One task per tick still holds (`ASTRID_FIXALL_MAX_TASKS`), whichever board it came from. Name
+   the board in the run's `RESULT:` line and in the list-chat summary.
+
+The scheduled loop renews leases on both boards (one heartbeat sidecar per board). Interactively,
+start a second sidecar with `--list a623f322-4c3c-49b5-8a94-d2d9f00c82ba` before claiming a web
+task.
 
 ## What is different here
 

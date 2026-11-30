@@ -488,8 +488,35 @@ struct BoardColumnView: View {
         BoardHeaderBadge { Text(verbatim: "\(displayedTasks.count)") }
     }
 
+    /// The header: the state's symbol centred over the cards' checkboxes and the title starting
+    /// at the cards' text column, the way the list header places its hamburger and title
+    /// (ADEV-483). A custom column has no symbol and keeps the same text column.
     @ViewBuilder
     private var header: some View {
+        // No stack spacing: the symbol's own padding is the gap, so the title lands exactly on
+        // the text column.
+        HStack(alignment: .firstTextBaseline, spacing: .zero) {
+            if let symbol = BoardColumnSymbol.forColumn(id: column.id, kind: column.kind) {
+                let padding = BoardColumnGeometry.headerSymbolPadding
+                BoardColumnSymbolView(symbol: symbol)
+                    .padding(.leading, padding.leading)
+                    .padding(.trailing, padding.trailing)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+            } else {
+                Color.clear.frame(width: RowTextColumn.textInset, height: .zero)
+            }
+            headerText
+        }
+        .padding(.trailing, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingX)
+        .padding(.top, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingTop)
+        .padding(.bottom, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingBottom)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // No own background — the header sits directly on the column
+        // frame, so it's the same surface as the side borders/footer.
+    }
+
+    @ViewBuilder
+    private var headerText: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(column.name)
@@ -523,12 +550,40 @@ struct BoardColumnView: View {
                     .lineLimit(2)
             }
         }
-        .padding(.horizontal, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingX)
-        .padding(.top, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingTop)
-        .padding(.bottom, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingBottom)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // No own background — the header sits directly on the column
-        // frame, so it's the same surface as the side borders/footer.
+    }
+}
+
+/// A board state's symbol (ADEV-483): monochrome line art in the theme's muted ink, scalable.
+/// Doing's gear turns slowly, and stands still for anyone who asked for less motion.
+struct BoardColumnSymbolView: View {
+    let symbol: BoardColumnSymbol
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ThemedPalette private var palette
+
+    var body: some View {
+        if symbol.turns && !reduceMotion {
+            TimelineView(.animation) { context in
+                glyph.rotationEffect(.degrees(Self.angle(at: context.date)))
+            }
+        } else {
+            glyph
+        }
+    }
+
+    private var glyph: some View {
+        Image(symbol.assetName)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: BoardColumnGeometry.symbolSize, height: BoardColumnGeometry.symbolSize)
+            .foregroundStyle(palette.textMuted)
+            .accessibilityHidden(true)
+    }
+
+    /// One turn every `secondsPerTurn`, from the wall clock, so every Doing gear agrees.
+    static let secondsPerTurn: Double = 8
+    static func angle(at date: Date) -> Double {
+        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: secondsPerTurn) / secondsPerTurn * 360
     }
 }
 

@@ -118,6 +118,8 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   STUB_CLAUDE_SLEEP="${STUB_CLAUDE_SLEEP:-0}" \
   STUB_YIELD_EXIT="${STUB_YIELD_EXIT:-0}" \
   STUB_MACHINE_EXIT="${STUB_MACHINE_EXIT:-0}" \
+  FIXALL_SPILL="${FIXALL_SPILL:-1}" \
+  STUB_QUEUE_LINE="${STUB_QUEUE_LINE:-}" \
   FIXALL_STALL_STATE="$TMP/stall.state" \
   FIXALL_RUN_STATE="$TMP/run-state" \
   FIXALL_FORCE=1 \
@@ -183,6 +185,42 @@ else bad "caffeinate names the run's OWN pid — as a wrapper it would take the 
 if grep '^caffeinate ' "$CALLS" | grep -q -- ' -d'; then
   bad "no -d: the display may sleep, nobody is watching" "$(grep '^caffeinate ' "$CALLS")"
 else ok; fi
+
+# --- An idle Mac takes the web board's work (ADEV-469) -----------------------------
+# The preflight asks for the iOS board first and the web board as spill, with this Mac's
+# capabilities (web ADEV-481); the server decides when web work is offered.
+called "ADEV-469: the preflight names the web board as spill, with this Mac's capabilities" \
+       "agent-queue-status.ts" "--list aa41c1a3" "--spill-list a623f322-4c3c-49b5-8a94-d2d9f00c82ba" \
+       "--capabilities xcode,node,cargo" "--no-write-seen"
+called "ADEV-469: a spilled web task's lease is renewed on the web board too" \
+       "heartbeat-held-claims.ts" "--list a623f322-4c3c-49b5-8a94-d2d9f00c82ba" "--until-pid"
+
+cat > "$TMP/bin/claude-env" <<'STUB'
+#!/bin/bash
+echo "claude SPILL=${ASTRID_FIXALL_SPILL_LIST_IDS:-none} CAPS=${ASTRID_FIXALL_CAPABILITIES:-none}" >> "$CALLS"
+exit 0
+STUB
+chmod +x "$TMP/bin/claude-env"
+
+# iOS empty, a web task offered: the tick runs a session, which asks the same question, and the
+# log names the board the work came from.
+STUB_QUEUE_LINE="QUEUE: 1 task ready (1 from spill board a623f322-4c3c-49b5-8a94-d2d9f00c82ba: ADEV-900)" \
+  TEST_CLAUDE_BIN="$TMP/bin/claude-env" run 0 0
+if grep -q "^claude SPILL=a623f322-4c3c-49b5-8a94-d2d9f00c82ba CAPS=xcode,node,cargo" "$CALLS"; then ok
+else bad "ADEV-469: offered web work starts a session that asks with the same spill boards" "$(cat "$CALLS")"; fi
+if echo "$OUT" | grep -q "from spill board a623f322"; then ok
+else bad "ADEV-469: the run's log names the board the task came from" "$OUT"; fi
+
+# Nothing on either board: still a quiet skip that costs no session.
+STUB_QUEUE_LINE="QUEUE: nothing for claude" TEST_CLAUDE_BIN="$TMP/bin/claude-env" run 0 3
+not_called "^claude " "ADEV-469: nothing on either board starts no session"
+
+# FIXALL_SPILL=0 keeps the loop on the iOS board alone.
+FIXALL_SPILL=0 TEST_CLAUDE_BIN="$TMP/bin/claude-env" run 0 0
+not_called "--spill-list" "ADEV-469: FIXALL_SPILL=0 asks for the iOS board only"
+if grep -q "^claude SPILL=none" "$CALLS"; then ok
+else bad "ADEV-469: …and the session is not told to spill" "$(cat "$CALLS")"; fi
+run 0 0
 
 # --- One unattended run per machine (ADEV-471) --------------------------------------
 called "ADEV-471: the loop takes the machine lock" "fixall-session.ts" "acquire" "--machine"
