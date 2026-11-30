@@ -33,7 +33,7 @@ astrid-core = { git = "https://github.com/Graceful-Tools/astrid-core.git", rev =
 # so the staticlib references the system SQLite instead of compiling a second engine in (AITD-644).
 # Package.swift links it; scripts/core/check-sqlite.mjs fails a framework that defines the API again.
 astrid-uniffi = { git = "https://github.com/Graceful-Tools/astrid-core.git", rev = "f45b64465fa998f2ce03e7772b2010f562af16d3", version = "0.1", default-features = false }
-uniffi = "0.32"
+uniffi = "0.33"
 
 # Measured for AITD-625 on the ios-arm64 slice: a dead-stripped link of the staticlib went from
 # 15.2 MB (thin LTO, opt-level 3) to 7.8 MB (fat LTO, opt-level "s"); "z" saved another 1.5 MB but
