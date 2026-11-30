@@ -73,6 +73,9 @@ struct MacQuickAddBar: View {
                                     repeating: draftRepeats)
                 }
             }
+            // On the board the control keeps the cards' control column, so the field's text
+            // starts where the card titles do (ADEV-490).
+            .frame(width: Self.controlWidth(style))
             .contentShape(Rectangle())
             .onTapGesture { showDraftDefaults = true }
             .macPointingHand()
@@ -162,7 +165,13 @@ struct MacQuickAddBar: View {
 
     /// The card's inner leading/trailing inset — where the checkbox starts.
     static func horizontalPadding(_ style: Style) -> CGFloat {
-        style == .list ? 12 : 8
+        style == .list ? 12 : BoardColumnGeometry.Compact.cardPadding
+    }
+
+    /// The leading control's column width: the board cards' on the board (ADEV-490), the
+    /// control's own in the list.
+    static func controlWidth(_ style: Style) -> CGFloat? {
+        style == .boardColumn ? BoardColumnGeometry.Compact.control : nil
     }
 
     /// Put the caret here, and watch for the AutoFill panel that focusing summons.

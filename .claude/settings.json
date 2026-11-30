@@ -47,6 +47,7 @@
       "Bash(node scripts/asc-appstore.mjs:*)",
       "Bash(scripts/core/release-xcframework.sh:*)",
       "Bash(scripts/core/worktree.sh:*)",
+      "Bash(scripts/web/worktree.sh:*)",
       "Bash(cargo:*)"
     ]
   }

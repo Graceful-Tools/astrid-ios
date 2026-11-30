@@ -574,8 +574,11 @@ fi
 CORE_DIR="${ASTRID_CORE_DIR:-$REPO/../astrid-core}"
 CORE_TREES="${ASTRID_CORE_WORKTREES:-${CORE_DIR%/}-worktrees}"
 [ -d "$CORE_DIR" ] && mkdir -p "$CORE_TREES" 2>/dev/null
+# A spilled web task gets the same (ADEV-489): scripts/web/worktree.sh makes its worktree here.
+WEB_TREES="${ASTRID_WEB_WORKTREES:-${WEB%/}-worktrees}"
+[ -d "$WEB" ] && mkdir -p "$WEB_TREES" 2>/dev/null
 ADD_DIR_ARGS=()
-for dir in "$WEB" "$CORE_DIR" "$CORE_TREES"; do
+for dir in "$WEB" "$CORE_DIR" "$CORE_TREES" "$WEB_TREES"; do
   [ -d "$dir" ] && ADD_DIR_ARGS+=(--add-dir "${dir:A}")
 done
 

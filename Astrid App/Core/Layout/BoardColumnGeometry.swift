@@ -45,6 +45,27 @@ enum BoardColumnGeometry {
     static var cardTextStart: CGFloat {
         wall + bodyPaddingX + cardLeadingPadding + RowTextColumn.control + RowTextColumn.gap
     }
+
+    /// The Mac's board (ADEV-490), at its density. The Mac has no list header above the board to
+    /// line up with, so the columns come from the card itself, measured from the column's content
+    /// edge (inside its body padding), which the header, the cards and the add field share.
+    enum Compact {
+        static let cardPadding: CGFloat = AstridTokens.Layout.Compact.boardCardPaddingX
+        /// The card's leading control (`MacTaskVisuals.detailCheckboxSize`; a test holds them equal).
+        static let control: CGFloat = AstridTokens.Size.Compact.leadingControlDetail
+        static let gap: CGFloat = Theme.spacing8
+        /// The state symbol's square: a row checkbox, inside the card control's column.
+        static let symbolSize: CGFloat = AstridTokens.Size.Compact.leadingControl
+
+        /// Where a card's title, and so the column's title, starts.
+        static var textInset: CGFloat { cardPadding + control + gap }
+
+        /// Padding either side of the symbol: centred over the controls, title at `textInset`.
+        static var headerSymbolPadding: (leading: CGFloat, trailing: CGFloat) {
+            let slack = (control - symbolSize) / 2
+            return (cardPadding + slack, gap + slack)
+        }
+    }
 }
 
 /// The symbol in a board column's header (ADEV-483): one per state, monochrome line art in the

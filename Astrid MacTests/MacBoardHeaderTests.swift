@@ -1,0 +1,54 @@
+//  MacBoardHeaderTests.swift
+//  ADEV-490: "implement the iOS board view header on all platforms". On the Mac a column's header
+//  had no state symbol, and its title started at the column's padding, in line with nothing. It
+//  now follows iOS (ADEV-483) at the Mac's density: the symbol over the cards' leading controls,
+//  the title at the cards' text column. Measured from the column's content edge (inside its body
+//  padding), which the header, the cards and the add field share.
+
+#if os(macOS)
+import AppKit
+import XCTest
+@testable import Astrid_Mac
+
+@MainActor
+final class MacBoardHeaderTests: XCTestCase {
+
+    private typealias Geometry = BoardColumnGeometry.Compact
+
+    /// The geometry describes the control the card actually draws.
+    func testADEV_490GeometryUsesTheCardsOwnControl() {
+        XCTAssertEqual(Geometry.control, MacTaskVisuals.detailCheckboxSize)
+        XCTAssertEqual(Geometry.cardPadding, AstridTokens.Layout.Compact.boardCardPaddingX)
+    }
+
+    /// The symbol is centred over the cards' leading controls.
+    func testADEV_490SymbolSitsOverTheControls() {
+        let padding = Geometry.headerSymbolPadding
+        XCTAssertEqual(padding.leading + Geometry.symbolSize / 2,
+                       Geometry.cardPadding + Geometry.control / 2, accuracy: 0.001)
+    }
+
+    /// The column title starts where the card titles start, symbol or not.
+    func testADEV_490TitleStartsAtTheCardsTextColumn() {
+        let padding = Geometry.headerSymbolPadding
+        let cardText = Geometry.cardPadding + Geometry.control + Geometry.gap
+        XCTAssertEqual(padding.leading + Geometry.symbolSize + padding.trailing, cardText, accuracy: 0.001)
+        XCTAssertEqual(Geometry.textInset, cardText, accuracy: 0.001)
+    }
+
+    /// The add field's control starts at the cards' inset and keeps their column width.
+    func testADEV_490AddFieldSharesTheControlColumn() {
+        XCTAssertEqual(MacQuickAddBar.horizontalPadding(.boardColumn), Geometry.cardPadding)
+        XCTAssertEqual(MacQuickAddBar.controlWidth(.boardColumn), Geometry.control)
+        XCTAssertNil(MacQuickAddBar.controlWidth(.list), "the list's add row keeps its own control")
+    }
+
+    /// Every symbol iOS draws is compiled into the Mac app too, as a template the theme colours.
+    func testADEV_490EverySymbolIsInTheMacApp() throws {
+        for symbol in BoardColumnSymbol.allCases {
+            let image = try XCTUnwrap(NSImage(named: symbol.assetName), symbol.assetName)
+            XCTAssertTrue(image.isTemplate, symbol.assetName)
+        }
+    }
+}
+#endif
