@@ -310,8 +310,11 @@ command by its first words. The same work passes or stalls depending on how it i
 - **Relative paths to the sibling checkouts** (`../astrid-web`, `../astrid-core`), never absolute
   ones. `git -C ../astrid-core fetch origin` is allowed; the same command with the absolute path
   is not.
-- **In an astrid-core worktree, go through `scripts/core/worktree.sh`** (§astrid-core). Never
-  `cd` into one.
+- **In a core or web worktree, go through `scripts/core/worktree.sh` or
+  `scripts/web/worktree.sh`.** Never `cd` into one.
+- **Run `cd ../astrid-ios` after every `cd ../astrid-web && …` helper.** The directory persists
+  between calls, and the next command would otherwise need a form that is not allowed
+  (`npm --prefix`, `git -C ../astrid-ios`). ADEV-489 waited 20 minutes on each.
 
 A request that breaks the first two rules is not put to Jon the first time. The hook sends it
 straight back with the rewrite, and the run re-issues it in the plain form. Sending the identical
@@ -385,11 +388,13 @@ A spilled web or core task is worked **the way a cloud worker works it**, by ast
 `../astrid-web` tooling checkout:
 
 1. Claim it from astrid-web as usual (`claim-fixall-task.ts <id> ready --agent claude`).
-2. Work in **its own worktree**: `cd ../astrid-web && npm run work:start -- <slug> --branch
-   agent/claude-code/<KEY>-<slug>` for web, or `scripts/core/worktree.sh start <slug>` for
-   astrid-core.
-3. Run **that repo's gate** (web `npm run predeploy`, core `worktree.sh gate`), open **one PR**,
-   and hand off with `AWAITING-DEPLOY: <full sha>` (web) or `AWAITING-MERGE` (core), as the web
+2. Work in **its own worktree**, through the helper: `scripts/web/worktree.sh start <KEY>-<slug>`
+   then `… run <KEY>-<slug> npm ci` for web (ADEV-489), or `scripts/core/worktree.sh start <slug>`
+   for astrid-core. Not web's `npm run work:start`: its folder is one a scheduled run cannot
+   edit in, and it copies `.env.local`. Every `npm`, `npx`, `git` and `gh` there goes through
+   `scripts/web/worktree.sh run <slug> …`; commit messages and PR bodies are files beside the
+   worktree (`../astrid-web-worktrees/<slug>.msg`), passed with `-F` / `--body-file`.
+3. Run **that repo's gate** (`worktree.sh gate <slug>` in both), open **one PR**, and hand off with `AWAITING-DEPLOY: <full sha>` (web) or `AWAITING-MERGE` (core), as the web
    workflow says. The ship workflow lands and deploys it. No production credentials are needed.
 4. Do **not** run the web board's landing sweep or its stale-Doing sweep. Those stay with the web
    board's own loops.
