@@ -92,6 +92,12 @@ yanked = "warn"
 version = 2
 allow = [
     "Apache-2.0",
+    # `target-lexicon`, which uniffi_bindgen 0.33 reaches through `uniffi_parse_rs` (ADEV-498).
+    # Not in this workspace's own graph: it arrives where a consumer builds bindings with the
+    # `cli` feature (astrid-ios' and astrid-android's `uniffi-bindgen`). Apache-2.0 with the LLVM
+    # exception, which only waives Apache's attribution terms for compiled output, so it is
+    # strictly as permissive as the Apache-2.0 above.
+    "Apache-2.0 WITH LLVM-exception",
     "MIT",
     "BSD-3-Clause",
     # `arrayref`, reached only through `tiny-skia` from the `resvg` that `cargo xtask gen-brand`
