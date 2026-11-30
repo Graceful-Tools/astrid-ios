@@ -490,22 +490,28 @@ struct BoardColumnView: View {
 
     /// The header: the state's symbol centred over the cards' checkboxes and the title starting
     /// at the cards' text column, the way the list header places its hamburger and title
-    /// (ADEV-483). A custom column has no symbol and keeps the same text column.
+    /// (ADEV-483). A custom column has no symbol and keeps the same text column. The symbol is
+    /// centred in the title's own row, so it follows the title at every text size (ADEV-490).
     @ViewBuilder
     private var header: some View {
-        // No stack spacing: the symbol's own padding is the gap, so the title lands exactly on
-        // the text column.
-        HStack(alignment: .firstTextBaseline, spacing: .zero) {
-            if let symbol = BoardColumnSymbol.forColumn(id: column.id, kind: column.kind) {
-                let padding = BoardColumnGeometry.headerSymbolPadding
-                BoardColumnSymbolView(symbol: symbol)
-                    .padding(.leading, padding.leading)
-                    .padding(.trailing, padding.trailing)
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-            } else {
-                Color.clear.frame(width: RowTextColumn.textInset, height: .zero)
+        VStack(alignment: .leading, spacing: 2) {
+            // No stack spacing: the symbol's own padding is the gap, so the title lands exactly
+            // on the text column.
+            HStack(alignment: .center, spacing: .zero) {
+                BoardColumnHeaderLeading(column: column,
+                                         size: BoardColumnGeometry.symbolSize,
+                                         padding: BoardColumnGeometry.headerSymbolPadding,
+                                         textInset: RowTextColumn.textInset)
+                titleRow
             }
-            headerText
+            // Done says what it counts in its own line instead (ADEV-131).
+            if column.kind != .done && !column.description.isEmpty {
+                Text(column.description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .padding(.leading, RowTextColumn.textInset)
+            }
         }
         .padding(.trailing, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingX)
         .padding(.top, AstridTokens.Layout.Comfortable.boardColumnHeaderPaddingTop)
@@ -516,74 +522,31 @@ struct BoardColumnView: View {
     }
 
     @ViewBuilder
-    private var headerText: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(column.name)
-                    .font(.headline)
-                    .accessibilityIdentifier("board.column.\(column.id)")
-                if column.kind == .done {
-                    // "Done … 15 ✓ This week", on the right where every other column's count
-                    // sits; a tap picks how far back (ADEV-131, ADEV-134).
-                    Spacer()
-                    DoneSinceMenu(since: $doneSince, count: displayedTasks.count) { text in
-                        BoardHeaderBadge {
-                            HStack(spacing: Theme.spacing4) {
-                                Text(verbatim: text)
-                                Image(systemName: "chevron.down").imageScale(.small)
-                            }
+    private var titleRow: some View {
+        HStack {
+            Text(column.name)
+                .font(.headline)
+                .accessibilityIdentifier("board.column.\(column.id)")
+            if column.kind == .done {
+                // "Done … 15 ✓ This week", on the right where every other column's count
+                // sits; a tap picks how far back (ADEV-131, ADEV-134).
+                Spacer()
+                DoneSinceMenu(since: $doneSince, count: displayedTasks.count) { text in
+                    BoardHeaderBadge {
+                        HStack(spacing: Theme.spacing4) {
+                            Text(verbatim: text)
+                            Image(systemName: "chevron.down").imageScale(.small)
                         }
                     }
-                    // The capsule IS the button. The system's own menu-button chrome drew a
-                    // second pill inside it (ADEV-134).
-                    .buttonStyle(.plain)
-                } else {
-                    Spacer()
-                    countBadge
                 }
-            }
-            // Done says what it counts in its own line instead (ADEV-131).
-            if column.kind != .done && !column.description.isEmpty {
-                Text(column.description)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                // The capsule IS the button. The system's own menu-button chrome drew a
+                // second pill inside it (ADEV-134).
+                .buttonStyle(.plain)
+            } else {
+                Spacer()
+                countBadge
             }
         }
-    }
-}
-
-/// A board state's symbol (ADEV-483): monochrome line art in the theme's muted ink, scalable.
-/// Doing's gear turns slowly, and stands still for anyone who asked for less motion.
-struct BoardColumnSymbolView: View {
-    let symbol: BoardColumnSymbol
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ThemedPalette private var palette
-
-    var body: some View {
-        if symbol.turns && !reduceMotion {
-            TimelineView(.animation) { context in
-                glyph.rotationEffect(.degrees(Self.angle(at: context.date)))
-            }
-        } else {
-            glyph
-        }
-    }
-
-    private var glyph: some View {
-        Image(symbol.assetName)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: BoardColumnGeometry.symbolSize, height: BoardColumnGeometry.symbolSize)
-            .foregroundStyle(palette.textMuted)
-            .accessibilityHidden(true)
-    }
-
-    /// One turn every `secondsPerTurn`, from the wall clock, so every Doing gear agrees.
-    static let secondsPerTurn: Double = 8
-    static func angle(at date: Date) -> Double {
-        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: secondsPerTurn) / secondsPerTurn * 360
     }
 }
 

@@ -149,26 +149,35 @@ struct MacBoardView: View {
 
     private func columnView(_ col: ProjectBoardColumn, items: [Task]) -> some View {
         return VStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardColumnHeaderPaddingBottom) {
-            HStack {
-                Text(col.name).macFont(.headline).foregroundStyle(Theme.textSecondary)
-                if col.kind == .done {
-                    // "Done … 15 ✓ This week", on the right — a click picks how far back
-                    // (ADEV-131, ADEV-134).
-                    Spacer()
-                    // iOS's capsule (ADEV-166): the shared header badge IS the button.
-                    DoneSinceMenu(since: $doneSince, count: items.count) { text in
-                        BoardHeaderBadge {
-                            HStack(spacing: Theme.spacing4) {
-                                Text(verbatim: text)
-                                Image(systemName: "chevron.down").imageScale(.small)
+            // iOS's header (ADEV-483, ADEV-490): the state's symbol centred over the cards'
+            // controls, the title at the cards' text column. No stack spacing: the symbol's own
+            // padding is the gap.
+            HStack(alignment: .center, spacing: .zero) {
+                BoardColumnHeaderLeading(column: col,
+                                         size: BoardColumnGeometry.Compact.symbolSize,
+                                         padding: BoardColumnGeometry.Compact.headerSymbolPadding,
+                                         textInset: BoardColumnGeometry.Compact.textInset)
+                HStack {
+                    Text(col.name).macFont(.headline).foregroundStyle(Theme.textSecondary)
+                    if col.kind == .done {
+                        // "Done … 15 ✓ This week", on the right — a click picks how far back
+                        // (ADEV-131, ADEV-134).
+                        Spacer()
+                        // iOS's capsule (ADEV-166): the shared header badge IS the button.
+                        DoneSinceMenu(since: $doneSince, count: items.count) { text in
+                            BoardHeaderBadge {
+                                HStack(spacing: Theme.spacing4) {
+                                    Text(verbatim: text)
+                                    Image(systemName: "chevron.down").imageScale(.small)
+                                }
                             }
                         }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                    } else {
+                        Spacer()
+                        BoardHeaderBadge { Text(verbatim: "\(items.count)") }
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                } else {
-                    Spacer()
-                    BoardHeaderBadge { Text(verbatim: "\(items.count)") }
                 }
             }
             .help(col.description)
@@ -240,7 +249,7 @@ struct MacBoardView: View {
 
     private func card(_ t: Task, in col: ProjectBoardColumn) -> some View {
         let selected = selectedTaskId == t.id
-        return HStack(alignment: .top, spacing: 8) {
+        return HStack(alignment: .top, spacing: BoardColumnGeometry.Compact.gap) {
             // The SAME control the detail panel uses (task 9be8cb1b). This was a button whose
             // only action was complete, which made the most prominent thing on a card a
             // trapdoor: the click that reads as "pick this one" finished the task.
@@ -295,7 +304,7 @@ struct MacBoardView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(AstridTokens.Layout.Compact.boardCardPaddingX)
+        .padding(BoardColumnGeometry.Compact.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(MacSelectionStyle.fill(isSelected: false, hovering: hoveredCardId == t.id))
         .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius))
