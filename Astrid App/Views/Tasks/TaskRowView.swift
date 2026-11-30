@@ -427,29 +427,37 @@ struct TaskRowView: View {
             // Show assignee avatar instead of checkbox for shared list tasks.
             // A repeating task puts the photo, round, inside the repeat arrows (AITD-602) —
             // the same arrows your own repeating checkbox shows.
-            Group {
-                if showsRepeatFrame {
-                    RepeatFramedMark(priority: task.priority) {
+            //
+            // A Button, like the other three shapes. It was a tap gesture on an image, which
+            // was not a control at all: once a board card showed your own face (ADEV-455) the
+            // card had no button beside its title, so VoiceOver had nothing to activate and the
+            // board's UI journey could not find the quick changer (ADEV-498).
+            Button(action: { handleLeadingTap() }) {
+                Group {
+                    if showsRepeatFrame {
+                        RepeatFramedMark(priority: task.priority) {
+                            assigneePhoto(assignee, initialsSize: 14)
+                        }
+                    } else {
                         assigneePhoto(assignee, initialsSize: 14)
+                            .frame(width: 34, height: 34)
+                            // Rounded rectangle with a priority-colored border — matches the
+                            // web's assigned-task avatar (rounded-lg square, border-2).
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(priorityColor, lineWidth: 2)
+                            )
                     }
-                } else {
-                    assigneePhoto(assignee, initialsSize: 14)
-                        .frame(width: 34, height: 34)
-                        // Rounded rectangle with a priority-colored border — matches the
-                        // web's assigned-task avatar (rounded-lg square, border-2).
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(priorityColor, lineWidth: 2)
-                        )
                 }
+                .assigneeOverflowBadge(for: task, avatarSize: 34)
+                // The avatar had NO action, which was harmless while a face only ever meant
+                // someone else's task. In project mode your own task is a face too, so without
+                // one the control you are told to tap does nothing (task 132d7b3f).
+                .contentShape(Rectangle())
             }
-            .assigneeOverflowBadge(for: task, avatarSize: 34)
-            // The avatar had NO gesture, which was harmless while a face only ever meant
-            // someone else's task. In project mode your own task is a face too, so without
-            // this the control you are told to tap does nothing (task 132d7b3f).
-            .contentShape(Rectangle())
-            .onTapGesture { handleLeadingTap() }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(assignee.displayName))
         }
         // Nobody assigned: "U", not the checkbox (42013da7). Unassigned had been folded in
         // with "mine", so a task nobody owns looked exactly like a task you own. Tapping it
