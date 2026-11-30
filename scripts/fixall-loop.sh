@@ -62,6 +62,19 @@ MODEL="${FIXALL_MODEL:-opus}"
 MAX_MINUTES="${FIXALL_MAX_MINUTES:-120}"
 MAX_USD="${FIXALL_MAX_USD-10}"
 IOS_LIST_ID="aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36"
+# Home board first, then the web board's work when this Mac is idle (ADEV-469, web ADEV-452/481).
+# The server decides when web work is offered: only when the iOS queue and its attention are
+# empty, the web task has waited long enough, and its needs fit these capabilities. iOS work
+# always comes first. FIXALL_SPILL=0 keeps the loop on the iOS board alone.
+WEB_LIST_ID="a623f322-4c3c-49b5-8a94-d2d9f00c82ba"
+SPILL_CAPABILITIES="xcode,node,cargo"
+SPILL_ARGS=()
+if [ "${FIXALL_SPILL:-1}" != "0" ]; then
+  SPILL_ARGS=(--spill-list "$WEB_LIST_ID" --capabilities "$SPILL_CAPABILITIES")
+  # The session asks get_agent_queue the same question (fixall.md reads these).
+  export ASTRID_FIXALL_SPILL_LIST_IDS="$WEB_LIST_ID"
+  export ASTRID_FIXALL_CAPABILITIES="$SPILL_CAPABILITIES"
+fi
 STALL_STATE="${FIXALL_STALL_STATE:-$HOME/Library/Logs/astrid-fixall-stall.state}"
 STALL_ALERT_AFTER="${FIXALL_STALL_ALERT_AFTER:-3}"
 PROD_SYNC="${FIXALL_PROD_SYNC-$REPO/scripts/sync-prod-branches.sh}"
@@ -219,7 +232,7 @@ fi
 
 release_lock() {
   # The lease sidecar, if this run started one, stops with the run (ADEV-470).
-  [ -z "${HEARTBEAT_PID:-}" ] || kill "$HEARTBEAT_PID" 2>/dev/null
+  [ -z "${HEARTBEAT_PID:-}" ] || kill ${=HEARTBEAT_PID} 2>/dev/null
   "$TSX" "$WEB/scripts/fixall-session.ts" release --pid $$ >/dev/null 2>&1
   release_machine
 }
@@ -466,7 +479,7 @@ fi
 # (ready-tasks.ts) first and count its RECHECK/REVIEW items as work; since astrid-web PR #740
 # (2026-11-12, AITD-632) the server's settle job wakes and parks Waiting tasks itself, and the
 # sweep and those sections are gone. Kept for parity with web's runner (`--board web`).
-QUEUE_OUT=$( cd "$WEB" && "$TSX" scripts/agent-queue-status.ts --agent claude --list "$IOS_LIST_ID" --board ios --include-unassigned --no-write-seen 2>&1 )
+QUEUE_OUT=$( cd "$WEB" && "$TSX" scripts/agent-queue-status.ts --agent claude --list "$IOS_LIST_ID" --board ios --include-unassigned "${SPILL_ARGS[@]}" --no-write-seen 2>&1 )
 QUEUE_STATUS=$?
 QUEUE_LINES=$(echo "$QUEUE_OUT" | grep -E '^(QUEUE|LANES|SEEN):')
 QUEUE_KEYS=$(echo "$QUEUE_OUT" | sed -n 's/^KEYS: //p' | head -1)
@@ -574,6 +587,12 @@ done
 ( cd "$WEB" && exec "$TSX" scripts/heartbeat-held-claims.ts --loop --agent claude \
     --list "$IOS_LIST_ID" --until-pid $$ ) > "$ACTIVE_RUN/heartbeat.log" 2>&1 &
 HEARTBEAT_PID=$!
+# A spilled web task's lease is on the web board, so it is renewed there too (ADEV-469).
+if [ "${#SPILL_ARGS[@]}" -gt 0 ]; then
+  ( cd "$WEB" && exec "$TSX" scripts/heartbeat-held-claims.ts --loop --agent claude \
+      --list "$WEB_LIST_ID" --until-pid $$ ) >> "$ACTIVE_RUN/heartbeat.log" 2>&1 &
+  HEARTBEAT_PID="$HEARTBEAT_PID $!"
+fi
 
 echo "→ /fixall ($MODEL, watchdog ${MAX_MINUTES}m${MAX_USD:+, cap \$$MAX_USD})"
 trap interrupt_run INT TERM
@@ -634,7 +653,7 @@ if [ -n "$CAFFEINATE_PID" ]; then
   kill "$CAFFEINATE_PID" 2>/dev/null || true
 fi
 # The session is over: stop renewing before its claims are released below (ADEV-470).
-kill "$HEARTBEAT_PID" 2>/dev/null || true
+[ -z "$HEARTBEAT_PID" ] || kill ${=HEARTBEAT_PID} 2>/dev/null || true
 HEARTBEAT_PID=""
 if [ ! -f "$ACTIVE_RUN/watchdog-fired" ]; then
   kill "$WATCHDOG_PID" 2>/dev/null

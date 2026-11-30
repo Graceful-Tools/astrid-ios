@@ -47,8 +47,12 @@ done
 
 section "Queue"
 if [ -x "$TSX" ]; then
+  # The same question the loop asks: the iOS board, then the web board's work when this Mac is
+  # idle (ADEV-469). A spilled item's QUEUE line names the board it came from.
   ( cd "$WEB" && "$TSX" scripts/agent-queue-status.ts --agent claude --list "$IOS_LIST_ID" \
-      --board ios --include-unassigned --no-write-seen 2>&1 ) | grep -v '^KEYS:' | indent
+      --board ios --include-unassigned \
+      --spill-list a623f322-4c3c-49b5-8a94-d2d9f00c82ba --capabilities xcode,node,cargo \
+      --no-write-seen 2>&1 ) | grep -v '^KEYS:' | indent
 else
   print -r -- "  cannot tell (no tsx at $TSX)"
 fi
