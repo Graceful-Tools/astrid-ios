@@ -190,7 +190,9 @@ struct QuickAddTaskView: View {
         // Board footer aligns its checkbox with the task cards: cards
         // sit at 8pt (column LazyVStack) + 14pt (row) = 22pt, so the
         // footer's inner inset is 22pt. List view keeps the 16pt inset.
-        .padding(.horizontal, boardFooterStyle ? 22 : Theme.spacing16)
+        // The board's footer starts its control where the cards' controls are (ADEV-483).
+        .padding(.leading, boardFooterStyle ? BoardColumnGeometry.footerLeadingPadding : Theme.spacing16)
+        .padding(.trailing, boardFooterStyle ? BoardColumnGeometry.footerLeadingPadding : Theme.spacing16)
         .padding(.vertical, Theme.spacing12)
         .background(containerBackground)
         .modifier(QuickAddOuterChrome(boardFooterStyle: boardFooterStyle))
