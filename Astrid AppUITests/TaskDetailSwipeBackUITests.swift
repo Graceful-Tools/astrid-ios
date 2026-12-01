@@ -85,6 +85,18 @@ final class TaskDetailSwipeBackUITests: XCTestCase {
         add(afterSwipe)
 
         XCTAssertTrue(dismissed, "Task detail should be dismissed after swipe-back")
+
+        // ADEV-524: back goes to the LIST. The sidebar's own edge swipe used to fire as well, and
+        // a closed detail said nothing about that. The closed sidebar stays in the tree under the
+        // list, so it is judged by where the list is: an open one pushes it 85% to the right.
+        let title = app.descendants(matching: .any)
+            .matching(identifier: UITestLaunch.taskListTitleIdentifier).firstMatch
+        let width = app.windows.firstMatch.frame.width
+        let moved = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in title.exists && title.frame.minX > width * 0.5 }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 2), .timedOut,
+                       "swipe-back should land on the list, not open the sidebar")
+        XCTAssertTrue(title.exists && title.isHittable, "the list should be on screen")
     }
 
     // MARK: - Swipe Right on Task List Opens Sidebar
