@@ -135,4 +135,18 @@ private final class LeadingEdgeSwipeController: UIViewController, UIGestureRecog
     ) -> Bool {
         true
     }
+
+    /// ADEV-524: the swipe lives on the navigation controller's view, which every screen pushed
+    /// on top shares. Only the screen that installed it takes the touch; over pushed details the
+    /// edge swipe is the system's back and nothing else.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        isOwnScreenOnTop
+    }
+
+    private var isOwnScreenOnTop: Bool {
+        guard let navigation = navigationController else { return true }
+        var screen: UIViewController = self
+        while let parent = screen.parent, parent !== navigation { screen = parent }
+        return navigation.topViewController === screen
+    }
 }

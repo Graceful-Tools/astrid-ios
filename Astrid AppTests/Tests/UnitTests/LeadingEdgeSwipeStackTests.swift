@@ -35,7 +35,11 @@ final class LeadingEdgeSwipeStackTests: XCTestCase {
 
     func testADEV524_theSidebarSwipeTakesTouchesOnTheListAndNotOnPushedDetails() throws {
         let router = Router()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        // A window with no scene is never shown in a scene-based app, so SwiftUI never builds
+        // the stack inside it.
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
         self.window = window
         window.rootViewController = UIHostingController(rootView: Root(router: router))
         window.makeKeyAndVisible()
