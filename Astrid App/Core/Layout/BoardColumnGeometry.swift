@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Where things sit across a board column, so the board lines up with the list header above it
 /// (ADEV-483, after ADEV-454's `RowTextColumn` for the list).
@@ -94,4 +95,30 @@ enum BoardColumnSymbol: String, CaseIterable, Equatable {
 
     /// Doing turns (unless the person asked for less motion).
     var turns: Bool { self == .doing }
+
+    /// What is drawn over the line art (ADEV-511, Jon on ADEV-490): Ready's light is lit green,
+    /// Ideas' bulb glows yellow around a bright filament, and Waiting's sand falls. The art keeps
+    /// the outlines; the colour and the movement are drawn on top, from the theme's tokens.
+    enum Accent: Equatable { case greenLamp, glowingBulb, fallingSand }
+    var accent: Accent? {
+        switch self {
+        case .ready: return .greenLamp
+        case .ideas: return .glowingBulb
+        case .waiting: return .fallingSand
+        case .doing, .results, .done: return nil
+        }
+    }
+
+    /// Moves on the clock: Doing's gear and Waiting's sand. Both stand still under reduced motion.
+    var animates: Bool { turns || accent == .fallingSand }
+
+    /// One glass of sand runs through every `secondsPerGlass`, from the wall clock so every
+    /// hourglass agrees. The share still in the top bulb: 1 as a glass starts, falling to 0.
+    static let secondsPerGlass: Double = 6
+    static func sandRemaining(at date: Date) -> Double {
+        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: secondsPerGlass) / secondsPerGlass
+        return 1 - phase
+    }
+    /// What a still hourglass shows (reduced motion): half run through.
+    static let stillSandRemaining: Double = 0.5
 }
