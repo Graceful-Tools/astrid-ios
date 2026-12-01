@@ -180,6 +180,9 @@
 "empty_state.board.done" = "Nog geen afgeronde taken. Rond er een af en vier het hier!";
 "board.card.completed_on" = "Voltooid op %@";
 "board.card.completed_pill" = "✓ op %@";
+"board.card.attention_label" = "Heeft je nodig";
+"board.card.attention_agent_stalled" = "Agent stopte zonder af te ronden · %@";
+"board.card.attention_agent_wake_capped" = "Agents bleven elkaar wekken · %@";
 "empty_state.board.custom" = "Nog niets hier! Sleep een taak hierheen om hem verder te helpen.";
 "empty_state.no_lists" = "Nog geen lijsten. Maak je eerste lijst aan!";
 

@@ -20,6 +20,11 @@ nonisolated struct Task: Identifiable, Codable, Equatable, Hashable {
     /// `TaskEvent` trail). Nil from a server older than the fields, or when nobody else did.
     var assignedBy: User?
     var assignedAt: Date?
+    /// Why the server put this task in front of a person, and when (stuck task escalation):
+    /// `agent_stalled` | `agent_wake_capped`. Read them through `TaskAttention`, never directly.
+    /// Nil from a server older than the fields, and for every task nobody escalated.
+    var attentionReason: String?
+    var attentionAt: Date?
     var dueDateTime: Date?  // The due date/time (single source of truth)
     var isAllDay: Bool  // Whether this is an all-day task (true = all-day, false = timed)
     var reminderTime: Date?
@@ -160,7 +165,7 @@ nonisolated struct Task: Identifiable, Codable, Equatable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, assigneeId, assignee, assigneeIds, creatorId, creator, assignedBy, assignedAt
+        case id, title, description, assigneeId, assignee, assigneeIds, creatorId, creator, assignedBy, assignedAt, attentionReason, attentionAt
         case dueDateTime  // Primary datetime field
         case isAllDay  // All-day task flag
         case reminderTime, reminderSent, reminderType

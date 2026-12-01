@@ -294,6 +294,10 @@ struct MacBoardView: View {
                     }
                     .macFont(.caption2).foregroundStyle(Theme.textMuted)
                 }
+                // A card the server escalated says why it is in the Inbox (`TaskAttention`).
+                if let attention = TaskAttention.line(for: t) {
+                    Text(attention).macFont(.caption2).foregroundStyle(Theme.warningInk).lineLimit(2)
+                }
                 // The Pending results column draws each card's experiment results (ADEV-323).
                 if col.id == GoalSignalsWording.resultsColumnRole {
                     MacPendingResultsCardLines(taskId: t.id)

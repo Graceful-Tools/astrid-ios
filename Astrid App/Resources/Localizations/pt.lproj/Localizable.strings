@@ -180,6 +180,9 @@
 "empty_state.board.done" = "Nenhuma tarefa concluída ainda. Conclua uma e comemore aqui!";
 "board.card.completed_on" = "Concluída em %@";
 "board.card.completed_pill" = "✓ em %@";
+"board.card.attention_label" = "Precisa de você";
+"board.card.attention_agent_stalled" = "O agente parou sem terminar · %@";
+"board.card.attention_agent_wake_capped" = "Os agentes ficaram acordando uns aos outros · %@";
 "empty_state.board.custom" = "Nada aqui ainda! Arraste uma tarefa para fazê-la avançar.";
 "empty_state.no_lists" = "Nenhuma lista ainda. Crie sua primeira lista!";
 

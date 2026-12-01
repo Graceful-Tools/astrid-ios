@@ -180,6 +180,9 @@
 "empty_state.board.done" = "Пока нет завершённых задач. Завершите одну и отпразднуйте здесь!";
 "board.card.completed_on" = "Выполнено %@";
 "board.card.completed_pill" = "✓ %@";
+"board.card.attention_label" = "Нужно ваше участие";
+"board.card.attention_agent_stalled" = "Агент остановился, не закончив · %@";
+"board.card.attention_agent_wake_capped" = "Агенты будили друг друга · %@";
 "empty_state.board.custom" = "Здесь пока пусто! Перетащите задачу сюда, чтобы продвинуть её.";
 "empty_state.no_lists" = "Списков пока нет. Создайте свой первый список!";
 
