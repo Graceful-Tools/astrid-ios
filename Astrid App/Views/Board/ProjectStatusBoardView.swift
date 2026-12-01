@@ -110,7 +110,9 @@ struct ProjectStatusBoardView: View {
     /// cards and Done holds recent work only — the core's decisions (CONTRACTS D43).
     private func tasksFor(_ column: ProjectBoardColumn) -> [Task] {
         guard let answered = board.columns.first(where: { $0.id == column.id }) else { return [] }
-        return BoardModel.cards(answered, in: taskService.tasksById)
+        let cards = BoardModel.cards(answered, in: taskService.tasksById)
+        // Inbox cards the server escalated come first (`TaskAttention`).
+        return column.kind == .inbox ? TaskAttention.floatFirst(cards) : cards
     }
 
     /// Top inset between the header chrome and the board's first row.
