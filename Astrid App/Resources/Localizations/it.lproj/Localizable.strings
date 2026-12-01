@@ -179,6 +179,9 @@
 "empty_state.board.done" = "Ancora nessuna attività completata. Completane una e festeggiala qui!";
 "board.card.completed_on" = "Completata il %@";
 "board.card.completed_pill" = "✓ il %@";
+"board.card.attention_label" = "Serve il tuo intervento";
+"board.card.attention_agent_stalled" = "L’agente si è fermato senza finire · %@";
+"board.card.attention_agent_wake_capped" = "Gli agenti continuavano a svegliarsi a vicenda · %@";
 "empty_state.board.custom" = "Ancora niente qui! Trascina un'attività per farla avanzare.";
 "empty_state.no_lists" = "Nessuna lista ancora. Crea la tua prima lista!";
 
