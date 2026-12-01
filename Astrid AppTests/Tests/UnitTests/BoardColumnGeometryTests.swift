@@ -70,4 +70,57 @@ final class BoardColumnGeometryTests: XCTestCase {
         XCTAssertEqual(BoardColumnSymbolView.angle(at: start.addingTimeInterval(BoardColumnSymbolView.secondsPerTurn / 4)),
                        90, accuracy: 0.001)
     }
+
+    // MARK: ADEV-511 — the green light lit, a glowing bulb, falling sand (Jon on ADEV-490)
+
+    func testADEV_511ThreeSymbolsCarryAnAccent() {
+        XCTAssertEqual(BoardColumnSymbol.ready.accent, .greenLamp)
+        XCTAssertEqual(BoardColumnSymbol.ideas.accent, .glowingBulb)
+        XCTAssertEqual(BoardColumnSymbol.waiting.accent, .fallingSand)
+        XCTAssertNil(BoardColumnSymbol.doing.accent)
+        XCTAssertNil(BoardColumnSymbol.results.accent)
+        XCTAssertNil(BoardColumnSymbol.done.accent)
+    }
+
+    func testADEV_511TheGearAndTheSandMoveNothingElse() {
+        XCTAssertEqual(BoardColumnSymbol.allCases.filter(\.animates), [.doing, .waiting])
+    }
+
+    /// The sand runs through once per glass, from the clock, so every hourglass agrees.
+    func testADEV_511TheSandRunsOutOncePerGlass() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let glass = BoardColumnSymbol.secondsPerGlass
+        XCTAssertEqual(BoardColumnSymbol.sandRemaining(at: start), 1, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnSymbol.sandRemaining(at: start.addingTimeInterval(glass / 2)), 0.5, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnSymbol.sandRemaining(at: start.addingTimeInterval(glass * 0.99)), 0.01, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnSymbol.sandRemaining(at: start.addingTimeInterval(glass)), 1, accuracy: 0.001)
+    }
+
+    /// What leaves the top bulb arrives in the bottom one, and the sand stays inside the glass.
+    func testADEV_511SandLeavesTheTopAndPilesAtTheBottom() {
+        let full = BoardSymbolAccents.sand(remaining: 1)
+        let half = BoardSymbolAccents.sand(remaining: 0.5)
+        let empty = BoardSymbolAccents.sand(remaining: 0)
+        XCTAssertGreaterThan(full.topHeight, half.topHeight)
+        XCTAssertEqual(empty.topHeight, 0, accuracy: 0.001)
+        XCTAssertEqual(full.pileHeight, 0, accuracy: 0.001)
+        XCTAssertGreaterThan(empty.pileHeight, half.pileHeight)
+        XCTAssertLessThanOrEqual(full.topHeight, BoardSymbolAccents.neckY - BoardSymbolAccents.glassTopY)
+        XCTAssertLessThanOrEqual(empty.pileHeight, BoardSymbolAccents.glassBottomY - BoardSymbolAccents.neckY)
+        XCTAssertTrue(half.streamFalls)
+        XCTAssertFalse(empty.streamFalls)
+    }
+
+    /// The lamp and the glow are drawn, so the art no longer carries them: Ready's bottom lamp is
+    /// an outline the green fills, and the bulb's old highlight arc is where the filament goes.
+    func testADEV_511TheArtLeavesRoomForTheAccents() throws {
+        func svg(_ symbol: BoardColumnSymbol) throws -> String {
+            let url = RepositoryLocator.root
+                .appendingPathComponent("Astrid App/Resources/BoardSymbols.xcassets/\(symbol.assetName).imageset/\(symbol.assetName).svg")
+            return try String(contentsOf: url, encoding: .utf8)
+        }
+        XCTAssertFalse(try svg(.ready).contains("fill=\"#000\""), "Ready's lamp is filled by the accent, in green")
+        XCTAssertFalse(try svg(.ideas).contains("M12 7.5a2.5 2.5 0 0 0-2.5 2.5"), "the filament replaces the highlight arc")
+        XCTAssertFalse(try svg(.waiting).contains("M9.5 19.5h5"), "the falling sand replaces the drawn pile")
+    }
 }
