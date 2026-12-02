@@ -183,6 +183,7 @@
 "board.card.attention_label" = "Precisa de você";
 "board.card.attention_agent_stalled" = "O agente parou sem terminar · %@";
 "board.card.attention_agent_wake_capped" = "Os agentes ficaram acordando uns aos outros · %@";
+"board.card.attention_agent_question" = "O agente tem uma pergunta para você · %@";
 "empty_state.board.custom" = "Nada aqui ainda! Arraste uma tarefa para fazê-la avançar.";
 "empty_state.no_lists" = "Nenhuma lista ainda. Crie sua primeira lista!";
 

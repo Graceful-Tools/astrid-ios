@@ -80,6 +80,32 @@ final class TaskAttentionTests: XCTestCase {
         XCTAssertNil(TaskAttention.line(for: task("a"), now: now))
     }
 
+    /// ADEV-516: an agent's hand-back to a person (`agent_question`, web ADEV-505) draws its own
+    /// line, "Agent has a question for you", in every language, and floats first like the others.
+    @MainActor
+    func testADEV516_anAgentsQuestionDrawsItsLineAndFloatsFirst() throws {
+        let question = task("q", reason: "agent_question", at: escalatedAt)
+        XCTAssertEqual(TaskAttention.reason(of: question), .agentQuestion)
+
+        let copy = NSLocalizedString("board.card.attention_agent_question", comment: "")
+        XCTAssertEqual(copy, "Agent has a question for you · %@")
+        let line = TaskAttention.line(for: question, now: escalatedAt.addingTimeInterval(3600))
+        XCTAssertEqual(line?.hasPrefix("Agent has a question for you · "), true)
+
+        let cards = [task("a"), question].map { card -> Task in
+            var filed = card
+            filed.listIds = ["board"]
+            return filed
+        }
+        var list = TaskList(id: "board", name: "Board")
+        list.projectId = "p1"
+        list.manualSortOrder = ["a", "q"]
+        let session = try CoreBoardFixture.session(tasks: cards, lists: [list],
+                                                   projects: [Project(id: "p1", name: "Board")])
+        let columns = try CoreBoardFixture.drawn(session, listId: "board")
+        XCTAssertEqual(columns.first { $0.id == VIRTUAL_INBOX_COLUMN_ID }?.ids, ["q", "a"])
+    }
+
     func testATaskNobodyEscalatedCarriesNoAttention() {
         XCTAssertNil(task("a").attentionReason)
         XCTAssertNil(task("a").attentionAt)

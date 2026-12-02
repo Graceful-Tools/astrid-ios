@@ -14,12 +14,15 @@ nonisolated enum TaskAttention {
     enum Reason: String, Sendable {
         case agentStalled = "agent_stalled"
         case agentWakeCapped = "agent_wake_capped"
+        /// An agent handed the task back to a person with a question (web ADEV-505, ADEV-516).
+        case agentQuestion = "agent_question"
 
         /// The `Localizable.strings` key of the card's line; `%@` is how long ago.
         var copyKey: String {
             switch self {
             case .agentStalled: return "board.card.attention_agent_stalled"
             case .agentWakeCapped: return "board.card.attention_agent_wake_capped"
+            case .agentQuestion: return "board.card.attention_agent_question"
             }
         }
     }
