@@ -17,14 +17,26 @@ nonisolated enum TaskAttention {
         /// An agent handed the task back to a person with a question (web ADEV-505, ADEV-516).
         case agentQuestion = "agent_question"
 
-        /// The `Localizable.strings` key of the card's line; `%@` is how long ago.
-        var copyKey: String {
+        /// A question waiting on the assignee, drawn as a badge on the card (ADEV-538) rather than
+        /// a line under it. Escalations are not questions: they keep their line.
+        var isQuestion: Bool { self == .agentQuestion }
+
+        /// The `Localizable.strings` key of the card's line; `%@` is how long ago. Nil for a
+        /// question, which draws `badge(for:)` instead.
+        var copyKey: String? {
             switch self {
             case .agentStalled: return "board.card.attention_agent_stalled"
             case .agentWakeCapped: return "board.card.attention_agent_wake_capped"
-            case .agentQuestion: return "board.card.attention_agent_question"
+            case .agentQuestion: return nil
             }
         }
+    }
+
+    /// The card's badge, "New question", or nil (ADEV-538). Deliberately says neither who asked
+    /// nor who it is for: the assignee shows who it is for, the comments who asked.
+    static func badge(for task: Task) -> String? {
+        guard let reason = reason(of: task), reason.isQuestion else { return nil }
+        return NSLocalizedString("board.card.new_question", comment: "")
     }
 
     /// The reason a card shows, or nil. Answers only for an open Inbox card (no status, not
@@ -36,10 +48,10 @@ nonisolated enum TaskAttention {
     }
 
     /// The card's line, e.g. "Agent stopped without finishing · 3 hr. ago"; nil when the card
-    /// carries no attention.
+    /// carries no attention or carries a question (that is the badge).
     static func line(for task: Task, now: Date = Date()) -> String? {
-        guard let reason = reason(of: task) else { return nil }
-        let copy = NSLocalizedString(reason.copyKey, comment: "")
+        guard let key = reason(of: task)?.copyKey else { return nil }
+        let copy = NSLocalizedString(key, comment: "")
         guard let since = task.attentionAt else {
             return copy.replacingOccurrences(of: " · %@", with: "")
         }

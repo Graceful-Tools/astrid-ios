@@ -291,7 +291,7 @@
 "board.card.attention_label" = "Braucht dich";
 "board.card.attention_agent_stalled" = "Agent hat ohne Abschluss aufgehört · %@";
 "board.card.attention_agent_wake_capped" = "Agenten haben sich gegenseitig geweckt · %@";
-"board.card.attention_agent_question" = "Der Agent hat eine Frage an dich · %@";
+"board.card.new_question" = "Neue Frage";
 "empty_state.board.custom" = "Noch nichts hier! Zieh eine Aufgabe hierher, um sie voranzubringen.";
 "empty_state.no_lists" = "Noch keine Listen. Erstelle deine erste Liste!";
 

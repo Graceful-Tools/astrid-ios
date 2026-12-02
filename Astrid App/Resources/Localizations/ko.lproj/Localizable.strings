@@ -183,7 +183,7 @@
 "board.card.attention_label" = "확인이 필요함";
 "board.card.attention_agent_stalled" = "에이전트가 완료하지 못하고 멈춤 · %@";
 "board.card.attention_agent_wake_capped" = "에이전트들이 서로를 계속 깨움 · %@";
-"board.card.attention_agent_question" = "에이전트가 질문이 있습니다 · %@";
+"board.card.new_question" = "새 질문";
 "empty_state.board.custom" = "아직 아무것도 없어요! 작업을 끌어와 진행해 보세요.";
 "empty_state.no_lists" = "아직 목록이 없습니다. 첫 번째 목록을 만들어 시작해 보세요!";
 

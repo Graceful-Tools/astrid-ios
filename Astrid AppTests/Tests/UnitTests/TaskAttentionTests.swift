@@ -80,17 +80,12 @@ final class TaskAttentionTests: XCTestCase {
         XCTAssertNil(TaskAttention.line(for: task("a"), now: now))
     }
 
-    /// ADEV-516: an agent's hand-back to a person (`agent_question`, web ADEV-505) draws its own
-    /// line, "Agent has a question for you", in every language, and floats first like the others.
+    /// ADEV-516: an agent's hand-back to a person (`agent_question`, web ADEV-505) is recognised
+    /// and floats first like the others. (How the card draws it is ADEV-538, below.)
     @MainActor
-    func testADEV516_anAgentsQuestionDrawsItsLineAndFloatsFirst() throws {
+    func testADEV516_anAgentsQuestionIsRecognisedAndFloatsFirst() throws {
         let question = task("q", reason: "agent_question", at: escalatedAt)
         XCTAssertEqual(TaskAttention.reason(of: question), .agentQuestion)
-
-        let copy = NSLocalizedString("board.card.attention_agent_question", comment: "")
-        XCTAssertEqual(copy, "Agent has a question for you · %@")
-        let line = TaskAttention.line(for: question, now: escalatedAt.addingTimeInterval(3600))
-        XCTAssertEqual(line?.hasPrefix("Agent has a question for you · "), true)
 
         let cards = [task("a"), question].map { card -> Task in
             var filed = card
@@ -104,6 +99,29 @@ final class TaskAttentionTests: XCTestCase {
                                                    projects: [Project(id: "p1", name: "Board")])
         let columns = try CoreBoardFixture.drawn(session, listId: "board")
         XCTAssertEqual(columns.first { $0.id == VIRTUAL_INBOX_COLUMN_ID }?.ids, ["q", "a"])
+    }
+
+    /// ADEV-538: a question is a short "New question" badge on the card itself, not a sentence
+    /// under it naming who asked and for whom (the assignee says who it is for; the comments say
+    /// who asked). Escalations keep their line; a card with no question has no badge.
+    func testADEV538_aQuestionIsABadgeOnTheCardNotALineUnderIt() {
+        let now = escalatedAt.addingTimeInterval(3600)
+        let question = task("q", reason: "agent_question", at: escalatedAt)
+
+        let badge = NSLocalizedString("board.card.new_question", comment: "")
+        XCTAssertEqual(badge, "New question")
+        XCTAssertEqual(TaskAttention.badge(for: question), badge)
+        XCTAssertNil(TaskAttention.line(for: question, now: now), "no line under the card for a question")
+
+        // Escalations are unchanged: a line, no badge.
+        let stalled = task("s", reason: "agent_stalled", at: escalatedAt)
+        XCTAssertNotNil(TaskAttention.line(for: stalled, now: now))
+        XCTAssertNil(TaskAttention.badge(for: stalled))
+
+        // No question, or a question already answered and moved on: nothing.
+        XCTAssertNil(TaskAttention.badge(for: task("a")))
+        XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", role: "ready")))
+        XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", completed: true)))
     }
 
     func testATaskNobodyEscalatedCarriesNoAttention() {
