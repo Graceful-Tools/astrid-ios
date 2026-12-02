@@ -183,7 +183,7 @@
 "board.card.attention_label" = "需要你处理";
 "board.card.attention_agent_stalled" = "代理未完成就停止了 · %@";
 "board.card.attention_agent_wake_capped" = "代理不断互相唤醒 · %@";
-"board.card.attention_agent_question" = "代理有问题要问你 · %@";
+"board.card.new_question" = "新问题";
 "empty_state.board.custom" = "这里还没有任务！拖一个任务进来推进它吧。";
 "empty_state.no_lists" = "暂无清单。创建您的第一个清单开始吧！";
 

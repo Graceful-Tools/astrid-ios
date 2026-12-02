@@ -183,7 +183,7 @@
 "board.card.attention_label" = "あなたの対応が必要";
 "board.card.attention_agent_stalled" = "エージェントが完了せずに停止 · %@";
 "board.card.attention_agent_wake_capped" = "エージェント同士が起こし合っていました · %@";
-"board.card.attention_agent_question" = "エージェントから質問があります · %@";
+"board.card.new_question" = "新しい質問";
 "empty_state.board.custom" = "まだ何もありません！タスクをドラッグして進めましょう。";
 "empty_state.no_lists" = "リストがまだありません。最初のリストを作成して始めましょう！";
 
