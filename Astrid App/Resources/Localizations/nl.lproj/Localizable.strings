@@ -183,7 +183,7 @@
 "board.card.attention_label" = "Heeft je nodig";
 "board.card.attention_agent_stalled" = "Agent stopte zonder af te ronden · %@";
 "board.card.attention_agent_wake_capped" = "Agents bleven elkaar wekken · %@";
-"board.card.attention_agent_question" = "Agent heeft een vraag voor je · %@";
+"board.card.new_question" = "Nieuwe vraag";
 "empty_state.board.custom" = "Nog niets hier! Sleep een taak hierheen om hem verder te helpen.";
 "empty_state.no_lists" = "Nog geen lijsten. Maak je eerste lijst aan!";
 

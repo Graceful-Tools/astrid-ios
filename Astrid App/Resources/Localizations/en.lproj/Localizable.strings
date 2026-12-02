@@ -305,7 +305,7 @@
 "board.card.attention_label" = "Needs you";
 "board.card.attention_agent_stalled" = "Agent stopped without finishing · %@";
 "board.card.attention_agent_wake_capped" = "Agents kept waking each other · %@";
-"board.card.attention_agent_question" = "Agent has a question for you · %@";
+"board.card.new_question" = "New question";
 "empty_state.board.custom" = "Nothing here yet! Drag a task in to move it along.";
 "empty_state.no_lists" = "No lists yet. Create your first list to get started!";
 

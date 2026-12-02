@@ -29,6 +29,20 @@ struct AstridPill: View {
     }
 }
 
+/// A card's "New question" badge (ADEV-538): the card's assignee owes an answer. Draws nothing
+/// unless `TaskAttention` says the card carries an open question. iOS and Mac cards both use it.
+struct BoardQuestionBadge: View {
+    let task: Task
+
+    var body: some View {
+        if let text = TaskAttention.badge(for: task) {
+            AstridPill(text: text, tint: Theme.warningInk)
+                .accessibilityLabel(Text(verbatim: text))
+                .accessibilityIdentifier("board.card.newQuestion")
+        }
+    }
+}
+
 /// A board column header's badge (ADEV-166): the column's count, or Done's "15 ✓ This week" menu
 /// label, as caption text in a soft capsule. iOS's design; the Mac board draws the same one.
 struct BoardHeaderBadge<Content: View>: View {

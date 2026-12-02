@@ -40,6 +40,32 @@ struct BoardTaskCardView: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Theme.spacing2) {
+            // A question the assignee owes an answer: a badge on the card itself (ADEV-538).
+            if TaskAttention.badge(for: task) != nil {
+                BoardQuestionBadge(task: task)
+                    .font(Theme.Typography.caption2())
+                    .padding(.horizontal, Theme.spacing8)
+                    .padding(.top, Theme.spacing8)
+            }
+            row
+        }
+        .background(
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
+                .fill(cardBackgroundColor)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
+                .stroke(isSelected ? Color.accentColor : Color(.separator),
+                        lineWidth: isSelected ? 2.5 : 0.5)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius))
+        // Selection highlight is instant even though the board's scroll room
+        // animates when the container animates on selection.
+        .animation(nil, value: isSelected)
+    }
+
+    private var row: some View {
         TaskRowView(
             task: task,
             onToggle: {
@@ -67,18 +93,5 @@ struct BoardTaskCardView: View {
             // than completing it outright (task f9d7ed42).
             surface: .boardCard
         )
-        .background(
-            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
-                .fill(cardBackgroundColor)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
-                .stroke(isSelected ? Color.accentColor : Color(.separator),
-                        lineWidth: isSelected ? 2.5 : 0.5)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius))
-        // Selection highlight is instant even though the board's scroll room
-        // animates when the container animates on selection.
-        .animation(nil, value: isSelected)
     }
 }
