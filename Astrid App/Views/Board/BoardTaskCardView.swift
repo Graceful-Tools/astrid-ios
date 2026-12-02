@@ -40,7 +40,7 @@ struct BoardTaskCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.spacing2) {
             // A question the assignee owes an answer: a badge on the card itself (ADEV-538).
             if TaskAttention.badge(for: task) != nil {
                 BoardQuestionBadge(task: task)
