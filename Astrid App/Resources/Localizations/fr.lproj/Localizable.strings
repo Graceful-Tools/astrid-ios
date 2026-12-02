@@ -165,6 +165,7 @@
 "board.card.attention_label" = "A besoin de vous";
 "board.card.attention_agent_stalled" = "L’agent s’est arrêté sans terminer · %@";
 "board.card.attention_agent_wake_capped" = "Les agents se réveillaient mutuellement · %@";
+"board.card.attention_agent_question" = "L’agent a une question pour vous · %@";
 "empty_state.board.custom" = "Rien ici pour l'instant ! Glissez une tâche ici pour la faire avancer.";
 "empty_state.no_lists" = "Pas encore de listes. Créez votre première liste pour commencer !";
 
