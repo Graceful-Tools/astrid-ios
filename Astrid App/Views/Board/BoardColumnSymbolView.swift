@@ -8,6 +8,9 @@ import SwiftUI
 struct BoardColumnSymbolView: View {
     let symbol: BoardColumnSymbol
     let size: CGFloat
+    /// The art's ink, when it is drawn on something other than the theme (the empty column's
+    /// white badge, ADEV-527). Nil is the theme's muted ink.
+    var ink: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ThemedPalette private var palette
 
@@ -35,7 +38,7 @@ struct BoardColumnSymbolView: View {
                 BoardSymbolAccents.Overlay(
                     accent: accent,
                     size: size,
-                    ink: palette.textMuted,
+                    ink: ink ?? palette.textMuted,
                     lamp: palette.success,
                     filamentColour: palette.warning,
                     sandRemaining: date.map(BoardColumnSymbol.sandRemaining(at:)) ?? BoardColumnSymbol.stillSandRemaining
@@ -52,7 +55,7 @@ struct BoardColumnSymbolView: View {
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
-            .foregroundStyle(palette.textMuted)
+            .foregroundStyle(ink ?? palette.textMuted)
     }
 
     static let frameInterval: Double = 1.0 / 30
@@ -208,6 +211,25 @@ enum BoardSymbolAccents {
                 context.stroke(stream, with: shade, style: StrokeStyle(lineWidth: streamWidth, lineCap: .round, dash: streamDash))
             }
         }
+    }
+}
+
+/// The badge over an empty column's hi-fi frame (ADEV-527): the column's symbol on a white
+/// rounded square in the frame's top-right corner, as web draws it (ADEV-501). White with web's
+/// grey ink whatever the theme, so it reads as part of the picture rather than the chrome.
+struct EmptyArtBadge: View {
+    let symbol: BoardColumnSymbol
+    let artSize: CGFloat
+
+    var body: some View {
+        let side = artSize * EmptyArtBadgeGeometry.size
+        BoardColumnSymbolView(symbol: symbol, size: side * EmptyArtBadgeGeometry.glyph,
+                              ink: AstridTokens.light.textMuted)
+            .frame(width: side, height: side)
+            .background(AstridTokens.light.bgPrimary,
+                        in: RoundedRectangle(cornerRadius: side * EmptyArtBadgeGeometry.cornerRadius))
+            .offset(x: artSize * EmptyArtBadgeGeometry.leading, y: artSize * EmptyArtBadgeGeometry.top)
+            .accessibilityHidden(true)
     }
 }
 

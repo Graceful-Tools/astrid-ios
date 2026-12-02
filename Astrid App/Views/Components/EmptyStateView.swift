@@ -9,6 +9,8 @@ struct EmptyStateView: View {
     let buttonAction: (() -> Void)?
     /// Hi-fi art to show instead of the brand character (ADEV-127); nil keeps the character.
     let character: PlatformImage?
+    /// The gear or hourglass over `character` (ADEV-527).
+    let badge: BoardColumnSymbol?
 
     /// Create an empty state view with Astrid character
     /// - Parameters:
@@ -19,9 +21,11 @@ struct EmptyStateView: View {
         message: String,
         buttonTitle: String? = nil,
         buttonAction: (() -> Void)? = nil,
-        character: PlatformImage? = nil
+        character: PlatformImage? = nil,
+        badge: BoardColumnSymbol? = nil
     ) {
         self.character = character
+        self.badge = badge
         self.message = message
         self.buttonTitle = buttonTitle
         self.buttonAction = buttonAction
@@ -33,7 +37,7 @@ struct EmptyStateView: View {
 
             VStack(spacing: Theme.spacing24) {
                 // Astrid with speech bubble (reusable component)
-                AstridSpeechBubble(message: message, character: character)
+                AstridSpeechBubble(message: message, character: character, badge: badge)
                     .padding(.horizontal, Theme.spacing24)
 
                 // Optional action button

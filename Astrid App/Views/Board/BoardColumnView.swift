@@ -450,7 +450,8 @@ struct BoardColumnView: View {
                 // list view uses — board columns get the same friendly
                 // empty state instead of a bare "No tasks" label.
                 EmptyStateView(message: emptyColumnMessage,
-                               character: empathyArt.frame(listId: selectedList?.id, column: column))
+                               character: empathyArt.frame(listId: selectedList?.id, column: column),
+                               badge: BoardColumnSymbol.emptyArtBadge(for: EmpathyArt.state(for: column)))
                     .padding(.vertical, 8)
             }
         }
