@@ -2018,3 +2018,15 @@
 "settings.agents_connections.works_as_agent_description" = "Sus acciones aparecen como este agente y la conexión se archiva en el agente.";
 "settings.agents_connections.make_key" = "Crear una clave de acceso";
 "settings.agents_connections.not_reached" = "Todavía no ha llegado nada a %@ por una conexión. Termina los pasos y vuelve a probar.";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "Filtros";
+"list_settings.tab.members" = "Miembros";
+"list_settings.tab.insights" = "Estadísticas";
+"list_settings.tab.admin" = "Administración";
+"list_settings.tab.project_agents" = "Proyecto y agentes";
+"list_settings.section.project" = "Proyecto";
+"list_settings.section.ai_agent" = "Agente de IA";
+"list_settings.section.goals" = "Objetivos y límites";
+"list_settings.section.agent_policy" = "Política de agentes";
+"list_settings.row.create_project" = "Crear un proyecto";

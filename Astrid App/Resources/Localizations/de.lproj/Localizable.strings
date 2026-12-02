@@ -2002,3 +2002,15 @@
 "settings.agents_connections.works_as_agent_description" = "Seine Aktionen erscheinen als dieser Agent, und die Verbindung wird beim Agenten abgelegt.";
 "settings.agents_connections.make_key" = "Zugriffsschlüssel erstellen";
 "settings.agents_connections.not_reached" = "Über eine Verbindung ist noch nichts bei %@ angekommen. Schließ die Schritte ab und teste erneut.";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "Filter";
+"list_settings.tab.members" = "Mitglieder";
+"list_settings.tab.insights" = "Einblicke";
+"list_settings.tab.admin" = "Verwaltung";
+"list_settings.tab.project_agents" = "Projekt & Agenten";
+"list_settings.section.project" = "Projekt";
+"list_settings.section.ai_agent" = "KI-Agent";
+"list_settings.section.goals" = "Ziele & Leitplanken";
+"list_settings.section.agent_policy" = "Agenten-Richtlinie";
+"list_settings.row.create_project" = "Projekt erstellen";

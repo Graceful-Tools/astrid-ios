@@ -2004,3 +2004,15 @@
 "settings.agents_connections.works_as_agent_description" = "작업은 이 에이전트로 표시되고, 연결은 에이전트에 보관됩니다.";
 "settings.agents_connections.make_key" = "액세스 키 만들기";
 "settings.agents_connections.not_reached" = "아직 연결을 통해 %@에 도달한 것이 없습니다. 단계를 마친 후 다시 테스트하세요.";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "필터";
+"list_settings.tab.members" = "멤버";
+"list_settings.tab.insights" = "인사이트";
+"list_settings.tab.admin" = "관리";
+"list_settings.tab.project_agents" = "프로젝트 및 에이전트";
+"list_settings.section.project" = "프로젝트";
+"list_settings.section.ai_agent" = "AI 에이전트";
+"list_settings.section.goals" = "목표 및 가드레일";
+"list_settings.section.agent_policy" = "에이전트 정책";
+"list_settings.row.create_project" = "프로젝트 만들기";
