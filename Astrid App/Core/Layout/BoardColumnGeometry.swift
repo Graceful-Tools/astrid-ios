@@ -122,3 +122,30 @@ enum BoardColumnSymbol: String, CaseIterable, Equatable {
     /// What a still hourglass shows (reduced motion): half run through.
     static let stillSandRemaining: Double = 0.5
 }
+
+// MARK: - The empty column's badge (ADEV-527)
+
+extension BoardColumnSymbol {
+    /// The symbol laid over an empty column's hi-fi frame, or nil for a bare frame. Doing's frame
+    /// carries a progress bar and Waiting's a clock; web covers them with the column's own turning
+    /// gear and pouring hourglass (astrid-web ADEV-501, `BoardEmptyBadge`), and so do iOS and Mac.
+    static func emptyArtBadge(for state: EmpathyArtState?) -> BoardColumnSymbol? {
+        switch state {
+        case .doing: return .doing
+        case .waiting: return .waiting
+        case .inbox, .ready, .done, nil: return nil
+        }
+    }
+}
+
+/// Where the badge sits, as fractions of the frame's side, and its shape: web's
+/// `.board-empty-badge` (`styles/components.css`), so the two clients cover the same spot.
+enum EmptyArtBadgeGeometry {
+    static let top: CGFloat = 0.01
+    static let leading: CGFloat = 0.71
+    static let size: CGFloat = 0.27
+    /// Of the badge's own side.
+    static let cornerRadius: CGFloat = 0.2
+    /// The symbol's share of the badge.
+    static let glyph: CGFloat = 0.8
+}

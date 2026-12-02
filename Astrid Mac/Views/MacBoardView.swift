@@ -201,6 +201,7 @@ struct MacBoardView: View {
                         message: BoardColumnEmptyMessage.decide(col).text,
                         character: rowOfProjectId == nil ? empathyArt.frame(listId: listId, column: col) : nil,
                         density: rowOfProjectId == nil ? .compact : .textOnly,
+                        badge: BoardColumnSymbol.emptyArtBadge(for: EmpathyArt.state(for: col)),
                         messageIdentifier: "board.column.empty.\(col.id)")
                         .padding(.leading, rowOfProjectId == nil ? Theme.spacing16 : 0)
                         .padding(.vertical, Theme.spacing8)

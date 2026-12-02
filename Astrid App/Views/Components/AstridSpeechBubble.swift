@@ -30,6 +30,9 @@ struct AstridSpeechBubble: View {
     /// frame (ADEV-127). Nil draws the built-in character, as always.
     var character: PlatformImage? = nil
     var density: EmptyStateDensity = .regular
+    /// Laid over `character`'s top-right corner, and only over it: an empty Doing or Waiting
+    /// column's gear or hourglass (ADEV-527). The built-in character never carries one.
+    var badge: BoardColumnSymbol? = nil
     /// Names the message for the UI suite when the copy is localized (AITD-526).
     var messageIdentifier: String? = nil
 
@@ -42,6 +45,11 @@ struct AstridSpeechBubble: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: density.artSize, height: density.artSize)
+                    .overlay(alignment: .topLeading) {
+                        if let badge {
+                            EmptyArtBadge(symbol: badge, artSize: density.artSize)
+                        }
+                    }
                     .accessibilityHidden(true)
             } else if let character = Brand.characterImage {
                 Image(character)
