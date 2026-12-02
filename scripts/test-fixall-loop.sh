@@ -126,6 +126,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT= \
+  FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE="${TEST_WEB_UPDATE:-}" \
   CLAUDE_BIN="${TEST_CLAUDE_BIN:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES=1 \
@@ -336,6 +337,7 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT= \
+  FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE= \
   CLAUDE_BIN="${1:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES=1 \

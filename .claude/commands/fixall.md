@@ -7,11 +7,15 @@ this does not ask which task to work on — it takes them in the order the queue
 keeps going until nothing is left. It stops on its own when the queue is clear, so a scheduled
 re-run that finds an empty queue is a no-op, not busywork.
 
-**Waiting comes back on its own — the server does it, not this loop** (Jon, 2026-11-12;
+**Waiting comes back on its own — the server does it, and the loop backs it up** (Jon, 2026-11-12;
 astrid-web PR #740, AITD-632). Waiting now means waiting on **a date or a task**, nothing else,
 and the rule lives in astrid-core (`astrid_rules::waiting`) with the server enforcing it: its
 settle job returns a `Waiting` task to `Ready` when its date arrives or its blockers are all
-done, and parks a Ready task with a future date. There is no client-side sweep any more, so no
+done, and parks a Ready task with a future date. **Backstop (Jon, 2026-12-02):** every tick the
+loop also runs `scripts/wake-unblocked-tasks.mjs`, which moves a Waiting task on the iOS or Web
+board to Ready once all its blockers are done and its date (if any) has passed, with a comment
+saying why. The server's settle job ships as a dry run, and a task was found still Waiting after
+its blockers were done. It is not a sweep a session runs: there are still no
 `RECHECK` / `REVIEW` sections: `ready-tasks.ts` is read-only (useful for looking, never needed
 for a run), and an external event is waited on as a **recheck date** — explain the event in a
 comment; when the server wakes the task, re-verify it and either work it or park it again with

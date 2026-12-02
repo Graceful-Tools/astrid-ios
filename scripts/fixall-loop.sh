@@ -37,6 +37,8 @@
 #                       scripts/sync-prod-branches.sh; empty = skip, as the test does)
 #   FIXALL_CLOSE_BUILT  closes Doing tasks whose TestFlight build is VALID (default:
 #                       node scripts/close-built-tasks.mjs; empty = skip, as the test does)
+#   FIXALL_WAKE_UNBLOCKED  moves Waiting tasks whose blockers are all done (and date passed) back
+#                       to Ready (default: node scripts/wake-unblocked-tasks.mjs; empty = skip)
 #   FIXALL_WEB_UPDATE   keeps the astrid-web tooling checkout on origin/main (default:
 #                       scripts/update-web-tooling.sh; empty = skip, as the test does)
 #   ASTRID_WEB_DIR      shared task tooling checkout (default: sibling astrid-web)
@@ -79,6 +81,7 @@ STALL_STATE="${FIXALL_STALL_STATE:-$HOME/Library/Logs/astrid-fixall-stall.state}
 STALL_ALERT_AFTER="${FIXALL_STALL_ALERT_AFTER:-3}"
 PROD_SYNC="${FIXALL_PROD_SYNC-$REPO/scripts/sync-prod-branches.sh}"
 CLOSE_BUILT="${FIXALL_CLOSE_BUILT-node $REPO/scripts/close-built-tasks.mjs}"
+WAKE_UNBLOCKED="${FIXALL_WAKE_UNBLOCKED-node $REPO/scripts/wake-unblocked-tasks.mjs}"
 WEB_UPDATE="${FIXALL_WEB_UPDATE-$REPO/scripts/update-web-tooling.sh}"
 RUN_STATE="${FIXALL_RUN_STATE:-$HOME/Library/Application Support/Astrid/fixall-ios/$(printf '%s' "$REPO" | cksum | awk '{print $1}')}"
 ACTIVE_RUN="$RUN_STATE/active"
@@ -187,6 +190,17 @@ fi
 # Never fatal to the loop.
 if [ -n "$CLOSE_BUILT" ]; then
   ${=CLOSE_BUILT} 2>&1 | sed 's/^/  /'
+fi
+
+# ── And wake the Waiting tasks whose wait is over ────────────────────────────
+# Waiting means waiting on a date or on tasks. The server is meant to move such a task back to
+# Ready when that is over, but one sat in Waiting after all its blockers were done (Jon,
+# 2026-12-02: "Make sure the fixall promotes all tasks to ready if all of what they are waiting
+# on is complete"), and the server's settle job ships as a dry run. So every tick, before the
+# queue check, so a woken task is worked this tick. Board reads and status writes only, through
+# the OAuth API (never the database). Never fatal to the loop.
+if [ -n "$WAKE_UNBLOCKED" ]; then
+  ${=WAKE_UNBLOCKED} 2>&1 | sed 's/^/  /'
 fi
 
 # ── Guard 1: one session per working tree ────────────────────────────────────
