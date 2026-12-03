@@ -285,12 +285,21 @@ struct ServerCapabilities: Codable, Equatable {
     /// would only fail.
     struct GoalSignalsOffering: Codable, Equatable {
         var estimators: [EstimatorChoice] = []
+        /// The services a goal may read a metric from, an experiment may wait on, and whether a
+        /// custom endpoint may be typed (ADEV-542). Passed unchanged to core's
+        /// `projectSourceOffering`, which decides what to offer.
+        var metricSources: [EstimatorChoice] = []
+        var experimentSources: [EstimatorChoice] = []
+        var customEndpoints = false
 
         init() {}
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             estimators = (try? c.decodeIfPresent([EstimatorChoice].self, forKey: .estimators)) ?? []
+            metricSources = (try? c.decodeIfPresent([EstimatorChoice].self, forKey: .metricSources)) ?? []
+            experimentSources = (try? c.decodeIfPresent([EstimatorChoice].self, forKey: .experimentSources)) ?? []
+            customEndpoints = (try? c.decodeIfPresent(Bool.self, forKey: .customEndpoints)) ?? false
         }
     }
 

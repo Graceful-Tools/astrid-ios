@@ -44,8 +44,11 @@ struct ListProjectAgentsTab: View {
                 case "goals": goalsSection
                 case "aiAgent": aiAgentSection
                 case "agentPolicy": agentPolicySection
-                // Connected services and idea judging are drawn by the follow-up editors; a
-                // section this build cannot draw shows nothing.
+                case "connectedServices": sourcesSection(section, kinds: [.metric],
+                                                         titleKey: "list_settings.section.connected_services")
+                case "ideas": sourcesSection(section, kinds: [.experiment, .estimator],
+                                             titleKey: "list_settings.section.ideas")
+                // A section this build cannot draw shows nothing.
                 default: EmptyView()
                 }
             }
@@ -141,6 +144,18 @@ struct ListProjectAgentsTab: View {
             GoalChipsView(subject: .list(list.id), projectId: projectId,
                           canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
                 Section(NSLocalizedString("list_settings.section.goals", comment: "")) { chips }
+            }
+        }
+    }
+
+    /// Connected services and How ideas are judged (ADEV-542): the project's outside sources,
+    /// connected, tested and removed in place. Only in a project; nothing when the feature is off.
+    @ViewBuilder
+    private func sourcesSection(_ section: String, kinds: [ProjectSources.Kind], titleKey: String) -> some View {
+        if let projectId = list.projectId {
+            ProjectSourcesEditor(projectId: projectId, kinds: kinds,
+                                 operations: ProjectSources.operations(for: list, section: section)) { editor in
+                Section(NSLocalizedString(titleKey, comment: "")) { editor }
             }
         }
     }

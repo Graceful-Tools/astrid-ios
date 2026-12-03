@@ -44,6 +44,26 @@ extension AstridAPIClient {
         return response.connectors ?? []
     }
 
+    /// Connect the project to a service (ADEV-542; owner or admin only). A key is sent once and
+    /// never read back.
+    func createProjectConnector(projectId: String, body: ConnectorCreateRequest) async throws -> ProjectConnector {
+        // The body is the connector itself (web `ConnectorView`), beside `meta`.
+        try await request(method: "POST", path: "/api/v1/projects/\(projectId)/connectors", body: body)
+    }
+
+    /// Ask a connector for a reading, of `metricKey` when given. A failed test is `ok: false`.
+    func testProjectConnector(projectId: String, connectorId: String, metricKey: String?) async throws -> ConnectorTestResult {
+        struct Body: Encodable { let metricKey: String? }
+        return try await request(method: "POST", path: "/api/v1/projects/\(projectId)/connectors/\(connectorId)/test",
+                                 body: Body(metricKey: metricKey))
+    }
+
+    /// Remove a connector.
+    func deleteProjectConnector(projectId: String, connectorId: String) async throws {
+        let _: EmptyResponse = try await request(method: "DELETE",
+                                                 path: "/api/v1/projects/\(projectId)/connectors/\(connectorId)")
+    }
+
     /// Add an optional preset column to a board (its owner only).
     func addProjectPresetColumn(projectId: String, preset: String) async throws {
         struct Body: Encodable { let preset: String }
