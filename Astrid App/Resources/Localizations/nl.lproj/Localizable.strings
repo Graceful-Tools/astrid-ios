@@ -2014,3 +2014,9 @@
 "list_settings.section.goals" = "Doelen en kaders";
 "list_settings.section.agent_policy" = "Agentbeleid";
 "list_settings.row.create_project" = "Project maken";
+"list_settings.section.board_columns" = "Bordkolommen";
+"list_settings.board_columns.new_placeholder" = "Kolomnaam";
+"list_settings.board_columns.rename" = "Kolom hernoemen";
+"list_settings.board_columns.move_up" = "Omhoog";
+"list_settings.board_columns.move_down" = "Omlaag";
+"list_settings.board_columns.footer" = "Ideeën/Inbox en Klaar staan altijd op het bord. Gereed, Bezig en Wachten kunnen worden hernoemd, maar niet verplaatst of verwijderd.";

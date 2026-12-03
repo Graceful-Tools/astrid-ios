@@ -2014,3 +2014,9 @@
 "list_settings.section.goals" = "Ziele & Leitplanken";
 "list_settings.section.agent_policy" = "Agenten-Richtlinie";
 "list_settings.row.create_project" = "Projekt erstellen";
+"list_settings.section.board_columns" = "Board-Spalten";
+"list_settings.board_columns.new_placeholder" = "Spaltenname";
+"list_settings.board_columns.rename" = "Spalte umbenennen";
+"list_settings.board_columns.move_up" = "Nach oben";
+"list_settings.board_columns.move_down" = "Nach unten";
+"list_settings.board_columns.footer" = "Ideen/Eingang und Erledigt sind immer auf dem Board. Bereit, In Arbeit und Wartend können umbenannt, aber nicht verschoben oder entfernt werden.";

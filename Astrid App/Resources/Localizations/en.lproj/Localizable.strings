@@ -2022,3 +2022,9 @@
 "list_settings.section.goals" = "Goals & guardrails";
 "list_settings.section.agent_policy" = "Agent policy";
 "list_settings.row.create_project" = "Create a project";
+"list_settings.section.board_columns" = "Board columns";
+"list_settings.board_columns.new_placeholder" = "Column name";
+"list_settings.board_columns.rename" = "Rename column";
+"list_settings.board_columns.move_up" = "Move up";
+"list_settings.board_columns.move_down" = "Move down";
+"list_settings.board_columns.footer" = "Ideas/Inbox and Done are always on the board. Ready, Doing and Waiting can be renamed but not moved or removed.";

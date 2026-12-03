@@ -39,11 +39,12 @@ struct ListProjectAgentsTab: View {
             ForEach(sections, id: \.self) { section in
                 switch section {
                 case "project": projectSection
+                case "boardColumns": boardColumnsSection
                 case "goals": goalsSection
                 case "aiAgent": aiAgentSection
                 case "agentPolicy": agentPolicySection
-                // Board columns, board rows, connected services and idea judging are drawn
-                // by the follow-up editors; a section this build cannot draw shows nothing.
+                // Board rows, connected services and idea judging are drawn by the follow-up
+                // editors; a section this build cannot draw shows nothing.
                 default: EmptyView()
                 }
             }
@@ -108,6 +109,16 @@ struct ListProjectAgentsTab: View {
                  ? "Creates a project and seeds Ready / Doing / Waiting status columns. Inbox and Done are virtual."
                  : "Removes the project + its status columns. This list will detach but keep its tasks.")
                 .font(.footnote)
+        }
+    }
+
+    /// The board's columns (ADEV-540): add, rename, reorder and remove, as core's row offers.
+    private var boardColumnsSection: some View {
+        BoardColumnsEditor(list: list,
+                           operations: ListSettingsLayout.operations(
+                               for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
+                               section: "boardColumns")) { editor in
+            Section(NSLocalizedString("list_settings.section.board_columns", comment: "")) { editor }
         }
     }
 

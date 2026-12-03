@@ -2014,3 +2014,9 @@
 "list_settings.section.goals" = "目標とガードレール";
 "list_settings.section.agent_policy" = "エージェントのポリシー";
 "list_settings.row.create_project" = "プロジェクトを作成";
+"list_settings.section.board_columns" = "ボードの列";
+"list_settings.board_columns.new_placeholder" = "列の名前";
+"list_settings.board_columns.rename" = "列の名前を変更";
+"list_settings.board_columns.move_up" = "上へ移動";
+"list_settings.board_columns.move_down" = "下へ移動";
+"list_settings.board_columns.footer" = "アイデア/受信箱と完了は常にボードにあります。準備完了、作業中、待機中は名前を変更できますが、移動や削除はできません。";

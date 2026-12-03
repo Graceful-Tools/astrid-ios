@@ -2014,3 +2014,9 @@
 "list_settings.section.goals" = "Objetivos e limites";
 "list_settings.section.agent_policy" = "Política dos agentes";
 "list_settings.row.create_project" = "Criar um projeto";
+"list_settings.section.board_columns" = "Colunas do quadro";
+"list_settings.board_columns.new_placeholder" = "Nome da coluna";
+"list_settings.board_columns.rename" = "Renomear coluna";
+"list_settings.board_columns.move_up" = "Mover para cima";
+"list_settings.board_columns.move_down" = "Mover para baixo";
+"list_settings.board_columns.footer" = "Ideias/Caixa de entrada e Concluído estão sempre no quadro. Pronto, Em curso e Em espera podem ser renomeados, mas não movidos nem removidos.";

@@ -251,7 +251,7 @@ struct MacListAdminTab: View {
 
 /// List Settings' Project & Agents tab (ADEV-529): the project and its board, the goals the list
 /// serves, the AI agent and the agent policy — out of Admin, in the order core's `listSettings`
-/// gives. Board columns, board rows and connecting a service are follow-up editors.
+/// gives, board columns included (ADEV-540). Board rows and connecting a service are follow-ups.
 struct MacListProjectAgentsTab: View {
     let list: TaskList
     @State private var showingAgentPolicy = false
@@ -270,6 +270,7 @@ struct MacListProjectAgentsTab: View {
             ForEach(sections, id: \.self) { section in
                 switch section {
                 case "project": projectCard
+                case "boardColumns": boardColumnsCard
                 case "goals": goalsCard
                 case "aiAgent": aiCard
                 case "agentPolicy": policyCard
@@ -301,6 +302,19 @@ struct MacListProjectAgentsTab: View {
                 // Project Mode is off or the core offers no move.
                 MacListProjectRow(list: list)
                 if boardSwitch { boardSwitchControl }
+            }
+        }
+    }
+
+    /// The board's columns (ADEV-540), the editor iOS draws, in a card.
+    private var boardColumnsCard: some View {
+        BoardColumnsEditor(list: list,
+                           operations: ListSettingsLayout.operations(
+                               for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
+                               section: "boardColumns")) { editor in
+            MacSettingsCard(systemImage: "rectangle.split.3x1",
+                            title: NSLocalizedString("list_settings.section.board_columns", comment: "")) {
+                editor
             }
         }
     }

@@ -2016,3 +2016,9 @@
 "list_settings.section.goals" = "目標與護欄";
 "list_settings.section.agent_policy" = "代理政策";
 "list_settings.row.create_project" = "建立專案";
+"list_settings.section.board_columns" = "看板欄";
+"list_settings.board_columns.new_placeholder" = "欄名稱";
+"list_settings.board_columns.rename" = "重新命名欄";
+"list_settings.board_columns.move_up" = "上移";
+"list_settings.board_columns.move_down" = "下移";
+"list_settings.board_columns.footer" = "想法/收件匣和已完成永遠在看板上。就緒、進行中和等待中可以重新命名，但不能移動或移除。";
