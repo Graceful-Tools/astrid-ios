@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "Nach oben";
 "list_settings.board_columns.move_down" = "Nach unten";
 "list_settings.board_columns.footer" = "Ideen/Eingang und Erledigt sind immer auf dem Board. Bereit, In Arbeit und Wartend können umbenannt, aber nicht verschoben oder entfernt werden.";
+"list_settings.section.board_rows" = "Board-Zeilen";
+"list_settings.board_rows.footer" = "Die Listen, die das Board dieses Projekts als Zeilen zeigt. Deine Auswahl, auf jedem Gerät gleich.";

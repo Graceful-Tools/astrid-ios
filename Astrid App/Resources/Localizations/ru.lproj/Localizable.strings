@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "Вверх";
 "list_settings.board_columns.move_down" = "Вниз";
 "list_settings.board_columns.footer" = "Идеи/Входящие и Готово всегда есть на доске. Готово к работе, В работе и Ожидание можно переименовать, но нельзя переместить или удалить.";
+"list_settings.section.board_rows" = "Строки доски";
+"list_settings.board_rows.footer" = "Списки, которые доска этого проекта показывает строками. Ваш выбор, одинаковый на всех устройствах.";

@@ -2022,3 +2022,5 @@
 "list_settings.board_columns.move_up" = "上移";
 "list_settings.board_columns.move_down" = "下移";
 "list_settings.board_columns.footer" = "想法/收件匣和已完成永遠在看板上。就緒、進行中和等待中可以重新命名，但不能移動或移除。";
+"list_settings.section.board_rows" = "看板列";
+"list_settings.board_rows.footer" = "此專案看板以列顯示的清單。由你選擇，在所有裝置上都相同。";

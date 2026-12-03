@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "Mover para cima";
 "list_settings.board_columns.move_down" = "Mover para baixo";
 "list_settings.board_columns.footer" = "Ideias/Caixa de entrada e Concluído estão sempre no quadro. Pronto, Em curso e Em espera podem ser renomeados, mas não movidos nem removidos.";
+"list_settings.section.board_rows" = "Linhas do quadro";
+"list_settings.board_rows.footer" = "As listas que o quadro deste projeto mostra como linhas. A sua escolha, igual em todos os dispositivos.";

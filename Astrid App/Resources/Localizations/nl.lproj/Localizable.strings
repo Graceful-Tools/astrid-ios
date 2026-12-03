@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "Omhoog";
 "list_settings.board_columns.move_down" = "Omlaag";
 "list_settings.board_columns.footer" = "Ideeën/Inbox en Klaar staan altijd op het bord. Gereed, Bezig en Wachten kunnen worden hernoemd, maar niet verplaatst of verwijderd.";
+"list_settings.section.board_rows" = "Bordrijen";
+"list_settings.board_rows.footer" = "De lijsten die het bord van dit project als rijen toont. Jouw keuze, op elk apparaat hetzelfde.";
