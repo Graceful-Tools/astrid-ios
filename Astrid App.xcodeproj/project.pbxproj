@@ -146,6 +146,7 @@
 				Views/Lists/AddMemberSheet.swift,
 				Views/Lists/ListAdminTab.swift,
 				Views/Lists/ListAgentSettingsView.swift,
+				Views/Lists/ListProjectAgentsTab.swift,
 				Views/Lists/ListDefaultsView.swift,
 				Views/Lists/ListEditView.swift,
 				Views/Lists/ListMembershipTab.swift,

@@ -2002,3 +2002,15 @@
 "settings.agents_connections.works_as_agent_description" = "其操作显示为此代理，连接归档在该代理下。";
 "settings.agents_connections.make_key" = "创建访问密钥";
 "settings.agents_connections.not_reached" = "尚无内容通过连接到达 %@。完成步骤后再测试一次。";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "筛选";
+"list_settings.tab.members" = "成员";
+"list_settings.tab.insights" = "洞察";
+"list_settings.tab.admin" = "管理";
+"list_settings.tab.project_agents" = "项目与智能体";
+"list_settings.section.project" = "项目";
+"list_settings.section.ai_agent" = "AI 智能体";
+"list_settings.section.goals" = "目标与护栏";
+"list_settings.section.agent_policy" = "智能体策略";
+"list_settings.row.create_project" = "创建项目";

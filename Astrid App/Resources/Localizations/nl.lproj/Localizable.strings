@@ -2002,3 +2002,15 @@
 "settings.agents_connections.works_as_agent_description" = "Zijn acties verschijnen als deze agent, en de verbinding wordt bij de agent opgeborgen.";
 "settings.agents_connections.make_key" = "Toegangssleutel maken";
 "settings.agents_connections.not_reached" = "Er is nog niets via een verbinding bij %@ aangekomen. Rond de stappen af en test opnieuw.";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "Filters";
+"list_settings.tab.members" = "Leden";
+"list_settings.tab.insights" = "Inzichten";
+"list_settings.tab.admin" = "Beheer";
+"list_settings.tab.project_agents" = "Project & agents";
+"list_settings.section.project" = "Project";
+"list_settings.section.ai_agent" = "AI-agent";
+"list_settings.section.goals" = "Doelen en kaders";
+"list_settings.section.agent_policy" = "Agentbeleid";
+"list_settings.row.create_project" = "Project maken";

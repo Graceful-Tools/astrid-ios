@@ -16,11 +16,6 @@ struct ListAdminTab: View {
     @State private var showingImagePicker = false
     @State private var currentImageUrl: String?
 
-    // Project status board state
-    @State private var showingDisableBoardConfirmation = false
-    @State private var boardOperationInFlight = false
-    @State private var boardError: String?
-
     // Recently completed window state
     @State private var recentlyCompletedPresetId: RecentlyCompletedPresetId
     @State private var recentlyCompletedSpecificDate: Date
@@ -31,16 +26,6 @@ struct ListAdminTab: View {
     @State private var defaultDueDate: String
     @State private var defaultDueTime: String?
     @State private var defaultRepeating: String
-
-    // GitHub integration
-    @State private var githubRepositoryId: String?
-    @State private var availableRepositories: [GitHubRepository] = []
-    @State private var loadingRepositories = false
-    @State private var repositoriesError: String?
-
-    // AI provider status (determines if GitHub integration should be shown)
-    @State private var hasAIProviders = false
-    @State private var loadingAIStatus = false
 
     // External sync (GitHub Issues / Google Tasks mirroring for THIS list)
     @StateObject private var githubSync = GitHubSyncService.shared
@@ -66,7 +51,6 @@ struct ListAdminTab: View {
         _defaultDueDate = State(initialValue: list.defaultDueDate ?? "none")
         _defaultDueTime = State(initialValue: list.defaultDueTime)
         _defaultRepeating = State(initialValue: list.defaultRepeating ?? "never")
-        _githubRepositoryId = State(initialValue: list.githubRepositoryId)
 
         // Initialize Recently-completed picker from the list's stored window.
         let presetId = findPresetForWindow(list.recentlyCompletedWindow)?.id ?? .default24h
@@ -216,109 +200,8 @@ struct ListAdminTab: View {
                 }
             }
 
-            // GitHub Integration - Only show if user has AI providers configured
-            if hasAIProviders {
-                Section {
-                    VStack(alignment: .leading, spacing: Theme.spacing8) {
-                        Text(NSLocalizedString("lists.link_repo_description", comment: ""))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(palette.textSecondary)
-
-                        if loadingRepositories {
-                            HStack {
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                                Text(NSLocalizedString("lists.loading_repositories", comment: ""))
-                                    .font(Theme.Typography.caption2())
-                                    .foregroundColor(palette.textMuted)
-                            }
-                        } else if let error = repositoriesError {
-                            VStack(alignment: .leading, spacing: Theme.spacing4) {
-                                Text(error)
-                                    .font(Theme.Typography.caption2())
-                                    .foregroundColor(palette.errorInk)
-                                Button(NSLocalizedString("actions.retry", comment: "")) {
-                                    _Concurrency.Task {
-                                        await loadRepositories()
-                                    }
-                                }
-                                .font(Theme.Typography.caption1())
-                            }
-                        } else {
-                            Picker(NSLocalizedString("lists.github_repository", comment: ""), selection: $githubRepositoryId) {
-                                Text(NSLocalizedString("lists.none", comment: "")).tag(nil as String?)
-
-                                if !availableRepositories.isEmpty {
-                                    Divider()
-                                    ForEach(availableRepositories) { repo in
-                                        Text(repo.name).tag(repo.fullName as String?)
-                                    }
-                                }
-                            }
-                            .onChange(of: githubRepositoryId) { _, newValue in
-                                saveGitHubSettings()
-                            }
-
-                            // One tap: reuse the issues-sync repo when the coding
-                            // agent's installation can also reach it.
-                            if githubRepositoryId == nil,
-                               let syncLink = githubSync.links.first(where: { $0.astridListId == list.id }),
-                               availableRepositories.contains(where: { $0.fullName == syncLink.remoteContainerId }) {
-                                Button {
-                                    githubRepositoryId = syncLink.remoteContainerId
-                                    saveGitHubSettings()
-                                } label: {
-                                    Label(String(format: NSLocalizedString("sync.use_repo", comment: "Use repo X"), syncLink.remoteContainerId),
-                                          systemImage: "link")
-                                        .font(Theme.Typography.caption1())
-                                }
-                            }
-
-                            if availableRepositories.isEmpty {
-                                Text(NSLocalizedString("lists.no_repositories_found", comment: ""))
-                                    .font(Theme.Typography.caption2())
-                                    .foregroundColor(palette.textMuted)
-                            }
-
-                            Button {
-                                _Concurrency.Task {
-                                    await loadRepositories(refresh: true)
-                                }
-                            } label: {
-                                HStack {
-                                    Image(systemName: "arrow.clockwise")
-                                    Text(NSLocalizedString("userMenu.refreshData", comment: ""))
-                                }
-                                .font(Theme.Typography.caption1())
-                            }
-                            .disabled(loadingRepositories)
-                        }
-                    }
-                    .padding(.vertical, Theme.spacing8)
-                } header: {
-                    Text(NSLocalizedString("lists.ai_coding_agent", comment: "AI Coding Agent"))
-                }
-            }
-
-            // The goals every task on the list serves (ADEV-328; web GoalChips). Only in a project
-            // with goals, and only a list admin may change them (ListPermissions).
-            if ListProjectControl.isOffered, let projectId = list.projectId {
-                GoalChipsView(subject: .list(list.id), projectId: projectId,
-                              canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
-                    Section(NSLocalizedString("goalSignals.section", comment: "")) { chips }
-                }
-            }
-
-            // The agent policy (ADEV-333): who takes unassigned Ready work, what an agent may do
-            // alone, who it asks. The editor saves itself; the server's `canEdit` decides the rest.
-            Section {
-                NavigationLink {
-                    OrchestrationPolicyEditor(list: list)
-                } label: {
-                    Label(NSLocalizedString("orchestrationPolicy.title", comment: ""), systemImage: "checkmark.shield")
-                }
-                .accessibilityIdentifier("listSettings.agentPolicy")
-            }
+            // The project, board, AI agent, goals and agent policy are on the Project & Agents tab
+            // now (ADEV-529, core's `listSettings`).
 
             // External sync — mirror THIS list to GitHub Issues / Google Tasks.
             // Links are per-user (each member mirrors to their own account);
@@ -412,46 +295,6 @@ struct ListAdminTab: View {
                 Text(NSLocalizedString("sync.external_footer", comment: "External sync footer"))
             }
 
-            // Project status board
-            Section {
-                // Which project the list is in, and where it may move (AITD-682).
-                ListProjectSettingsRow(list: list)
-                if list.projectId != nil {
-                    Button(action: { showingDisableBoardConfirmation = true }) {
-                        HStack {
-                            Image(systemName: "rectangle.split.3x1")
-                            Text("Disable Board")
-                        }
-                        .foregroundColor(palette.errorInk)
-                    }
-                    .disabled(boardOperationInFlight)
-                } else {
-                    Button(action: createBoard) {
-                        HStack {
-                            Image(systemName: "rectangle.split.3x1")
-                            Text("Create Board")
-                            if boardOperationInFlight {
-                                Spacer()
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(boardOperationInFlight)
-                }
-                if let boardError {
-                    Text(boardError)
-                        .font(.footnote)
-                        .foregroundStyle(palette.errorInk)
-                }
-            } header: {
-                Text("Project board")
-            } footer: {
-                Text(list.projectId == nil
-                     ? "Creates a project and seeds Ready / Doing / Waiting status columns. Inbox and Done are virtual."
-                     : "Removes the project + its status columns. This list will detach but keep its tasks.")
-                    .font(.footnote)
-            }
-
             // Recently completed window — picker + inline DatePicker for
             // since-specific-date. Mirrors the web's Advanced — Recently
             // completed window dropdown.
@@ -496,11 +339,6 @@ struct ListAdminTab: View {
         .background(palette.bgPrimary)
         .task {
             await loadMembers()
-            await loadAIProviderStatus()
-            // Only load repositories if user has AI providers configured
-            if hasAIProviders {
-                await loadRepositories()
-            }
             // External sync state (connect status + linkable containers)
             await githubSync.refreshStatus()
             if featureFlags.isEnabled(.googleTasks) {
@@ -525,14 +363,6 @@ struct ListAdminTab: View {
             }
         } message: {
             Text(NSLocalizedString("lists.delete_confirm", comment: ""))
-        }
-        .alert("Disable board?", isPresented: $showingDisableBoardConfirmation) {
-            Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) { }
-            Button("Disable", role: .destructive) {
-                disableBoard()
-            }
-        } message: {
-            Text("This removes the project and its status columns. The list keeps its tasks, but completed tasks stay completed and active tasks lose any status.")
         }
     }
 
@@ -580,51 +410,6 @@ struct ListAdminTab: View {
         return NSLocalizedString("sync.google_list", comment: "Google list")
     }
 
-    private func loadAIProviderStatus() async {
-        loadingAIStatus = true
-
-        do {
-            AppLog.debug("🤖 [ListAdminTab] Loading AI provider status")
-            let status = try await RemoteResourceService.shared.getGitHubStatus()
-            hasAIProviders = !status.aiProviders.isEmpty || status.hasAIKeys
-            AppLog.debug("✅ [ListAdminTab] AI providers configured: \(hasAIProviders)")
-            AppLog.debug("  - AI providers: \(status.aiProviders)")
-            AppLog.debug("  - Has AI keys: \(status.hasAIKeys)")
-        } catch {
-            AppLog.debug("❌ [ListAdminTab] Failed to load AI provider status: \(error)")
-            hasAIProviders = false
-        }
-
-        loadingAIStatus = false
-    }
-
-    private func loadRepositories(refresh: Bool = false) async {
-        loadingRepositories = true
-        repositoriesError = nil
-
-        do {
-            AppLog.debug("📦 [ListAdminTab] Loading GitHub repositories (refresh: \(refresh))")
-            let response = try await RemoteResourceService.shared.getGitHubRepositories(refresh: refresh)
-            availableRepositories = response.repositories
-            AppLog.debug("✅ [ListAdminTab] Loaded \(availableRepositories.count) repositories")
-        } catch {
-            AppLog.debug("❌ [ListAdminTab] Failed to load repositories: \(error)")
-            repositoriesError = "Failed to load repositories. Please check your GitHub connection."
-        }
-
-        loadingRepositories = false
-    }
-
-    private func saveGitHubSettings() {
-        var updated = list
-        updated.githubRepositoryId = githubRepositoryId
-
-        AppLog.debug("📋 [ListAdminTab] Saving GitHub settings:")
-        AppLog.debug("  - Repository ID: \(githubRepositoryId ?? "nil (none)")")
-
-        onUpdate(updated)
-    }
-
     private func saveColor(_ picked: String) {
         guard let color = ListColors.change(from: list.displayColor, to: picked) else { return }
         var updated = list
@@ -656,61 +441,6 @@ struct ListAdminTab: View {
         AppLog.debug("  - Image URL: \(imageUrl)")
 
         onUpdate(updated)
-    }
-
-    // MARK: - Project board
-
-    private func createBoard() {
-        boardOperationInFlight = true
-        boardError = nil
-        _Concurrency.Task {
-            do {
-                // Create the project AND attach this list to it as the
-                // regular (domain) list. Without the second step the
-                // board's Inbox column stays empty because
-                // the core's board finds no list with the projectId.
-                _ = try await ProjectService.shared.createBoardForList(list)
-                await MainActor.run {
-                    boardOperationInFlight = false
-                    // createBoardForList set the list's projectId in
-                    // ListService; push the fresh list up so this tab
-                    // re-renders and the button flips to "Disable Board".
-                    if let fresh = ListService.shared.lists.first(where: { $0.id == list.id }) {
-                        onUpdate(fresh)
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    boardOperationInFlight = false
-                    boardError = "Couldn't create board: \(error.localizedDescription)"
-                }
-            }
-        }
-    }
-
-    private func disableBoard() {
-        guard let projectId = list.projectId else { return }
-        boardOperationInFlight = true
-        boardError = nil
-        _Concurrency.Task {
-            do {
-                _ = try await ProjectService.shared.deleteProject(id: projectId)
-                await MainActor.run {
-                    boardOperationInFlight = false
-                    // deleteProject detached the list in ListService;
-                    // push the fresh (projectId-cleared) list up so the
-                    // button flips back to "Create Board".
-                    if let fresh = ListService.shared.lists.first(where: { $0.id == list.id }) {
-                        onUpdate(fresh)
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    boardOperationInFlight = false
-                    boardError = "Couldn't disable board: \(error.localizedDescription)"
-                }
-            }
-        }
     }
 
     // MARK: - Recently completed window

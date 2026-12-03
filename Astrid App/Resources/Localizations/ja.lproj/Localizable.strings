@@ -2002,3 +2002,15 @@
 "settings.agents_connections.works_as_agent_description" = "その操作はこのエージェントとして表示され、接続はエージェントに登録されます。";
 "settings.agents_connections.make_key" = "アクセスキーを作成";
 "settings.agents_connections.not_reached" = "接続経由でまだ何も%@に届いていません。手順を終えてからもう一度テストしてください。";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "フィルター";
+"list_settings.tab.members" = "メンバー";
+"list_settings.tab.insights" = "インサイト";
+"list_settings.tab.admin" = "管理";
+"list_settings.tab.project_agents" = "プロジェクトとエージェント";
+"list_settings.section.project" = "プロジェクト";
+"list_settings.section.ai_agent" = "AIエージェント";
+"list_settings.section.goals" = "目標とガードレール";
+"list_settings.section.agent_policy" = "エージェントのポリシー";
+"list_settings.row.create_project" = "プロジェクトを作成";

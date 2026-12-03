@@ -79,7 +79,8 @@ final class MacOneHeaderTests: XCTestCase {
 
     /// Enable / Disable Board changes the list for everyone: Admin, as on iOS's ListAdminTab.
     func testTheBoardSwitchIsInTheAdminTab_AITD553() {
-        XCTAssertEqual(MacListSettingsWindow.tab(for: .board), .admin)
+        // The board lives with the project on Project & Agents now (ADEV-529).
+        XCTAssertEqual(MacListSettingsWindow.tab(for: .board), .projectAgents)
         XCTAssertTrue(MacListAdminTab.offersBoardSwitch(for: list(), userId: owner))
         XCTAssertFalse(MacListAdminTab.offersBoardSwitch(for: list(), userId: member))
     }

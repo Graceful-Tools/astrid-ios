@@ -28,19 +28,40 @@ struct MacListSettingsWindow: View {
     @StateObject private var listService = ListService.shared
     @State private var tab: Tab
 
-    enum Tab: Hashable { case sortFilters, membership, insights, admin }
+    enum Tab: Hashable {
+        case sortFilters, membership, insights, admin, projectAgents
+
+        /// The tab core's `listSettings` id names (ADEV-529), or nil for one this build cannot draw.
+        init?(coreId: String) {
+            switch coreId {
+            case ListSettingsLayout.TabId.filters: self = .sortFilters
+            case ListSettingsLayout.TabId.membership: self = .membership
+            case ListSettingsLayout.TabId.insights: self = .insights
+            case ListSettingsLayout.TabId.admin: self = .admin
+            case ListSettingsLayout.TabId.projectAgents: self = .projectAgents
+            default: return nil
+            }
+        }
+    }
 
     /// Settings that were quick actions in the gear's menu until the gear opened this window
     /// directly (AITD-553).
     enum Setting { case favorite, board }
 
     /// Where each one lives. Favourite is yours alone, so it sits with the other personal view
-    /// settings; a board changes the list for everyone, so it is an admin's — as on iOS, whose
-    /// `ListAdminTab` has the Create / Disable Board button.
+    /// settings; a board changes the list for everyone, and lives with the project on the
+    /// Project & Agents tab — as on iOS (ADEV-529).
     static func tab(for setting: Setting) -> Tab {
         switch setting {
         case .favorite: return .sortFilters
-        case .board: return .admin
+        case .board: return .projectAgents
+        }
+    }
+
+    /// Core's tabs for `list` (ADEV-529), in its order, each with what to call it.
+    static func tabs(for list: TaskList, canEditSettings: Bool) -> [(tab: Tab, layout: ListSettingsLayout.Tab)] {
+        ListSettingsLayout.tabs(for: list, canEditSettings: canEditSettings).compactMap { layout in
+            Tab(coreId: layout.id).map { ($0, layout) }
         }
     }
 
@@ -76,7 +97,7 @@ struct MacListSettingsWindow: View {
             .onChange(of: canEditSettings) {
                 // A demotion while the window is open must not strand you on a tab you may no
                 // longer use — the same correction iOS makes.
-                if !canEditSettings, tab == .admin { tab = .sortFilters }
+                if !canEditSettings, tab == .admin || tab == .projectAgents { tab = .sortFilters }
             }
     }
 
@@ -90,15 +111,11 @@ struct MacListSettingsWindow: View {
                               title: String(format: NSLocalizedString("mac.list_settings_title", comment: ""),
                                             currentList.name))
 
+            // Core's tabs and order (ADEV-529): Filters · Members · Insights (not on a saved
+            // filter) · Admin · Project & Agents, the last two for editors only.
             Picker("", selection: $tab) {
-                Text(NSLocalizedString("lists.filters", comment: "")).tag(Tab.sortFilters)
-                Text(NSLocalizedString("lists.members", comment: "")).tag(Tab.membership)
-                // Every list but a saved filter, whoever can see it — as on web (AITD-545).
-                if ListInsightsFormat.isAvailable(for: currentList) {
-                    Text(NSLocalizedString("listInsights.tab", comment: "")).tag(Tab.insights)
-                }
-                if canEditSettings {
-                    Text(NSLocalizedString("lists.admin", comment: "")).tag(Tab.admin)
+                ForEach(Self.tabs(for: currentList, canEditSettings: canEditSettings), id: \.tab) { entry in
+                    Text(NSLocalizedString(entry.layout.titleKey ?? "", comment: "")).tag(entry.tab)
                 }
             }
             .pickerStyle(.segmented)
@@ -144,6 +161,8 @@ struct MacListSettingsWindow: View {
                         dismiss()
                         onDelete(currentList)
                     }
+                case .projectAgents:
+                    MacListProjectAgentsTab(list: currentList)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -172,9 +191,6 @@ struct MacListAdminTab: View {
     let list: TaskList
     var onDelete: () -> Void = {}
     @State private var confirmingDelete = false
-    @State private var showingAgentPolicy = false
-    /// Observed so the Project card appears once projects load (`MacListProjectRow.shows`).
-    @ObservedObject private var projectService = ProjectService.shared
 
     /// Owner only: an admin may change every setting but not destroy other people's work. The
     /// rule is `ListPermissions`', never restated (PRODUCT_CONTRACT.md).
@@ -199,52 +215,66 @@ struct MacListAdminTab: View {
         hasBoard ? "mac.disable_board" : "mac.enable_board"
     }
 
-    @State private var boardBusy = false
-
     var body: some View {
-        // Scrolls: a list with an image, task defaults and an AI model is taller than the
-        // window, and a plain stack pushed the window's title and Done out of it (AITD-483).
-        // Settings cards in the readable column (ADEV-398). Scrolls: a list with an image, task
-        // defaults and an AI model is taller than the window, and a plain stack pushed the
-        // window's title and Done out of it (AITD-483).
+        // Scrolls: a list with an image and task defaults is taller than the window, and a plain
+        // stack pushed the window's title and Done out of it (AITD-483). Settings cards in the
+        // readable column (ADEV-398).
         MacSettingsColumn(padding: 0) {
-            if Self.showsProjectCard(projectRow: MacListProjectRow.shows(list: list),
-                                     goals: ListProjectControl.isOffered && list.projectId != nil,
-                                     boardSwitch: Self.offersBoardSwitch(for: list, userId: AuthManager.shared.userId)) {
-                MacSettingsCard(systemImage: "rectangle.3.group", title: NSLocalizedString("projects.project", comment: "")) {
-                    // Which project the list is in, and moving it (AITD-681). Draws nothing when
-                    // Project Mode is off or the core offers no move.
-                    MacListProjectRow(list: list)
-                    // The goals every task on the list serves (ADEV-328), a list admin's to change.
-                    if ListProjectControl.isOffered, let projectId = list.projectId {
-                        GoalChipsView(subject: .list(list.id), projectId: projectId,
-                                      canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
-                            VStack(alignment: .leading, spacing: Theme.spacing4) {
-                                Text(NSLocalizedString("goalSignals.section", comment: ""))
-                                    .foregroundStyle(Theme.textMuted)
-                                chips
-                            }
-                        }
-                    }
-                    if Self.offersBoardSwitch(for: list, userId: AuthManager.shared.userId) {
-                        boardSwitch
-                    }
-                }
-            }
-            // The editor brings its own cards when embedded: Details, Image, New-task defaults,
-            // Recently completed and AI. The agent policy joins its AI card.
-            MacListEditSheet(existing: list, embedded: true) {
-                // The agent policy (ADEV-333), in its own sheet: it is a long form of its own,
-                // and it saves each choice itself rather than riding the editor's Save.
-                AnyView(Button {
-                    showingAgentPolicy = true
-                } label: {
-                    Label(NSLocalizedString("orchestrationPolicy.open", comment: ""), systemImage: "checkmark.shield")
-                }
-                .accessibilityIdentifier("listSettings.agentPolicy"))
-            }
+            // The editor brings its own cards when embedded: Details, Image, New-task defaults and
+            // Recently completed. The project, board, goals, AI agent and agent policy are on the
+            // Project & Agents tab (ADEV-529, core's `listSettings`).
+            MacListEditSheet(existing: list, embedded: true, showsAI: false)
             if Self.offersDelete(for: list, userId: AuthManager.shared.userId) {
                 dangerZone
+            }
+        }
+        .confirmationDialog(NSLocalizedString("mac.delete_list_confirm", comment: ""),
+                            isPresented: $confirmingDelete) {
+            Button(String(format: NSLocalizedString("mac.delete_list_named", comment: ""), list.name),
+                   role: .destructive, action: onDelete)
+            Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
+        } message: {
+            Text(NSLocalizedString("lists.delete_confirm", comment: ""))
+        }
+    }
+
+    private var dangerZone: some View {
+        MacSettingsCard(systemImage: "exclamationmark.triangle",
+                        title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
+            Button(role: .destructive) { confirmingDelete = true } label: {
+                Label(NSLocalizedString("lists.delete_list", comment: ""), systemImage: "trash")
+            }
+            .accessibilityIdentifier("listSettings.deleteList")
+        }
+    }
+}
+
+/// List Settings' Project & Agents tab (ADEV-529): the project and its board, the goals the list
+/// serves, the AI agent and the agent policy — out of Admin, in the order core's `listSettings`
+/// gives. Board columns, board rows and connecting a service are follow-up editors.
+struct MacListProjectAgentsTab: View {
+    let list: TaskList
+    @State private var showingAgentPolicy = false
+    @State private var boardBusy = false
+    /// Observed so the Project card appears once projects load (`MacListProjectRow.shows`).
+    @ObservedObject private var projectService = ProjectService.shared
+
+    private var sections: [String] {
+        let canEdit = ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)
+        return ListSettingsLayout.tabs(for: list, canEditSettings: canEdit)
+            .first { $0.id == ListSettingsLayout.TabId.projectAgents }?.sectionIds ?? []
+    }
+
+    var body: some View {
+        MacSettingsColumn(padding: 0) {
+            ForEach(sections, id: \.self) { section in
+                switch section {
+                case "project": projectCard
+                case "goals": goalsCard
+                case "aiAgent": aiCard
+                case "agentPolicy": policyCard
+                default: EmptyView()
+                }
             }
         }
         .sheet(isPresented: $showingAgentPolicy) {
@@ -257,21 +287,63 @@ struct MacListAdminTab: View {
                 }
                 .frame(minWidth: MacLayout.formSheetMinWidth, minHeight: MacLayout.formSheetMinHeight)
         }
-        .confirmationDialog(NSLocalizedString("mac.delete_list_confirm", comment: ""),
-                            isPresented: $confirmingDelete) {
-            Button(String(format: NSLocalizedString("mac.delete_list_named", comment: ""), list.name),
-                   role: .destructive, action: onDelete)
-            Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
-        } message: {
-            Text(NSLocalizedString("lists.delete_confirm", comment: ""))
+    }
+
+    /// Which project the list is in and its board. Shown when it has something in it.
+    @ViewBuilder
+    private var projectCard: some View {
+        let boardSwitch = MacListAdminTab.offersBoardSwitch(for: list, userId: AuthManager.shared.userId)
+        if MacListAdminTab.showsProjectCard(projectRow: MacListProjectRow.shows(list: list),
+                                            goals: false, boardSwitch: boardSwitch) {
+            MacSettingsCard(systemImage: "rectangle.3.group",
+                            title: NSLocalizedString("list_settings.section.project", comment: "")) {
+                // Which project the list is in, and moving it (AITD-681). Draws nothing when
+                // Project Mode is off or the core offers no move.
+                MacListProjectRow(list: list)
+                if boardSwitch { boardSwitchControl }
+            }
         }
     }
 
-    private var boardSwitch: some View {
+    /// The goals every task on the list serves (ADEV-328), a list admin's to change.
+    @ViewBuilder
+    private var goalsCard: some View {
+        if ListProjectControl.isOffered, let projectId = list.projectId {
+            GoalChipsView(subject: .list(list.id), projectId: projectId,
+                          canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
+                MacSettingsCard(systemImage: "target",
+                                title: NSLocalizedString("list_settings.section.goals", comment: "")) {
+                    chips
+                }
+            }
+        }
+    }
+
+    /// Which AI model answers in this list (AITD-380); it saves itself.
+    private var aiCard: some View {
+        MacSettingsCard(systemImage: "sparkles", title: NSLocalizedString("list_settings.section.ai_agent", comment: "")) {
+            MacListAgentSection(list: list, showsHeading: false)
+        }
+    }
+
+    /// The agent policy (ADEV-333), in its own sheet: a long form that saves each choice itself.
+    private var policyCard: some View {
+        MacSettingsCard(systemImage: "checkmark.shield",
+                        title: NSLocalizedString("list_settings.section.agent_policy", comment: "")) {
+            Button {
+                showingAgentPolicy = true
+            } label: {
+                Label(NSLocalizedString("orchestrationPolicy.open", comment: ""), systemImage: "checkmark.shield")
+            }
+            .accessibilityIdentifier("listSettings.agentPolicy")
+        }
+    }
+
+    private var boardSwitchControl: some View {
         let hasBoard = MacBoardControl.isEnabled(projectId: list.projectId)
         return HStack {
             Button(role: hasBoard ? .destructive : nil) { toggleBoard(hasBoard: hasBoard) } label: {
-                Label(NSLocalizedString(Self.boardSwitchLabelKey(hasBoard: hasBoard), comment: ""),
+                Label(NSLocalizedString(MacListAdminTab.boardSwitchLabelKey(hasBoard: hasBoard), comment: ""),
                       systemImage: "square.grid.2x2")
             }
             .disabled(boardBusy)
@@ -293,16 +365,6 @@ struct MacListAdminTab: View {
                 _ = try await ProjectService.shared.createBoardForList(list)
             }
             _ = try? await ListService.shared.fetchLists()
-        }
-    }
-
-    private var dangerZone: some View {
-        MacSettingsCard(systemImage: "exclamationmark.triangle",
-                        title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
-            Button(role: .destructive) { confirmingDelete = true } label: {
-                Label(NSLocalizedString("lists.delete_list", comment: ""), systemImage: "trash")
-            }
-            .accessibilityIdentifier("listSettings.deleteList")
         }
     }
 }
