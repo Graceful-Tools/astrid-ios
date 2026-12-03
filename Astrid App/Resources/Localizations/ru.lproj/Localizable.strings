@@ -2014,3 +2014,9 @@
 "list_settings.section.goals" = "Цели и ограничения";
 "list_settings.section.agent_policy" = "Правила агентов";
 "list_settings.row.create_project" = "Создать проект";
+"list_settings.section.board_columns" = "Столбцы доски";
+"list_settings.board_columns.new_placeholder" = "Название столбца";
+"list_settings.board_columns.rename" = "Переименовать столбец";
+"list_settings.board_columns.move_up" = "Вверх";
+"list_settings.board_columns.move_down" = "Вниз";
+"list_settings.board_columns.footer" = "Идеи/Входящие и Готово всегда есть на доске. Готово к работе, В работе и Ожидание можно переименовать, но нельзя переместить или удалить.";

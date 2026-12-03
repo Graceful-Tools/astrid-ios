@@ -2014,3 +2014,9 @@
 "list_settings.section.goals" = "目标与护栏";
 "list_settings.section.agent_policy" = "智能体策略";
 "list_settings.row.create_project" = "创建项目";
+"list_settings.section.board_columns" = "看板列";
+"list_settings.board_columns.new_placeholder" = "列名称";
+"list_settings.board_columns.rename" = "重命名列";
+"list_settings.board_columns.move_up" = "上移";
+"list_settings.board_columns.move_down" = "下移";
+"list_settings.board_columns.footer" = "想法/收件箱和已完成始终在看板上。就绪、进行中和等待中可以重命名，但不能移动或删除。";

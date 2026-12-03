@@ -24,6 +24,40 @@ enum ListSettingsLayout {
     struct Section: Decodable, Equatable {
         let id: String
         let titleKey: String?
+        var rows: [Row] = []
+
+        private enum CodingKeys: String, CodingKey { case id, titleKey, rows }
+
+        init(id: String, titleKey: String?, rows: [Row] = []) {
+            self.id = id
+            self.titleKey = titleKey
+            self.rows = rows
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            titleKey = try c.decodeIfPresent(String.self, forKey: .titleKey)
+            rows = try c.decodeIfPresent([Row].self, forKey: .rows) ?? []
+        }
+    }
+
+    /// A row of a section. An `editor` row says what the editor must offer (ADEV-540).
+    struct Row: Decodable, Equatable {
+        let id: String
+        let kind: String?
+        var operations: [String] = []
+        var fields: [String] = []
+
+        private enum CodingKeys: String, CodingKey { case id, kind, operations, fields }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            kind = try c.decodeIfPresent(String.self, forKey: .kind)
+            operations = try c.decodeIfPresent([String].self, forKey: .operations) ?? []
+            fields = try c.decodeIfPresent([String].self, forKey: .fields) ?? []
+        }
     }
 
     /// The tab ids this build draws.
@@ -69,6 +103,16 @@ enum ListSettingsLayout {
     /// reader always had — Filters and Members — so settings never opens empty.
     static func tabs(for list: TaskList, canEditSettings: Bool) -> [Tab] {
         tabs(for: request(for: list, canEditSettings: canEditSettings))
+    }
+
+    /// The operations core's editor row `section` (whose row shares its id) offers on the
+    /// Project & Agents tab — empty when the section is not offered for this list.
+    static func operations(for list: TaskList, canEditSettings: Bool, section: String) -> [String] {
+        tabs(for: list, canEditSettings: canEditSettings)
+            .first { $0.id == TabId.projectAgents }?
+            .sections.first { $0.id == section }?
+            .rows.first { $0.id == section }?
+            .operations ?? []
     }
 
     static func tabs(for request: Request) -> [Tab] {

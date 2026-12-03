@@ -110,6 +110,59 @@ class ProjectService: ObservableObject {
         }
     }
 
+    // MARK: - Board columns (ADEV-540)
+
+    /// The board's editable columns for `listId`'s project, from the cache (core `listMembers`).
+    func boardStatuses(listId: String) async throws -> [BoardColumnStatus] {
+        try await core.run(Self.boardStatusesCommand(listId: listId), as: BoardColumnStatus.Answer.self).statuses
+    }
+
+    /// Add, rename, move or remove a column. Online: core posts to the board's
+    /// `/api/v1/projects/{id}/statuses` and refuses a bad name in the web's words before sending.
+    func addBoardStatus(listId: String, name: String) async throws {
+        try await writeBoardStatus(Self.addBoardStatusCommand(listId: listId, name: name))
+    }
+
+    func renameBoardStatus(listId: String, role: String, name: String) async throws {
+        try await writeBoardStatus(Self.renameBoardStatusCommand(listId: listId, role: role, name: name))
+    }
+
+    func moveBoardStatus(listId: String, role: String, up: Bool) async throws {
+        try await writeBoardStatus(Self.moveBoardStatusCommand(listId: listId, role: role, up: up))
+    }
+
+    func removeBoardStatus(listId: String, role: String) async throws {
+        try await writeBoardStatus(Self.removeBoardStatusCommand(listId: listId, role: role))
+    }
+
+    private func writeBoardStatus(_ command: CoreCommand) async throws {
+        _ = try await core.run(command, as: BoardColumnStatus.WriteAnswer.self)
+        // The board views draw their columns from the projects.
+        await reload()
+    }
+
+    nonisolated static func boardStatusesCommand(listId: String) -> CoreCommand {
+        CoreCommand(kind: "listMembers", ["listId": .value(listId)])
+    }
+
+    nonisolated static func addBoardStatusCommand(listId: String, name: String) -> CoreCommand {
+        CoreCommand(kind: "addBoardStatus", ["listId": .value(listId), "name": .value(name)])
+    }
+
+    nonisolated static func renameBoardStatusCommand(listId: String, role: String, name: String) -> CoreCommand {
+        CoreCommand(kind: "renameBoardStatus",
+                    ["listId": .value(listId), "role": .value(role), "name": .value(name)])
+    }
+
+    nonisolated static func moveBoardStatusCommand(listId: String, role: String, up: Bool) -> CoreCommand {
+        CoreCommand(kind: "reorderBoardStatus",
+                    ["listId": .value(listId), "role": .value(role), "direction": .value(up ? "up" : "down")])
+    }
+
+    nonisolated static func removeBoardStatusCommand(listId: String, role: String) -> CoreCommand {
+        CoreCommand(kind: "removeBoardStatus", ["listId": .value(listId), "role": .value(role)])
+    }
+
     private func reloadWithLists() async {
         await reload()
         await ListService.shared.reload()

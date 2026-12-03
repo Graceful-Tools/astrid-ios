@@ -2016,3 +2016,9 @@
 "list_settings.section.goals" = "목표 및 가드레일";
 "list_settings.section.agent_policy" = "에이전트 정책";
 "list_settings.row.create_project" = "프로젝트 만들기";
+"list_settings.section.board_columns" = "보드 열";
+"list_settings.board_columns.new_placeholder" = "열 이름";
+"list_settings.board_columns.rename" = "열 이름 바꾸기";
+"list_settings.board_columns.move_up" = "위로 이동";
+"list_settings.board_columns.move_down" = "아래로 이동";
+"list_settings.board_columns.footer" = "아이디어/받은함과 완료는 항상 보드에 있습니다. 준비, 진행 중, 대기 중은 이름을 바꿀 수 있지만 이동하거나 삭제할 수는 없습니다.";
