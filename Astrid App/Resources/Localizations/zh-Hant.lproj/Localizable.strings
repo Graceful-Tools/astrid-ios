@@ -2004,3 +2004,15 @@
 "settings.agents_connections.works_as_agent_description" = "其操作顯示為此代理，連接歸檔在該代理下。";
 "settings.agents_connections.make_key" = "建立存取金鑰";
 "settings.agents_connections.not_reached" = "尚無內容透過連接到達 %@。完成步驟後再測試一次。";
+
+// List settings layout (ADEV-529): astrid-core b46bd41 strings/ owns this copy.
+"list_settings.tab.filters" = "篩選";
+"list_settings.tab.members" = "成員";
+"list_settings.tab.insights" = "洞察";
+"list_settings.tab.admin" = "管理";
+"list_settings.tab.project_agents" = "專案與代理";
+"list_settings.section.project" = "專案";
+"list_settings.section.ai_agent" = "AI 代理";
+"list_settings.section.goals" = "目標與護欄";
+"list_settings.section.agent_policy" = "代理政策";
+"list_settings.row.create_project" = "建立專案";

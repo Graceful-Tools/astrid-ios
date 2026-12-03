@@ -17,6 +17,9 @@ struct MacListEditSheet: View {
     var embedded: Bool = false
     /// More controls for the AI card when embedded: List Settings puts the agent policy there.
     var aiExtra: (() -> AnyView)?
+    /// Whether the AI card is drawn. List Settings' Admin tab turns it off: the AI agent is on
+    /// the Project & Agents tab (ADEV-529, core's `listSettings`).
+    var showsAI: Bool = true
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var listDescription = ""
@@ -166,9 +169,12 @@ struct MacListEditSheet: View {
                 // Which AI model answers in THIS list (AITD-380). Its own view: it saves itself
                 // through ListService rather than riding this sheet's Save, exactly as the
                 // pickers above do, and Mac had no way to set it at all before.
-                group(systemImage: "sparkles", titleKey: "mac.ai") {
-                    MacListAgentSection(list: existingList, showsHeading: !embedded)
-                    aiExtra?()
+                // List Settings draws it on its Project & Agents tab instead (ADEV-529).
+                if showsAI {
+                    group(systemImage: "sparkles", titleKey: "mac.ai") {
+                        MacListAgentSection(list: existingList, showsHeading: !embedded)
+                        aiExtra?()
+                    }
                 }
             }
 

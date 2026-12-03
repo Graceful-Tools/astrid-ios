@@ -13,7 +13,7 @@ struct ListSettingsModal: View {
     // Mutable local copy — lives at the sheet root so @State is stable
     // (page-style TabView can destroy/recreate child views, wiping their @State)
     @State private var currentList: TaskList
-    @State private var selectedTab = 0
+    @State private var selectedTab = ListSettingsLayout.TabId.filters
     // Track removed member emails so we can re-apply removals if parent sends stale data
     @State private var removedMemberEmails = Set<String>()
     @State private var showingLeaveConfirmation = false
@@ -35,9 +35,46 @@ struct ListSettingsModal: View {
         ListPermissions.canEditSettings(currentList, userId: AuthManager.shared.userId)
     }
 
-    /// Every list but a saved filter has Insights (AITD-545), whoever can see it — as on web.
-    private var showsInsights: Bool {
-        ListInsightsFormat.isAvailable(for: currentList)
+    /// Core's tabs for this list (ADEV-529). Insights on every list but a saved filter (AITD-545)
+    /// and the editor-only tabs are core's gates now.
+    private var tabs: [ListSettingsLayout.Tab] {
+        ListSettingsLayout.tabs(for: currentList, canEditSettings: canEditSettings)
+    }
+
+    private static func icon(for tabId: String) -> String {
+        switch tabId {
+        case ListSettingsLayout.TabId.filters: return "line.3.horizontal.decrease.circle"
+        case ListSettingsLayout.TabId.membership: return "person.2"
+        case ListSettingsLayout.TabId.insights: return "chart.xyaxis.line"
+        case ListSettingsLayout.TabId.admin: return "gearshape"
+        case ListSettingsLayout.TabId.projectAgents: return "cpu"
+        default: return "square"
+        }
+    }
+
+    @ViewBuilder
+    private func tabContent(_ tab: ListSettingsLayout.Tab) -> some View {
+        switch tab.id {
+        case ListSettingsLayout.TabId.filters:
+            ListSortFiltersTab(list: currentList, onUpdate: handleUpdate)
+        case ListSettingsLayout.TabId.membership:
+            // `onLeave` is no longer gated on `!isOwner`: the tab asks
+            // `ListMembershipRoster` which control to show, and for an owner that is
+            // Transfer Ownership rather than nothing at all (AITD-392).
+            ListMembershipTab(list: currentList,
+                              onUpdate: handleLocalUpdate,
+                              removedMemberEmails: $removedMemberEmails,
+                              onLeave: { showingLeaveConfirmation = true },
+                              onListRelinquished: { onLeave?() })
+        case ListSettingsLayout.TabId.insights:
+            ListInsightsView(listId: currentList.id)
+        case ListSettingsLayout.TabId.admin:
+            ListAdminTab(list: currentList, onUpdate: handleUpdate, onDelete: onDelete)
+        case ListSettingsLayout.TabId.projectAgents:
+            ListProjectAgentsTab(list: currentList, sections: tab.sectionIds, onUpdate: handleUpdate)
+        default:
+            EmptyView()
+        }
     }
 
     /// Check if current user is the list owner.
@@ -76,19 +113,13 @@ struct ListSettingsModal: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // Tab picker: Filters, Members, Insights (not on a saved filter), and Admin for admins
+                // The tabs and their order are astrid-core's `listSettings` answer (ADEV-529):
+                // Filters · Members · Insights (not on a saved filter) · Admin · Project & Agents,
+                // the last two for editors only.
                 Picker("", selection: $selectedTab) {
-                    Label(NSLocalizedString("lists.filters", comment: ""), systemImage: "line.3.horizontal.decrease.circle")
-                        .tag(0)
-                    Label(NSLocalizedString("lists.members", comment: ""), systemImage: "person.2")
-                        .tag(1)
-                    if showsInsights {
-                        Label(NSLocalizedString("listInsights.tab", comment: ""), systemImage: "chart.xyaxis.line")
-                            .tag(3)
-                    }
-                    if canEditSettings {
-                        Label(NSLocalizedString("lists.admin", comment: ""), systemImage: "gearshape")
-                            .tag(2)
+                    ForEach(tabs) { tab in
+                        Label(NSLocalizedString(tab.titleKey ?? "", comment: ""), systemImage: Self.icon(for: tab.id))
+                            .tag(tab.id)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -97,27 +128,9 @@ struct ListSettingsModal: View {
                 Divider()
 
                 TabView(selection: $selectedTab) {
-                    ListSortFiltersTab(list: currentList, onUpdate: handleUpdate)
-                        .tag(0)
-
-                    // `onLeave` is no longer gated on `!isOwner`: the tab asks
-                    // `ListMembershipRoster` which control to show, and for an owner that is
-                    // Transfer Ownership rather than nothing at all (AITD-392).
-                    ListMembershipTab(list: currentList,
-                                      onUpdate: handleLocalUpdate,
-                                      removedMemberEmails: $removedMemberEmails,
-                                      onLeave: { showingLeaveConfirmation = true },
-                                      onListRelinquished: { onLeave?() })
-                        .tag(1)
-
-                    if showsInsights {
-                        ListInsightsView(listId: currentList.id)
-                            .tag(3)
-                    }
-
-                    if canEditSettings {
-                        ListAdminTab(list: currentList, onUpdate: handleUpdate, onDelete: onDelete)
-                            .tag(2)
+                    ForEach(tabs) { tab in
+                        tabContent(tab)
+                            .tag(tab.id)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
