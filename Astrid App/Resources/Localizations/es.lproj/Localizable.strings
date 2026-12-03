@@ -2036,3 +2036,5 @@
 "list_settings.board_columns.move_up" = "Subir";
 "list_settings.board_columns.move_down" = "Bajar";
 "list_settings.board_columns.footer" = "Ideas/Bandeja y Hecho siempre están en el tablero. Listo, Haciendo y En espera se pueden renombrar, pero no mover ni quitar.";
+"list_settings.section.board_rows" = "Filas del tablero";
+"list_settings.board_rows.footer" = "Las listas que el tablero de este proyecto muestra como filas. Tu elección, igual en todos tus dispositivos.";

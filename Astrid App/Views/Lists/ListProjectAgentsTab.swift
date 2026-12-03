@@ -40,11 +40,12 @@ struct ListProjectAgentsTab: View {
                 switch section {
                 case "project": projectSection
                 case "boardColumns": boardColumnsSection
+                case "boardRows": boardRowsSection
                 case "goals": goalsSection
                 case "aiAgent": aiAgentSection
                 case "agentPolicy": agentPolicySection
-                // Board rows, connected services and idea judging are drawn by the follow-up
-                // editors; a section this build cannot draw shows nothing.
+                // Connected services and idea judging are drawn by the follow-up editors; a
+                // section this build cannot draw shows nothing.
                 default: EmptyView()
                 }
             }
@@ -119,6 +120,16 @@ struct ListProjectAgentsTab: View {
                                for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
                                section: "boardColumns")) { editor in
             Section(NSLocalizedString("list_settings.section.board_columns", comment: "")) { editor }
+        }
+    }
+
+    /// The lists the project's board shows as rows (ADEV-541): add, reorder and remove.
+    private var boardRowsSection: some View {
+        BoardRowsEditor(list: list,
+                        operations: ListSettingsLayout.operations(
+                            for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
+                            section: "boardRows")) { editor in
+            Section(NSLocalizedString("list_settings.section.board_rows", comment: "")) { editor }
         }
     }
 

@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "上移";
 "list_settings.board_columns.move_down" = "下移";
 "list_settings.board_columns.footer" = "想法/收件箱和已完成始终在看板上。就绪、进行中和等待中可以重命名，但不能移动或删除。";
+"list_settings.section.board_rows" = "看板行";
+"list_settings.board_rows.footer" = "此项目看板按行显示的列表。由你选择，在所有设备上都相同。";

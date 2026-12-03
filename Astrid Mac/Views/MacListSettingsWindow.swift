@@ -251,7 +251,8 @@ struct MacListAdminTab: View {
 
 /// List Settings' Project & Agents tab (ADEV-529): the project and its board, the goals the list
 /// serves, the AI agent and the agent policy — out of Admin, in the order core's `listSettings`
-/// gives, board columns included (ADEV-540). Board rows and connecting a service are follow-ups.
+/// gives, board columns (ADEV-540) and board rows (ADEV-541) included. Connecting a service is a
+/// follow-up.
 struct MacListProjectAgentsTab: View {
     let list: TaskList
     @State private var showingAgentPolicy = false
@@ -271,6 +272,7 @@ struct MacListProjectAgentsTab: View {
                 switch section {
                 case "project": projectCard
                 case "boardColumns": boardColumnsCard
+                case "boardRows": boardRowsCard
                 case "goals": goalsCard
                 case "aiAgent": aiCard
                 case "agentPolicy": policyCard
@@ -314,6 +316,19 @@ struct MacListProjectAgentsTab: View {
                                section: "boardColumns")) { editor in
             MacSettingsCard(systemImage: "rectangle.split.3x1",
                             title: NSLocalizedString("list_settings.section.board_columns", comment: "")) {
+                editor
+            }
+        }
+    }
+
+    /// The lists the project's board shows as rows (ADEV-541), the editor iOS draws, in a card.
+    private var boardRowsCard: some View {
+        BoardRowsEditor(list: list,
+                        operations: ListSettingsLayout.operations(
+                            for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
+                            section: "boardRows")) { editor in
+            MacSettingsCard(systemImage: "rectangle.split.1x2",
+                            title: NSLocalizedString("list_settings.section.board_rows", comment: "")) {
                 editor
             }
         }

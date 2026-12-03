@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "上へ移動";
 "list_settings.board_columns.move_down" = "下へ移動";
 "list_settings.board_columns.footer" = "アイデア/受信箱と完了は常にボードにあります。準備完了、作業中、待機中は名前を変更できますが、移動や削除はできません。";
+"list_settings.section.board_rows" = "ボードの行";
+"list_settings.board_rows.footer" = "このプロジェクトのボードに行として表示するリストです。あなたの選択は、どのデバイスでも同じです。";

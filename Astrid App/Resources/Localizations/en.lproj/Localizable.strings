@@ -2028,3 +2028,5 @@
 "list_settings.board_columns.move_up" = "Move up";
 "list_settings.board_columns.move_down" = "Move down";
 "list_settings.board_columns.footer" = "Ideas/Inbox and Done are always on the board. Ready, Doing and Waiting can be renamed but not moved or removed.";
+"list_settings.section.board_rows" = "Board rows";
+"list_settings.board_rows.footer" = "The lists this project's board shows as rows. Your choice, the same on every device.";
