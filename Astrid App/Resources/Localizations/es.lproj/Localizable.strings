@@ -2030,3 +2030,9 @@
 "list_settings.section.goals" = "Objetivos y límites";
 "list_settings.section.agent_policy" = "Política de agentes";
 "list_settings.row.create_project" = "Crear un proyecto";
+"list_settings.section.board_columns" = "Columnas del tablero";
+"list_settings.board_columns.new_placeholder" = "Nombre de la columna";
+"list_settings.board_columns.rename" = "Renombrar columna";
+"list_settings.board_columns.move_up" = "Subir";
+"list_settings.board_columns.move_down" = "Bajar";
+"list_settings.board_columns.footer" = "Ideas/Bandeja y Hecho siempre están en el tablero. Listo, Haciendo y En espera se pueden renombrar, pero no mover ni quitar.";

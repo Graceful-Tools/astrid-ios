@@ -2030,3 +2030,9 @@
 "list_settings.section.goals" = "Objectifs et garde-fous";
 "list_settings.section.agent_policy" = "Règles des agents";
 "list_settings.row.create_project" = "Créer un projet";
+"list_settings.section.board_columns" = "Colonnes du tableau";
+"list_settings.board_columns.new_placeholder" = "Nom de la colonne";
+"list_settings.board_columns.rename" = "Renommer la colonne";
+"list_settings.board_columns.move_up" = "Monter";
+"list_settings.board_columns.move_down" = "Descendre";
+"list_settings.board_columns.footer" = "Idées/Boîte de réception et Terminé sont toujours sur le tableau. Prêt, En cours et En attente peuvent être renommés, mais ni déplacés ni supprimés.";
