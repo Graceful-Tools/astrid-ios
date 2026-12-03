@@ -2022,3 +2022,5 @@
 "list_settings.board_columns.move_up" = "위로 이동";
 "list_settings.board_columns.move_down" = "아래로 이동";
 "list_settings.board_columns.footer" = "아이디어/받은함과 완료는 항상 보드에 있습니다. 준비, 진행 중, 대기 중은 이름을 바꿀 수 있지만 이동하거나 삭제할 수는 없습니다.";
+"list_settings.section.board_rows" = "보드 행";
+"list_settings.board_rows.footer" = "이 프로젝트의 보드에 행으로 표시되는 목록입니다. 내가 고른 설정이 모든 기기에서 같게 보입니다.";

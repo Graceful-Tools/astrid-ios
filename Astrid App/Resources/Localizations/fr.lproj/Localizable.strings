@@ -2036,3 +2036,5 @@
 "list_settings.board_columns.move_up" = "Monter";
 "list_settings.board_columns.move_down" = "Descendre";
 "list_settings.board_columns.footer" = "Idées/Boîte de réception et Terminé sont toujours sur le tableau. Prêt, En cours et En attente peuvent être renommés, mais ni déplacés ni supprimés.";
+"list_settings.section.board_rows" = "Lignes du tableau";
+"list_settings.board_rows.footer" = "Les listes que le tableau de ce projet affiche en lignes. Votre choix, identique sur tous vos appareils.";

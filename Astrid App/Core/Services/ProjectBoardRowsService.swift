@@ -80,6 +80,13 @@ final class ProjectBoardRowsService: ObservableObject {
                    showing: current.filter { $0 != listId })
     }
 
+    /// Move a row one place up or down (List Settings' board rows editor, ADEV-541); a move with
+    /// nowhere to go sends nothing.
+    func moveRow(projectId: String, listId: String, up: Bool) async {
+        guard let moved = BoardRowsEditing.moving(listId, up: up, in: rowIds(projectId: projectId)) else { return }
+        await save(projectId: projectId, listIds: moved)
+    }
+
     /// Save `listIds` as the board's rows, in order.
     func save(projectId: String, listIds: [String]) async {
         await save(projectId: projectId, field: "listIds", value: listIds, showing: listIds)

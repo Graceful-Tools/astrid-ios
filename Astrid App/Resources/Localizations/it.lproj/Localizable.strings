@@ -2020,3 +2020,5 @@
 "list_settings.board_columns.move_up" = "Sposta su";
 "list_settings.board_columns.move_down" = "Sposta giù";
 "list_settings.board_columns.footer" = "Idee/In arrivo e Fatto sono sempre sulla bacheca. Pronto, In corso e In attesa si possono rinominare, ma non spostare né rimuovere.";
+"list_settings.section.board_rows" = "Righe della bacheca";
+"list_settings.board_rows.footer" = "Gli elenchi che la bacheca di questo progetto mostra come righe. Una tua scelta, uguale su ogni dispositivo.";
