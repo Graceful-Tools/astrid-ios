@@ -29,7 +29,8 @@ enum ListSettingsLayout {
     /// The tab ids this build draws.
     enum TabId {
         static let filters = "filters"
-        static let members = "members"
+        /// Core's "members" tab (named so it is never mistaken for the legacy `.members` roster).
+        static let membership = "members"
         static let insights = "insights"
         static let admin = "admin"
         static let projectAgents = "projectAgents"
@@ -77,7 +78,7 @@ enum ListSettingsLayout {
             AppLog.debug("⚠️ [ListSettingsLayout] core listSettings failed: \(error)")
             return [
                 Tab(id: TabId.filters, titleKey: "list_settings.tab.filters", sections: []),
-                Tab(id: TabId.members, titleKey: "list_settings.tab.members", sections: []),
+                Tab(id: TabId.membership, titleKey: "list_settings.tab.members", sections: []),
             ]
         }
     }

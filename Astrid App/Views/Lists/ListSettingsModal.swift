@@ -44,7 +44,7 @@ struct ListSettingsModal: View {
     private static func icon(for tabId: String) -> String {
         switch tabId {
         case ListSettingsLayout.TabId.filters: return "line.3.horizontal.decrease.circle"
-        case ListSettingsLayout.TabId.members: return "person.2"
+        case ListSettingsLayout.TabId.membership: return "person.2"
         case ListSettingsLayout.TabId.insights: return "chart.xyaxis.line"
         case ListSettingsLayout.TabId.admin: return "gearshape"
         case ListSettingsLayout.TabId.projectAgents: return "cpu"
@@ -57,7 +57,7 @@ struct ListSettingsModal: View {
         switch tab.id {
         case ListSettingsLayout.TabId.filters:
             ListSortFiltersTab(list: currentList, onUpdate: handleUpdate)
-        case ListSettingsLayout.TabId.members:
+        case ListSettingsLayout.TabId.membership:
             // `onLeave` is no longer gated on `!isOwner`: the tab asks
             // `ListMembershipRoster` which control to show, and for an owner that is
             // Transfer Ownership rather than nothing at all (AITD-392).

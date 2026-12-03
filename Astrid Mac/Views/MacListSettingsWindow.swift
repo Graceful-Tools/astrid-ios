@@ -35,7 +35,7 @@ struct MacListSettingsWindow: View {
         init?(coreId: String) {
             switch coreId {
             case ListSettingsLayout.TabId.filters: self = .sortFilters
-            case ListSettingsLayout.TabId.members: self = .membership
+            case ListSettingsLayout.TabId.membership: self = .membership
             case ListSettingsLayout.TabId.insights: self = .insights
             case ListSettingsLayout.TabId.admin: self = .admin
             case ListSettingsLayout.TabId.projectAgents: self = .projectAgents
