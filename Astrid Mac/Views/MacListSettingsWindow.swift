@@ -276,6 +276,10 @@ struct MacListProjectAgentsTab: View {
                 case "goals": goalsCard
                 case "aiAgent": aiCard
                 case "agentPolicy": policyCard
+                case "connectedServices": sourcesCard(section, kinds: [.metric], systemImage: "link",
+                                                      titleKey: "list_settings.section.connected_services")
+                case "ideas": sourcesCard(section, kinds: [.experiment, .estimator], systemImage: "lightbulb",
+                                          titleKey: "list_settings.section.ideas")
                 default: EmptyView()
                 }
             }
@@ -330,6 +334,20 @@ struct MacListProjectAgentsTab: View {
             MacSettingsCard(systemImage: "rectangle.split.1x2",
                             title: NSLocalizedString("list_settings.section.board_rows", comment: "")) {
                 editor
+            }
+        }
+    }
+
+    /// Connected services and How ideas are judged (ADEV-542), the editor iOS draws, in a card.
+    @ViewBuilder
+    private func sourcesCard(_ section: String, kinds: [ProjectSources.Kind], systemImage: String,
+                             titleKey: String) -> some View {
+        if let projectId = list.projectId {
+            ProjectSourcesEditor(projectId: projectId, kinds: kinds,
+                                 operations: ProjectSources.operations(for: list, section: section)) { editor in
+                MacSettingsCard(systemImage: systemImage, title: NSLocalizedString(titleKey, comment: "")) {
+                    editor
+                }
             }
         }
     }

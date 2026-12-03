@@ -330,6 +330,12 @@ nonisolated struct ProjectConnector: Codable, Equatable, Identifiable, Sendable 
     let name: String
     /// `metric`, `experiment` or `estimator`.
     var kind: String?
+    /// The registry service it reads, or `custom` (ADEV-542).
+    var serviceKey: String?
+    /// `ok` once a read worked; anything else needs attention.
+    var state: String?
+    /// A key is stored. It is never read back.
+    var hasCredential: Bool?
 }
 
 /// The experiment writes, as closures so tests can stand in for the server.
