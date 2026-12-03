@@ -35,14 +35,16 @@ struct ProjectGoalsEditor: View {
     /// The project being edited, to list its metric connectors for a source (ADEV-331).
     var projectId: String?
 
-    @State private var metricConnectors: [ProjectConnector] = []
+    /// All of the project's connectors; nil when they cannot be read (ADEV-542).
+    @State private var connectors: [ProjectConnector]?
+    private var metricConnectors: [ProjectConnector] { (connectors ?? []).filter { $0.kind == ProjectSources.Kind.metric.rawValue } }
     @ThemedPalette private var palette
 
     var body: some View {
         sections
             .task(id: projectId) {
                 guard let projectId else { return }
-                metricConnectors = await GoalSignalsService.shared.connectors(projectId: projectId, kind: "metric")
+                connectors = await GoalSignalsService.shared.projectConnectors(projectId: projectId)
             }
     }
 
@@ -289,27 +291,11 @@ struct ProjectGoalsEditor: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The connector (a picker, when this person may read the project's metric connectors) and the
-    /// metric's key in it. Without the list, a stored connector is kept as it is.
-    @ViewBuilder
+    /// The connector and the metric's key in it (ADEV-331), connecting a service in place when
+    /// the server offers one (ADEV-542, web `ConnectorPicker`). Without the list, a stored
+    /// connector is kept as it is.
     private func sourceFields(_ source: Binding<MetricSource>) -> some View {
-        HStack {
-            if !metricConnectors.isEmpty {
-                Picker(NSLocalizedString("project_goals.metric.source", comment: ""), selection: source.connectorId) {
-                    Text(NSLocalizedString("project_goals.metric.no_source", comment: "")).tag("")
-                    ForEach(metricConnectors) { Text($0.name).tag($0.id) }
-                    // A stored connector this list does not name still shows as chosen.
-                    if !source.wrappedValue.connectorId.isEmpty,
-                       !metricConnectors.contains(where: { $0.id == source.wrappedValue.connectorId }) {
-                        Text(source.wrappedValue.connectorId).tag(source.wrappedValue.connectorId)
-                    }
-                }
-                .pickerStyle(.menu)
-            }
-            if !metricConnectors.isEmpty || !source.wrappedValue.connectorId.isEmpty {
-                TextField(NSLocalizedString("project_goals.metric.key", comment: ""), text: source.metricKey)
-            }
-        }
+        GoalSourcePicker(source: source, connectors: $connectors, projectId: projectId)
     }
 
     private func numberField(_ key: String, _ value: Binding<Double?>) -> some View {

@@ -70,6 +70,8 @@ not the app, so those paths are named here rather than listed below.
 ### `/api/v1/projects`
 
 - `/api/v1/projects/{id}/connectors`
+- `/api/v1/projects/{id}/connectors/{id}`
+- `/api/v1/projects/{id}/connectors/{id}/test`
 - `/api/v1/projects/{id}/goals`
 - `/api/v1/projects/{id}/orchestration-policy`
 - `/api/v1/projects/{id}/statuses`
