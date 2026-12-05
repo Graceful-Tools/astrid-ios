@@ -272,8 +272,6 @@ struct MacBoardView: View {
                 Spacer(minLength: 0)
             }
             VStack(alignment: .leading, spacing: 2) {
-                // A question the assignee owes an answer: a badge on the card (ADEV-538).
-                BoardQuestionBadge(task: t).macFont(.caption2)
                 Text(t.title).foregroundStyle(Theme.textPrimary).strikethrough(t.completed)
                 // A Done card's completed date, as a pill under the title — the iOS card's
                 // (Jon, 2026-11-19). A finished card is only ever in Done.
@@ -282,17 +280,24 @@ struct MacBoardView: View {
                         .macFont(.caption2)
                         .padding(.vertical, Theme.spacing2)
                 }
-                // The task id, muted, before the date — the iOS card's metadata row (AITD-505).
-                let identifier = TaskIdentifiers.boardCardLabel(for: t)
-                if identifier != nil || t.dueDateTime != nil {
+                // The task id, muted, then a question's pill, then the date — the iOS card's
+                // metadata row (AITD-505; the pill's place is ADEV-550, in `BoardCardMeta`).
+                let meta = BoardCardMeta.items(for: t)
+                if !meta.isEmpty {
                     HStack(spacing: 6) {
-                        if let identifier {
-                            Text(identifier).lineLimit(1).fixedSize()
-                                .accessibilityIdentifier("board.card.taskId")
-                        }
-                        // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
-                        if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
-                            Text(due).lineLimit(1)
+                        ForEach(Array(meta.enumerated()), id: \.offset) { _, item in
+                            switch item {
+                            case .identifier(let identifier):
+                                Text(identifier).lineLimit(1).fixedSize()
+                                    .accessibilityIdentifier("board.card.taskId")
+                            case .question:
+                                BoardQuestionBadge(task: t).fixedSize()
+                            case .due:
+                                // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
+                                if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
+                                    Text(due).lineLimit(1)
+                                }
+                            }
                         }
                     }
                     .macFont(.caption2).foregroundStyle(Theme.textMuted)

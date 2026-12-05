@@ -40,16 +40,9 @@ struct BoardTaskCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing2) {
-            // A question the assignee owes an answer: a badge on the card itself (ADEV-538).
-            if TaskAttention.badge(for: task) != nil {
-                BoardQuestionBadge(task: task)
-                    .font(Theme.Typography.caption2())
-                    .padding(.horizontal, Theme.spacing8)
-                    .padding(.top, Theme.spacing8)
-            }
-            row
-        }
+        // A question the assignee owes an answer is a pill in the card's bottom row, after the
+        // task id (ADEV-550; it sat at the top of the card under ADEV-538). TaskRowView draws it.
+        row
         .background(
             RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
                 .fill(cardBackgroundColor)

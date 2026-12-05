@@ -192,18 +192,26 @@ struct TaskRowView: View {
                 let hasDateToShow = task.dueDateTime != nil && !isPublicListTask
                 // The task id, muted, on board cards only (AITD-437, spec §7) — never in a list.
                 let boardIdentifier = surface == .boardCard ? TaskIdentifiers.boardCardLabel(for: task) : nil
+                // A card's "New question" pill, right after the id (ADEV-550; order: BoardCardMeta).
+                let boardQuestion = surface == .boardCard ? TaskAttention.badge(for: task) : nil
                 // The board column as a coloured pill, on list rows only (AITD-613) — a board
                 // card's column header already says it.
                 let boardStatus = surface == .boardCard ? nil
                     : TaskBoardStatus.of(task, lists: listService.lists,
                                          projects: ProjectService.shared.projects)
-                if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardStatus != nil {
+                if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardQuestion != nil
+                    || boardStatus != nil {
                     HStack(spacing: Theme.spacing8) {
                         if let boardIdentifier {
                             Text(boardIdentifier)
                                 .font(Theme.Typography.subheadline())
                                 .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
                                 .lineLimit(1)
+                                .fixedSize()
+                        }
+                        if boardQuestion != nil {
+                            BoardQuestionBadge(task: task)
+                                .font(Theme.Typography.caption2())
                                 .fixedSize()
                         }
                         // Date/Time (left side, plain text) - hide for public list tasks
