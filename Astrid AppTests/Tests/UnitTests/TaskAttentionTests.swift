@@ -144,6 +144,17 @@ final class TaskAttentionTests: XCTestCase {
         XCTAssertEqual(BoardCardMeta.items(for: plain), [.identifier("ADEV-1")])
     }
 
+    /// ADEV-550 (Jon's follow-up): the pill stands out — a solid red capsule with white text, not
+    /// the tinted wash every other pill uses. `Theme.error` is the same red in every theme and
+    /// `Theme.textInverted` is white on both platforms, so it reads the same on light, dark and Ocean.
+    @MainActor
+    func testADEV550_theQuestionPillIsSolidRedWithWhiteText() {
+        XCTAssertEqual(BoardQuestionBadge.style, .solid(fill: Theme.error, text: Theme.onErrorFill))
+        XCTAssertEqual(Theme.onErrorFill, AstridTokens.light.textInverted, "white text on the red")
+        XCTAssertEqual(AstridTokens.light.error, AstridTokens.dark.error, "the red must not change with the theme")
+        XCTAssertEqual(AstridTokens.light.error, AstridTokens.ocean.error, "the red must not change with the theme")
+    }
+
     func testATaskNobodyEscalatedCarriesNoAttention() {
         XCTAssertNil(task("a").attentionReason)
         XCTAssertNil(task("a").attentionAt)
