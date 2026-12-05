@@ -50,5 +50,19 @@ final class MacBoardScrollSnapTests: XCTestCase {
         XCTAssertEqual(BoardSnapRule.target(start: 300, end: 302, stops: stops), 300, "a nudge returns")
         XCTAssertEqual(BoardSnapRule.target(start: 600, end: 600, stops: stops), 600, "already on a stop")
     }
+
+    // MARK: - ADEV-585: one more column on the right, quickly
+
+    /// "cannot quickly shift to show one more column on the right": a quick flick whose momentum
+    /// carries it a little past the next column settles on THAT column. The ADEV-551 rule took
+    /// the next stop past the rest point, so drifting a few points past 300 jumped to 600.
+    func testAQuickFlickPastTheNextColumnSettlesOnIt_ADEV585() {
+        let stops = BoardSnapRule.stops(minOffset: 0, maxOffset: 700, stride: 300, columnCount: 5)
+        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 330, stops: stops), 300, "one more column, not two")
+        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 420, stops: stops), 300, "nearer the next column than the one after")
+        XCTAssertEqual(BoardSnapRule.target(start: 300, end: 640, stops: stops), 600, "one more from the second column")
+        XCTAssertEqual(BoardSnapRule.target(start: 600, end: 280, stops: stops), 300, "the same going left")
+        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 150, stops: stops), 300, "a tie goes the way it moved")
+    }
 }
 #endif
