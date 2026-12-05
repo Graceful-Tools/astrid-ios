@@ -112,10 +112,13 @@ struct MacBoardView: View {
                 .frame(height: columnHeight)
                 .padding(.vertical, MacLayout.boardPadding)
             }
-            // A sideways swipe moves one column and settles on its leading edge, as on iPad
-            // (ADEV-315). The side gutter is a content margin, not padding inside the snapped
-            // stack: the snap aligns a column to the margin, so the gutter survives it.
-            .modifier(BoardScrollSnapModifier(Self.scrollSnap))
+            // A sideways scroll settles on a column's leading edge (ADEV-315), or on either end of
+            // the board, in the direction it moved (ADEV-551: SwiftUI's own snap sprang back and
+            // could strand the first and last columns). The side gutter is a content margin, not
+            // padding inside the snapped stack: the snap aligns a column to the margin, so the
+            // gutter survives it.
+            .modifier(MacBoardSnapModifier(stride: columnWidth + MacLayout.boardColumnSpacing,
+                                           columnCount: columns.count))
             .contentMargins(.horizontal, MacLayout.boardPadding, for: .scrollContent)
             // The open card moved column — completed into Done, marked to-do out of it: scroll the
             // column it went to into view on the side it was opened on, clear of the pop-out, then
