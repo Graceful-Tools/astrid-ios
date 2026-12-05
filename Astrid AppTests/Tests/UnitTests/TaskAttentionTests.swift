@@ -124,6 +124,26 @@ final class TaskAttentionTests: XCTestCase {
         XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", completed: true)))
     }
 
+    /// ADEV-550: the pill sits in the card's bottom row, right after the task id and before the
+    /// date, not at the top of the card. iOS and Mac both draw this order.
+    @MainActor
+    func testADEV550_theQuestionPillSitsAfterTheTaskIdInTheBottomRow() {
+        let pill = NSLocalizedString("board.card.new_question", comment: "")
+        var question = task("q", reason: "agent_question", at: escalatedAt)
+        question.identifier = "ADEV-550"
+        question.dueDateTime = escalatedAt
+        XCTAssertEqual(BoardCardMeta.items(for: question), [.identifier("ADEV-550"), .question(pill), .due])
+        XCTAssertEqual(BoardCardMeta.items(for: question, showsDue: false), [.identifier("ADEV-550"), .question(pill)])
+
+        // No id: the pill leads the row, so the row still shows.
+        XCTAssertEqual(BoardCardMeta.items(for: task("q", reason: "agent_question", at: escalatedAt)), [.question(pill)])
+
+        // No question: the row is the id and date as before.
+        var plain = task("a")
+        plain.identifier = "ADEV-1"
+        XCTAssertEqual(BoardCardMeta.items(for: plain), [.identifier("ADEV-1")])
+    }
+
     func testATaskNobodyEscalatedCarriesNoAttention() {
         XCTAssertNil(task("a").attentionReason)
         XCTAssertNil(task("a").attentionAt)
