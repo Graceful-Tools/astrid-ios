@@ -84,10 +84,18 @@ nonisolated enum EmpathyArt {
         return type == .wifi || type == .ethernet
     }
 
-    static func isDue(lastChecked: Date?, now: Date) -> Bool {
+    /// A check is due every `recheckInterval`, or at once when frames the store had are gone
+    /// (ADEV-547). The frames live in Caches, which iOS purges under storage pressure; throttled
+    /// to 12 hours, the board showed the built-in art until the next check.
+    /// A frame that will not download must not cost a manifest request on every sync pass.
+    static func isDue(lastChecked: Date?, now: Date, missingFrames: Bool = false) -> Bool {
         guard let lastChecked else { return true }
-        return now.timeIntervalSince(lastChecked) >= recheckInterval
+        let elapsed = now.timeIntervalSince(lastChecked)
+        return elapsed >= (missingFrames ? missingFramesRetryInterval : recheckInterval)
     }
+
+    /// How soon a store with missing frames asks again (ADEV-547).
+    static let missingFramesRetryInterval: TimeInterval = 10 * 60
 }
 
 // MARK: - Wire shape
@@ -193,6 +201,13 @@ nonisolated final class EmpathyArtStore: @unchecked Sendable {
         EmpathyArtState.allCases.allSatisfy {
             fileManager.fileExists(atPath: frameURL(metaphor: metaphor, state: $0).path)
         }
+    }
+
+    /// The manifest names a metaphor whose frames are not all on disk any more: fetched once,
+    /// then purged with Caches (ADEV-547). A store that never fetched anything is not missing
+    /// frames; the throttle decides when it first asks.
+    var isMissingFrames: Bool {
+        metaphors.contains { !isComplete(metaphor: $0) }
     }
 
     func removeAll() {
