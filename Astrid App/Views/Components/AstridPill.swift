@@ -15,28 +15,57 @@ struct AstridPill: View {
     /// The font comes from the caller (`.font` on iOS, `.macFont` on Mac), so the pill matches the
     /// metadata beside it.
     let text: String
-    let tint: Color
+    let style: Style
+
+    /// How the capsule is painted. `.tinted` is the usual pill; `.solid` is for the one thing on a
+    /// card that has to stand out (the "New question" badge, ADEV-550).
+    enum Style: Equatable {
+        case tinted(Color)
+        case solid(fill: Color, text: Color)
+    }
+
+    init(text: String, tint: Color) {
+        self.init(text: text, style: .tinted(tint))
+    }
+
+    init(text: String, style: Style) {
+        self.text = text
+        self.style = style
+    }
 
     var body: some View {
+        switch style {
+        case .tinted(let tint):
+            label(tint)
+                .background(Capsule().fill(tint.opacity(Self.fillOpacity)))
+                .overlay(Capsule().stroke(tint.opacity(Self.strokeOpacity), lineWidth: Self.strokeWidth))
+        case .solid(let fill, let ink):
+            label(ink)
+                .background(Capsule().fill(fill))
+        }
+    }
+
+    private func label(_ ink: Color) -> some View {
         Text(verbatim: text)
-            .foregroundColor(tint)
+            .foregroundColor(ink)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, Theme.spacing8)
             .padding(.vertical, Theme.spacing2)
-            .background(Capsule().fill(tint.opacity(Self.fillOpacity)))
-            .overlay(Capsule().stroke(tint.opacity(Self.strokeOpacity), lineWidth: Self.strokeWidth))
     }
 }
 
 /// A card's "New question" badge (ADEV-538): the card's assignee owes an answer. Draws nothing
 /// unless `TaskAttention` says the card carries an open question. iOS and Mac cards both use it.
+/// Solid red with white text so it stands out from the card's other pills (Jon, ADEV-550).
 struct BoardQuestionBadge: View {
+    static let style = AstridPill.Style.solid(fill: Theme.error, text: Theme.onErrorFill)
+
     let task: Task
 
     var body: some View {
         if let text = TaskAttention.badge(for: task) {
-            AstridPill(text: text, tint: Theme.warningInk)
+            AstridPill(text: text, style: Self.style)
                 .accessibilityLabel(Text(verbatim: text))
                 .accessibilityIdentifier("board.card.newQuestion")
         }

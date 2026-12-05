@@ -153,6 +153,9 @@ struct Theme {
     static let warning = light.warning
     static let error = light.error
     static let info = light.info
+    /// Text on the `error` fill. The fill is the same red in every theme, so its text is white in
+    /// every theme too (the "New question" pill, ADEV-550) — not the theme's inverted text.
+    static let onErrorFill = light.textInverted
 
     // MARK: - Inks (core DS25, AITD-615)
 

@@ -95,7 +95,8 @@ final class EmpathyArtService: ObservableObject {
         let network = NetworkMonitor.shared
         guard network.isConnected,
               EmpathyArt.isIdleNetwork(type: network.connectionType, constrained: network.isConstrained),
-              EmpathyArt.isDue(lastChecked: defaults.object(forKey: Self.lastCheckedKey) as? Date, now: now)
+              EmpathyArt.isDue(lastChecked: defaults.object(forKey: Self.lastCheckedKey) as? Date, now: now,
+                               missingFrames: store.isMissingFrames)
         else { return }
 
         isPrefetching = true

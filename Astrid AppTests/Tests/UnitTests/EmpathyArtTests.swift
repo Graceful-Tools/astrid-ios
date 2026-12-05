@@ -187,4 +187,36 @@ final class EmpathyArtTests: XCTestCase {
         XCTAssertFalse(EmpathyArt.isDue(lastChecked: now.addingTimeInterval(-3600), now: now))
         XCTAssertTrue(EmpathyArt.isDue(lastChecked: now.addingTimeInterval(-EmpathyArt.recheckInterval - 1), now: now))
     }
+
+    // MARK: - ADEV-547: frames that went missing come back on the next pass
+
+    /// Jon, 2026-12-05: the board art "fell back to default" on iOS and came back later. The frames
+    /// live in Caches, which iOS purges under storage pressure; with the check throttled to 12 hours,
+    /// the built-in art showed until the next check. A missing frame is a reason to look again soon.
+    func testADEV547AMissingFrameMakesTheCheckDueAtOnce() {
+        let now = Date()
+        let anHourAgo = now.addingTimeInterval(-3600)
+        XCTAssertFalse(EmpathyArt.isDue(lastChecked: anHourAgo, now: now, missingFrames: false))
+        XCTAssertTrue(EmpathyArt.isDue(lastChecked: anHourAgo, now: now, missingFrames: true))
+        XCTAssertFalse(EmpathyArt.isDue(lastChecked: now.addingTimeInterval(-60), now: now, missingFrames: true),
+                       "a frame that will not download must not cost a request on every sync")
+    }
+
+    func testADEV547TheStoreNoticesWhenAFrameItHadIsGone() throws {
+        let store = try tempStore()
+        XCTAssertFalse(store.isMissingFrames, "nothing fetched yet is not missing: the throttle decides")
+        let m = try JSONDecoder().decode(EmpathyArtManifest.self, from: Data(manifestJSON.utf8))
+        store.saveManifest(m)
+        let sha = EmpathyArtStore.sha256Hex(pixel)
+        for metaphor in m.metaphors {
+            for state in EmpathyArtState.allCases {
+                _ = store.save(pixel, metaphor: metaphor, state: state, sha256: sha)
+            }
+        }
+        XCTAssertFalse(store.isMissingFrames)
+
+        // What a Caches purge does.
+        try FileManager.default.removeItem(at: store.directory.appendingPathComponent("race-doing.img"))
+        XCTAssertTrue(store.isMissingFrames)
+    }
 }

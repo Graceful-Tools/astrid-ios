@@ -124,6 +124,37 @@ final class TaskAttentionTests: XCTestCase {
         XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", completed: true)))
     }
 
+    /// ADEV-550: the pill sits in the card's bottom row, right after the task id and before the
+    /// date, not at the top of the card. iOS and Mac both draw this order.
+    @MainActor
+    func testADEV550_theQuestionPillSitsAfterTheTaskIdInTheBottomRow() {
+        let pill = NSLocalizedString("board.card.new_question", comment: "")
+        var question = task("q", reason: "agent_question", at: escalatedAt)
+        question.identifier = "ADEV-550"
+        question.dueDateTime = escalatedAt
+        XCTAssertEqual(BoardCardMeta.items(for: question), [.identifier("ADEV-550"), .question(pill), .due])
+        XCTAssertEqual(BoardCardMeta.items(for: question, showsDue: false), [.identifier("ADEV-550"), .question(pill)])
+
+        // No id: the pill leads the row, so the row still shows.
+        XCTAssertEqual(BoardCardMeta.items(for: task("q", reason: "agent_question", at: escalatedAt)), [.question(pill)])
+
+        // No question: the row is the id and date as before.
+        var plain = task("a")
+        plain.identifier = "ADEV-1"
+        XCTAssertEqual(BoardCardMeta.items(for: plain), [.identifier("ADEV-1")])
+    }
+
+    /// ADEV-550 (Jon's follow-up): the pill stands out — a solid red capsule with white text, not
+    /// the tinted wash every other pill uses. `Theme.error` is the same red in every theme and
+    /// `Theme.textInverted` is white on both platforms, so it reads the same on light, dark and Ocean.
+    @MainActor
+    func testADEV550_theQuestionPillIsSolidRedWithWhiteText() {
+        XCTAssertEqual(BoardQuestionBadge.style, .solid(fill: Theme.error, text: Theme.onErrorFill))
+        XCTAssertEqual(Theme.onErrorFill, AstridTokens.light.textInverted, "white text on the red")
+        XCTAssertEqual(AstridTokens.light.error, AstridTokens.dark.error, "the red must not change with the theme")
+        XCTAssertEqual(AstridTokens.light.error, AstridTokens.ocean.error, "the red must not change with the theme")
+    }
+
     func testATaskNobodyEscalatedCarriesNoAttention() {
         XCTAssertNil(task("a").attentionReason)
         XCTAssertNil(task("a").attentionAt)
