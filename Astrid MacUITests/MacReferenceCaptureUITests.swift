@@ -93,7 +93,8 @@ final class MacReferenceCaptureUITests: XCTestCase {
         attempt("settings", theme, app, window: {
             app.windows.containing(.any, identifier: "settings.textSize").firstMatch
         }) {
-            try self.click(try self.element(app, "mac.sidebar.settings"), "the sidebar's settings button")
+            // ⌘, — the gear is a `SettingsLink`, whose identifier XCUITest does not see.
+            app.typeKey(",", modifierFlags: .command)
             _ = try self.element(app, "settings.textSize", timeout: 15)
             self.settle()
         }
