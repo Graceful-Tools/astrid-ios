@@ -340,11 +340,7 @@ final class MacE2EJourneyUITests: XCTestCase {
 
     @MainActor
     private func attachScreenshot(_ app: XCUIApplication, _ name: String) {
-        let window = app.windows.firstMatch
-        let shot = XCTAttachment(screenshot: window.exists ? window.screenshot() : XCUIScreen.main.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
+        add(MacWindowEvidence.attachment(of: app, name: name))
     }
 
     private static func date(_ iso: String) -> Date? {

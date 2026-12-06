@@ -110,8 +110,7 @@ final class MacReferenceCaptureUITests: XCTestCase {
         do {
             try reach()
             let target = window?() ?? app.windows.firstMatch
-            attach(target.exists ? target.screenshot() : XCUIScreen.main.screenshot(),
-                   name: "mac-\(screen)-\(theme)")
+            add(MacWindowEvidence.attachment(of: target, name: "mac-\(screen)-\(theme)"))
         } catch {
             missing(screen, theme, app, reason: "\(error)")
         }
@@ -120,9 +119,7 @@ final class MacReferenceCaptureUITests: XCTestCase {
     @MainActor
     private func missing(_ screen: String, _ theme: String, _ app: XCUIApplication, reason: String) {
         print("ADEV-556: could not capture \(screen) (\(theme)): \(reason)")
-        let window = app.windows.firstMatch
-        attach(window.exists ? window.screenshot() : XCUIScreen.main.screenshot(),
-               name: "mac-missing-\(screen)-\(theme)")
+        add(MacWindowEvidence.attachment(of: app, name: "mac-missing-\(screen)-\(theme)"))
         let text = XCTAttachment(string: reason)
         text.name = "mac-missing-\(screen)-\(theme)-reason"
         text.lifetime = .keepAlways
@@ -138,13 +135,6 @@ final class MacReferenceCaptureUITests: XCTestCase {
         text.name = "mac-window-\(theme)"
         text.lifetime = .keepAlways
         add(text)
-    }
-
-    private func attach(_ screenshot: XCUIScreenshot, name: String) {
-        let shot = XCTAttachment(screenshot: screenshot)
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
     }
 
     /// Let animations and avatars finish before the shot. A capture, not an assertion, so a short

@@ -106,3 +106,78 @@ test('the comment names the builds and the commit', () => {
   assert.match(text, /`abcdef1`/);
   assert.doesNotMatch(text, /shipped/i);
 });
+
+// ── The build watch (2026-12-06) ─────────────────────────────────────────────────────────────
+// Jon, 2026-12-05: "what is up? why stuck in doing for so long?" Xcode Cloud can skip a workflow
+// on a push or fail the run, and the closer waited in silence. Now a task whose fix has no build
+// says why on the task, once, and a push that started no run gets its Internal builds started.
+import { buildWatch, watchComment, watchSaid, BUILD_WATCH_MINUTES } from './lib/built-task-closer.mjs';
+
+const T0 = Date.parse('2026-12-06T10:00:00Z');
+const later = minutes => T0 + minutes * 60_000;
+const run = (workflow, number, sha, progress = 'COMPLETE', completion = 'SUCCEEDED') =>
+  ({ workflow, number, sha, progress, completion });
+const INTERNAL = ['iOS Internal testers', 'Mac app internal testers'];
+const carriesFix = (fix, r) => r === 'withfix';
+const watch = (over = {}) => buildWatch({
+  sha: 'f0e1234', markerAt: T0, now: later(BUILD_WATCH_MINUTES + 1), runs: [], contains: carriesFix,
+  onDevBranch: true, said: new Set(), internal: INTERNAL, ...over,
+});
+
+test('build watch: a run carrying the fix that is still going means wait', () => {
+  assert.deepEqual(watch({ runs: [run('iOS Internal testers', 1608, 'withfix', 'RUNNING', null)] }), { action: 'wait' });
+});
+
+test('build watch: a run that succeeded is processing in App Store Connect — wait', () => {
+  assert.deepEqual(watch({ runs: [run('iOS Internal testers', 1608, 'withfix')] }), { action: 'wait' });
+});
+
+test('build watch: every run carrying the fix failed — say so once, naming the runs', () => {
+  const runs = [run('iOS Internal testers', 1608, 'withfix', 'COMPLETE', 'FAILED'),
+    run('Mac app internal testers', 1609, 'withfix', 'COMPLETE', 'CANCELED'),
+    run('iOS Internal testers', 1600, 'older', 'COMPLETE', 'SUCCEEDED')];
+  const v = watch({ runs });
+  assert.equal(v.action, 'say');
+  assert.equal(v.kind, 'failed');
+  assert.deepEqual(v.runs.map(r => r.number), [1608, 1609]);
+  assert.deepEqual(watch({ runs, said: new Set(['failed']) }), { action: 'wait' });
+});
+
+test('build watch: no run yet, but the push is recent — wait', () => {
+  assert.deepEqual(watch({ now: later(30) }), { action: 'wait' });
+});
+
+test('build watch: no run long after the push — start the Internal builds, once', () => {
+  assert.deepEqual(watch(), { action: 'trigger', workflows: INTERNAL });
+  assert.deepEqual(watch({ said: new Set(['triggered']) }), { action: 'wait' });
+});
+
+test('build watch: only the workflows that have no run carrying the fix are started', () => {
+  const runs = [run('Mac app internal testers', 1609, 'withfix', 'RUNNING', null)];
+  assert.deepEqual(watch({ runs }), { action: 'wait' });
+});
+
+test('build watch: a fix that never reached iosdev/macdev is said, not triggered', () => {
+  const v = watch({ onDevBranch: false });
+  assert.equal(v.action, 'say');
+  assert.equal(v.kind, 'unpushed');
+  assert.deepEqual(watch({ onDevBranch: false, said: new Set(['unpushed']) }), { action: 'wait' });
+});
+
+test('build watch: comments carry a marker the next tick reads back, per commit', () => {
+  const text = watchComment({ sha: 'f0e1234abcd', kind: 'failed',
+    runs: [run('iOS Internal testers', 1608, 'withfix', 'COMPLETE', 'FAILED')] });
+  assert.match(text, /iOS Internal testers/);
+  assert.match(text, /1608/);
+  const said = watchSaid([c('2026-12-06T12:00:00Z', text)], 'f0e1234abcd');
+  assert.deepEqual([...said], ['failed']);
+  assert.equal(watchSaid([c('2026-12-06T12:00:00Z', text)], '0abc999').size, 0);
+});
+
+test('build watch: its own comment never counts as an agent answering a person (ADEV-360)', () => {
+  assert.equal(awaitingSha([
+    c('2026-12-06T10:00:00Z', marker('f0e1234')),
+    c('2026-12-06T11:00:00Z', 'This still scrolls wrong', { authorId: 'person' }),
+    c('2026-12-06T12:00:00Z', watchComment({ sha: 'f0e1234', kind: 'triggered', workflows: INTERNAL })),
+  ]), null);
+});

@@ -275,7 +275,18 @@ end of exactly one option. `scripts/test-decision-format.mjs` holds this example
 contract fixture.
 
 Then hand it back with `assign-task.ts <taskId> <email> --handback --agent claude`: the **Inbox**,
-assigned to that human. Waiting on a person is not Waiting. Jon can answer in that task's
+assigned to that human. Waiting on a person is not Waiting. The hand-back is what puts the
+**"New question"** pill on the card and floats it to the top of Jon's Inbox
+(`attentionReason: agent_question`, web ADEV-505); a task merely created and assigned to him
+gets neither, so always hand back rather than assign.
+
+**Every blocker on Jon has this home, and only this one** (Jon, 2026-12-06: "the home on the
+board is on the inbox with the 'new question' tag"). Something only he can do — a credential, a
+file to delete, an Apple agreement, a choice — becomes a task in his Inbox with the pill. If no
+task owns it yet, create one (`create_task` with `listIds: ["aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36"]`),
+post the Decision on it, then hand it back as above. A "Jon needs to…" sentence in chat, a list
+message or a closing comment is not a home: before a run ends, check that every such sentence
+it wrote names its Inbox task. Jon can answer in that task's
 ordinary comments; he need not issue a
 command or reassign the task. The marker is mailbox attribution, **not approval** for a
 submission, upload, or other privileged action.
@@ -340,6 +351,20 @@ What the run sees:
   run is waiting on that request. The question comment is already the Decision, so the handback
   comment only needs to point at it. When Jon answers, the resumed run calls the hook again. The
   hook finds the answer and allows or denies without asking a second time.
+
+**A request that only reads is allowed without asking** (Jon, 2026-12-06: "give claude [the]
+capability to approve more that are safe"). `safeToAllow` in `lib/permission-decision.mjs`
+passes the file tools that read (Read, Grep, Glob) and a Bash command whose every segment, across
+`&&`, `;` and pipes, is a known read-only command: `ls`, `cat`, `grep`, `find` without `-exec` or
+`-delete`, `sed -n 'N,Mp'`, `git log/show/diff/status/fetch/…`, `gh pr view` and other `gh` reads,
+`gh api` without a method or fields, `xcrun simctl list`, `launchctl list`, `npm run
+fixall:status`. Throwing output away (`2>/dev/null`, `2>&1`) is fine. Anything that redirects
+output to a file, substitutes a command (`$( )`, backticks), backgrounds, writes, deletes, pushes,
+runs a script or reaches the network some other way (`curl`) is still asked, and so is any
+request whose words point at a secret (`.env`, `.pem`, `token`, `secret`, `security`, `printenv`
+and the like). Each auto-allow is logged with its time and command in
+`~/Library/Application Support/Astrid/fixall-approvals-used-auto` (`FIXALL_APPROVALS_AUTO`).
+Widening the list is a change to that function and its test, not to the allowlist.
 
 Notes:
 
@@ -465,6 +490,27 @@ task.
   step inside a session, and a quiet queue never starts one, so tasks sat in Doing until
   someone noticed (Jon, 2026-09-27: *"Make sure the fixall script resolves the doing tasks"*).
   A task with no marker is still closed by hand, as below.
+
+  **The closer also says why a task is still waiting** (2026-12-06, after "what is up? why stuck
+  in doing for so long?"). For a fix that no VALID build carries yet, it looks at the Internal
+  workflows' Xcode Cloud runs and comments on the task once per commit and reason, under a
+  `**Build watch:** \`<sha>\` <reason>` line:
+  - every run containing the fix ended **failed** or cancelled: it names the runs;
+  - the fix is **unpushed**, not on `iosdev`/`macdev` 90 minutes after the marker;
+  - no run picked the fix up within 90 minutes: it **triggered** iOS Internal testers and Mac
+    app internal testers on their dev branches (`POST /v1/ciBuildRuns`), once per commit.
+  These comments are posted as the agent and never count as a reply to a person (ADEV-360).
+
+- **A bug in how something feels is proved in the real app, not only in rule tests** (ADEV-585:
+  three TestFlight round trips on a board that would not scroll, each with every paging-rule test
+  green). For scrolling, swiping, keys, drag, focus or animation timing, the RED test drives the
+  running app: a Mac UI test (`Astrid MacUITests`, signed in with the run's fixture account) or
+  an iOS UI test, asserting what the person sees move. Its completion comment says
+  **verified in the app**, with the macOS/iOS version it ran on, or says plainly that it could
+  not be reproduced on this machine and what was done instead. Jon's Mac and this one have
+  behaved differently (macOS 27.2 here). A picture for the task comes from
+  `MacWindowEvidence` (the app window only); a full-screen capture shows the desktop and is
+  banned in the Mac UI tests by `check:contracts`.
 
 - **Gates:** `npm run predeploy`, plus the Mac suite for anything touching `Core/` or Mac:
   ```bash
@@ -662,6 +708,12 @@ Same tools, same rules, same per-task loop, same end-of-run push. The only diffe
    `get_tasks { listId: "aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36" }` and filter on `completed`.
 2. **No working-tree lock** is needed; an interactive session is not one of several.
 3. Run `npm run predeploy` **after** implementation, not before.
+4. **One interactive `/fixall` per session.** Start a fresh session for the next one rather
+   than re-running it in a long conversation. A session that ran for days (2026-12-01 to 12-06)
+   was compacted many times, carried stale context into later runs, and, idle between runs,
+   held the tree lock the scheduled loop needed. If a scheduled run holds this tree, work in
+   your own worktree (`git worktree add ../astrid-ios-worktrees/<slug> origin/main`) and take
+   the lock there.
 
 Everything else, including re-checking the queue after every task, pushing without asking when
 the run is done, and posting the run summary to the list chat rather than saying it here, is

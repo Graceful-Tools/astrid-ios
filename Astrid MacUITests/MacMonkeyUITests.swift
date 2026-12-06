@@ -155,10 +155,7 @@ final class MacMonkeyUITests: XCTestCase {
         log.lifetime = .keepAlways
         add(log)
 
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "screen — \(name)"
-        shot.lifetime = .keepAlways
-        add(shot)
+        add(MacWindowEvidence.attachment(of: app, name: "screen — \(name)"))
     }
 }
 

@@ -18,7 +18,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ascRequest, pick } from './lib/asc-jwt.mjs';
-import { awaitingSha, buildCarrying, closingComment } from './lib/built-task-closer.mjs';
+import {
+  AWAITING_BUILD, awaitingSha, buildCarrying, buildWatch, closingComment, watchComment, watchSaid,
+} from './lib/built-task-closer.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = process.env.ASTRID_WEB || path.join(REPO, '..', 'astrid-web');
@@ -64,7 +66,10 @@ for (const t of doing) {
   const { comments = [] } = await astrid(`/api/v1/tasks/${t.id}/comments`).catch(e => fail(e.message));
   const sha = awaitingSha(comments);
   if (!sha) { console.log(`close-built: ${name} — no live Awaiting build marker (none, reopened, or a person spoke after it), left for a session`); continue; }
-  waiting.push({ task: t, name, sha });
+  const markedAt = Math.max(0, ...comments
+    .filter(c => (c.content ?? '').match(AWAITING_BUILD)?.[1]?.toLowerCase() === sha)
+    .map(c => Date.parse(c.createdAt) || 0));
+  waiting.push({ task: t, name, sha, comments, markedAt });
 }
 if (waiting.length === 0) process.exit(0);
 
@@ -79,11 +84,28 @@ const asc = async p => {
 };
 const APP = pick('APPLE_APP_STORE_APP_ID') || fail('APPLE_APP_STORE_APP_ID missing from .env.local');
 const runSha = {};
-for (const prod of (await asc('/v1/ciProducts?limit=10')).data ?? []) {
+const products = (await asc('/v1/ciProducts?limit=10')).data ?? [];
+for (const prod of products) {
   const runs = await asc(`/v1/ciProducts/${prod.id}/buildRuns?limit=40&sort=-number`);
   for (const r of runs.data ?? []) {
     const a = r.attributes ?? {};
     if (a.number && a.sourceCommit?.commitSha) runSha[String(a.number)] = a.sourceCommit.commitSha;
+  }
+}
+// The Internal (TestFlight) workflows and their recent runs, for the build watch.
+const DEV_BRANCH = { 'iOS Internal testers': 'iosdev', 'Mac app internal testers': 'macdev' };
+const internal = [];
+const internalRuns = [];
+for (const prod of products) {
+  for (const w of (await asc(`/v1/ciProducts/${prod.id}/workflows?limit=25`)).data ?? []) {
+    const name = w.attributes?.name;
+    if (!DEV_BRANCH[name] || w.attributes?.isEnabled === false) continue;
+    internal.push({ name, id: w.id, product: prod.id });
+    for (const r of (await asc(`/v1/ciWorkflows/${w.id}/buildRuns?limit=15&sort=-number`)).data ?? []) {
+      const a = r.attributes ?? {};
+      internalRuns.push({ workflow: name, number: a.number, sha: a.sourceCommit?.commitSha,
+        progress: a.executionProgress, completion: a.completionStatus });
+    }
   }
 }
 const res = await asc(`/v1/builds?filter[app]=${APP}&sort=-version&limit=80&include=preReleaseVersion`);
@@ -107,12 +129,71 @@ const contains = (fix, run) => {
   try { git('merge-base', '--is-ancestor', fix, run); return true; } catch { return false; }
 };
 
+const devHead = branch => { try { return git('rev-parse', `origin/${branch}`); } catch { return null; } };
+const onDev = sha => ['iosdev', 'macdev'].some(b => { const h = devHead(b); return h && contains(sha, h); });
+
+// Starts one Internal workflow on its dev branch (POST /v1/ciBuildRuns). Once per tick per workflow.
+const started = new Map();
+const startWorkflow = async wf => {
+  if (started.has(wf.name)) return started.get(wf.name);
+  const go = (async () => {
+    const repos = (await asc(`/v1/ciProducts/${wf.product}/primaryRepositories`)).data ?? [];
+    let ref;
+    for (const repo of repos) {
+      const refs = (await asc(`/v1/scmRepositories/${repo.id}/gitReferences?limit=200`)).data ?? [];
+      ref = refs.find(r => r.attributes?.canonicalName === `refs/heads/${DEV_BRANCH[wf.name]}`);
+      if (ref) break;
+    }
+    if (!ref) throw new Error(`no ${DEV_BRANCH[wf.name]} branch in Xcode Cloud`);
+    const { status, body } = await ascRequest('/v1/ciBuildRuns', {
+      method: 'POST',
+      body: JSON.stringify({ data: { type: 'ciBuildRuns', relationships: {
+        workflow: { data: { type: 'ciWorkflows', id: wf.id } },
+        sourceBranchOrTag: { data: { type: 'scmGitReferences', id: ref.id } },
+      } } }),
+    });
+    if (status >= 300) throw new Error(`ASC ${status} starting ${wf.name}: ${JSON.stringify(body?.errors?.[0]?.detail ?? '')}`);
+    return body?.data?.attributes?.number;
+  })();
+  started.set(wf.name, go);
+  return go;
+};
+const comment = (taskId, content) => astrid(`/api/v1/tasks/${taskId}/comments`, {
+  // As the agent: a comment from the OAuth pair otherwise reads as Jon, and would count as a
+  // person speaking after the marker (ADEV-360) and hold the close for good.
+  method: 'POST', body: JSON.stringify({ content, type: 'MARKDOWN', aiAgentId: AGENT_ID }),
+});
+
+// What the build watch does for a fix no VALID build carries yet. Never fails the tick.
+const watchFix = async ({ task, name, sha, comments, markedAt }) => {
+  const verdict = buildWatch({ sha, markerAt: markedAt, now: Date.now(), runs: internalRuns, contains,
+    onDevBranch: onDev(sha), said: watchSaid(comments, sha), internal: internal.map(w => w.name) });
+  if (verdict.action === 'wait') return 'waiting';
+  if (DRY) return `would ${verdict.action === 'say' ? `say ${verdict.kind}` : `start ${verdict.workflows.join(', ')}`}`;
+  try {
+    if (verdict.action === 'trigger') {
+      const numbers = [];
+      for (const wf of internal.filter(w => verdict.workflows.includes(w.name))) numbers.push(`${wf.name} ${await startWorkflow(wf)}`);
+      await comment(task.id, watchComment({ sha, kind: 'triggered', workflows: numbers }));
+      return `started ${numbers.join(', ')}`;
+    }
+    await comment(task.id, watchComment({ sha, kind: verdict.kind, runs: verdict.runs }));
+    return `said ${verdict.kind}`;
+  } catch (e) {
+    return `build watch failed: ${e.message}`;
+  }
+};
+
 let closed = 0;
-for (const { task, name, sha } of waiting) {
+for (const entry of waiting) {
+  const { task, name, sha } = entry;
   if (!known(sha)) { console.log(`close-built: ${name} — ${sha} is not a commit here, left alone`); continue; }
   const ios = buildCarrying(sha, builds.filter(b => b.platform === 'IOS'), contains);
   const mac = buildCarrying(sha, builds.filter(b => b.platform === 'MAC_OS'), contains);
-  if (!ios && !mac) { console.log(`close-built: ${name} — no VALID build carries ${sha.slice(0, 7)} yet`); continue; }
+  if (!ios && !mac) {
+    console.log(`close-built: ${name} — no VALID build carries ${sha.slice(0, 7)} yet (${await watchFix(entry)})`);
+    continue;
+  }
   const label = [ios && `iOS ${ios.number}`, mac && `Mac ${mac.number}`].filter(Boolean).join(', ');
   if (DRY) { console.log(`close-built: ${name} — would close (${label})`); continue; }
   try {

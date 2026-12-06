@@ -113,12 +113,7 @@ final class Astrid_MacUITests: XCTestCase {
 
         // Capture the restyled surface (task 233144d9) for review.
         app.activate()
-        let window = app.windows.firstMatch
-        let shot = XCTAttachment(screenshot: window.exists ? window.screenshot()
-                                                          : XCUIScreen.main.screenshot())
-        shot.name = "search-surface"
-        shot.lifetime = .keepAlways
-        add(shot)
+        add(MacWindowEvidence.attachment(of: app, name: "search-surface"))
     }
 
     /// The core E2E: create a list, quick-add a task into it, and see the row appear —

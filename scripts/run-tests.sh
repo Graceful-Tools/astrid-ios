@@ -95,6 +95,12 @@ if [[ "${ASTRID_PRESERVE_TEST_RESULTS:-0}" != 1 ]]; then
 fi
 UNIT_RESULT="$RESULTS_DIR/unit-$RESULTS_SUFFIX.xcresult"
 
+# True when a test run's log shows the simulator itself failing (clone, boot, runner launch)
+# rather than a test. Pinned by scripts/test-test-runner-safety.mjs.
+simulator_infra_failure() {
+    grep -qiE "Failed to clone|Unable to clone|Unable to boot|Failed to boot|Test runner never began executing|failed to (launch|install) the test runner|Failed to install or launch the test runner|Application failed preflight checks|The test runner failed to (launch|initialize)|Lost connection to the test manager" "$1"
+}
+
 # Run unit tests
 if [[ "$RUN_UNIT_TESTS" == "true" ]]; then
     echo -e "${BLUE}Running unit tests...${NC}"
@@ -108,28 +114,40 @@ if [[ "$RUN_UNIT_TESTS" == "true" ]]; then
     fi
     UNIT_LOG="$UNIT_LOG_DIR/unit_tests.log"
 
+    run_unit_tests() {
+        rm -rf "$UNIT_RESULT"
+        if [[ "$QUIET_MODE" == "true" ]]; then
+            xcodebuild test \
+                -scheme "Astrid App" \
+                -destination "$DESTINATION" \
+                -only-testing:"Astrid AppTests" \
+                -resultBundlePath "$UNIT_RESULT" \
+                -enableCodeCoverage YES \
+                "${DIAGNOSTICS_FLAGS[@]}" \
+                -quiet 2>&1 | tee "$UNIT_LOG"
+        else
+            xcodebuild test \
+                -scheme "Astrid App" \
+                -destination "$DESTINATION" \
+                -only-testing:"Astrid AppTests" \
+                -resultBundlePath "$UNIT_RESULT" \
+                -enableCodeCoverage YES \
+                "${DIAGNOSTICS_FLAGS[@]}" 2>&1 | tee "$UNIT_LOG"
+        fi
+        return "${PIPESTATUS[0]}"
+    }
+
     set +e
-    if [[ "$QUIET_MODE" == "true" ]]; then
-        xcodebuild test \
-            -scheme "Astrid App" \
-            -destination "$DESTINATION" \
-            -only-testing:"Astrid AppTests" \
-            -resultBundlePath "$UNIT_RESULT" \
-            -enableCodeCoverage YES \
-            "${DIAGNOSTICS_FLAGS[@]}" \
-            -quiet 2>&1 | tee "$UNIT_LOG"
-
-        UNIT_EXIT=${PIPESTATUS[0]}
-    else
-        xcodebuild test \
-            -scheme "Astrid App" \
-            -destination "$DESTINATION" \
-            -only-testing:"Astrid AppTests" \
-            -resultBundlePath "$UNIT_RESULT" \
-            -enableCodeCoverage YES \
-            "${DIAGNOSTICS_FLAGS[@]}" 2>&1 | tee "$UNIT_LOG"
-
-        UNIT_EXIT=${PIPESTATUS[0]}
+    run_unit_tests
+    UNIT_EXIT=$?
+    # A simulator that could not clone, boot or launch the runner is the machine, not the code
+    # (2026-12-06: predeploy failed on a clone and passed after `xcrun simctl shutdown all`).
+    # Shut the simulators down and try once more; a second failure is reported as usual.
+    if [[ $UNIT_EXIT -ne 0 ]] && simulator_infra_failure "$UNIT_LOG"; then
+        echo -e "${YELLOW}⚠ The simulator failed to start, not a test — shutting simulators down and retrying once${NC}"
+        xcrun simctl shutdown all >/dev/null 2>&1 || true
+        run_unit_tests
+        UNIT_EXIT=$?
     fi
     set -e
 

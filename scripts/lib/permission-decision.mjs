@@ -179,3 +179,144 @@ export function taskFromClaims(text) {
   const lines = String(text ?? '').split('\n').map(s => s.trim()).filter(Boolean);
   return lines.length ? lines[lines.length - 1] : null;
 }
+
+// ── Allowed without asking ─────────────────────────────────────────────────────────────────────
+// Jon, 2026-12-06: "we can also give claude [the] capability to approve more that are safe." A
+// request that can only READ this Mac or a public API is allowed by the hook itself: nobody
+// should wait 20 minutes on `ls ..` or `gh pr view`. Everything else is still asked. The test is
+// deliberately narrow: a known read-only command, every segment of a chain or pipe read-only, no
+// output redirect, no command substitution, and no word that points at a secret.
+
+/** A word that names or leads to a credential. Such a request is always asked. */
+const SECRET = /(\.env\b|\.pem\b|\.p8\b|\.p12\b|\.key\b|\bid_(rsa|ed25519|ecdsa)\b|\.ssh\b|keychain|credential|secret|passw|private[-_ ]?key|api[-_]?key|token|\bsecurity\b|\bauth\.json\b)/i;
+
+const READ_ONLY = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'rg', 'ugrep', 'file', 'stat',
+  'du', 'df', 'pwd', 'which', 'whoami', 'date', 'uname', 'sw_vers', 'ps', 'pgrep', 'jq', 'diff', 'cmp', 'basename',
+  'dirname', 'realpath', 'readlink', 'cut', 'tr', 'column', 'nl', 'echo', 'printf', 'true', 'otool',
+  'nm', 'mdls', 'cd', 'shasum', 'md5', 'cksum', 'lsof', 'uptime', 'type']);
+const GIT_READ = new Set(['status', 'log', 'show', 'diff', 'rev-parse', 'rev-list', 'ls-files', 'ls-tree', 'grep',
+  'blame', 'merge-base', 'describe', 'cat-file', 'shortlog', 'fetch', 'for-each-ref', 'name-rev', 'show-ref',
+  'count-objects', 'version', 'whatchanged', 'cherry', 'range-diff']);
+const GH_READ = { pr: ['view', 'list', 'checks', 'diff', 'status'], run: ['view', 'list', 'watch'], issue: ['view', 'list'],
+  repo: ['view'], release: ['view', 'list'], workflow: ['list', 'view'], auth: ['status'], search: ['prs', 'issues', 'code', 'commits'] };
+const NPM_READ = /^(fixall:status|design:metrics|check:(contracts|localizations|design|version))$/;
+
+/** Words and operators, or null when the command substitutes, redirects output, or backgrounds. */
+function shellSegments(command) {
+  const segments = [[]];
+  let word = null;
+  let quote = null;
+  const end = () => { if (word !== null) segments[segments.length - 1].push(word); word = null; };
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i];
+    if (quote) {
+      if (ch === quote) { quote = null; continue; }
+      if (quote === '"' && (ch === '`' || (ch === '$' && command[i + 1] === '('))) return null;
+      if (quote === '"' && ch === '\\') { word = (word ?? '') + (command[++i] ?? ''); continue; }
+      word = (word ?? '') + ch;
+      continue;
+    }
+    if (ch === "'" || ch === '"') { quote = ch; word = word ?? ''; continue; }
+    if (ch === '\\') { word = (word ?? '') + (command[++i] ?? ''); continue; }
+    if (ch === '`' || ch === '\n' || (ch === '$' && command[i + 1] === '(')) return null;
+    if (ch === ' ' || ch === '\t') { end(); continue; }
+    if (ch === '>' || ch === '<') {
+      // Only throwing output away, or merging stderr into stdout, is fine: `2>/dev/null`, `2>&1`.
+      const fd = word;
+      if (ch === '<' || (fd !== '2' && fd !== '1' && fd !== null)) return null;
+      word = null;
+      const rest = command.slice(i + 1).replace(/^\s*/, '');
+      const target = rest.match(/^(&[12]|\/dev\/null)(?=\s|$|[;&|])/);
+      if (!target) return null;
+      i = command.length - rest.length + target[0].length;
+      continue;
+    }
+    if (ch === ';' || ch === '|' || ch === '&') {
+      if (ch === '&' && command[i + 1] !== '&') return null;  // backgrounding
+      end();
+      if ((ch === '|' || ch === '&') && command[i + 1] === ch) i++;
+      segments.push([]);
+      continue;
+    }
+    word = (word ?? '') + ch;
+  }
+  if (quote) return null;
+  end();
+  return segments.filter(s => s.length);
+}
+
+function readOnlySegment([cmd, ...args]) {
+  const has = (...names) => args.some(a => names.some(n => a === n || a.startsWith(`${n}=`)));
+  if (cmd === 'rg' && has('--pre')) return false;  // runs a preprocessor command
+  if (READ_ONLY.has(cmd)) return true;
+  switch (cmd) {
+    case 'tree': return !args.some(a => a === '-o' || a.startsWith('--output'));
+    case 'uniq': return args.filter(a => !a.startsWith('-')).length < 2;  // a second file is its output
+    case 'sysctl': return !args.some(a => a === '-w' || a.includes('='));
+    case 'sort': return !args.some(a => a === '-o' || a.startsWith('--output') || /^-[a-zA-Z]*o/.test(a));
+    case 'find': return !has('-exec', '-execdir', '-ok', '-okdir', '-delete', '-fprint', '-fprint0', '-fprintf', '-fls');
+    case 'sed': return args.includes('-n') && !args.some(a => /^-[a-zA-Z]*i/.test(a) || a.startsWith('--in-place'))
+      && args.some(a => /^(\d+|\$)(,(\d+|\$))?p$/.test(a));
+    case 'git': {
+      let rest = args;
+      while (rest[0] === '-C') rest = rest.slice(2);
+      const [sub, ...more] = rest;
+      if (more.some(a => a.startsWith('--upload-pack') || a.startsWith('--receive-pack') || a.startsWith('--exec') ||
+        a.startsWith('--output') || a.startsWith('-O') || a.startsWith('--open-files-in-pager') || a === '--ext-diff')) return false;
+      if (GIT_READ.has(sub)) return true;
+      if (sub === 'branch') {
+        return !more.some(a => ['-d', '-D', '-m', '-M', '-c', '-C', '-f', '-u', '--delete', '--move', '--copy', '--force',
+          '--set-upstream-to', '--unset-upstream', '--edit-description'].includes(a.split('=')[0]))
+          && (more.every(a => a.startsWith('-')) || more.some(a => ['--list', '-l', '--contains', '--merged', '--no-merged', '--points-at'].includes(a)));
+      }
+      if (sub === 'stash' || sub === 'worktree') return more[0] === 'list';
+      if (sub === 'remote') return more.length === 0 || more[0] === '-v' || more[0] === 'get-url' || more[0] === 'show';
+      if (sub === 'config') return ['--get', '--list', '-l', '--get-regexp', '--get-all'].includes(more[0]);
+      if (sub === 'tag') return more.length === 0 || ['-l', '--list', '--contains', '--points-at'].includes(more[0]);
+      if (sub === 'reflog') return more.length === 0 || more[0] === 'show' || more[0].startsWith('-');
+      return false;
+    }
+    case 'gh': {
+      const [group, action] = args;
+      if (group === 'api') return !has('-X', '--method', '-f', '-F', '--field', '--raw-field', '--input')
+        && !args.some(a => /^-[XfF]./.test(a));
+      return (GH_READ[group] ?? []).includes(action);
+    }
+    case 'xcrun': {
+      const [tool, action] = args;
+      if (tool === 'simctl') return action === 'list';
+      if (tool === 'xcresulttool') return action === 'get' || action === 'formatDescription';
+      return tool === '--find' || tool === '--show-sdk-path' || tool === '--show-sdk-version';
+    }
+    case 'xcodebuild':
+      return has('-list', '-showBuildSettings', '-version', '-showsdks', '-showdestinations')
+        && !args.some(a => ['build', 'test', 'archive', 'clean', 'analyze', 'install', 'build-for-testing',
+          'test-without-building', '-exportArchive', 'docbuild'].includes(a));
+    case 'launchctl': return ['list', 'print', 'blame', 'print-disabled'].includes(args[0]);
+    case 'pmset': return args[0] === '-g';
+    case 'plutil': return args[0] === '-p' || args[0] === '-lint';
+    case 'defaults': return args[0] === 'read';
+    case 'codesign': return args.some(a => /^-(d|dv+|v+|-display|-verify)$/.test(a)) && !has('-s', '--sign', '-f', '--force', '--remove-signature');
+    case 'npm': return args[0] === 'run' && NPM_READ.test(args[1] ?? '') && !args.includes('--update');
+    case 'node': return args.length === 1 && (args[0] === '--version' || args[0] === '-v');
+    default: return false;
+  }
+}
+
+/**
+ * Why this request can be allowed without asking, or null to ask as usual. Read-only file tools
+ * (Read, Grep, Glob) pass unless the path names a secret; Bash passes only when every segment of
+ * the command is a known read-only command.
+ */
+export function safeToAllow({ tool_name, tool_input = {} }) {
+  if (['Read', 'Grep', 'Glob', 'LS'].includes(tool_name)) {
+    const where = [tool_input.file_path, tool_input.path, tool_input.pattern, tool_input.glob].filter(Boolean).join(' ');
+    return SECRET.test(where) ? null : `${tool_name} only reads`;
+  }
+  if (tool_name !== 'Bash') return null;
+  const command = String(tool_input.command ?? '').trim();
+  if (!command || SECRET.test(command) || /^\s*(env|printenv|set|export)\b/.test(command)) return null;
+  const segments = shellSegments(command);
+  if (!segments || segments.length === 0) return null;
+  return segments.every(readOnlySegment) ? 'every command in it only reads' : null;
+}

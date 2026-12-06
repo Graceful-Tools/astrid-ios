@@ -174,6 +174,23 @@ if [ -n "$WEB_UPDATE" ] && [ -x "$WEB_UPDATE" ]; then
   "$WEB_UPDATE" 2>&1 | sed 's/^/  /'
 fi
 
+# ── Node older than the tooling wants ────────────────────────────────────────
+# On 2026-12-05 the second-Mac bootstrap failed on "node 25 is older than .nvmrc (26)", and it was
+# found only because someone ran the bootstrap by hand. Said on the board once per version gap;
+# never fatal, since most helpers still run.
+NODE_STATE="${FIXALL_NODE_STATE:-$HOME/Library/Logs/astrid-fixall-node.state}"
+NODE_WANT=$(tr -dc '0-9.' < "$WEB/.nvmrc" 2>/dev/null | cut -d. -f1)
+NODE_HAVE=$(node --version 2>/dev/null | tr -d v | cut -d. -f1)
+if [[ "$NODE_WANT" == <-> ]] && [[ "$NODE_HAVE" == <-> ]] && [ "$NODE_HAVE" -lt "$NODE_WANT" ]; then
+  echo "  node: $NODE_HAVE is older than astrid-web/.nvmrc ($NODE_WANT)"
+  if [ "$(cat "$NODE_STATE" 2>/dev/null)" != "$NODE_HAVE<$NODE_WANT" ]; then
+    post_to_list "**This Mac's Node is older than the tooling wants** — node $NODE_HAVE, astrid-web/.nvmrc says $NODE_WANT. The loops keep running, but helpers may start failing. Fix: \`brew upgrade node\` on the AstridBot Mac."
+    printf '%s\n' "$NODE_HAVE<$NODE_WANT" > "$NODE_STATE" 2>/dev/null || true
+  fi
+else
+  rm -f "$NODE_STATE" 2>/dev/null
+fi
+
 # ── Before the guards: keep ios-prod / mac-prod on what the App Store serves ──
 # (AITD-434 / AITD-435.) Every tick, even one that skips below: it moves refs on the remote and
 # never touches the working tree, so a busy or dirty checkout is no reason to let the branches
