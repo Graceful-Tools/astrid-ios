@@ -4,6 +4,7 @@
 #if os(macOS)
 import XCTest
 import SwiftUI
+import AppKit
 @testable import Astrid_Mac
 
 final class MacSelectionStyleTests: XCTestCase {
@@ -17,15 +18,15 @@ final class MacSelectionStyleTests: XCTestCase {
         XCTAssertEqual(unsel, 0.5)
     }
 
-    /// Hover affordance (77225941) + white selected card (0f695ef2): the SELECTED card keeps the
-    /// plain card surface — only the border carries selection; hover is a faint wash.
-    func testHoverTierAndWhiteSelectedCard() {
+    /// Hover affordance (77225941). A selected row is tinted `bg-selected` (ADEV-612, DS3/DS5 with
+    /// task 16392d99), which overrules the white selected card of 0f695ef2; the outline stays.
+    func testHoverTierAndSelectedRowTint() {
         let normal = MacSelectionStyle.fill(isSelected: false, hovering: false)
         let hover = MacSelectionStyle.fill(isSelected: false, hovering: true)
         let selected = MacSelectionStyle.fill(isSelected: true, hovering: false)
         XCTAssertNotEqual(hover, normal, "Hover must be visible vs normal")
-        XCTAssertEqual(selected, normal, "Selected card stays the plain card surface (no dark-blue row)")
-        // Selection is carried by the BORDER, and suppresses the hover wash.
+        XCTAssertNotEqual(selected, normal, "A selected row is tinted, not the plain card surface")
+        // The border also carries selection, and selection suppresses the hover wash.
         XCTAssertNotEqual(MacSelectionStyle.borderColor(isSelected: true),
                           MacSelectionStyle.borderColor(isSelected: false))
         XCTAssertEqual(MacSelectionStyle.fill(isSelected: true, hovering: true), selected)
@@ -48,12 +49,41 @@ extension MacSelectionStyleTests {
                           Theme.accent.opacity(0.04), "The blue accent wash is not what the web does")
     }
 
-    func testRestingRowKeepsTheCardSurface() {
-        XCTAssertEqual(MacSelectionStyle.fill(isSelected: false, hovering: false), Theme.bgSecondary)
+    func testRestingRowKeepsTheCardSurface() {        XCTAssertEqual(MacSelectionStyle.fill(isSelected: false, hovering: false), Theme.bgSecondary)
     }
 
-    /// Selection is carried by the border, so a selected row must not also take the hover fill.
+    /// A selected row keeps its selected tint under the pointer, not the hover fill.
     func testSelectedRowIgnoresHoverFill() {
-        XCTAssertEqual(MacSelectionStyle.fill(isSelected: true, hovering: true), Theme.bgSecondary)
+        XCTAssertEqual(MacSelectionStyle.fill(isSelected: true, hovering: true), Theme.bgSelected)
+    }
+}
+
+// MARK: - ADEV-612: a selected row is tinted, the sidebar is outlined (DS5)
+
+extension MacSelectionStyleTests {
+
+    /// ADEV-612: in Dark the selected row drew the same surface as its neighbours. The register
+    /// says `bg-selected` (`#1E3A8A` Dark, `#EFF6FF` Light), as iOS and Windows draw it.
+    func testADEV612SelectedRowIsBgSelected() {
+        XCTAssertEqual(MacSelectionStyle.fill(isSelected: true, hovering: false), Theme.bgSelected)
+        XCTAssertNotEqual(MacSelectionStyle.fill(isSelected: true, hovering: false), Theme.bgSecondary)
+    }
+
+    /// ADEV-612: the Mac's `bgSelectedBorder` was Light's value in every theme.
+    func testADEV612SelectedBorderFollowsTheTheme() {
+        XCTAssertEqual(Theme.Dark.bgSelectedBorder, AstridTokens.dark.bgSelectedBorder)
+        XCTAssertNotEqual(AstridTokens.dark.bgSelectedBorder, AstridTokens.light.bgSelectedBorder)
+        XCTAssertEqual(Theme.themed(mode: "dark", light: .red, dark: .green, ocean: .blue), .green)
+    }
+
+    /// ADEV-612, DS5: the sidebar's selection is the accent outline at 55%, 1.5 wide, with the
+    /// surface untouched inside it, and AppKit's grey highlight turned off.
+    func testADEV612SidebarSelectionIsTheOutline() {
+        XCTAssertEqual(MacSidebarSelection.outlineWidth, AstridTokens.Size.Compact.selectionOutline)
+        XCTAssertEqual(MacSidebarSelection.outlineWidth, 1.5)
+        XCTAssertEqual(MacSidebarSelection.outlineColor(isSelected: true),
+                       Theme.accent.opacity(AstridTokens.State.selectionOutlineOpacity))
+        XCTAssertEqual(MacSidebarSelection.outlineColor(isSelected: false), Color.clear)
+        XCTAssertEqual(MacSidebarSelection.highlightStyle, NSTableView.SelectionHighlightStyle.none)
     }
 }
