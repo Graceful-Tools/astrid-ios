@@ -245,8 +245,7 @@ struct MacRootView: View {
         }
         // Incomplete count, like iOS's sidebar (task 74d6f6aa).
         .badge(listCounts[list.id] ?? 0)   // memoized: per-row counting is O(lists × tasks)
-        .macSidebarSelected(selectedListId == list.id)   // DS5 outline, not AppKit's fill (ADEV-612)
-        .tag(Optional(list.id))
+        .macSidebarTag(list.id, selection: selectedListId)   // DS5 outline, not AppKit's fill (ADEV-612)
         // Drop tasks here to MOVE them, or hold Option to COPY — the macOS convention (83f45d49).
         .dropDestination(for: String.self) { payloads, _ in
             draggingTaskId = nil                // the drag ended on a list; retire the lines
@@ -1095,15 +1094,13 @@ struct MacRootView: View {
                             Circle().fill(Theme.accent).frame(width: 12, height: 12)
                         }
                         .badge(myTasksCount)   // memoized — was a full O(n) scan per body eval (c38b177b)
-                        .macSidebarSelected(selectedListId == Self.myTasksId)   // DS5 (ADEV-612)
-                        .tag(Optional(Self.myTasksId))
+                        .macSidebarTag(Self.myTasksId, selection: selectedListId)   // + DS5 outline (ADEV-612)
                         .accessibilityIdentifier("sidebar.myTasks")
                     }
                     // Global search across ALL tasks incl. completed (Task 36587d3d).
                     ForEach([Self.searchId], id: \.self) { _ in
                         Label(NSLocalizedString("actions.search", comment: ""), systemImage: "magnifyingglass")
-                            .macSidebarSelected(selectedListId == Self.searchId)
-                            .tag(Optional(Self.searchId))
+                            .macSidebarTag(Self.searchId, selection: selectedListId)
                             .accessibilityIdentifier("sidebar.search")
                     }
                 }
@@ -1129,8 +1126,7 @@ struct MacRootView: View {
                 browsablePublicSection(PublicListSections.browsable(publicLists))
             }
             .macScrollBars(showScrollBars)               // hidden by default (task 01d8cfa1)
-            .macSidebarNativeHighlightOff()              // the rows draw DS5's outline instead (ADEV-612)
-            .scrollContentBackground(.hidden)            // pervasive theme background (Ocean cyan) in the sidebar
+            .macSidebarNativeHighlightOff().scrollContentBackground(.hidden)   // rows outline (ADEV-612); pervasive theme background (Ocean cyan) in the sidebar
             .background(sidebarChromeBackground)
             .navigationTitle(Brand.appName)
             .accessibilityIdentifier("sidebar.lists")

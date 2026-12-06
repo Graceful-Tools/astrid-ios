@@ -67,6 +67,11 @@ extension View {
         }
     }
 
+    /// Tag a sidebar row for the `List`'s selection and draw its DS5 outline when it is the one.
+    func macSidebarTag(_ id: String, selection: String?) -> some View {
+        macSidebarSelected(selection == id).tag(Optional(id))
+    }
+
     /// Hide AppKit's own selection fill on the sidebar `List` (the outline replaces it).
     func macSidebarNativeHighlightOff() -> some View {
         background(MacSidebarHighlightSuppressor())
