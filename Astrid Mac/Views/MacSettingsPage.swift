@@ -181,4 +181,43 @@ struct MacSettingsField<Content: View>: View {
         }
     }
 }
+/// A settings window's tabs (ADEV-605): one row, each tab an equal share of the width, the chosen
+/// one filled with the selection colour. A tab's label shrinks a little before it would overflow.
+///
+/// It replaced List Settings' segmented control. That control never shrinks below its labels'
+/// width, so with an editor's five tabs it grew the window's whole stack past the popover, which
+/// centred it and clipped every card's left edge (Jon's screenshot on ADEV-605).
+struct MacSettingsTabStrip<Tab: Hashable>: View {
+    let tabs: [(tab: Tab, title: String)]
+    @Binding var selection: Tab
+
+    /// A label may shrink this far before it truncates.
+    static var minimumLabelScale: CGFloat { 0.75 }
+
+    var body: some View {
+        HStack(spacing: Theme.spacing4) {
+            ForEach(tabs, id: \.tab) { entry in
+                let selected = entry.tab == selection
+                Button { selection = entry.tab } label: {
+                    Text(entry.title)
+                        .macFont(.callout)
+                        .fontWeight(selected ? .semibold : .regular)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Self.minimumLabelScale)
+                        .foregroundStyle(selected ? Theme.textSelected : Theme.textSecondary)
+                        .padding(.vertical, Theme.spacing8)
+                        .padding(.horizontal, Theme.spacing4)
+                        .frame(maxWidth: .infinity)
+                        .background(selected ? Theme.bgSelected : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: Theme.radiusMedium))
+                        .contentShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(Theme.spacing4)
+        .background(Theme.bgSecondary, in: RoundedRectangle(cornerRadius: Theme.radiusLarge))
+    }
+}
 #endif
