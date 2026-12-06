@@ -101,5 +101,32 @@ final class MacSettingsPageTests: XCTestCase {
     func testADEV398_theNewLabelIsLocalized() {
         XCTAssertNotEqual(NSLocalizedString("lists.details", comment: ""), "lists.details")
     }
+
+    // MARK: - ADEV-633: "format of accounts in settings is wrong width / color"
+
+    /// The Account tab was the one panel left as a grouped Form pinned at 460pt: a navy strip
+    /// down the middle of the Settings window, the window's own grey either side (Jon's
+    /// screenshot). On the shared column, its scroll area spans the window like General's.
+    @MainActor
+    func testADEV633_theAccountTabFillsTheSettingsWindowLikeGeneral() throws {
+        let width: CGFloat = 900
+        for (name, panel) in [("General", AnyView(MacGeneralSettingsView())), ("Account", AnyView(MacAccountView()))] {
+            let host = NSHostingView(rootView: panel.frame(width: width, height: 600))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 600),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let scroll = try XCTUnwrap(Self.firstScrollView(in: host), "\(name) has a scroll area")
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host).width, width, accuracy: 1,
+                           "\(name)'s scroll area spans the Settings window, not a fixed strip")
+            window.contentView = nil
+        }
+    }
+
+    private static func firstScrollView(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView { return scroll }
+        for sub in view.subviews { if let found = firstScrollView(in: sub) { return found } }
+        return nil
+    }
 }
 #endif
