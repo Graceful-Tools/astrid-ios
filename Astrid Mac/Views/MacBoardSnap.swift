@@ -1,5 +1,5 @@
 //  MacBoardSnap.swift
-//  Astrid for Mac — the board's sideways paging (ADEV-315, ADEV-551, ADEV-585).
+//  Astrid for Mac — the board's sideways paging (ADEV-315, ADEV-551, ADEV-585, ADEV-635).
 //
 //  The board pages the way the web board does (astrid-web `lib/board-page-scroll.ts`, ADEV-287):
 //  one horizontal wheel push or trackpad swipe slides one screenful of columns and stops on a
@@ -115,7 +115,11 @@ nonisolated struct BoardWheelPager: Sendable {
         guard dx != 0, abs(dx) > abs(dy) else { return .pass }
         let quiet = time - lastEvent > Self.quietGap
         lastEvent = time
-        if paging, !quiet { return .swallow }
+        // A quiet gap ends the last push, whatever this event's size. A mouse tilt opens with an
+        // event too small to page; if that left `paging` set while refreshing the clock, the
+        // ~100ms stream behind it was never quiet, so every push after the first was swallowed.
+        if quiet { paging = false }
+        if paging { return .swallow }
         guard abs(dx) >= 4 else { return .swallow }
         paging = true
         return .page(dx < 0 ? 1 : -1)
