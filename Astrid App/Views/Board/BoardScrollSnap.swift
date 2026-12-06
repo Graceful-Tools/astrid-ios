@@ -37,18 +37,28 @@ nonisolated enum BoardSnapRule {
         return stops
     }
 
-    /// Where to settle: a gesture that barely moved (under `deadZone`) returns to the nearest stop;
-    /// otherwise the first stop at or past where it came to rest, in the direction it moved.
+    /// Where to settle: the stop nearest where the scroll came to rest, a tie going the way it
+    /// moved. A gesture that barely moved (under `deadZone`) returns to the nearest stop; any other
+    /// moves at least one stop, so a short flick never springs back.
+    ///
+    /// Nearest, not "the first stop past the rest point" (ADEV-585: "cannot quickly shift to show
+    /// one more column on the right"): a quick flick's momentum usually carries it a little past
+    /// the next column, and rounding onward then skipped that column.
     static func target(start: CGFloat, end: CGFloat, stops: [CGFloat], deadZone: CGFloat = 4) -> CGFloat {
-        guard let first = stops.first, let last = stops.last else { return end }
+        guard !stops.isEmpty else { return end }
         let moved = end - start
-        if abs(moved) < deadZone {
-            return stops.min { abs($0 - end) < abs($1 - end) } ?? end
+        func nearest(_ x: CGFloat) -> Int {
+            stops.indices.min { a, b in
+                let da = abs(stops[a] - x), db = abs(stops[b] - x)
+                if abs(da - db) > 0.5 { return da < db }
+                return moved >= 0 ? stops[a] > stops[b] : stops[a] < stops[b]   // tie: the way it moved
+            } ?? 0
         }
-        if moved > 0 {
-            return stops.first { $0 >= end - 0.5 } ?? last
+        var index = nearest(end)
+        if abs(moved) >= deadZone, index == nearest(start) {
+            index = moved > 0 ? min(index + 1, stops.count - 1) : max(index - 1, 0)
         }
-        return stops.last { $0 <= end + 0.5 } ?? first
+        return stops[index]
     }
 }
 
