@@ -1,59 +1,64 @@
-# Empathy board states — the octopus at work (ADEV-127)
+# Empathy board states — the octopus at work (ADEV-127, ADEV-604)
 
-The Astrid icon's octopus acting out each board state, in five metaphors. **One metaphor per
-board** (Jon, 2026-11-19): every column of a view speaks the same metaphor, and all five are in
-rotation across boards.
+The art a board column shows: the Astrid octopus acting out the column's state, in one of five
+metaphors. **One metaphor per board** (Jon, 2026-11-19): every column of a view speaks the same
+metaphor, and the server rotates each list through all five daily.
 
-Second pass: only the character, its costume and one key object, on a **transparent** background,
-and the character redrawn from `astrid-web/public/images/astrid-character.png`: the capsule body
-with outward-curling tentacles, the sampled coral, the big wide-set eyes and the cream zigzag grin.
+## What ships: the hi-fi set
 
-Third pass (Jon, 2026-11-19): the tentacles redrawn as the icon's fat, round-ended tubes that grow
-out of the body on one gradient (no hem seam), the arms likewise; and **a state marker in every
-frame**, top right and identical whatever the metaphor, so the state reads first:
-
-| State | Marker |
-|---|---|
-| Inbox (Ideas) | lit light bulb |
-| Ready | traffic light on green |
-| Doing | progress bar, about two-thirds |
-| Waiting | clock |
-| Done | ticked checkbox (the icon's check) |
-
-The scenes' own loose checks went, since the checkbox carries Done, and Journey's Waiting is now a
-bus stop so the clock is not shown twice.
-
-Fourth pass (Jon, 2026-11-19): the **Race** gets running shoes, a stretch of track with the start
-line for Ready, and a podium for Done; **Journey became a Hike**, which starts at a trailhead sign
-and ends on the summit with the flag planted. The hiker wears boots, so in both sets the
-costume says which metaphor it is before the props do.
-
-Fifth pass (Jon, 2026-11-19): **high fidelity**. The 25 poses were rendered in the icon's soft 3D
-look by an image model (`gpt-image-1.5`, transparent background), with the app icon as the
-character reference and each vector frame as the pose sketch: `hifi/render.mjs`, then
-`hifi/contact.mjs`. These are `hifi/webp/<metaphor>-<state>.webp`, 1024², about 100 KB each.
-They are **optional extras**, not bundled. The app's existing empty-column art stays the
-built-in default. The server hosts the hi-fi set, and clients fetch it when idle, rotating
-each list through the metaphors daily.
+`hifi/webp/<metaphor>-<state>.webp`, 1024², transparent, about 100 KB each. These are the frames
+on the boards. astrid-web imports them from this folder (`scripts/import-empathy-art.ts`) into
+`public/images/empathy-art/` and serves them at `GET /api/v1/empathy-art`. The web board draws them
+from there, and iOS and Mac download them when idle. They are not in any app bundle.
 
 ![hi-fi contact sheet](hifi/contact-sheet.jpg)
 
-![contact sheet](contact-sheet.png)
+Every frame has a **state marker** top right, the same whatever the metaphor, so the state reads
+first:
 
-| Metaphor | Inbox | Ready | Doing | Waiting | Done |
-|---|---|---|---|---|---|
-| Race | reading the flyer | shoes on, at the start line | mid-sprint | water break | podium, medal |
-| Building a wall | blueprint | hard hat, trowel | laying a brick | mortar setting (coffee) | finished |
-| Chef | recipe | apron, mise en place | stirring | kitchen timer | plated |
-| Garden | seed packet | hat, can filled | watering | sprout coming | bloom |
-| Hike | postcard of the mountain | boots on, at the trailhead | climbing the trail | resting on a rock | summit, flag planted |
+| State | Column | Marker |
+|---|---|---|
+| inbox | Inbox (Ideas) | lit light bulb |
+| ready | Ready | traffic light on green |
+| doing | Doing | progress bar, about two-thirds |
+| waiting | Waiting | clock |
+| done | Done | ticked checkbox (the icon's check) |
+| deciding | a **custom** column someone adds ("Testing", "Experimenting") | arrow forking into a blue and an orange branch |
 
-- `svg/<metaphor>-<state>.svg`: 512×512, transparent, with no text, so any locale and either theme can use them.
-- `generate.mjs`: the source. One shared octopus (`octo()`: faces `curious`, `grin`,
-  `focus`, `calm`, `joy`, with posable arms) and one key object per scene. The contact sheet puts
-  the icon beside the title and alternates light and dark rows. Edit it, then run
-  `node docs/design/empathy-states/generate.mjs`. It needs `sharp` from the paired astrid-web
-  checkout for the contact sheet.
+**Deciding** (ADEV-604) is never a built-in column. Jon, 2026-12-06: "only if the user creates a
+new custom board, eg 'testing' 'experimenting' etc. the existing board images are great. don't
+change them!!!" Each deciding scene is an A/B choice.
 
-The vector set is exploration art and is not in the app bundle. The hi-fi set reaches the apps
-from the server, never from the bundle.
+| Metaphor | Costume | Inbox | Ready | Doing | Waiting | Done | Deciding |
+|---|---|---|---|---|---|---|---|
+| race | striped headband, running shoes | reading the flyer | at the start line | mid-sprint | water break | podium, medal | which lane? |
+| wall | yellow hard hat | blueprint | trowel, bricks | laying a brick | coffee while the mortar sets | finished wall | brick or stone? |
+| chef | chef hat, apron | recipe | mise en place | stirring | kitchen timer | plated | tomato or lemon? |
+| garden | straw sun hat | seed packet | watering can, soil | watering | sprout coming | bloom | which seeds? |
+| hike | boots, blue backpack, pole | postcard of the mountain | trailhead sign | climbing | resting on a rock | summit, flag | fork in the trail |
+
+## Making frames
+
+`hifi/render.mjs` renders frames with an OpenAI image model (`OPENAI_API_KEY` from the paired
+astrid-web `.env.local`; `sharp` from that checkout, so set `ASTRID_WEB_DIR` in a worktree). It
+is paid, so ask first. Name the frames to render; it never redraws the others.
+
+```bash
+node docs/design/empathy-states/hifi/render.mjs race-deciding hike-deciding
+node docs/design/empathy-states/hifi/contact.mjs
+```
+
+- The first 25 frames were drawn by `gpt-image-1.5` (2026-11-19), each from the app icon plus that
+  frame's vector pose sketch. That model is gone from the account.
+- A state added later (`LATER_STATES`, now just `deciding`) is drawn by `gpt-image-2.6-sunburst`
+  (the default; `IMAGE_MODEL` overrides it). The newest model that still renders a transparent
+  background (`gpt-image-2` refuses one). Its references are the app icon and the metaphor's
+  **finished Ready frame**, not a sketch, so it copies the set's look and costume. The script then
+  scales the result to the Ready frame's size and place (`fitToReady`), since the model draws the
+  character larger. `--refit` redoes that step from the saved originals without calling the API.
+
+## History: the vector sketches
+
+`svg/` and `generate.mjs` are the flat pose sketches the first 25 hi-fi frames were rendered from,
+with the older `contact-sheet.png`. They are not shown anywhere and do not match the shipped look.
+Edit them only to re-render one of those 25 frames.

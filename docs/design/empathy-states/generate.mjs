@@ -40,9 +40,6 @@ const C = {
 const STATES = {
   inbox: { label: 'Inbox' }, ready: { label: 'Ready' }, doing: { label: 'Doing' },
   waiting: { label: 'Waiting' }, done: { label: 'Done' },
-  // ADEV-604 (Jon, 2026-12-06): a custom column ("Testing", "Experimenting"…) shows Astrid
-  // choosing between two things, A or B. The five built-in states above are unchanged.
-  deciding: { label: 'Deciding' },
 }
 
 // ── the octopus ──────────────────────────────────────────────────────────────────────
@@ -347,40 +344,6 @@ function thermos(x, y) {
     `<path d="M ${x + 10} ${y - 22} Q ${x + 4} ${y - 34} ${x + 12} ${y - 44} M ${x + 22} ${y - 22} Q ${x + 16} ${y - 34} ${x + 24} ${y - 44}" stroke="${C.grey}" stroke-width="4" fill="none" stroke-linecap="round"/>`
 }
 
-// ── deciding props (ADEV-604): two choices, one on each side ────────────────────────
-// The track splitting into two lanes under the runner.
-function forkedTrack(base) {
-  return `<path d="M 200 ${base + 10} L 312 ${base + 10} L 300 ${base - 40} L 212 ${base - 40} Z" fill="#D2603F"/>` +
-    `<path d="M 212 ${base - 40} L 300 ${base - 40} L 150 ${base - 120} L 40 ${base - 120} Z" fill="#D2603F"/>` +
-    `<path d="M 212 ${base - 40} L 300 ${base - 40} L 472 ${base - 120} L 362 ${base - 120} Z" fill="#E07A52"/>` +
-    `<path d="M 256 ${base + 10} L 256 ${base - 40} M 256 ${base - 40} L 95 ${base - 120} M 256 ${base - 40} L 417 ${base - 120}" stroke="#fff" stroke-width="5" stroke-dasharray="14 12" opacity=".85"/>`
-}
-// A grey stone block to weigh against the brick.
-function stone(x, y) {
-  return `<path d="M ${x} ${y + 30} L ${x + 8} ${y + 4} L ${x + 40} ${y - 4} L ${x + 66} ${y + 8} L ${x + 62} ${y + 36} L ${x + 20} ${y + 42} Z" fill="${C.grey}" stroke="${C.greyDark}" stroke-width="4" stroke-linejoin="round"/>`
-}
-const tomato = (x, y) => `<circle cx="${x}" cy="${y}" r="24" fill="#E44D3A"/><path d="M ${x} ${y - 24} l -9 -9 m 9 9 l 9 -9 m -9 9 l 0 -10" stroke="${C.leafDark}" stroke-width="5" stroke-linecap="round"/>`
-const lemon = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="28" ry="20" fill="${C.gold}" stroke="${C.goldDark}" stroke-width="3"/><path d="M ${x + 26} ${y - 2} l 8 -2" stroke="${C.goldDark}" stroke-width="5" stroke-linecap="round"/>`
-// A second seed packet, sunflowers, to set against the pink one.
-function sunflowerPacket(x, y, rot) {
-  return `<g transform="rotate(${rot} ${x + 40} ${y + 50})"><rect x="${x}" y="${y}" width="80" height="100" rx="6" fill="${C.paper}" stroke="${C.wood}" stroke-width="4"/>` +
-    `<rect x="${x}" y="${y}" width="80" height="16" fill="${C.leaf}"/>` +
-    `<path d="M ${x + 40} ${y + 92} L ${x + 40} ${y + 60}" stroke="${C.leafDark}" stroke-width="4"/>` +
-    Array.from({ length: 10 }, (_, i) => `<ellipse cx="${x + 40}" cy="${y + 34}" rx="5" ry="11" fill="${C.gold}" transform="rotate(${i * 36} ${x + 40} ${y + 48})"/>`).join('') +
-    `<circle cx="${x + 40}" cy="${y + 48}" r="9" fill="${C.woodDark}"/></g>`
-}
-// The trail forking, with a post whose two planks point the two ways.
-function forkedTrail(base) {
-  return `<path d="M 200 ${base + 10} Q 250 ${base - 40} 120 ${base - 110}" stroke="#C9A46A" stroke-width="30" fill="none" stroke-linecap="round"/>` +
-    `<path d="M 312 ${base + 10} Q 262 ${base - 40} 392 ${base - 110}" stroke="#C9A46A" stroke-width="30" fill="none" stroke-linecap="round"/>`
-}
-function twoWaySign(x, base) {
-  const py = base - 210
-  return `<rect x="${x - 7}" y="${py - 30}" width="14" height="${base - py + 30}" rx="4" fill="${C.woodDark}"/>` +
-    `<path d="M ${x + 6} ${py - 44} L ${x + 76} ${py - 44} L ${x + 98} ${py - 22} L ${x + 76} ${py} L ${x + 6} ${py} Z" fill="${C.wood}" stroke="${C.woodDark}" stroke-width="4" stroke-linejoin="round"/>` +
-    `<path d="M ${x - 6} ${py + 12} L ${x - 76} ${py + 12} L ${x - 98} ${py + 34} L ${x - 76} ${py + 56} L ${x - 6} ${py + 56} Z" fill="${C.wood}" stroke="${C.woodDark}" stroke-width="4" stroke-linejoin="round"/>`
-}
-
 // ── the scenes: the character, its costume, and one key object ──────────────────────
 const L = (x, y) => ({ side: 'l', to: [x, y] })
 const R = (x, y) => ({ side: 'r', to: [x, y] })
@@ -398,8 +361,6 @@ const SCENES = {
       octo({ x: 236, face: 'calm', hat: headband, feet: runningShoes, arms: [R(100, -20), L(-104, 96)], front: bottle(86, -76) }) },
     done: { caption: 'On the podium, medal on', draw: () => podium(146, 490) +
       octo({ x: 256, y: 252, s: 0.8, face: 'joy', hat: headband, feet: runningShoes, onBody: medal, arms: [R(140, -110), L(-140, -110)] }) },
-    deciding: { caption: 'Which lane?', draw: () => forkedTrack(470) +
-      octo({ x: 256, y: 272, s: 0.78, face: 'curious', look: [-8, -4], hat: headband, feet: runningShoes, arms: [L(-150, -40), R(150, -40)] }) },
   },
   wall: {
     title: 'Building a wall',
@@ -415,8 +376,6 @@ const SCENES = {
     done: { caption: 'Wall finished', draw: () =>
       wall(18, 476, [5, 5, 5]) +
       octo({ x: 370, y: 270, s: 0.74, face: 'joy', hat: hardHat, arms: [L(-120, -120), R(124, -120)] }) },
-    deciding: { caption: 'Brick or stone?', draw: () =>
-      octo({ x: 256, y: 284, s: 0.8, face: 'curious', look: [-6, 0], hat: hardHat, arms: [L(-150, -10), R(150, -10)], front: brick(-210, -50) + stone(120, -56) }) },
   },
   chef: {
     title: 'Chef',
@@ -434,8 +393,6 @@ const SCENES = {
       kitchenTimer(372, 258) },
     done: { caption: 'Plated and served', draw: () =>
       octo({ x: 220, y: 290, s: 0.84, face: 'joy', hat: toque, onBody: apron, arms: [R(150, 10), L(-110, 80)], front: plate(170, 0) }) },
-    deciding: { caption: 'Tomato or lemon?', draw: () =>
-      octo({ x: 256, y: 284, s: 0.8, face: 'curious', look: [6, -2], hat: toque, onBody: apron, arms: [L(-150, -10), R(150, -10)], front: tomato(-160, -40) + lemon(162, -40) }) },
   },
   garden: {
     title: 'Garden',
@@ -453,8 +410,6 @@ const SCENES = {
     done: { caption: 'In full bloom', draw: () =>
       plantPot(90, 360, bloom(130, 360)) +
       octo({ x: 330, y: 280, s: 0.84, face: 'joy', hat: strawHat, arms: [L(-120, -10), R(130, -100)] }) },
-    deciding: { caption: 'Which seeds?', draw: () =>
-      octo({ x: 256, y: 284, s: 0.78, face: 'curious', look: [-6, 2], hat: strawHat, arms: [L(-150, 0), R(150, 0)], front: seedPacket(-226, -76, -10) + sunflowerPacket(146, -76, 10) }) },
   },
   hike: {
     title: 'Hike',
@@ -474,8 +429,6 @@ const SCENES = {
     done: { caption: 'At the summit, flag planted', draw: () =>
       peak(256, 510, 500, 250) + flag(350, 354) +
       octo({ x: 236, y: 196, s: 0.6, face: 'joy', behind: backpack, onBody: backpackStraps, feet: hikingBoots, arms: [L(-130, -110), R(130, -110)] }) },
-    deciding: { caption: 'A fork in the trail', draw: () => forkedTrail(480) + twoWaySign(402, 470) +
-      octo({ x: 214, y: 280, s: 0.74, face: 'curious', look: [8, -6], behind: backpack, onBody: backpackStraps, feet: hikingBoots, arms: [L(-110, 80), R(120, -40)] }) },
   },
 }
 
@@ -517,13 +470,6 @@ const MARKERS = {
   done: () => `<g transform="translate(${MX} ${MY}) scale(${MS})">` +
     `<rect x="-34" y="-30" width="64" height="64" rx="12" fill="#fff" stroke="${C.greyDark}" stroke-width="5"/>` +
     check(4, -4, 0.62) + `</g>`,
-  // choosing (ADEV-604): one path forking into two arrows, A one colour and B the other
-  deciding: () => `<g transform="translate(${MX} ${MY}) scale(${MS})">` +
-    `<path d="M 0 40 L 0 6 Q 0 -6 -12 -16 L -26 -28" fill="none" stroke="${C.blue}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="M 0 6 Q 0 -6 12 -16 L 26 -28" fill="none" stroke="${C.orange}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="M -40 -26 L -32 -42 L -16 -36 Z" fill="${C.blue}" stroke="${C.blue}" stroke-width="6" stroke-linejoin="round"/>` +
-    `<path d="M 40 -26 L 32 -42 L 16 -36 Z" fill="${C.orange}" stroke="${C.orange}" stroke-width="6" stroke-linejoin="round"/>` +
-    `<circle cx="0" cy="40" r="7" fill="${C.greyDark}"/></g>`,
 }
 
 function svgFor(metaphor, state) {
@@ -555,7 +501,7 @@ const cardFill = (r) => (r % 2 ? '#1E2430' : '#F2F4F7')
 const labels = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheetW}" height="${sheetH}"><rect width="100%" height="100%" fill="#fff"/>` +
   `<g font-family="Helvetica, Arial, sans-serif">` +
   `<text x="150" y="58" font-size="26" font-weight="700" fill="#222">Astrid at work — one metaphor per board</text>` +
-  `<text x="150" y="88" font-size="16" fill="#666">Character + key object + the state marker (top right: bulb, green light, progress, clock, checkbox, fork). Transparent; rows alternate light / dark.</text>` +
+  `<text x="150" y="88" font-size="16" fill="#666">Character + key object + the state marker (top right: bulb, green light, progress, clock, checkbox). Transparent; rows alternate light / dark.</text>` +
   states.map((s, i) => `<text x="${SIDE + i * (T + PAD) + T / 2}" y="${HEAD - 14}" font-size="22" font-weight="700" text-anchor="middle" fill="#333">${STATES[s].label}</text>`).join('') +
   metaphors.map((m, r) => {
     const y = HEAD + r * (T + PAD + 28)
