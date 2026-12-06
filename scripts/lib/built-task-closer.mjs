@@ -37,7 +37,7 @@ export function awaitingSha(comments, authorId) {
   // A person spoke after the marker and no agent has answered yet: they may be asking for more
   // than the build carries (ADEV-360, "we want a button on all platforms"). Leave it for a session.
   const lastSpoken = comments
-    .filter(c => c.authorId && !c.systemEventType && at(c) > at(newest))
+    .filter(c => c.authorId && !c.systemEventType && at(c) > at(newest) && !BUILD_WATCH.test(c.content ?? ''))
     .sort((a, b) => at(b) - at(a))[0];
   if (lastSpoken && !String(lastSpoken.authorId).startsWith('ai-agent-')) return null;
   return newest.content.match(AWAITING_BUILD)[1].toLowerCase();
@@ -66,4 +66,67 @@ export function closingComment({ sha, ios, mac }) {
     `${builds} ${ios && mac ? 'are' : 'is'} **VALID** and contain${ios && mac ? '' : 's'} ` +
     `\`${sha.slice(0, 7)}\` (checked with \`git merge-base --is-ancestor\`). Closing.\n\n` +
     `If it doesn't look right in the build, reopen this and say what you saw.`;
+}
+
+// ── The build watch ───────────────────────────────────────────────────────────────────────────
+// Jon, 2026-12-05: "what is up? why stuck in doing for so long?" Xcode Cloud can start no run for
+// a push (memory: it skipped a workflow on 2026-11-24) or fail one, and the closer used to wait
+// in silence. So a task whose fix has no VALID build says why on the task, once per commit and
+// reason, and a push that started no run gets its Internal workflows started.
+
+/** How long after the marker a missing run counts as skipped rather than queued. */
+export const BUILD_WATCH_MINUTES = 90;
+
+/** The watch's own line: `**Build watch:** \`<sha>\` <kind>`. The next tick reads it back. */
+export const BUILD_WATCH = /\*\*Build watch:\*\*\s*`([0-9a-f]{7,40})`\s*(\w+)/i;
+
+/** The reasons already said on this task for this fix commit. */
+export function watchSaid(comments, sha) {
+  const said = new Set();
+  for (const c of comments) {
+    const m = String(c.content ?? '').match(BUILD_WATCH);
+    if (!m) continue;
+    const [a, b] = [m[1].toLowerCase(), String(sha).toLowerCase()];
+    if (a.startsWith(b) || b.startsWith(a)) said.add(m[2].toLowerCase());
+  }
+  return said;
+}
+
+/**
+ * What to do about a fix with no VALID build yet.
+ * `runs`: Xcode Cloud runs of the Internal workflows, [{ workflow, number, sha, progress, completion }].
+ * `contains(fix, runSha)` is the same ancestry test the closer uses. `onDevBranch`: iosdev or
+ * macdev contains the fix. `said`: watchSaid(). `internal`: the workflow names to start.
+ * Returns { action: 'wait' } | { action: 'say', kind, runs? } | { action: 'trigger', workflows }.
+ */
+export function buildWatch({ sha, markerAt, now, runs, contains, onDevBranch, said, internal }) {
+  const wait = { action: 'wait' };
+  const carrying = runs.filter(r => r.sha && contains(sha, r.sha));
+  // Running, or succeeded and still processing in App Store Connect: the closer will see it.
+  if (carrying.some(r => r.progress !== 'COMPLETE' || r.completion === 'SUCCEEDED')) return wait;
+  if (carrying.length) return said.has('failed') ? wait : { action: 'say', kind: 'failed', runs: carrying };
+  if (now - markerAt < BUILD_WATCH_MINUTES * 60_000) return wait;
+  if (!onDevBranch) return said.has('unpushed') ? wait : { action: 'say', kind: 'unpushed' };
+  if (said.has('triggered')) return wait;
+  return { action: 'trigger', workflows: internal };
+}
+
+/** The task comment for a watch verdict. Its first line is the marker watchSaid() reads. */
+export function watchComment({ sha, kind, runs = [], workflows = [], error }) {
+  const head = `**Build watch:** \`${String(sha).slice(0, 7)}\` ${kind}`;
+  if (kind === 'failed') {
+    const list = runs.map(r => `- ${r.workflow} run **${r.number}**: ${String(r.completion ?? 'unknown').toLowerCase()}`).join('\n');
+    return `${head}\n\nNo TestFlight build carries this fix yet: every Xcode Cloud run that contains it ended without one.\n\n${list}\n\n` +
+      'A cancelled run usually means the monthly compute allotment is spent (a local `release:*:upload` is the fallback); ' +
+      'a failed one needs the run\'s log. This task stays in Doing until a VALID build carries the commit.';
+  }
+  if (kind === 'unpushed') {
+    return `${head}\n\nThis fix is not on \`iosdev\` or \`macdev\` ${BUILD_WATCH_MINUTES} minutes after it was marked, so no build will carry it. ` +
+      'It was probably landed with `--no-build`; the next `npm run land` pushes it.';
+  }
+  if (kind === 'triggered') {
+    return `${head}\n\nNo Xcode Cloud run picked this fix up within ${BUILD_WATCH_MINUTES} minutes of being pushed, so the scheduled loop started ` +
+      `${workflows.join(' and ')}. The task closes when that build is VALID.`;
+  }
+  return `${head}\n\n${error ?? ''}`.trim();
 }

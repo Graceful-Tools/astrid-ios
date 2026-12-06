@@ -577,6 +577,16 @@ export const rules = [
     },
   },
   {
+    id: 'mac-ui-tests-capture-the-window',
+    why: 'On macOS a full-screen capture shows the desktop of whoever runs the suite, so it can never be attached to a task as evidence (2026-12-06). Mac UI tests take pictures through MacWindowEvidence, which captures the app window or says in words that there was none.',
+    run(ctx) {
+      const dirs = ['Astrid MacUITests']
+      return [...missingDirs(ctx, dirs), ...eachCodeLine(ctx, ctx.files(dirs), (line) =>
+        (/\bXCUIScreen\s*\.\s*(main|screens)\b/.test(line) || /\b(app|XCUIApplication\(\))\s*\.\s*screenshot\s*\(/.test(line)) &&
+        'captures the whole screen, which shows the desktop — use MacWindowEvidence.attachment(of:name:)')]
+    },
+  },
+  {
     id: 'photo-library-uses-system-picker',
     why: 'Choosing a photo goes through the system Photos picker (`.photosPicker` / `PHPickerViewController`), which runs out of process and opens at once. `UIImagePickerController` with `.photoLibrary` loads the library in process inside a sheet, so tapping the profile-photo button showed a blank screen for seconds (AITD-675). The camera (`CameraCapturePicker`) is the one legitimate `UIImagePickerController`.',
     pattern: /sourceType\s*=\s*\.photoLibrary\b|sourceType\s*=\s*\.savedPhotosAlbum\b/,

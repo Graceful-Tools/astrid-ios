@@ -12,14 +12,16 @@
 // pair in .env.local), FIXALL_APPROVAL_WAIT_SECONDS (1200), FIXALL_APPROVAL_POLL_SECONDS (15),
 // FIXALL_APPROVALS_USED (file of used Allow-once answers), FIXALL_APPROVALS_HINTED (file of
 // requests already sent back once with their plain form; default: beside the claims file, so it
-// lasts one run), ASTRID_API (https://www.astrid.cc).
+// lasts one run), FIXALL_APPROVALS_AUTO (log of requests allowed without asking because they only
+// read), ASTRID_API (https://www.astrid.cc).
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  AGENT_ID, approversOf, decisionComment, hookOutput, nextStep, plainForm, requestSignature, taskFromClaims, timeoutMessage,
+  AGENT_ID, approversOf, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
+  timeoutMessage,
 } from './lib/permission-decision.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,6 +47,20 @@ try {
   refuse(`The permission hook could not read its input (${e.message}).`);
 }
 log(`${request.tool_name} ${requestSignature(request)} ${JSON.stringify(request.tool_input ?? {}).slice(0, 200)}`);
+
+// A request that only reads is allowed here, without asking anyone (Jon, 2026-12-06: "give
+// claude [the] capability to approve more that are safe"). Each one is logged for review.
+const safe = safeToAllow(request);
+if (safe) {
+  log(`allowed without asking (${safe}): ${requestSignature(request)}`);
+  try {
+    const AUTO = process.env.FIXALL_APPROVALS_AUTO || `${USED}-auto`;
+    fs.mkdirSync(path.dirname(AUTO), { recursive: true });
+    const what = String(request.tool_input?.command ?? request.tool_input?.file_path ?? request.tool_input?.path ?? '').slice(0, 300);
+    fs.appendFileSync(AUTO, `${new Date().toISOString()}\t${request.tool_name}\t${what.replace(/\s+/g, ' ')}\n`);
+  } catch { /* the log is a record, not a gate */ }
+  answer('allow');
+}
 
 // A request with a plain form is sent back with the rewrite, once, before anyone is asked: the
 // 20-minute wait is for decisions, not for a command that was allowed under another spelling.

@@ -162,3 +162,85 @@ test('ADEV-328 stall: the board helpers\' own `cd ../astrid-web &&` form is left
   assert.equal(plainForm(cmd('cd ../astrid-web && npx tsx scripts/post-list-message.ts abc "two\nlines"'), { parentDir: parent }), null);
   assert.match(plainForm(cmd('cd ../astrid-web && npx tsx scripts/ready-tasks.ts | tail -5'), { parentDir: parent }), /one plain command/);
 });
+
+// Jon, 2026-12-06: "we can also give claude [the] capability to approve more that are safe."
+// A command that only reads is allowed without asking: nobody should wait 20 minutes on `ls`.
+import { safeToAllow } from './lib/permission-decision.mjs';
+const sh = command => ({ tool_name: 'Bash', tool_input: { command } });
+
+test('safe: read-only commands are allowed without asking, chained or piped', () => {
+  for (const c of [
+    'ls -la ../astrid-web/scripts',
+    'git -C ../astrid-core log --oneline -5 origin/main',
+    'git log --oneline -20 | head -5',
+    'git status --short && git diff --stat',
+    'cd ../astrid-web && git show HEAD --stat',
+    'grep -rn "attentionReason" ../astrid-web/lib 2>/dev/null | head -20',
+    'find . -name "*.swift" -newer Package.swift',
+    "sed -n '10,40p' scripts/run-tests.sh",
+    'gh pr view 574 --json state,mergedAt',
+    'gh run list --limit 5',
+    'xcrun simctl list devices booted',
+    'xcrun xcresulttool get test-results summary --path build/x.xcresult',
+    'launchctl list',
+    'pmset -g',
+    'wc -l scripts/*.mjs',
+    'git branch --show-current',
+    'npm run fixall:status',
+  ]) assert.ok(safeToAllow(sh(c)), c);
+});
+
+test('safe: anything that writes, runs code, reaches the network or deletes is still asked', () => {
+  for (const c of [
+    'rm -rf build',
+    'git push origin main',
+    'git checkout -- .',
+    'git branch -D old',
+    'git reset --hard',
+    'find . -name x -delete',
+    'find . -exec rm {} ;',
+    "sed -i '' s/a/b/ file",
+    'sort -o out.txt in.txt',
+    'ls > files.txt',
+    'cat a >> b',
+    'echo $(whoami)',
+    'ls `pwd`',
+    'curl -s https://example.com',
+    'gh pr merge 1',
+    'gh api repos/x/y -X DELETE',
+    'npm run land',
+    'node scripts/close-built-tasks.mjs',
+    'awk \'{system("rm x")}\' f',
+    'xargs rm < list',
+    'git log | sh',
+    'xcrun simctl erase all',
+    'rg --pre ./run.sh foo',
+    'tree -o out.txt',
+    'uniq in.txt out.txt',
+    'sysctl -w kern.x=1',
+    'git fetch --upload-pack=./evil origin',
+    'git -c core.pager=sh log',
+    'ls &',
+  ]) assert.equal(safeToAllow(sh(c)), null, c);
+});
+
+test('safe: secrets are never read without asking', () => {
+  for (const c of [
+    'cat ../astrid-web/.env.local',
+    'grep KEY .env',
+    'cat ~/Downloads/key.pem',
+    'ls ~/.ssh',
+    'security find-generic-password -s astrid-agent-coder-key -w',
+    'printenv',
+    'env',
+    'grep -rn ASTRID_OAUTH_CLIENT_SECRET ../astrid-web',
+  ]) assert.equal(safeToAllow(sh(c)), null, c);
+});
+
+test('safe: the file tools read anything but a secret, and never write', () => {
+  assert.ok(safeToAllow({ tool_name: 'Read', tool_input: { file_path: '/Users/x/mycode/astrid-core/src/lib.rs' } }));
+  assert.ok(safeToAllow({ tool_name: 'Grep', tool_input: { pattern: 'foo', path: '/Users/x/mycode/astrid-core' } }));
+  assert.equal(safeToAllow({ tool_name: 'Read', tool_input: { file_path: '/Users/x/mycode/astrid-web/.env.local' } }), null);
+  assert.equal(safeToAllow({ tool_name: 'Write', tool_input: { file_path: '/tmp/x', content: 'y' } }), null);
+  assert.equal(safeToAllow({ tool_name: 'Edit', tool_input: { file_path: '/tmp/x' } }), null);
+});

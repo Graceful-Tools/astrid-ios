@@ -121,6 +121,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_SPILL="${FIXALL_SPILL:-1}" \
   STUB_QUEUE_LINE="${STUB_QUEUE_LINE:-}" \
   FIXALL_STALL_STATE="$TMP/stall.state" \
+  FIXALL_NODE_STATE="$TMP/node.state" \
   FIXALL_RUN_STATE="$TMP/run-state" \
   FIXALL_FORCE=1 \
   FIXALL_TSX="$TMP/bin/tsx" \
@@ -343,6 +344,7 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   FIXALL_MAX_MINUTES=1 \
   FIXALL_MAX_USD= \
   FIXALL_STALL_STATE="$STALL_STATE" \
+  FIXALL_NODE_STATE="$TMP/sandbox-node.state" \
   FIXALL_RUN_STATE="$TMP/sandbox-run-state" \
   FIXALL_STALL_ALERT_AFTER=3 \
   STUB_CLAUDE_EXIT=0 \
@@ -878,6 +880,18 @@ chmod +x "$TMP/bin/web-update"
 TEST_WEB_UPDATE="$TMP/bin/web-update" run 0 3
 if echo "$OUT" | grep -q "web-tooling: fast-forwarded 3"; then ok
 else bad "a quiet tick still runs the web tooling update" "$OUT"; fi
+
+# --- 2026-12-05: a Node older than astrid-web/.nvmrc is said on the board, once per gap --------
+echo "999" > "$ASTRID_WEB_DIR/.nvmrc"
+rm -f "$TMP/node.state"
+run 0 3
+called "an old Node is said on the list chat" "post-list-message.ts" "older than the tooling wants"
+run 0 3
+not_called "post-list-message.ts" "…once, not every tick"
+echo "1" > "$ASTRID_WEB_DIR/.nvmrc"
+run 0 3
+not_called "post-list-message.ts" "a current Node says nothing"
+rm -f "$ASTRID_WEB_DIR/.nvmrc"
 
 echo ""
 if [ "$FAIL" = 0 ]; then echo "✓ fixall-loop: $PASS checks passed"; exit 0; fi
