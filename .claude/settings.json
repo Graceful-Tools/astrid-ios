@@ -10,6 +10,8 @@
       "mcp__astrid__add_comment",
       "mcp__astrid__update_task",
       "mcp__astrid__create_task",
+      "mcp__astrid__create_task_attachment_upload",
+      "Bash(curl -sS --fail-with-body -X PUT -H 'X-Upload-Ticket:*)",
       "Bash(xcodebuild:*)",
       "Bash(xcrun:*)",
       "Bash(./scripts/appstore-release.sh:*)",
