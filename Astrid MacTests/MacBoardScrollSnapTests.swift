@@ -98,6 +98,26 @@ final class MacBoardScrollSnapTests: XCTestCase {
                        "a page that could not move leaves the push free to try again, not swallowed")
     }
 
+    /// Jon, on a Logitech M720 with no Logitech software: "swipe left / swipe right works great
+    /// on the trackpad … but it doesn't work with an external mouse when I tap left / right on
+    /// the mouse wheel." Recorded from that mouse: every tilt opens with a 0.1-line event, then
+    /// ~400ms later a stream every ~100ms that ramps from 0.1 lines up to ~2. The first push
+    /// paged; every push after it was swallowed whole, because the opening event was quiet but
+    /// too small to page, so it refreshed the quiet clock without ending the last push — and the
+    /// ~100ms stream behind it was never quiet again. A quiet gap ends the push, whatever its size.
+    func testEveryMouseTiltPagesNotJustTheFirst_ADEV635() {
+        var pager = BoardWheelPager()
+        // One tilt as the M720 sends it, in lines (non-precise), at its own timestamps.
+        func tilt(_ sign: CGFloat, from start: TimeInterval) -> [BoardWheelPager.Action] {
+            let stream: [(TimeInterval, CGFloat)] = [(0, 0.10), (0.403, 0.10), (0.503, 0.28), (0.607, 0.71),
+                                                      (0.703, 0.99), (0.808, 1.17), (0.907, 1.96), (1.011, 1.84)]
+            return stream.map { pager.handle(deltaX: sign * $0.1, deltaY: 0, precise: false, at: start + $0.0) }
+        }
+        XCTAssertEqual(tilt(-1, from: 0).filter { $0 != .swallow }, [.page(1)], "the first tilt pages once")
+        XCTAssertEqual(tilt(1, from: 2).filter { $0 != .swallow }, [.page(-1)], "a tilt back pages back")
+        XCTAssertEqual(tilt(1, from: 4).filter { $0 != .swallow }, [.page(-1)], "and every tilt after that")
+    }
+
     /// ← and → page the board; with a modifier they belong to the menus.
     func testArrowKeysPage_ADEV585() {
         XCTAssertEqual(BoardArrowKey.direction(keyCode: 124, modifiers: [.function, .numericPad]), 1)
