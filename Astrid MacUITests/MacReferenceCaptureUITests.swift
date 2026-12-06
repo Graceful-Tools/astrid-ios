@@ -153,7 +153,8 @@ final class MacReferenceCaptureUITests: XCTestCase {
 
     @MainActor
     private func launchSignedIn(theme: String, selecting taskId: String?) throws -> XCUIApplication {
-        var args = ["-themeMode", theme]
+        // Settings reopens on the last tab used; pin it to General, the hub's first section.
+        var args = ["-themeMode", theme, "-macSettingsTab", "general"]
         if let taskId { args.append("-uiTestSelectTask=\(taskId)") }
         let app = MacUITestLaunch.makeApp(arguments: args, signedIn: true)
         app.launch()
