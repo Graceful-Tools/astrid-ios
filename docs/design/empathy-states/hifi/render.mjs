@@ -36,6 +36,8 @@ const MARKERS = {
   doing: 'a small rounded progress bar about two-thirds filled with green',
   waiting: 'a small round wall clock',
   done: 'a small rounded white checkbox with a bold lime-green tick, the same green check as the icon',
+  // ADEV-604: custom columns ("Testing", "Experimenting"): Astrid choosing between A and B
+  deciding: 'a small arrow that starts as one line and forks into two arrowheads, the left branch blue and the right branch orange',
 }
 
 const SCENES = {
@@ -45,6 +47,7 @@ const SCENES = {
     doing: 'wearing running shoes, mid-sprint, leaning forward with determination, a few speed lines',
     waiting: 'wearing running shoes, sitting and calmly sipping from a water bottle, taking a break',
     done: 'wearing running shoes, standing on a gold podium block with a star on it, wearing a gold medal, joyful',
+    deciding: 'wearing running shoes, standing where a short stretch of red running track splits into two lanes, looking from one lane to the other, curious, deciding which way to run',
   },
   wall: {
     inbox: 'holding and studying a rolled-out blue blueprint, curious',
@@ -52,6 +55,7 @@ const SCENES = {
     doing: 'wearing a yellow hard hat, laying a brick on a half-built low brick wall with a trowel, focused',
     waiting: 'wearing a yellow hard hat, leaning on the brick wall holding a coffee mug while the mortar sets, calm',
     done: 'wearing a yellow hard hat, proudly beside a finished small brick wall, joyful',
+    deciding: 'wearing a yellow hard hat, holding a red brick in one arm and a grey stone block in the other, weighing the two, curious, deciding which to use',
   },
   chef: {
     inbox: 'holding a recipe card, curious, thinking',
@@ -59,6 +63,7 @@ const SCENES = {
     doing: 'wearing a white chef hat and apron, stirring a steaming pot with a wooden spoon, focused',
     waiting: 'wearing a white chef hat and apron, calmly watching a kitchen egg timer',
     done: 'wearing a white chef hat and apron, presenting a beautifully plated dish, joyful',
+    deciding: 'wearing a white chef hat and apron, holding a ripe tomato in one arm and a lemon in the other, looking between them, curious, deciding which ingredient is right',
   },
   garden: {
     inbox: 'holding a seed packet, curious',
@@ -66,6 +71,7 @@ const SCENES = {
     doing: 'wearing a straw sun hat, watering a patch of soil with a watering can, focused',
     waiting: 'wearing a straw sun hat, sitting calmly beside a pot where a tiny green sprout is coming up',
     done: 'wearing a straw sun hat, holding up a pot with a big bright flower in bloom, joyful',
+    deciding: 'wearing a straw sun hat, holding a pink-flower seed packet in one arm and a sunflower seed packet in the other, curious, deciding which to plant',
   },
   hike: {
     inbox: 'holding a postcard showing a mountain, curious, dreaming',
@@ -73,6 +79,7 @@ const SCENES = {
     doing: 'wearing hiking boots and a backpack, climbing an uphill rocky trail with a trekking pole, focused',
     waiting: 'wearing hiking boots, resting calmly on a rock, holding a thermos cup',
     done: 'wearing hiking boots and backpack, standing on a small mountain summit with a flag planted, joyful',
+    deciding: 'wearing hiking boots and a backpack, standing where a dirt trail forks into two paths, beside a wooden signpost with two arrow planks pointing opposite ways (no text), curious, deciding which way to go',
   },
 }
 
