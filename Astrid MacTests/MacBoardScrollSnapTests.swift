@@ -64,18 +64,46 @@ final class MacBoardScrollSnapTests: XCTestCase {
         XCTAssertEqual(pager.handle(deltaX: -2, deltaY: 0, precise: true, at: 3), .swallow, "a 2pt twitch does nothing")
     }
 
-    /// `contentSize` already counts the content margins, and `ScrollPosition.scrollTo(x:)`
-    /// measures from the leading margin, not from `contentOffset`'s origin. Taken at face value,
-    /// each put the board 20pt off a column.
-    func testOffsetsConvertBetweenGeometryAndScrollPosition_ADEV585() {
-        // Six 280pt columns 12pt apart (1740pt) with 20pt margins, in a 900pt window.
-        let span = BoardScrollSpan(contentOffset: -20, contentWidth: 1780, containerWidth: 900, leadingInset: 20)
-        XCTAssertEqual(span.min, -20)
-        XCTAssertEqual(span.max, 860, "the far end the scroll view can actually reach")
-        XCTAssertEqual(span.scrollX(for: 272), 292, "scrollTo(x:) lands 20pt left of its argument")
-        XCTAssertEqual(span.columnLefts(stride: 292, count: 3), [-20, 272, 564])
-        XCTAssertEqual(BoardScrollSpan(contentOffset: 0, contentWidth: 800, containerWidth: 900, leadingInset: 20).max,
-                       -20, "a board that fits has no room to scroll")
+    /// Jon, on the build that paged through SwiftUI's `ScrollPosition`: "I try to swipe and it
+    /// just doesn't do anything." The pager now drives the board's NSScrollView, which runs under
+    /// the sidebar: its leading inset is the sidebar plus the gutter. A page is the board in view
+    /// between the insets, and every stop rests a column on the gutter, clear of the sidebar.
+    func testMeasuresTheScrollViewThatRunsUnderTheSidebar_ADEV585() {
+        // Ten 280pt columns 12pt apart (2908pt) in a 1100pt window, a 144pt sidebar, 20pt gutters.
+        let span = BoardScrollSpan(clipOriginX: -164, clipWidth: 1100, documentWidth: 2908,
+                                   leadingInset: 164, trailingInset: 20)
+        XCTAssertEqual(span.min, -164, "the first column rests beside the sidebar")
+        XCTAssertEqual(span.max, 1828, "the last column rests at the trailing gutter")
+        XCTAssertEqual(span.width, 916, "the sidebar's part of the scroll view is not part of a page")
+        let lefts = span.columnLefts(stride: 292, count: 10)
+        XCTAssertEqual(Array(lefts.prefix(3)), [-164, 128, 420])
+        XCTAssertEqual(BoardPageRule.target(columnLefts: lefts, offset: -164, width: span.width, direction: 1,
+                                            minOffset: span.min, maxOffset: span.max),
+                       712, "three columns fit, so a page is three columns")
+        XCTAssertEqual(BoardScrollSpan(clipOriginX: -164, clipWidth: 1100, documentWidth: 800,
+                                       leadingInset: 164, trailingInset: 20).max,
+                       -164, "a board that fits has no room to scroll")
+    }
+
+    /// Fingers back on the trackpad start a new push, even inside the last one's inertia.
+    func testATrackpadBeganPhaseStartsANewPush_ADEV585() {
+        var pager = BoardWheelPager()
+        XCTAssertEqual(pager.handle(deltaX: -10, deltaY: 0, precise: true, at: 0), .page(1))
+        XCTAssertEqual(pager.handle(deltaX: -6, deltaY: 0, precise: true, at: 0.05), .swallow, "inertia")
+        XCTAssertEqual(pager.handle(deltaX: 0, deltaY: 0, precise: true, startsGesture: true, at: 0.1), .pass,
+                       "the began event carries no movement")
+        XCTAssertEqual(pager.handle(deltaX: -10, deltaY: 0, precise: true, at: 0.12), .page(1), "a second swipe pages again")
+        pager.cancel()
+        XCTAssertEqual(pager.handle(deltaX: -10, deltaY: 0, precise: true, at: 0.13), .page(1),
+                       "a page that could not move leaves the push free to try again, not swallowed")
+    }
+
+    /// ← and → page the board; with a modifier they belong to the menus.
+    func testArrowKeysPage_ADEV585() {
+        XCTAssertEqual(BoardArrowKey.direction(keyCode: 124, modifiers: [.function, .numericPad]), 1)
+        XCTAssertEqual(BoardArrowKey.direction(keyCode: 123, modifiers: [.function, .numericPad]), -1)
+        XCTAssertNil(BoardArrowKey.direction(keyCode: 124, modifiers: [.command, .function]))
+        XCTAssertNil(BoardArrowKey.direction(keyCode: 125, modifiers: []), "↓ is not sideways")
     }
 }
 #endif

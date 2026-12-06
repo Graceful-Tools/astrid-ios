@@ -4,67 +4,62 @@
 //  The board pages the way the web board does (astrid-web `lib/board-page-scroll.ts`, ADEV-287):
 //  one horizontal wheel push or trackpad swipe slides one screenful of columns and stops on a
 //  column edge. The rest of that gesture, inertia included, is swallowed until the wheel has been
-//  quiet for 120ms. Vertical scrolling is untouched, so the card lists still scroll.
+//  quiet for 120ms. Vertical scrolling is untouched, so the card lists still scroll. With no card
+//  selected, ← and → page too; with one selected they move its due date, as on the web.
 //
 //  Jon, 2026-12-05: "the web is really great. I push right on the mouse wheel and I see the board
-//  views on the right ... see the board view on web and reproduce on the mac app." Two earlier
-//  attempts let the scroll run freely and snapped it afterwards from SwiftUI's scroll phases.
-//  A mouse wheel has no phases, and the trackpad's phases blinked idle mid-gesture, so the board
-//  sprang back. Paging on the wheel event itself, as the web does, avoids both.
+//  views on the right ... see the board view on web and reproduce on the mac app." Then, on the
+//  build that paged through SwiftUI's `ScrollPosition`: "I try to swipe and it just doesn't do
+//  anything. cannot scroll, cannot swipe, cannot use left, right arrows." That build swallowed
+//  every sideways event and relied on `ScrollPosition.scrollTo(x:)` to move the board; where that
+//  call does not take, nothing moves at all. It also measured a page as the whole scroll view,
+//  most of a column of which sits under the sidebar.
 //
-//  macOS 14 has no `ScrollPosition`, so there it keeps SwiftUI's view-aligned snap.
+//  So this drives the board's own `NSScrollView` (SwiftUI's horizontal ScrollView is one), the
+//  same on every macOS the app supports. Its content insets say how much of it the sidebar
+//  covers. An event is only taken when there is a scroll view to move.
 
 #if os(macOS)
 import AppKit
 import SwiftUI
 
-struct MacBoardSnapModifier: ViewModifier {
-    /// The distance from one column's leading edge to the next's.
-    let stride: CGFloat
-    let columnCount: Int
-
-    func body(content: Content) -> some View {
-        if #available(macOS 15, *) {
-            content.modifier(MacBoardPager(stride: stride, columnCount: columnCount))
-        } else {
-            content.modifier(BoardScrollSnapModifier(MacBoardView.scrollSnap))
-        }
-    }
-}
-
-/// The board's sideways scroll range, in `ScrollGeometry.contentOffset` coordinates.
+/// The board's sideways scroll range, in its clip view's coordinates: the clip's `bounds.minX`.
 ///
-/// Two measurements disagree once the board has content margins: `contentSize` already counts
-/// them, and `ScrollPosition.scrollTo(x:)` measures from the leading margin, not from
-/// `contentOffset`'s origin. Taken at face value, each put the board 20pt off a column.
+/// The scroll view runs under the sidebar, and its leading content inset is the sidebar plus the
+/// board's gutter, so the first column rests at `-leadingInset`. Only the part between the insets
+/// is a page: measuring the whole scroll view put most of a column under the sidebar.
 nonisolated struct BoardScrollSpan: Equatable, Sendable {
     var offset: CGFloat = 0
     var min: CGFloat = 0
     var max: CGFloat = 0
+    /// The width of the board that is actually in view, between the insets.
     var width: CGFloat = 0
+    /// How far the clip origin is from the first column's resting place.
+    var leadingInset: CGFloat = 0
 
     init(offset: CGFloat = 0, min: CGFloat = 0, max: CGFloat = 0, width: CGFloat = 0) {
         self.offset = offset
         self.min = min
         self.max = max
         self.width = width
+        leadingInset = -min
     }
 
-    /// From the scroll geometry: `contentWidth` includes the content margins.
-    init(contentOffset: CGFloat, contentWidth: CGFloat, containerWidth: CGFloat, leadingInset: CGFloat) {
-        offset = contentOffset
+    /// From the `NSScrollView`: its clip view's bounds, its document's width, its content insets.
+    init(clipOriginX: CGFloat, clipWidth: CGFloat, documentWidth: CGFloat,
+         leadingInset: CGFloat, trailingInset: CGFloat) {
+        offset = clipOriginX
         min = -leadingInset
-        max = Swift.max(min, contentWidth - containerWidth - leadingInset)
-        width = containerWidth
+        max = Swift.max(min, documentWidth + trailingInset - clipWidth)
+        width = Swift.max(0, clipWidth - leadingInset - trailingInset)
+        self.leadingInset = leadingInset
     }
 
-    /// The offset that puts each column's leading edge at the margin.
-    func columnLefts(stride: CGFloat, count: Int) -> [CGFloat] {
-        (0..<Swift.max(count, 0)).map { min + CGFloat($0) * stride }
+    /// The offset that puts each column's leading edge at the gutter. `contentLeading` is where
+    /// the columns start in the scroll view's document.
+    func columnLefts(stride: CGFloat, count: Int, contentLeading: CGFloat = 0) -> [CGFloat] {
+        (0..<Swift.max(count, 0)).map { contentLeading + CGFloat($0) * stride - leadingInset }
     }
-
-    /// The argument to `ScrollPosition.scrollTo(x:)` that brings the board to `target`.
-    func scrollX(for target: CGFloat) -> CGFloat { target - min }
 }
 
 /// One page from here, as the web computes it (`boardPageTarget`, astrid-web ADEV-287): the
@@ -107,7 +102,14 @@ nonisolated struct BoardWheelPager: Sendable {
 
     /// `deltaX`/`deltaY` are AppKit's `scrollingDelta`s: a negative `deltaX` scrolls toward the
     /// columns on the right, the web's positive `deltaX`.
-    mutating func handle(deltaX: CGFloat, deltaY: CGFloat, precise: Bool, at time: TimeInterval) -> Action {
+    /// The page this push asked for could not happen: let the rest of the push try again.
+    mutating func cancel() { paging = false }
+
+    /// `startsGesture` is a trackpad's began phase: fingers back down is a new push, even inside
+    /// the last one's inertia.
+    mutating func handle(deltaX: CGFloat, deltaY: CGFloat, precise: Bool, startsGesture: Bool = false,
+                         at time: TimeInterval) -> Action {
+        if startsGesture { paging = false }
         let dx = precise ? deltaX : deltaX * Self.pointsPerLine
         let dy = precise ? deltaY : deltaY * Self.pointsPerLine
         guard dx != 0, abs(dx) > abs(dy) else { return .pass }
@@ -120,74 +122,40 @@ nonisolated struct BoardWheelPager: Sendable {
     }
 }
 
-@available(macOS 15, *)
-private struct MacBoardPager: ViewModifier {
+/// Pages the board it sits in. Put it in the background of the board's columns, inside the
+/// horizontal ScrollView, so it can reach that scroll view.
+struct MacBoardPaging: NSViewRepresentable {
+    /// The distance from one column's leading edge to the next's.
     let stride: CGFloat
     let columnCount: Int
+    /// ← and → page the board only when no card is selected; with one they move its due date.
+    let arrowsPage: Bool
 
-    @State private var position = ScrollPosition()
-    @State private var span = BoardScrollSpan()
-    @State private var pager = BoardWheelPager()
-    /// Where the board is heading, so a push during the slide pages on from there.
-    @State private var heading: CGFloat?
-
-    func body(content: Content) -> some View {
-        content
-            .scrollPosition($position)
-            .onScrollGeometryChange(for: BoardScrollSpan.self) { geometry in
-                BoardScrollSpan(contentOffset: geometry.contentOffset.x,
-                                contentWidth: geometry.contentSize.width,
-                                containerWidth: geometry.containerSize.width,
-                                leadingInset: geometry.contentInsets.leading)
-            } action: { _, new in
-                span = new
-            }
-            .background(MacWheelCatcher { event in handle(event) })
-    }
-
-    /// True when the event was taken for paging and must not scroll the board itself.
-    private func handle(_ event: NSEvent) -> Bool {
-        switch pager.handle(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY,
-                            precise: event.hasPreciseScrollingDeltas, at: event.timestamp) {
-        case .pass:
-            return false
-        case .swallow:
-            return true
-        case .page(let direction):
-            let from = heading ?? span.offset
-            let target = BoardPageRule.target(columnLefts: span.columnLefts(stride: stride, count: columnCount),
-                                              offset: from, width: span.width, direction: direction,
-                                              minOffset: span.min, maxOffset: span.max)
-            guard abs(target - from) > 0.5 else { return true }
-            heading = target
-            withAnimation(MacMotion.medium, completionCriteria: .logicallyComplete) {
-                position.scrollTo(x: span.scrollX(for: target))
-            } completion: {
-                if heading == target { heading = nil }
-            }
-            return true
-        }
-    }
-}
-
-/// Watches scroll-wheel events over the view it backs and offers each to `onWheel`; an event it
-/// takes (returns true for) never reaches the scroll view.
-private struct MacWheelCatcher: NSViewRepresentable {
-    let onWheel: (NSEvent) -> Bool
-
-    func makeNSView(context: Context) -> CatcherView {
-        let view = CatcherView()
-        view.onWheel = onWheel
+    func makeNSView(context: Context) -> PagingView {
+        let view = PagingView()
+        updateNSView(view, context: context)
         return view
     }
 
-    func updateNSView(_ view: CatcherView, context: Context) { view.onWheel = onWheel }
+    func updateNSView(_ view: PagingView, context: Context) {
+        view.stride = stride
+        view.columnCount = columnCount
+        view.arrowsPage = arrowsPage
+    }
 
-    static func dismantleNSView(_ view: CatcherView, coordinator: ()) { view.stop() }
+    static func dismantleNSView(_ view: PagingView, coordinator: ()) { view.stop() }
 
-    final class CatcherView: NSView {
-        var onWheel: ((NSEvent) -> Bool)?
+    final class PagingView: NSView {
+        var stride: CGFloat = 0
+        var columnCount = 0
+        var arrowsPage = false
+
         private var monitor: Any?
+        private var pager = BoardWheelPager()
+        /// Where the board is heading, so a push during the slide pages on from there.
+        private var heading: CGFloat?
+        /// Every board on screen. A project shows one per list, and an arrow key pages only one.
+        private static let boards = NSHashTable<PagingView>.weakObjects()
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -195,11 +163,9 @@ private struct MacWheelCatcher: NSViewRepresentable {
             super.viewDidMoveToWindow()
             stop()
             guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                guard let self, let window = self.window, event.window === window,
-                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)),
-                      self.onWheel?(event) == true
-                else { return event }
+            Self.boards.add(self)
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown]) { [weak self] event in
+                guard let self, self.take(event) else { return event }
                 return nil
             }
         }
@@ -207,6 +173,97 @@ private struct MacWheelCatcher: NSViewRepresentable {
         func stop() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+            Self.boards.remove(self)
+        }
+
+        /// True when the event paged this board (or belongs to a push that already did).
+        private func take(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window, !isHiddenOrHasHiddenAncestor,
+                  let scrollView = enclosingScrollView else { return false }
+            switch event.type {
+            case .scrollWheel:
+                guard Self.isPointer(at: event.locationInWindow, over: scrollView, in: window) else { return false }
+                let starts = event.phase.contains(.began) || event.phase.contains(.mayBegin)
+                switch pager.handle(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY,
+                                    precise: event.hasPreciseScrollingDeltas, startsGesture: starts,
+                                    at: event.timestamp) {
+                case .pass: return false
+                case .swallow: return true
+                case .page(let direction):
+                    guard page(direction, in: scrollView) else {
+                        // Never swallow a push that moved nothing: plain scrolling beats a frozen board.
+                        pager.cancel()
+                        return false
+                    }
+                    return true
+                }
+            case .keyDown:
+                guard arrowsPage, let direction = BoardArrowKey.direction(keyCode: event.keyCode,
+                                                                          modifiers: event.modifierFlags),
+                      !(window.firstResponder is NSText), self === arrowBoard(in: window) else { return false }
+                return page(direction, in: scrollView)
+            default:
+                return false
+            }
+        }
+
+        /// Over the board itself, not the sidebar it runs under or a pop-out over it.
+        private static func isPointer(at point: NSPoint, over scrollView: NSScrollView, in window: NSWindow) -> Bool {
+            guard let root = window.contentView?.superview ?? window.contentView,
+                  let hit = root.hitTest(point) else { return false }
+            return hit.isDescendant(of: scrollView)
+        }
+
+        /// The board under the pointer, else the first on screen.
+        private func arrowBoard(in window: NSWindow) -> PagingView? {
+            let onScreen = Self.boards.allObjects.filter {
+                $0.window === window && !$0.isHiddenOrHasHiddenAncestor && $0.enclosingScrollView != nil
+            }
+            let pointer = window.mouseLocationOutsideOfEventStream
+            return onScreen.first { board in
+                board.enclosingScrollView.map { Self.isPointer(at: pointer, over: $0, in: window) } ?? false
+            } ?? onScreen.first
+        }
+
+        /// Slides the board one page. False when it could not move although it is not at that end
+        /// yet, so the caller lets the event scroll the board the ordinary way.
+        private func page(_ direction: Int, in scrollView: NSScrollView) -> Bool {
+            let clip = scrollView.contentView
+            let span = BoardScrollSpan(clipOriginX: clip.bounds.minX, clipWidth: clip.bounds.width,
+                                       documentWidth: scrollView.documentView?.frame.width ?? 0,
+                                       leadingInset: scrollView.contentInsets.left,
+                                       trailingInset: scrollView.contentInsets.right)
+            let leading = scrollView.documentView.map { convert(bounds, to: $0).minX } ?? 0
+            let from = heading ?? span.offset
+            let target = BoardPageRule.target(
+                columnLefts: span.columnLefts(stride: stride, count: columnCount, contentLeading: leading),
+                offset: from, width: span.width, direction: direction, minOffset: span.min, maxOffset: span.max)
+            guard abs(target - from) > 0.5 else {
+                return direction > 0 ? from >= span.max - 0.5 : from <= span.min + 0.5
+            }
+            heading = target
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = reduceMotion ? 0 : MacMotion.mediumDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                clip.animator().setBoundsOrigin(NSPoint(x: target, y: clip.bounds.minY))
+            } completionHandler: { [weak self] in
+                scrollView.reflectScrolledClipView(clip)
+                if self?.heading == target { self?.heading = nil }
+            }
+            return true
+        }
+    }
+}
+
+/// ← and → with no modifier (arrow keys always carry the function and keypad flags).
+nonisolated enum BoardArrowKey {
+    static func direction(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Int? {
+        guard modifiers.intersection([.command, .option, .control, .shift]).isEmpty else { return nil }
+        switch keyCode {
+        case 123: return -1
+        case 124: return 1
+        default: return nil
         }
     }
 }
