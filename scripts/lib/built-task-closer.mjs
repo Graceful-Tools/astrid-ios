@@ -8,7 +8,9 @@
 // doing tasks"). The loop now does it on every tick, without a session, from these rules.
 
 /** The line a session ends its "merged and pushed" comment with. The sha is the fix commit. */
-export const AWAITING_BUILD = /\*\*Awaiting build:\*\*\s*`([0-9a-f]{7,40})`/i;
+// The backticks are optional: ADEV-635's report wrote the sha bare and sat in Doing for six hours
+// after builds 1608/1609 carried it (2026-12-06). `\b` keeps a longer word from passing as a sha.
+export const AWAITING_BUILD = /\*\*Awaiting build:\*\*\s*`?([0-9a-f]{7,40})\b`?/i;
 
 /**
  * The fix commit this task is waiting on, or null when it should be left alone.

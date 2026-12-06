@@ -15,6 +15,16 @@ test('a marker from the agent names the fix commit', () => {
   assert.equal(awaitingSha([c('2026-09-27T10:00:00Z', marker('ABC1234'))], AGENT), 'abc1234');
 });
 
+// ADEV-635: a report wrote the sha without backticks and the task sat in Doing after its builds.
+test('a marker without backticks still names the fix commit', () => {
+  const bare = '**Awaiting build:** c4d5919400a7c25a4725b78d98cf40c9713c1d61\n\n- detail';
+  assert.equal(awaitingSha([c('2026-12-06T16:26:42Z', bare)], AGENT), 'c4d5919400a7c25a4725b78d98cf40c9713c1d61');
+});
+
+test('a word that only starts with hex is not a sha', () => {
+  assert.equal(awaitingSha([c('2026-12-06T16:26:42Z', '**Awaiting build:** deadbeefxyz')], AGENT), null);
+});
+
 test('no marker leaves the task alone', () => {
   assert.equal(awaitingSha([c('2026-09-27T10:00:00Z', '## Strategy')], AGENT), null);
 });
