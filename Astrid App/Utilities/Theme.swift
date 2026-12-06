@@ -92,7 +92,9 @@ struct Theme {
     static var bgHover: Color { themed(light: light.bgHover, dark: Dark.bgHover, ocean: Ocean.bgHover) }
     static var bgActive: Color { themed(light: light.bgActive, dark: Dark.bgActive, ocean: Ocean.bgActive) }
     static var bgSelected: Color { themed(light: light.bgSelected, dark: Dark.bgSelected, ocean: Ocean.bgSelected) }
-    static let bgSelectedBorder = light.bgSelectedBorder
+    static var bgSelectedBorder: Color {   // themed since ADEV-612; was Light's in every theme
+        themed(light: light.bgSelectedBorder, dark: Dark.bgSelectedBorder, ocean: Ocean.bgSelectedBorder)
+    }
 
     // MARK: - Border Colors
     static var border: Color { themed(light: light.border, dark: Dark.border, ocean: Ocean.border) }
