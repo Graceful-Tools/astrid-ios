@@ -108,17 +108,17 @@ struct MacBoardView: View {
                     let buckets = cardsByColumn()
                     ForEach(columns) { col in columnView(col, items: buckets[col.id] ?? []).id(col.id) }
                 }
+                // A sideways wheel push, swipe or arrow key pages the board a screenful of
+                // columns and stops on a column edge, as the web board does (ADEV-315, ADEV-585).
+                // It sits inside the scroll view so it can drive it.
+                .background(MacBoardPaging(stride: columnWidth + MacLayout.boardColumnSpacing,
+                                           columnCount: columns.count, arrowsPage: selectedTaskId == nil))
                 .scrollTargetLayout()
                 .frame(height: columnHeight)
                 .padding(.vertical, MacLayout.boardPadding)
             }
-            // A sideways scroll settles on a column's leading edge (ADEV-315), or on either end of
-            // the board, in the direction it moved (ADEV-551: SwiftUI's own snap sprang back and
-            // could strand the first and last columns). The side gutter is a content margin, not
-            // padding inside the snapped stack: the snap aligns a column to the margin, so the
-            // gutter survives it.
-            .modifier(MacBoardSnapModifier(stride: columnWidth + MacLayout.boardColumnSpacing,
-                                           columnCount: columns.count))
+            // The side gutter is a content margin, not padding inside the columns' stack: the
+            // pager rests a column on the margin, so the gutter survives it.
             .contentMargins(.horizontal, MacLayout.boardPadding, for: .scrollContent)
             // The open card moved column — completed into Done, marked to-do out of it: scroll the
             // column it went to into view on the side it was opened on, clear of the pop-out, then
