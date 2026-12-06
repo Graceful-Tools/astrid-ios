@@ -20,14 +20,17 @@ enum MacSelectionStyle {
         return Theme.border                                      // faint hairline
     }
 
-    /// Card fill: the SELECTED card keeps the plain card surface (white on Ocean/Light) — only the
-    /// accent BORDER carries selection (0f695ef2; the old accent wash read as a dark-blue row).
+    /// Row fill: a SELECTED row is `bg-selected` (ADEV-612; the register's DS3/DS5 with task
+    /// 16392d99, as iOS and Windows draw it): `#EFF6FF` on Light/Ocean, `#1E3A8A` on Dark. The
+    /// accent outline stays around it. This overrules 0f695ef2's white selected card, which was
+    /// answering an accent wash, not the token. Board cards pass `isSelected: false` here: DS35
+    /// gives a card the outline only.
     ///
     /// Hover uses `Theme.bgHover`, which is the same token the WEB uses (`--theme-bg-hover`:
     /// white on Light/Ocean, rgb(55,65,81) on Dark). The old 4% accent wash tinted rows blue,
     /// which is not what the web does.
     static func fill(isSelected: Bool, hovering: Bool = false) -> Color {
-        if isSelected { return Theme.bgSecondary }
+        if isSelected { return Theme.bgSelected }
         if hovering { return Theme.bgHover }
         return Theme.bgSecondary
     }
