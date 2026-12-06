@@ -113,13 +113,12 @@ struct MacListSettingsWindow: View {
 
             // Core's tabs and order (ADEV-529): Filters · Members · Insights (not on a saved
             // filter) · Admin · Project & Agents, the last two for editors only.
-            Picker("", selection: $tab) {
-                ForEach(Self.tabs(for: currentList, canEditSettings: canEditSettings), id: \.tab) { entry in
-                    Text(NSLocalizedString(entry.layout.titleKey ?? "", comment: "")).tag(entry.tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            // A strip that shares the width, not a segmented control: that one would not shrink
+            // below its labels and pushed the window's content off both sides (ADEV-605).
+            MacSettingsTabStrip(tabs: Self.tabs(for: currentList, canEditSettings: canEditSettings).map {
+                ($0.tab, NSLocalizedString($0.layout.titleKey ?? "", comment: ""))
+            }, selection: $tab)
+            .accessibilityIdentifier("listSettings.tabs")
 
             Group {
                 switch tab {

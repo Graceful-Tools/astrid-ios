@@ -9,6 +9,7 @@
 //  submenu.
 
 #if os(macOS)
+import SwiftUI
 import XCTest
 @testable import Astrid_Mac
 
@@ -119,14 +120,32 @@ final class MacOneHeaderTests: XCTestCase {
     /// only on a screen too short to hold it.
     func testTheSettingsPopoverSizesToTheScreen_AITD553() {
         let roomy = MacListChrome.settingsPopoverSize(screen: CGSize(width: 1800, height: 1100))
-        XCTAssertEqual(roomy.width, 640)
+        XCTAssertEqual(roomy.width, MacListChrome.settingsPopoverMaxWidth)
         XCTAssertEqual(roomy.height, MacListChrome.settingsPopoverMaxHeight)
         XCTAssertGreaterThanOrEqual(MacListChrome.settingsPopoverMaxHeight,
                                     MacListChrome.filtersTabNeededHeight, "the Filters tab fits without scrolling")
 
         let small = MacListChrome.settingsPopoverSize(screen: CGSize(width: 1000, height: 600))
-        XCTAssertEqual(small.width, 460, "never narrower than the old window")
+        XCTAssertEqual(small.width, MacListChrome.settingsPopoverMinWidth, "never narrower than this")
         XCTAssertEqual(small.height, 600 - MacListChrome.settingsPopoverScreenMargin)
+    }
+
+    /// ADEV-605, Jon's screenshot: List Settings with its five tabs clipped on both sides, the
+    /// left edge of every card cut off and "Project & Agents" running out of the window. The
+    /// segmented control would not shrink below its labels' width, so it pushed the whole stack
+    /// wider than the popover, which centred and clipped it. Wide enough now for the settings
+    /// column and its padding, and the tabs share whatever width they are given.
+    func testListSettingsIsWideEnoughAndItsTabsNeverOverflow_ADEV605() {
+        let laptop = MacListChrome.settingsPopoverSize(screen: CGSize(width: 1470, height: 919))
+        XCTAssertGreaterThanOrEqual(laptop.width, MacLayout.settingsColumnMaxWidth + 2 * Theme.spacing20,
+                                    "the settings column fits beside its padding on a laptop screen")
+
+        let titles = ["Filters", "Members", "Insights", "Admin", "Project & Agents"]
+        let strip = MacSettingsTabStrip(tabs: titles.map { ($0, $0) }, selection: .constant("Filters"))
+        for width: CGFloat in [360, 480, 560] {
+            let fitted = NSHostingController(rootView: strip).sizeThatFits(in: CGSize(width: width, height: 200))
+            XCTAssertLessThanOrEqual(fitted.width, width + 0.5, "five tabs fit in \(width)pt")
+        }
     }
 }
 #endif

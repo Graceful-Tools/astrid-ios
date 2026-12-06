@@ -170,11 +170,16 @@ enum MacListChrome {
     /// Room left around the popover on a screen too short for the full height.
     static let settingsPopoverScreenMargin: CGFloat = 140
 
-    /// List Settings' size: wider when the screen allows (never narrower than the 460 window it
-    /// replaces), and as tall as the screen allows up to the cap, so the Filters tab does not
-    /// scroll anywhere it can fit.
+    /// List Settings' widest: the settings column and the padding either side (ADEV-605: "list
+    /// settings needs wider width"). At 640 the column was squeezed on every screen.
+    static let settingsPopoverMaxWidth: CGFloat = MacLayout.settingsColumnMaxWidth + 2 * Theme.spacing20
+    /// Its narrowest, on a small screen.
+    static let settingsPopoverMinWidth: CGFloat = 560
+
+    /// List Settings' size: half the screen's width between those two, and as tall as the screen
+    /// allows up to the cap, so the Filters tab does not scroll anywhere it can fit.
     static func settingsPopoverSize(screen: CGSize) -> CGSize {
-        CGSize(width: min(640, max(460, (screen.width * 0.4).rounded())),
+        CGSize(width: min(settingsPopoverMaxWidth, max(settingsPopoverMinWidth, (screen.width * 0.5).rounded())),
                height: min(settingsPopoverMaxHeight, screen.height - settingsPopoverScreenMargin))
     }
 
