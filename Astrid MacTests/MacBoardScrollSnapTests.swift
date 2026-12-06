@@ -26,84 +26,54 @@ final class MacBoardScrollSnapTests: XCTestCase {
         XCTAssertEqual(BoardScrollSnap(multiColumn: true), .byColumn)
         XCTAssertEqual(BoardScrollSnap(multiColumn: false), .page)
     }
-    // MARK: - ADEV-551: the board settles on a column, and both ends stay reachable
+    // MARK: - ADEV-585: page like the web board
 
-    /// Five columns 300pt apart on a board that can scroll 700pt: the stops are the column edges
-    /// the board can reach, plus its far end, which is not a column edge.
-    func testStopsAreColumnEdgesPlusBothEnds_ADEV551() {
-        XCTAssertEqual(BoardSnapRule.stops(minOffset: 0, maxOffset: 700, stride: 300, columnCount: 5),
-                       [0, 300, 600, 700])
-        XCTAssertEqual(BoardSnapRule.stops(minOffset: -16, maxOffset: 584, stride: 300, columnCount: 5),
-                       [-16, 284, 584], "the content margin shifts every stop")
-        XCTAssertEqual(BoardSnapRule.stops(minOffset: 0, maxOffset: 0, stride: 300, columnCount: 5), [0],
-                       "a board that fits has one stop")
+    /// Jon, 2026-12-05, on build 1596: "the web is really great. I push right on the mouse wheel
+    /// and I see the board views on the right ... see the board view on web and reproduce on the
+    /// mac app." The web pages the wide board one screenful per wheel push or swipe (astrid-web
+    /// `lib/board-page-scroll.ts`, ADEV-287). These are its cases.
+    func testPagesLikeTheWebBoard_ADEV585() {
+        let cols: [CGFloat] = [0, 300, 600, 900, 1200, 1500]
+        XCTAssertEqual(BoardPageRule.target(columnLefts: cols, offset: 0, width: 650, direction: 1, minOffset: 0, maxOffset: 900),
+                       600, "pages forward by the columns that fit")
+        XCTAssertEqual(BoardPageRule.target(columnLefts: cols, offset: 900, width: 650, direction: -1, minOffset: 0, maxOffset: 900),
+                       300, "pages back by the columns that fit")
+        XCTAssertEqual(BoardPageRule.target(columnLefts: cols, offset: 600, width: 650, direction: 1, minOffset: 0, maxOffset: 900),
+                       900, "clamps to the far end")
+        XCTAssertEqual(BoardPageRule.target(columnLefts: cols, offset: 0, width: 650, direction: -1, minOffset: 0, maxOffset: 900),
+                       0, "clamps to the first column")
+        XCTAssertEqual(BoardPageRule.target(columnLefts: cols, offset: 0, width: 200, direction: 1, minOffset: 0, maxOffset: 900),
+                       300, "a page narrower than a column still moves one column")
+        XCTAssertEqual(BoardPageRule.target(columnLefts: [-20, 272, 564], offset: -20, width: 400, direction: -1, minOffset: -20, maxOffset: 500),
+                       -20, "the content margin is the first stop")
     }
 
-    /// "cannot scroll back to view waiting board": scrolling left from the far end must reach the
-    /// first column, and scrolling right must reach the last.
-    func testAScrollSettlesOnTheNextStopInItsDirection_ADEV551() {
-        let stops = BoardSnapRule.stops(minOffset: 0, maxOffset: 700, stride: 300, columnCount: 5)
-        XCTAssertEqual(BoardSnapRule.target(start: 700, end: 640, stops: stops), 600, "back one column")
-        XCTAssertEqual(BoardSnapRule.target(start: 300, end: 120, stops: stops), 0, "back to Waiting")
-        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 40, stops: stops), 300, "a short flick still moves")
-        XCTAssertEqual(BoardSnapRule.target(start: 600, end: 650, stops: stops), 700, "forward to the far end")
-        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 520, stops: stops), 600, "a long fling keeps its momentum")
-        XCTAssertEqual(BoardSnapRule.target(start: 300, end: 302, stops: stops), 300, "a nudge returns")
-        XCTAssertEqual(BoardSnapRule.target(start: 600, end: 600, stops: stops), 600, "already on a stop")
+    /// One wheel push or swipe is one page, as on the web: the rest of its events, inertia
+    /// included, are swallowed until the stream has been quiet for 120ms. Vertical scrolling is
+    /// left to the card lists.
+    func testOneWheelPushIsOnePage_ADEV585() {
+        var pager = BoardWheelPager()
+        XCTAssertEqual(pager.handle(deltaX: -10, deltaY: 0, precise: true, at: 0), .page(1),
+                       "AppKit's negative deltaX scrolls toward the columns on the right")
+        XCTAssertEqual(pager.handle(deltaX: -30, deltaY: 0, precise: true, at: 0.05), .swallow, "same push")
+        XCTAssertEqual(pager.handle(deltaX: -8, deltaY: 0, precise: true, at: 0.15), .swallow, "inertia")
+        XCTAssertEqual(pager.handle(deltaX: 10, deltaY: 0, precise: true, at: 0.4), .page(-1), "a new push, back left")
+        XCTAssertEqual(pager.handle(deltaX: 1, deltaY: -12, precise: true, at: 1), .pass, "vertical belongs to the cards")
+        XCTAssertEqual(pager.handle(deltaX: -1, deltaY: 0, precise: false, at: 2), .page(1),
+                       "one notch of a mouse's tilt wheel is a line, not a pixel")
+        XCTAssertEqual(pager.handle(deltaX: -2, deltaY: 0, precise: true, at: 3), .swallow, "a 2pt twitch does nothing")
     }
 
-    // MARK: - ADEV-585: one more column on the right, quickly
-
-    /// "cannot quickly shift to show one more column on the right": a quick flick whose momentum
-    /// carries it a little past the next column settles on THAT column. The ADEV-551 rule took
-    /// the next stop past the rest point, so drifting a few points past 300 jumped to 600.
-    func testAQuickFlickPastTheNextColumnSettlesOnIt_ADEV585() {
-        let stops = BoardSnapRule.stops(minOffset: 0, maxOffset: 700, stride: 300, columnCount: 5)
-        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 330, stops: stops), 300, "one more column, not two")
-        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 420, stops: stops), 300, "nearer the next column than the one after")
-        XCTAssertEqual(BoardSnapRule.target(start: 300, end: 640, stops: stops), 600, "one more from the second column")
-        XCTAssertEqual(BoardSnapRule.target(start: 600, end: 280, stops: stops), 300, "the same going left")
-        XCTAssertEqual(BoardSnapRule.target(start: 0, end: 150, stops: stops), 300, "a tie goes the way it moved")
-    }
-
-    // MARK: - ADEV-585 (reopened): the swipe right that sprang back
-
-    /// Jon, build 1596: "if they swipe [to see the next column on the right] ... it adjusts to show
-    /// the board in the left but the right view is still not visible." A swipe that starts after a
-    /// snap reports a brief idle before it has moved. Settling on that blip scrolled the board
-    /// back to the column it was on, fighting the swipe, and left the real gesture unsnapped.
-    @available(macOS 15, *)
-    func testAnIdleBlipBeforeTheSwipeMovesDoesNotSettle_ADEV585() {
-        let span = { (x: CGFloat) in BoardScrollSpan(offset: x, min: -20, max: 860) }
-        var gesture = BoardSnapGesture()
-        XCTAssertNil(gesture.phaseChanged(from: .idle, to: .interacting, span: span(272), stride: 292, columnCount: 6))
-        XCTAssertNil(gesture.phaseChanged(from: .interacting, to: .idle, span: span(272), stride: 292, columnCount: 6),
-                     "an idle before the board moved is not the end of the swipe")
-        XCTAssertNil(gesture.phaseChanged(from: .idle, to: .decelerating, span: span(380), stride: 292, columnCount: 6))
-        XCTAssertEqual(gesture.phaseChanged(from: .decelerating, to: .idle, span: span(460), stride: 292, columnCount: 6),
-                       564, "the swipe that did move settles one column on, measured from where it began")
-    }
-
-    /// The board's own animation, or a column scrolled into view for a moved card, is not a gesture.
-    @available(macOS 15, *)
-    func testAProgrammaticScrollDoesNotSettle_ADEV585() {
-        let span = { (x: CGFloat) in BoardScrollSpan(offset: x, min: -20, max: 860) }
-        var gesture = BoardSnapGesture()
-        _ = gesture.phaseChanged(from: .idle, to: .interacting, span: span(-20), stride: 292, columnCount: 6)
-        _ = gesture.phaseChanged(from: .interacting, to: .idle, span: span(-18), stride: 292, columnCount: 6)
-        _ = gesture.phaseChanged(from: .idle, to: .animating, span: span(-18), stride: 292, columnCount: 6)
-        XCTAssertNil(gesture.phaseChanged(from: .animating, to: .idle, span: span(564), stride: 292, columnCount: 6))
-    }
-
-    /// Every snap landed 20pt short: `contentSize` already counts the content margins, and
-    /// `ScrollPosition.scrollTo(x:)` measures from the leading margin, not from `contentOffset`'s
-    /// origin. So the board never rested on a stop, and every blip above scrolled it.
+    /// `contentSize` already counts the content margins, and `ScrollPosition.scrollTo(x:)`
+    /// measures from the leading margin, not from `contentOffset`'s origin. Taken at face value,
+    /// each put the board 20pt off a column.
     func testOffsetsConvertBetweenGeometryAndScrollPosition_ADEV585() {
         // Six 280pt columns 12pt apart (1740pt) with 20pt margins, in a 900pt window.
         let span = BoardScrollSpan(contentOffset: -20, contentWidth: 1780, containerWidth: 900, leadingInset: 20)
         XCTAssertEqual(span.min, -20)
         XCTAssertEqual(span.max, 860, "the far end the scroll view can actually reach")
         XCTAssertEqual(span.scrollX(for: 272), 292, "scrollTo(x:) lands 20pt left of its argument")
+        XCTAssertEqual(span.columnLefts(stride: 292, count: 3), [-20, 272, 564])
         XCTAssertEqual(BoardScrollSpan(contentOffset: 0, contentWidth: 800, containerWidth: 900, leadingInset: 20).max,
                        -20, "a board that fits has no room to scroll")
     }
