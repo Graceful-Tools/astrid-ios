@@ -16,45 +16,51 @@ struct MacAccountView: View {
     @State private var isExporting = false
     @State private var profileTarget: MacProfileTarget?   // your photo/name → your profile (0994eabb)
 
+    // The shared settings column and cards, like every other tab (ADEV-633). This was the last
+    // grouped Form pinned at 460pt: a navy strip down the middle of the window, grey either side.
     var body: some View {
-        Form {
-            Section(NSLocalizedString("profile.title", comment: "")) {
-                HStack(spacing: 12) {
+        MacSettingsColumn {
+            MacSettingsCard(systemImage: "person.crop.circle", title: NSLocalizedString("profile.title", comment: "")) {
+                HStack(spacing: Theme.spacing12) {
                     avatar
-                    VStack(alignment: .leading) {
-                        Text(auth.currentUser?.displayName ?? "—").macFont(.headline)
+                    VStack(alignment: .leading, spacing: Theme.spacing2) {
+                        Text(auth.currentUser?.displayName ?? "—").macFont(.headline).foregroundStyle(Theme.textPrimary)
                         Text(auth.currentUser?.email ?? "").macFont(.caption).foregroundStyle(Theme.textMuted)
                     }
                 }
                 .contentShape(Rectangle())
                 .macOpensProfile(MacProfileLink.ownUserId(auth.currentUser), target: $profileTarget)
-                TextField(NSLocalizedString("settings.account.name_placeholder", comment: ""), text: $name).onSubmit(saveName)
-                if savedFlash { Text(NSLocalizedString("messages.saved", comment: "")).macFont(.caption).foregroundStyle(Theme.success) }
-            }
-
-            Section(NSLocalizedString("settings.account.your_data", comment: "")) {
-                Menu {
-                    Button(NSLocalizedString("mac.export_json", comment: "")) { export(format: "json") }
-                    Button(NSLocalizedString("mac.export_csv", comment: "")) { export(format: "csv") }
-                } label: {
-                    HStack { Label(NSLocalizedString("mac.export_data", comment: ""), systemImage: "square.and.arrow.up")
-                        if isExporting { Spacer(); ProgressView().controlSize(.small) } }
+                MacSettingsField(label: NSLocalizedString("settings.account.name_placeholder", comment: "")) {
+                    TextField(NSLocalizedString("settings.account.name_placeholder", comment: ""), text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .onSubmit(saveName)
                 }
-                .disabled(isExporting)
-            }
-
-            Section {
+                if savedFlash { Text(NSLocalizedString("messages.saved", comment: "")).macFont(.caption).foregroundStyle(Theme.success) }
                 Button(NSLocalizedString("sign_out", comment: "")) { _Concurrency.Task { try? await auth.signOut() } }
                     .accessibilityIdentifier("account.destructive.signOut")
             }
 
-            Section(NSLocalizedString("messages.danger_zone", comment: "")) {
+            MacSettingsCard(systemImage: "square.and.arrow.up", title: NSLocalizedString("settings.account.your_data", comment: "")) {
+                HStack(spacing: Theme.spacing8) {
+                    Menu {
+                        Button(NSLocalizedString("mac.export_json", comment: "")) { export(format: "json") }
+                        Button(NSLocalizedString("mac.export_csv", comment: "")) { export(format: "csv") }
+                    } label: {
+                        Text(NSLocalizedString("mac.export_data", comment: ""))
+                    }
+                    .fixedSize()
+                    .disabled(isExporting)
+                    if isExporting { ProgressView().controlSize(.small) }
+                }
+            }
+
+            MacSettingsCard(systemImage: "exclamationmark.triangle",
+                            title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
                 Button(NSLocalizedString("settings.account.delete_account", comment: ""), role: .destructive) { showDelete = true }
                     .accessibilityIdentifier("account.destructive.deleteAccount")
             }
         }
-        .formStyle(.grouped).macThemedSurface()
-        .frame(width: 460)
         .onAppear { name = auth.currentUser?.name ?? "" }
         .sheet(isPresented: $showDelete) { MacDeleteAccountSheet() }
         .sheet(item: $profileTarget) { target in MacUserProfileView(userId: target.id) }
