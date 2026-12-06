@@ -58,9 +58,11 @@ final class MacReferenceCaptureUITests: XCTestCase {
             attempt("board", theme, app) {
                 try self.openList(app, named: board.name)
                 app.typeKey("2", modifierFlags: .command)   // View ▸ Board
-                let doing = self.fixtures.tasks["boardDoing"]?.title ?? "UITEST Board — doing card"
-                try self.waitForText(app, doing, "the board's Doing card")
-                app.staticTexts[doing].firstMatch.click()
+                // The Inbox card: its column is the leading one, so it is on screen at the
+                // capture's window width. The Doing column can sit past the right edge.
+                let card = self.fixtures.tasks["boardInbox"]?.title ?? "UITEST Board — inbox card"
+                try self.waitForText(app, card, "the board's Inbox card")
+                try self.click(app.staticTexts[card].firstMatch, "the board's Inbox card")
                 _ = try self.element(app, "taskDetail.title", timeout: 20)
                 self.settle()
             }
@@ -69,15 +71,16 @@ final class MacReferenceCaptureUITests: XCTestCase {
                 attempt("project-board", theme, app) {
                     app.typeKey(.escape, modifierFlags: [])
                     let header = try self.element(app, "sidebar.project.\(projectId)", timeout: 15)
-                    header.click()
+                    try self.click(header, "the project's sidebar header")
                     _ = try self.element(app, "projectBoard", timeout: 20)
                     self.settle()
                 }
 
                 attempt("project-goals", theme, app) {
                     let header = try self.element(app, "sidebar.project.\(projectId)", timeout: 10)
+                    guard header.isHittable else { throw UITestFailure("The project's sidebar header is not hittable") }
                     header.rightClick()
-                    try self.element(app, "sidebar.project.edit", timeout: 5).click()
+                    try self.click(try self.element(app, "sidebar.project.edit", timeout: 5), "Edit Project")
                     _ = try self.element(app, "projectGoals.addGoal", timeout: 15)
                     self.settle()
                 }
@@ -90,7 +93,7 @@ final class MacReferenceCaptureUITests: XCTestCase {
         attempt("settings", theme, app, window: {
             app.windows.containing(.any, identifier: "settings.textSize").firstMatch
         }) {
-            try self.element(app, "mac.sidebar.settings").click()
+            try self.click(try self.element(app, "mac.sidebar.settings"), "the sidebar's settings button")
             _ = try self.element(app, "settings.textSize", timeout: 15)
             self.settle()
         }
@@ -168,8 +171,16 @@ final class MacReferenceCaptureUITests: XCTestCase {
     @MainActor
     private func openList(_ app: XCUIApplication, named name: String) throws {
         try waitForText(app, name, "the list \"\(name)\" in the sidebar")
-        app.staticTexts[name].firstMatch.click()
+        try click(app.staticTexts[name].firstMatch, "the list \"\(name)\" in the sidebar")
         app.activate()
+    }
+
+    /// A click on something off screen is an XCTest failure that ends the whole test, which loses
+    /// every screen after it. Thrown instead, `attempt` records that one screen as missing.
+    @MainActor
+    private func click(_ element: XCUIElement, _ what: String) throws {
+        guard element.isHittable else { throw UITestFailure("\(what) is not hittable (off screen?)") }
+        element.click()
     }
 
     @MainActor
