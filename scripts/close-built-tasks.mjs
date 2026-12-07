@@ -15,7 +15,6 @@
 // item astrid-oauth-client-secret (ASTRID_WEB overrides the path; lib/astrid-oauth-credentials.mjs),
 // and the ASC key in this repo's .env.local or ASC_ENV_FILE. Exit 0 unless something could not be asked.
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ascRequest, pick } from './lib/asc-jwt.mjs';
