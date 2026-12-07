@@ -15,7 +15,7 @@ import Foundation
 /// A board column's state, as the art names it.
 nonisolated enum EmpathyArtState: String, CaseIterable, Sendable {
     case inbox, ready, doing, waiting, done
-    /// A column someone added ("Testing", "Experimenting"): Astrid deciding, A or B (ADEV-604).
+    /// A testing or experimenting column someone added: Astrid deciding, A or B (ADEV-604).
     case deciding
 
     /// What must be on disk before a metaphor is drawn at all: the five states the art has always
@@ -57,26 +57,45 @@ nonisolated enum EmpathyArt {
     }
 
     /// The fixture's column rule: Done wins, Inbox is no role, ready/doing/waiting are
-    /// themselves, and any other column is one someone added, which shows Astrid deciding
-    /// (ADEV-604). Jon, 2026-12-06: "only if the user creates a new custom board … the existing
-    /// board images are great. don't change them".
-    static func state(completed: Bool, statusRole: String?) -> EmpathyArtState? {
+    /// themselves. A column someone added shows Astrid deciding when its name (or, without one,
+    /// its role) reads as testing or experimenting, and has no art otherwise (ADEV-604). The
+    /// built-in columns never change: Jon, 2026-12-06, "the existing board images are great".
+    static func state(completed: Bool, statusRole: String?, name: String? = nil) -> EmpathyArtState? {
         if completed { return .done }
         guard let statusRole else { return .inbox }
         switch statusRole {
         case "ready": return .ready
         case "doing": return .doing
         case "waiting": return .waiting
-        default: return .deciding
+        default:
+            return isDecidingColumnName(name) || isDecidingColumnName(statusRole) ? .deciding : nil
         }
     }
 
-    /// The same rule for a board column, whose id is its role.
+    /// Whether a column someone added is a testing or experimenting one (ADEV-604). Jon,
+    /// 2026-12-06: "the art can be in any column named experiment or testing … don't be so rigid".
+    /// A loose match on words, as web's `isDecidingColumnName`: a word starting "test",
+    /// "experiment" or "trial", the word "qa", or A/B ("ab", or "a" then "b").
+    static func isDecidingColumnName(_ name: String?) -> Bool {
+        guard let name else { return false }
+        let words = name.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        return words.indices.contains { i in
+            let word = words[i]
+            return word.hasPrefix("test") || word.hasPrefix("experiment") || word.hasPrefix("trial")
+                || word == "qa" || word == "ab"
+                || (word == "a" && i + 1 < words.count && words[i + 1] == "b")
+        }
+    }
+
+    /// The same rule for a board column, whose id is its role and whose name is what the board
+    /// calls it.
     static func state(for column: ProjectBoardColumn) -> EmpathyArtState? {
         switch column.kind {
         case .done: return .done
         case .inbox: return .inbox
-        case .status: return state(completed: false, statusRole: column.id)
+        case .status: return state(completed: false, statusRole: column.id, name: column.name)
         }
     }
 
