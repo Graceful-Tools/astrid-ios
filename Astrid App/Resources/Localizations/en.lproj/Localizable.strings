@@ -306,6 +306,7 @@
 "board.card.attention_agent_stalled" = "Agent stopped without finishing · %@";
 "board.card.attention_agent_wake_capped" = "Agents kept waking each other · %@";
 "board.card.new_question" = "New question";
+"board.card.waiting_on_you" = "Waiting on you · %@";
 "empty_state.board.custom" = "Nothing here yet! Drag a task in to move it along.";
 "empty_state.no_lists" = "No lists yet. Create your first list to get started!";
 

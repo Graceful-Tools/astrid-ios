@@ -184,6 +184,7 @@
 "board.card.attention_agent_stalled" = "代理未完成就停止了 · %@";
 "board.card.attention_agent_wake_capped" = "代理不断互相唤醒 · %@";
 "board.card.new_question" = "新问题";
+"board.card.waiting_on_you" = "等待您处理 · %@";
 "empty_state.board.custom" = "这里还没有任务！拖一个任务进来推进它吧。";
 "empty_state.no_lists" = "暂无清单。创建您的第一个清单开始吧！";
 

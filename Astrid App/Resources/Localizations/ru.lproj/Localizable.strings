@@ -184,6 +184,7 @@
 "board.card.attention_agent_stalled" = "Агент остановился, не закончив · %@";
 "board.card.attention_agent_wake_capped" = "Агенты будили друг друга · %@";
 "board.card.new_question" = "Новый вопрос";
+"board.card.waiting_on_you" = "Ждёт вас · %@";
 "empty_state.board.custom" = "Здесь пока пусто! Перетащите задачу сюда, чтобы продвинуть её.";
 "empty_state.no_lists" = "Списков пока нет. Создайте свой первый список!";
 
