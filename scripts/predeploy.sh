@@ -191,7 +191,14 @@ fi
 # equal to the configured value. Task 97208a72.
 if [[ "$QUICK_MODE" != "true" ]]; then
     step "Auditing partner brand profiles..."
-    gate "Brand audit passed" "Brand audit failed" "$SCRIPT_DIR/check-brands.sh"
+    # ADEV-685: about 20 minutes, so a branch whose every change is one no brand build reads
+    # (scripts, docs, config) skips it. Never in CI, never on the merged main (no diff), and a
+    # path the rule doesn't know runs it. The rule and its tests: scripts/lib/brand-audit-needed.mjs.
+    if BRAND_AUDIT_WHY=$(node "$SCRIPT_DIR/lib/brand-audit-needed.mjs"); then
+        gate "Brand audit passed" "Brand audit failed" "$SCRIPT_DIR/check-brands.sh"
+    else
+        echo -e "${YELLOW}  Brand audit ${BRAND_AUDIT_WHY}${NC}"
+    fi
 fi
 
 # Step 8: Unit tests (unless quick mode)
@@ -218,7 +225,7 @@ if [[ "$QUICK_MODE" != "true" ]]; then
     gate "Apple signing script tests passed" "Apple signing script tests failed" \
         node --test "$SCRIPT_DIR/test-developer-id.mjs" "$SCRIPT_DIR/test-appstore-release.mjs"
     gate "Gate safety and workflow tests passed" "Gate safety or workflow tests failed" \
-        node --test "$SCRIPT_DIR/test-brand-audit-snapshot.mjs" "$SCRIPT_DIR/test-test-runner-safety.mjs" \
+        node --test "$SCRIPT_DIR/test-brand-audit-snapshot.mjs" "$SCRIPT_DIR/test-brand-audit-needed.mjs" "$SCRIPT_DIR/test-test-runner-safety.mjs" \
         "$SCRIPT_DIR/test-predeploy-workflow.mjs"
     # The AstridCore package's tests and the Rust binding tests, which nothing ran (AITD-541).
     gate "astrid-core package and binding tests passed" "astrid-core package or binding tests failed" \
