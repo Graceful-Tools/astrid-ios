@@ -18,10 +18,10 @@ first:
 
 | State | Column | Marker |
 |---|---|---|
-| inbox | Inbox (Ideas) | lit light bulb |
+| inbox | Inbox (Ideas) | lit light bulb (blinks) |
 | ready | Ready | traffic light on green |
-| doing | Doing | progress bar, about two-thirds |
-| waiting | Waiting | clock |
+| doing | Doing | gear (turns) |
+| waiting | Waiting | hourglass (sand runs) |
 | done | Done | ticked checkbox (the icon's check) |
 | deciding | a **custom** column someone adds ("Testing", "Experimenting") | arrow forking into a blue and an orange branch |
 
@@ -36,6 +36,18 @@ change them!!!" Each deciding scene is an A/B choice.
 | chef | chef hat, apron | recipe | mise en place | stirring | kitchen timer | plated | tomato or lemon? |
 | garden | straw sun hat | seed packet | watering can, soil | watering | sprout coming | bloom | which seeds? |
 | hike | boots, blue backpack, pole | postcard of the mountain | trailhead sign | climbing | resting on a rock | summit, flag | fork in the trail |
+
+### The markers that move
+
+Inbox, Doing and Waiting share one set of marker sprites, `hifi/markers/*.webp`, rendered by
+`markers.mjs` (paid): `bulb-lit`/`bulb-off`, `gear`, and `hourglass-full`/`-half`/`-empty`.
+Variants of one marker are drawn in a single image so they match, then cut onto one shared square.
+`paint.mjs` (free) clears each of those frames' original marker (the bulb, a progress bar, a
+clock) and paints the sprite into the same box in every frame, `MARKER_BOX` (left 0.73, top 0.025,
+side 0.23 of the frame). The apps draw the same sprite in that box over the still frame and
+animate it: the gear turns, the hourglass steps through its sand, the bulb blinks between lit and
+off. The moving marker then lands exactly on the painted one. Only the markers' own pixels change:
+the characters and props are untouched.
 
 ## Making frames
 
