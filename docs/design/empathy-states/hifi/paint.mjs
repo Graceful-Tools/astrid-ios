@@ -10,10 +10,15 @@
 // blinks), so the still frame and the moving one line up exactly. Nothing else in a frame moves:
 // only the old marker's own pixels are cleared.
 //
-// Each run re-encodes the frames' webp, so paint once from the frames as rendered: to repaint, first
-// restore them (`git checkout 703640eb -- docs/design/empathy-states/hifi/webp`).
+// It also writes each of those frames with no marker at all, hifi/bare/<metaphor>-<state>.webp:
+// an app that animates the marker draws the bare frame under it, so a turning gear never shows the
+// painted gear's teeth between its own, and an unlit bulb never shows the lit one through its glass.
+//
+// It reads the frames as rendered, from git (RENDERED), never the painted copies on disk, so a
+// re-run gives the same result instead of re-encoding the frames each time.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,11 +28,16 @@ const ROOT = resolve(HERE, '../../../..')
 const webDir = process.env.ASTRID_WEB_DIR || resolve(ROOT, '../astrid-web')
 const sharp = createRequire(join(webDir, 'package.json'))('sharp')
 
-/** The marker's square, as fractions of the frame's side. The apps' animated sprite uses the same
- * numbers: astrid-web `.board-empty-badge`, iOS/Mac `EmptyArtBadgeGeometry`. */
-export const MARKER_BOX = { left: 0.73, top: 0.025, size: 0.23 }
+/** markers/markers.json: the marker's square (as fractions of the frame's side), which marker each
+ * state carries, and each marker's sprites, the first being the one painted in. astrid-web serves
+ * the same file's numbers in its manifest, and the apps animate the sprites in that square. */
+const MARKERS = JSON.parse(readFileSync(join(HERE, 'markers', 'markers.json'), 'utf8'))
+const MARKER_BOX = MARKERS.box
 
-const SPRITES = { inbox: 'bulb-lit', doing: 'gear', waiting: 'hourglass-half' }
+/** The commit whose hifi/webp holds the Inbox, Doing and Waiting frames as the model drew them. */
+const RENDERED = '703640ebfa83d44a6845c3fc626802658c539301'
+
+const SPRITES = Object.fromEntries(Object.entries(MARKERS.states).map(([state, marker]) => [state, MARKERS.sprites[marker][0]]))
 const METAPHORS = ['race', 'wall', 'chef', 'garden', 'hike']
 const SIDE = 1024
 
@@ -61,6 +71,8 @@ function clearMarker(rgba) {
   return cleared
 }
 
+mkdirSync(join(HERE, 'bare'), { recursive: true })
+mkdirSync(join(HERE, 'png'), { recursive: true })
 const box = { left: Math.round(MARKER_BOX.left * SIDE), top: Math.round(MARKER_BOX.top * SIDE), size: Math.round(MARKER_BOX.size * SIDE) }
 
 for (const [state, sprite] of Object.entries(SPRITES)) {
@@ -68,9 +80,12 @@ for (const [state, sprite] of Object.entries(SPRITES)) {
   for (const m of METAPHORS) {
     const name = `${m}-${state}`
     const file = join(HERE, 'webp', `${name}.webp`)
-    const { data, info } = await sharp(readFileSync(file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    const rendered = execFileSync('git', ['-C', ROOT, 'show', `${RENDERED}:docs/design/empathy-states/hifi/webp/${name}.webp`], { maxBuffer: 16 << 20 })
+    const { data, info } = await sharp(rendered).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
     if (info.width !== SIDE || info.height !== SIDE) throw new Error(`${name}: ${info.width}x${info.height}`)
     const cleared = clearMarker(data)
+    const bare = await sharp(Buffer.from(data), { raw: { width: SIDE, height: SIDE, channels: 4 } }).png().toBuffer()
+    await sharp(bare).webp({ quality: 88, alphaQuality: 100, effort: 6 }).toFile(join(HERE, 'bare', `${name}.webp`))
     const png = await sharp(data, { raw: { width: SIDE, height: SIDE, channels: 4 } })
       .composite([{ input: glyph, left: box.left, top: box.top }]).png().toBuffer()
     writeFileSync(join(HERE, 'png', `${name}.png`), png)

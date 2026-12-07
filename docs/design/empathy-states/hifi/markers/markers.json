@@ -1,0 +1,10 @@
+{
+  "$comment": "The moving markers (ADEV-604). paint.mjs paints them, astrid-web's import-empathy-art.ts serves them, and the apps animate them. box: the marker's square as fractions of the frame's side. states: which marker a state's frame carries; those states also have a bare frame, hifi/bare/. sprites: each marker's sprite files in hifi/markers/, the first one being what the still frame shows.",
+  "box": { "left": 0.73, "top": 0.025, "size": 0.23 },
+  "states": { "inbox": "bulb", "doing": "gear", "waiting": "hourglass" },
+  "sprites": {
+    "bulb": ["bulb-lit", "bulb-off"],
+    "gear": ["gear"],
+    "hourglass": ["hourglass-half", "hourglass-full", "hourglass-empty"]
+  }
+}
