@@ -16,8 +16,14 @@
 #
 # One `RESULT:` line at the end. Env: LAND_GH (default gh; the test stubs it), LAND_REPO,
 # LAND_WAIT_SECONDS (default 1200), LAND_POLL_SECONDS (default 20).
+#
+# ASTRID_FIXALL_MAIN_BRANCH (ADEV-681): the scheduled loop works in its own worktree on its own
+# branch (fixall-loop), because main is usually checked out in the interactive checkout and git
+# allows a branch in only one tree. There, that branch plays local main: it is what lands, and
+# what iosdev/macdev move to. The PR still targets origin main.
 set -u
 
+LOCAL="${ASTRID_FIXALL_MAIN_BRANCH:-main}"
 GH="${LAND_GH:-gh}"
 REPO="${LAND_REPO:-Graceful-Tools/astrid-ios}"
 WAIT="${LAND_WAIT_SECONDS:-1200}"
@@ -27,20 +33,20 @@ BUILD=1
 fail() { print -r -- "RESULT: FAILED — $*"; exit 1; }
 git_() { git -c core.fsmonitor=false "$@"; }
 
-[ "$(git_ symbolic-ref -q --short HEAD)" = main ] || fail "not on main"
+[ "$(git_ symbolic-ref -q --short HEAD)" = "$LOCAL" ] || fail "not on $LOCAL"
 [ -z "$(git_ status --porcelain --untracked-files=no)" ] || fail "uncommitted changes; commit them first"
 git_ fetch -q origin || fail "could not fetch origin"
-git_ merge-base --is-ancestor origin/main main || fail "main has diverged from origin/main; rebase or merge it first"
+git_ merge-base --is-ancestor origin/main "$LOCAL" || fail "$LOCAL has diverged from origin/main; rebase or merge it first"
 
-ahead=$(git_ rev-list --count origin/main..main)
+ahead=$(git_ rev-list --count "origin/main..$LOCAL")
 if [ "$ahead" -gt 0 ]; then
-  subject=$(git_ log -1 --format=%s main)
+  subject=$(git_ log -1 --format=%s "$LOCAL")
   slug=$(print -r -- "$subject" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c1-48 | sed 's/-*$//')
-  branch="land/${slug:-main}-$(git_ rev-parse --short main)"
-  git_ push -q origin "main:refs/heads/$branch" 2>/dev/null || fail "could not push $branch"
+  branch="land/${slug:-main}-$(git_ rev-parse --short "$LOCAL")"
+  git_ push -q origin "${LOCAL}:refs/heads/$branch" 2>/dev/null || fail "could not push $branch"
   pr=$("$GH" pr list --repo "$REPO" --head "$branch" --state open --json number --jq '.[0].number' 2>/dev/null)
   if [ -z "$pr" ]; then
-    body=$(git_ log --format='- %s' origin/main..main)
+    body=$(git_ log --format='- %s' "origin/main..$LOCAL")
     url=$("$GH" pr create --repo "$REPO" --base main --head "$branch" --title "$subject" \
       --body "$ahead commit(s), landed by scripts/land-main.sh:"$'\n\n'"$body") || fail "could not open a PR for $branch"
     pr=${url##*/}
@@ -60,18 +66,18 @@ if [ "$ahead" -gt 0 ]; then
 
   "$GH" pr merge "$pr" --repo "$REPO" --merge --delete-branch >/dev/null 2>&1 || fail "PR #$pr: merge refused"
   git_ fetch -q origin || fail "merged PR #$pr but could not fetch it"
-  git_ merge -q --ff-only origin/main || fail "merged PR #$pr but local main would not fast-forward"
+  git_ merge -q --ff-only origin/main || fail "merged PR #$pr but local $LOCAL would not fast-forward"
   landed="PR #$pr merged"
 else
-  landed="main already on origin"
+  landed="$LOCAL already on origin"
 fi
 
 if [ "$BUILD" = 1 ]; then
   for b in iosdev macdev; do
-    git_ push -q origin "main:refs/heads/$b" 2>/dev/null || fail "$landed; pushing $b failed (not a fast-forward?)"
-    git_ update-ref "refs/heads/$b" main 2>/dev/null
+    git_ push -q origin "${LOCAL}:refs/heads/$b" 2>/dev/null || fail "$landed; pushing $b failed (not a fast-forward?)"
+    git_ update-ref "refs/heads/$b" "$LOCAL" 2>/dev/null
   done
-  print -r -- "RESULT: OK — $landed; main, iosdev and macdev at $(git_ rev-parse --short main)"
+  print -r -- "RESULT: OK — $landed; main, iosdev and macdev at $(git_ rev-parse --short "$LOCAL")"
 else
-  print -r -- "RESULT: OK — $landed; main at $(git_ rev-parse --short main), no build"
+  print -r -- "RESULT: OK — $landed; main at $(git_ rev-parse --short "$LOCAL"), no build"
 fi

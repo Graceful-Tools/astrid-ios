@@ -124,6 +124,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_NODE_STATE="$TMP/node.state" \
   FIXALL_RUN_STATE="$TMP/run-state" \
   FIXALL_FORCE=1 \
+  FIXALL_LOOP_TREE= \
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT= \
@@ -347,6 +348,7 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   FIXALL_NODE_STATE="$TMP/sandbox-node.state" \
   FIXALL_RUN_STATE="$TMP/sandbox-run-state" \
   FIXALL_STALL_ALERT_AFTER=3 \
+  FIXALL_LOOP_TREE="${TEST_LOOP_TREE:-}" \
   STUB_CLAUDE_EXIT=0 \
   STUB_QUEUE_EXIT=0 \
   "$SANDBOX/repo/scripts/fixall-loop.sh" > "$TMP/out.txt" 2>&1
@@ -609,6 +611,50 @@ if echo "$OUT" | grep -q "restarting on the new version" \
 else bad "a changed loop restarts itself once, on the new version, and finishes" "$OUT"; fi
 if tail -1 "$SANDBOX/repo/scripts/fixall-loop.sh" | grep -q "a change to the loop itself"; then ok
 else bad "…and the checkout now holds the new loop" "$(tail -2 "$SANDBOX/repo/scripts/fixall-loop.sh")"; fi
+clean_sandbox
+
+# --- ADEV-681: the loop works in its own worktree, so an interactive branch cannot stall it ----
+# 2026-12-06 21:30 → 12-07 05:00: an interactive session ended on adev-604-deciding-names with
+# uncommitted Info.plist edits, and 16 ticks skipped on "HEAD is on …, not main" with three
+# tasks Ready. The loop now runs from a sibling worktree on its own branch, made from
+# origin/main, and never touches the interactive checkout.
+cat > "$TMP/bin/claude-cwd" <<'STUB'
+#!/bin/bash
+echo "claude $*" >> "$CALLS"
+echo "claude-cwd $PWD main=$ASTRID_FIXALL_MAIN_BRANCH" >> "$CALLS"
+exit 0
+STUB
+chmod +x "$TMP/bin/claude-cwd"
+LOOP_TREE="$SANDBOX/astrid-ios-loop"
+sgit checkout -q -b adev-604-deciding-names
+dirty_sandbox
+TEST_LOOP_TREE="$LOOP_TREE" run_sandbox "$TMP/bin/claude-cwd"
+LOOP_TREE_REAL="$(cd "$SANDBOX" && pwd -P)/astrid-ios-loop"
+if grep -qxF "claude-cwd $LOOP_TREE_REAL main=fixall-loop" "$CALLS" || grep -qxF "claude-cwd $LOOP_TREE main=fixall-loop" "$CALLS"; then ok
+else bad "ADEV-681: an interactive checkout on a branch with edits does not stop the run, which works in the loop tree" "$OUT
+$(cat "$CALLS")"; fi
+if echo "$OUT" | tail -1 | grep -q '^RESULT: OK'; then ok
+else bad "ADEV-681: …and the tick finishes OK" "$OUT"; fi
+if [ "$(sgit branch --show-current)" = adev-604-deciding-names ] && [ -f "$SANDBOX/repo/work-in-progress.txt" ] \
+   && ! sgit log --oneline -1 | grep -q "wip:"; then ok
+else bad "ADEV-681: …and leaves the interactive checkout's branch and edits alone" "$(sgit status --short; sgit log --oneline -2)"; fi
+if [ "$(git -C "$LOOP_TREE" branch --show-current 2>/dev/null)" = fixall-loop ] \
+   && [ "$(git -C "$LOOP_TREE" rev-parse HEAD 2>/dev/null)" = "$(sgit rev-parse origin/main)" ]; then ok
+else bad "ADEV-681: the loop tree is on fixall-loop at origin/main" "$(git -C "$LOOP_TREE" status 2>&1 | head -3)"; fi
+# A second tick reuses the tree rather than failing to recreate it.
+TEST_LOOP_TREE="$LOOP_TREE" run_sandbox "$TMP/bin/claude-cwd"
+if grep -q "^claude-cwd " "$CALLS" && echo "$OUT" | tail -1 | grep -q '^RESULT: OK'; then ok
+else bad "ADEV-681: the next tick reuses the existing loop tree" "$OUT"; fi
+# A loop tree left on a task branch is guarded like the checkout used to be, on ITS branch name.
+git -C "$LOOP_TREE" checkout -q -b fix/left-behind
+TEST_LOOP_TREE="$LOOP_TREE" run_sandbox "$TMP/bin/claude-cwd"
+if echo "$OUT" | tail -1 | grep -q '^RESULT: SKIPPED — HEAD is on fix/left-behind, not fixall-loop'; then ok
+else bad "ADEV-681: the loop tree's own branch guard names fixall-loop" "$OUT"; fi
+git -C "$LOOP_TREE" checkout -q fixall-loop
+rm -f "$STALL_STATE"
+git -C "$SANDBOX/repo" worktree remove --force "$LOOP_TREE"
+sgit branch -q -D fixall-loop fix/left-behind
+sgit checkout -q main
 clean_sandbox
 
 # --- Doing must not be a dead end (2026-09-28) ------------------------------------

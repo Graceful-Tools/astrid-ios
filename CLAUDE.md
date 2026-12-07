@@ -227,6 +227,19 @@ before checking for new work, and the node shim forwards stop signals through wo
 cleanup. Tooling-path configuration, ordinary-comment handback/resume prerequisites, recovery
 details and on-device rollout checks live in `.claude/commands/fixall.md`.
 
+**The scheduled loop works in its own worktree, `../astrid-ios-loop`** (ADEV-681), never in
+`~/mycode/astrid-ios`. An interactive session that ended on a feature branch with uncommitted
+edits stalled the loop for a night. In that tree, *main* means the branch `fixall-loop`, and the
+loop exports it as `ASTRID_FIXALL_MAIN_BRANCH`. Git checks a branch out in one tree only, and the
+interactive checkout usually holds `main`. So a scheduled run:
+
+- branches from `$ASTRID_FIXALL_MAIN_BRANCH` and merges task branches into it, never `git checkout main`;
+- lands with `npm run land`, which lands that branch through the same PR to `origin/main`;
+- returns with `cd ../astrid-ios-loop` after each `cd ../astrid-web && …` helper, not `cd ../astrid-ios`.
+
+`FIXALL_LOOP_TREE=` (empty) runs the loop in place. The first build in a fresh loop tree is slow,
+and it can hit the SwiftPM artifact lock that fresh worktrees hit.
+
 **Run summaries go to the iOS list's Astrid chat, not to chat here** — per-task detail stays in
 each task's completion comment, and the terminal gets one `RESULT:` line. See
 `.claude/commands/fixall.md` §Reporting.

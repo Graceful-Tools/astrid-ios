@@ -45,6 +45,9 @@
 #   FIXALL_RUN_STATE    durable per-checkout run state (default: under ~/Library/Application
 #                       Support/Astrid; never in node_modules or a temporary directory)
 #   FIXALL_KILL_GRACE_SECONDS  grace before escalating a stopped process tree (default: 5)
+#   FIXALL_LOOP_TREE    the loop's own worktree (default: astrid-ios-loop beside this checkout;
+#                       empty = run in this checkout, the pre-ADEV-681 behaviour)
+#   FIXALL_LOOP_BRANCH  the branch the loop tree lands work on (default: fixall-loop)
 
 set -u
 export PATH="/opt/homebrew/bin:$PATH"
@@ -52,6 +55,57 @@ export PATH="/opt/homebrew/bin:$PATH"
 REPO="${0:A:h:h}"
 WEB="${ASTRID_WEB_DIR:-$REPO/../astrid-web}"
 export ASTRID_WEB_DIR="$WEB"
+
+# ── ADEV-681: work in the loop's own worktree, never the interactive checkout ──
+# launchd starts this script in ~/mycode/astrid-ios, which is also where people work. From
+# 2026-12-06 21:30 to 12-07 05:00 an interactive session that ended on adev-604-deciding-names,
+# with uncommitted Info.plist edits, made 16 ticks skip on "HEAD is on …, not main" while three
+# tasks sat Ready. So the loop works in a sibling worktree (a sibling, so every `../astrid-web`
+# in the allowlist and the docs still resolves) and execs that tree's copy of itself. The
+# interactive checkout is never switched, committed or stashed by the loop.
+#
+# The tree's branch is NOT main: git refuses to check one branch out in two trees, and the
+# interactive checkout usually sits on main. Inside the loop tree "main" means $LOOP_BRANCH,
+# exported as ASTRID_FIXALL_MAIN_BRANCH so the session and `npm run land` use it too.
+LOOP_BRANCH="${FIXALL_LOOP_BRANCH:-fixall-loop}"
+MAIN_BRANCH=main
+if [ "${FIXALL_IN_LOOP_TREE:-0}" = "1" ]; then
+  MAIN_BRANCH="$LOOP_BRANCH"
+else
+  LOOP_TREE="${FIXALL_LOOP_TREE-${REPO:h}/astrid-ios-loop}"
+  # An interrupted run in THIS checkout is recovered here first (its WIP save acts on this
+  # tree); the next tick moves to the loop tree.
+  OWN_ACTIVE="$HOME/Library/Application Support/Astrid/fixall-ios/$(printf '%s' "$REPO" | cksum | awk '{print $1}')/active"
+  if [ -n "$LOOP_TREE" ] && [ -z "${FIXALL_RUN_STATE:-}" ] && [ -d "$OWN_ACTIVE" ]; then
+    echo "  recovering this checkout's interrupted run before moving to $LOOP_TREE"
+    LOOP_TREE=""
+  fi
+  if [ -n "$LOOP_TREE" ]; then
+    LOOP_TREE="${LOOP_TREE:a}"
+    lgit() { git -C "$LOOP_TREE" -c core.fsmonitor=false "$@"; }
+    GIT_TERMINAL_PROMPT=0 git -C "$REPO" -c core.fsmonitor=false fetch -q origin main 2>/dev/null
+    if [ ! -e "$LOOP_TREE/.git" ]; then
+      git -C "$REPO" worktree prune 2>/dev/null
+      if git -C "$REPO" show-ref -q --verify "refs/heads/$LOOP_BRANCH"; then
+        git -C "$REPO" worktree add -q "$LOOP_TREE" "$LOOP_BRANCH" 2>&1
+      else
+        git -C "$REPO" worktree add -q --no-track -b "$LOOP_BRANCH" "$LOOP_TREE" origin/main 2>&1
+      fi || { echo "RESULT: FAILED — could not create the loop worktree $LOOP_TREE ($LOOP_BRANCH)"; exit 1; }
+      echo "  made the loop worktree $LOOP_TREE on $LOOP_BRANCH"
+    fi
+    # Bring a clean loop tree up to origin/main BEFORE running its copy of this script, so an
+    # old branch never runs a loop that predates this block. A dirty or parked tree is left for
+    # its own guards to report.
+    if [ "$(lgit symbolic-ref -q --short HEAD)" = "$LOOP_BRANCH" ] && [ -z "$(lgit status --porcelain 2>/dev/null)" ]; then
+      lgit merge -q --ff-only origin/main 2>/dev/null
+    fi
+    [ -x "$LOOP_TREE/scripts/fixall-loop.sh" ] \
+      || { echo "RESULT: FAILED — no scripts/fixall-loop.sh in the loop worktree $LOOP_TREE"; exit 1; }
+    FIXALL_IN_LOOP_TREE=1 exec "$LOOP_TREE/scripts/fixall-loop.sh" "$@"
+  fi
+fi
+export ASTRID_FIXALL_MAIN_BRANCH="$MAIN_BRANCH"
+
 TSX="${FIXALL_TSX:-$WEB/node_modules/.bin/tsx}"
 CLAUDE="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
 MODEL="${FIXALL_MODEL:-opus}"
@@ -341,25 +395,25 @@ restore_checkout() {
   dirty_after=$(git status --porcelain) || return 1
   if [ -n "$dirty_after" ]; then
     LEFT_DIRTY="$dirty_after"
-    if [ "$end_branch" = "main" ] || [ "$end_branch" = "HEAD" ]; then
+    if [ "$end_branch" = "$MAIN_BRANCH" ] || [ "$end_branch" = "main" ] || [ "$end_branch" = "HEAD" ]; then
       end_branch="wip/fixall-ios-$(date +%Y%m%d-%H%M%S)-$$"
       git checkout -q -b "$end_branch" || return 1
     fi
     git add -A && git commit -q --no-verify -m "wip: scheduled /fixall run ended mid-task — UNFINISHED, UNVERIFIED
 
-Saved by scripts/fixall-loop.sh so the checkout can return to main.
+Saved by scripts/fixall-loop.sh so the checkout can return to $MAIN_BRANCH.
 The build and tests have not been run on this. Continue from here; do not ship it." || return 1
     SAVED_BRANCH="$end_branch"
     echo "  run left uncommitted changes — saved as a WIP commit on $end_branch"
   fi
-  if [ "$end_branch" != "main" ]; then
+  if [ "$end_branch" != "$MAIN_BRANCH" ]; then
     git push -q -u origin "$end_branch" || return 1
     echo "  run left $end_branch — pushed it to origin for review"
     # Journaled, not a variable: when this runs during recovery the release may still fail
     # and be retried by a later process, which must name the same branch (AITD-572).
     printf '%s\n' "$end_branch" > "$ACTIVE_RUN/saved-branch" || return 1
-    git checkout -q main || return 1
-    echo "  returned to main from $end_branch"
+    git checkout -q "$MAIN_BRANCH" || return 1
+    echo "  returned to $MAIN_BRANCH from $end_branch"
   fi
   rm -f "$ACTIVE_RUN/guard-clean"
 }
@@ -440,9 +494,9 @@ $(echo "$DIRTY" | head -20)
 \`\`\`"
     exit 0
   fi
-  if [ "$BRANCH" != "main" ]; then
-    skip_and_maybe_alert "HEAD is on $BRANCH, not main" \
-      "The tree is clean but parked on \`$BRANCH\`. Merging it to \`main\` (or checking \`main\` out) starts the ticks again."
+  if [ "$BRANCH" != "$MAIN_BRANCH" ]; then
+    skip_and_maybe_alert "HEAD is on $BRANCH, not $MAIN_BRANCH" \
+      "The tree (\`$REPO\`) is clean but parked on \`$BRANCH\`. Merging it to \`$MAIN_BRANCH\` (or checking \`$MAIN_BRANCH\` out) starts the ticks again."
     exit 0
   fi
   GUARDS_CONFIRMED_CLEAN=1
@@ -465,7 +519,7 @@ if [ "$GUARDS_CONFIRMED_CLEAN" -eq 1 ] && [ "${FIXALL_SELF_UPDATED:-0}" != "1" ]
      && git -c core.fsmonitor=false merge -q --ff-only origin/main 2>/dev/null; then
     AFTER=$(git rev-parse HEAD)
     if [ "$BEFORE" != "$AFTER" ]; then
-      echo "  updated main $(git rev-parse --short "$BEFORE") → $(git rev-parse --short "$AFTER")"
+      echo "  updated $MAIN_BRANCH $(git rev-parse --short "$BEFORE") → $(git rev-parse --short "$AFTER")"
       if ! git diff --quiet "$BEFORE" "$AFTER" -- scripts/fixall-loop.sh; then
         echo "  the loop changed — restarting on the new version"
         FIXALL_SELF_UPDATED=1 exec "$0" "$@"
