@@ -62,9 +62,11 @@ struct BoardQuestionBadge: View {
     static let style = AstridPill.Style.solid(fill: Theme.error, text: Theme.onErrorFill)
 
     let task: Task
+    /// The signed-in user, so the card's assignee reads "Waiting on you · {age}" (ADEV-671).
+    var viewerId: String? = AuthManager.shared.userId
 
     var body: some View {
-        if let text = TaskAttention.badge(for: task) {
+        if let text = TaskAttention.badge(for: task, viewerId: viewerId) {
             AstridPill(text: text, style: Self.style)
                 .accessibilityLabel(Text(verbatim: text))
                 .accessibilityIdentifier("board.card.newQuestion")

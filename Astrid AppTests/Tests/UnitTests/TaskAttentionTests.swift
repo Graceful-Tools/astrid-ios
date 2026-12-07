@@ -20,8 +20,11 @@ final class TaskAttentionTests: XCTestCase {
     func testAttentionAnswersOnlyForAnOpenInboxCardWithAKnownReason() {
         XCTAssertEqual(TaskAttention.reason(of: task("a", reason: "agent_stalled")), .agentStalled)
         XCTAssertEqual(TaskAttention.reason(of: task("a", reason: "agent_wake_capped")), .agentWakeCapped)
-        // Moved on without the server's clear reaching this copy: nothing is drawn.
-        XCTAssertNil(TaskAttention.reason(of: task("a", reason: "agent_stalled", role: "ready")))
+        // Moved on without the server's clear reaching this copy: nothing is drawn. Ready is a lane
+        // that asks for a person (ADEV-671, core ADEV-648); Doing and Waiting are not.
+        XCTAssertNil(TaskAttention.reason(of: task("a", reason: "agent_stalled", role: "doing")))
+        XCTAssertNil(TaskAttention.reason(of: task("a", reason: "agent_stalled", role: "waiting")))
+        XCTAssertEqual(TaskAttention.reason(of: task("a", reason: "agent_stalled", role: "ready")), .agentStalled)
         XCTAssertNil(TaskAttention.reason(of: task("a", reason: "agent_stalled", completed: true)))
         // A reason a newer server added is ignored, not mislabelled.
         XCTAssertNil(TaskAttention.reason(of: task("a", reason: "something_newer")))
@@ -120,8 +123,64 @@ final class TaskAttentionTests: XCTestCase {
 
         // No question, or a question already answered and moved on: nothing.
         XCTAssertNil(TaskAttention.badge(for: task("a")))
-        XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", role: "ready")))
+        XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", role: "doing")))
         XCTAssertNil(TaskAttention.badge(for: task("q", reason: "agent_question", completed: true)))
+    }
+
+    /// ADEV-671 (core ADEV-648, web ADEV-647): an agent's handover in Ready asks for a person
+    /// too. The card's assignee reads "Waiting on you · {age}"; everyone else still reads
+    /// "New question". Contract: astrid-core contracts/fixtures/task-attention.json,
+    /// `attention/a-ready-card-handed-to-a-person`.
+    func testADEV671_aReadyHandoverSaysWaitingOnYouToItsAssignee() {
+        let now = escalatedAt.addingTimeInterval(3 * 3600)
+        var handover = task("q", reason: "agent_question", at: escalatedAt, role: "ready")
+        handover.assigneeId = "jon"
+
+        XCTAssertEqual(TaskAttention.reason(of: handover), .agentQuestion, "Ready asks for a person now")
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        let age = formatter.localizedString(for: escalatedAt, relativeTo: now)
+        XCTAssertEqual(TaskAttention.badge(for: handover, viewerId: "jon", now: now), "Waiting on you · \(age)")
+        XCTAssertEqual(TaskAttention.badge(for: handover, viewerId: "someone-else", now: now), "New question")
+        XCTAssertEqual(TaskAttention.badge(for: handover, viewerId: nil, now: now), "New question")
+
+        // A co-assignee is waited on too (AssigneeResolver, AITD-466).
+        handover.assigneeIds = ["jon", "ana"]
+        XCTAssertEqual(TaskAttention.badge(for: handover, viewerId: "ana", now: now), "Waiting on you · \(age)")
+
+        // No time recorded: the age is dropped, not shown empty.
+        var untimed = task("u", reason: "agent_question", role: "ready")
+        untimed.assigneeId = "jon"
+        XCTAssertEqual(TaskAttention.badge(for: untimed, viewerId: "jon", now: now), "Waiting on you")
+
+        // The Inbox question reads the same way for its assignee (web shows it in either lane).
+        var inbox = task("i", reason: "agent_question", at: escalatedAt)
+        inbox.assigneeId = "jon"
+        XCTAssertEqual(TaskAttention.badge(for: inbox, viewerId: "jon", now: now), "Waiting on you · \(age)")
+
+        // The bottom row carries the same text.
+        XCTAssertEqual(BoardCardMeta.items(for: handover, viewerId: "jon", now: now), [.question("Waiting on you · \(age)")])
+    }
+
+    /// ADEV-671: the pinned core floats a Ready handover above the rest of Ready (core ADEV-648),
+    /// the way it floats the Inbox's.
+    @MainActor
+    func testADEV671_theCoreFloatsAReadyHandoverFirst() throws {
+        let cards = [
+            task("a", role: "ready"),
+            task("b", reason: "agent_question", at: escalatedAt, role: "ready"),
+        ].map { card -> Task in
+            var filed = card
+            filed.listIds = ["board"]
+            return filed
+        }
+        var list = TaskList(id: "board", name: "Board")
+        list.projectId = "p1"
+        list.manualSortOrder = ["a", "b"]
+        let session = try CoreBoardFixture.session(tasks: cards, lists: [list],
+                                                   projects: [Project(id: "p1", name: "Board")])
+        let columns = try CoreBoardFixture.drawn(session, listId: "board")
+        XCTAssertEqual(columns.first { $0.id == "ready" }?.ids, ["b", "a"])
     }
 
     /// ADEV-550: the pill sits in the card's bottom row, right after the task id and before the

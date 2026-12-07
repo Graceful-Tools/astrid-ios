@@ -193,7 +193,7 @@ struct TaskRowView: View {
                 // The task id, muted, on board cards only (AITD-437, spec §7) — never in a list.
                 let boardIdentifier = surface == .boardCard ? TaskIdentifiers.boardCardLabel(for: task) : nil
                 // A card's "New question" pill, right after the id (ADEV-550; order: BoardCardMeta).
-                let boardQuestion = surface == .boardCard ? TaskAttention.badge(for: task) : nil
+                let boardQuestion = surface == .boardCard ? TaskAttention.badge(for: task, viewerId: AuthManager.shared.userId) : nil
                 // The board column as a coloured pill, on list rows only (AITD-613) — a board
                 // card's column header already says it.
                 let boardStatus = surface == .boardCard ? nil

@@ -15,10 +15,11 @@ enum BoardCardMeta {
 
     /// The task id, then the pill (`TaskAttention.badge`), then the due date: each only when the
     /// card has one. `showsDue` is the caller's, since a public list's card hides its date.
-    static func items(for task: Task, showsDue: Bool = true) -> [Item] {
+    /// `viewerId` is the signed-in user, so the pill can say "Waiting on you" (ADEV-671).
+    static func items(for task: Task, showsDue: Bool = true, viewerId: String? = nil, now: Date = Date()) -> [Item] {
         var items: [Item] = []
         if let identifier = TaskIdentifiers.boardCardLabel(for: task) { items.append(.identifier(identifier)) }
-        if let question = TaskAttention.badge(for: task) { items.append(.question(question)) }
+        if let question = TaskAttention.badge(for: task, viewerId: viewerId, now: now) { items.append(.question(question)) }
         if showsDue, task.dueDateTime != nil { items.append(.due) }
         return items
     }
