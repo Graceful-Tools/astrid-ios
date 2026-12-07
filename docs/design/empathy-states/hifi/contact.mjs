@@ -11,7 +11,7 @@ const webDir = process.env.ASTRID_WEB_DIR || resolve(HERE, '../../../../../astri
 const sharp = createRequire(join(webDir, 'package.json'))('sharp')
 
 const METAPHORS = ['race', 'wall', 'chef', 'garden', 'hike']
-const STATES = ['inbox', 'ready', 'doing', 'waiting', 'done']
+const STATES = ['inbox', 'ready', 'doing', 'waiting', 'done', 'deciding']
 const T = 200, PAD = 10
 const W = STATES.length * (T + PAD) + PAD, H = METAPHORS.length * (T + PAD) + PAD
 
