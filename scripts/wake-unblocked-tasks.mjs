@@ -12,11 +12,12 @@
 // whoever handed it off).
 //
 // Usage: node scripts/wake-unblocked-tasks.mjs [--dry-run]
-// Needs ASTRID_OAUTH_CLIENT_ID / _SECRET in astrid-web/.env.local (ASTRID_WEB overrides the
-// path). Exit 0 unless something could not be asked.
-import fs from 'node:fs';
+// Needs ASTRID_OAUTH_CLIENT_ID / _SECRET in astrid-web/.env.local, or the secret in the Keychain
+// item astrid-oauth-client-secret (ASTRID_WEB overrides the path; lib/astrid-oauth-credentials.mjs).
+// Exit 0 unless something could not be asked.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import { wakeDecision, wakeComment } from './lib/unblocked-waker.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,11 +29,9 @@ const DRY = process.argv.includes('--dry-run');
 
 const fail = m => { console.log(`wake-unblocked: could not check — ${m}`); process.exit(1); };
 
-const webEnv = (() => { try { return fs.readFileSync(path.join(WEB, '.env.local'), 'utf8'); } catch { return ''; } })();
-const webVar = k => (webEnv.match(new RegExp('^' + k + '=(.*)$', 'm')) || [])[1]?.replace(/^["']|["']$/g, '');
-const clientId = webVar('ASTRID_OAUTH_CLIENT_ID');
-const clientSecret = webVar('ASTRID_OAUTH_CLIENT_SECRET');
-if (!clientId || !clientSecret) fail(`no ASTRID_OAUTH_CLIENT_ID/_SECRET in ${WEB}/.env.local`);
+// The secret may be in the Keychain instead of .env.local (ADEV-643).
+const { clientId, clientSecret, missing } = astridOAuthCredentials({ webDir: WEB });
+if (missing) fail(missing);
 
 const tokenRes = await fetch(`${API}/api/v1/oauth/token`, {
   method: 'POST',

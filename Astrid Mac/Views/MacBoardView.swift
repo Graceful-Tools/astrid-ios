@@ -287,7 +287,7 @@ struct MacBoardView: View {
                 }
                 // The task id, muted, then a question's pill, then the date — the iOS card's
                 // metadata row (AITD-505; the pill's place is ADEV-550, in `BoardCardMeta`).
-                let meta = BoardCardMeta.items(for: t)
+                let meta = BoardCardMeta.items(for: t, viewerId: AuthManager.shared.userId)
                 if !meta.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(Array(meta.enumerated()), id: \.offset) { _, item in
