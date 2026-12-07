@@ -9,7 +9,7 @@
 // a broken hook must never turn into an allow.
 //
 // Env: ASTRID_FIXALL_CLAIMS_FILE (set by the loop), ASTRID_WEB_DIR (astrid-web, for the OAuth
-// pair in .env.local), FIXALL_APPROVAL_WAIT_SECONDS (1200), FIXALL_APPROVAL_POLL_SECONDS (15),
+// pair in .env.local or the Keychain; lib/astrid-oauth-credentials.mjs), FIXALL_APPROVAL_WAIT_SECONDS (1200), FIXALL_APPROVAL_POLL_SECONDS (15),
 // FIXALL_APPROVALS_USED (file of used Allow-once answers), FIXALL_APPROVALS_HINTED (file of
 // requests already sent back once with their plain form; default: beside the claims file, so it
 // lasts one run), FIXALL_APPROVALS_AUTO (log of requests allowed without asking because they only
@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
   AGENT_ID, approversOf, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
   timeoutMessage,
@@ -92,16 +93,14 @@ if (!claimed) {
 }
 
 try {
-  const webEnv = (() => { try { return fs.readFileSync(path.join(WEB, '.env.local'), 'utf8'); } catch { return ''; } })();
-  const webVar = k => (webEnv.match(new RegExp('^' + k + '=(.*)$', 'm')) || [])[1]?.replace(/^["']|["']$/g, '');
+  // The secret may be in the Keychain instead of .env.local (ADEV-643). Without this the token
+  // call went out with no secret, answered HTTP 400, and every ask was refused (2026-12-07).
+  const { clientId, clientSecret, missing } = astridOAuthCredentials({ webDir: WEB });
+  if (missing) throw new Error(missing);
   const tokenRes = await fetch(`${API}/api/v1/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      grant_type: 'client_credentials',
-      client_id: webVar('ASTRID_OAUTH_CLIENT_ID'),
-      client_secret: webVar('ASTRID_OAUTH_CLIENT_SECRET'),
-    }),
+    body: JSON.stringify({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }),
   });
   if (!tokenRes.ok) throw new Error(`OAuth token HTTP ${tokenRes.status}`);
   const { access_token: token } = await tokenRes.json();
