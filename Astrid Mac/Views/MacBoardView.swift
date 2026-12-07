@@ -200,11 +200,13 @@ struct MacBoardView: View {
                     // The shared empty state at the Mac's density, as on iOS (ADEV-166). The hi-fi
                     // art, once today's set is cached; a project's short rows skip it so one board
                     // never shows a different metaphor per row (ADEV-127).
+                    // The frame, and over it its moving marker when it has one (ADEV-604).
+                    let art = rowOfProjectId == nil ? empathyArt.art(listId: listId, column: col) : nil
                     AstridSpeechBubble(
                         message: BoardColumnEmptyMessage.decide(col).text,
-                        character: rowOfProjectId == nil ? empathyArt.frame(listId: listId, column: col) : nil,
+                        character: art?.image,
                         density: rowOfProjectId == nil ? .compact : .textOnly,
-                        badge: BoardColumnSymbol.emptyArtBadge(for: EmpathyArt.state(for: col)),
+                        marker: art?.marker,
                         messageIdentifier: "board.column.empty.\(col.id)")
                         .padding(.leading, rowOfProjectId == nil ? Theme.spacing16 : 0)
                         .padding(.vertical, Theme.spacing8)

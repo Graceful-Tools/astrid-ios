@@ -449,9 +449,9 @@ struct BoardColumnView: View {
                 // Same EmptyStateView (Astrid + speech bubble) the flat
                 // list view uses — board columns get the same friendly
                 // empty state instead of a bare "No tasks" label.
-                EmptyStateView(message: emptyColumnMessage,
-                               character: empathyArt.frame(listId: selectedList?.id, column: column),
-                               badge: BoardColumnSymbol.emptyArtBadge(for: EmpathyArt.state(for: column)))
+                // The frame, and over it its moving marker when it has one (ADEV-604).
+                let art = empathyArt.art(listId: selectedList?.id, column: column)
+                EmptyStateView(message: emptyColumnMessage, character: art?.image, marker: art?.marker)
                     .padding(.vertical, 8)
             }
         }

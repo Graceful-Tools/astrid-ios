@@ -74,7 +74,7 @@ final class EmpathyArtTests: XCTestCase {
         XCTAssertEqual(EmpathyArt.state(for: col("doing")), .doing)
         XCTAssertEqual(EmpathyArt.state(for: col("waiting")), .waiting)
         XCTAssertEqual(EmpathyArt.state(for: col(VIRTUAL_DONE_COLUMN_ID, .done)), .done)
-        XCTAssertNil(EmpathyArt.state(for: col("custom-review")))
+        XCTAssertEqual(EmpathyArt.state(for: col("custom-review")), .deciding, "ADEV-604: a column someone added")
     }
 
     func testADEV127NoMetaphorsMeansNoMetaphor() {
@@ -155,13 +155,79 @@ final class EmpathyArtTests: XCTestCase {
         let m = try JSONDecoder().decode(EmpathyArtManifest.self, from: Data(manifestJSON.utf8))
         store.saveManifest(m)
         let sha = EmpathyArtStore.sha256Hex(pixel)
-        for state in EmpathyArtState.allCases.dropLast() {
+        for state in EmpathyArtState.required.dropLast() {
             _ = store.save(pixel, metaphor: "race", state: state, sha256: sha)
         }
         XCTAssertFalse(store.isComplete(metaphor: "race"),
                        "a half-fetched set would mix hi-fi and built-in art across one board")
         _ = store.save(pixel, metaphor: "race", state: .done, sha256: sha)
         XCTAssertTrue(store.isComplete(metaphor: "race"))
+    }
+
+    // MARK: - ADEV-604: Astrid deciding, and the markers that move
+
+    /// Jon, 2026-12-06: "only if the user creates a new custom board, eg 'testing'
+    /// 'experimenting' etc. the existing board images are great. don't change them!!!"
+    func testADEV604ACustomColumnShowsAstridDeciding() {
+        XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "testing"), .deciding)
+        XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "ready"), .ready)
+        XCTAssertEqual(EmpathyArt.state(completed: true, statusRole: "testing"), .done)
+    }
+
+    /// A server without the deciding frames (self-hosted, older) must not cost a board its art:
+    /// only the five original states decide whether a metaphor is drawn.
+    func testADEV604AMetaphorWithoutItsDecidingFrameIsStillShown() throws {
+        let store = try tempStore()
+        store.saveManifest(try JSONDecoder().decode(EmpathyArtManifest.self, from: Data(manifestJSON.utf8)))
+        let sha = EmpathyArtStore.sha256Hex(pixel)
+        for state in EmpathyArtState.required { _ = store.save(pixel, metaphor: "race", state: state, sha256: sha) }
+        XCTAssertTrue(store.isComplete(metaphor: "race"))
+        XCTAssertFalse(store.hasFrame(metaphor: "race", state: .deciding))
+    }
+
+    private var markersJSON: String {
+        let sha = EmpathyArtStore.sha256Hex(pixel)
+        return """
+        {"version":1,"revision":"rev2","metaphors":["race"],"states":["inbox","ready","doing","waiting","done","deciding"],
+         "frames":[{"metaphor":"race","state":"doing","url":"https://www.astrid.cc/images/empathy-art/race-doing.a.webp",
+                    "sha256":"\(sha)","bytes":10,"marker":"gear",
+                    "bare":{"url":"https://www.astrid.cc/images/empathy-art/race-doing-bare.b.webp","sha256":"\(sha)","bytes":9}},
+                   {"metaphor":"race","state":"ready","url":"https://www.astrid.cc/images/empathy-art/race-ready.c.webp",
+                    "sha256":"\(sha)","bytes":10}],
+         "markers":{"box":{"left":0.73,"top":0.025,"size":0.23},
+                    "sprites":{"gear":["gear"],"bulb":["bulb-lit","bulb-off"],"hourglass":["hourglass-half","hourglass-full","hourglass-empty"]},
+                    "files":[{"name":"gear","url":"https://www.astrid.cc/images/empathy-art/marker-gear.d.webp","sha256":"\(sha)","bytes":8}]}}
+        """
+    }
+
+    func testADEV604DecodesTheMovingMarkersAndAnOlderManifestWithout() throws {
+        let m = try JSONDecoder().decode(EmpathyArtManifest.self, from: Data(markersJSON.utf8))
+        XCTAssertEqual(m.frames.first?.marker, "gear")
+        XCTAssertEqual(m.frames.first?.bare?.bytes, 9)
+        XCTAssertNil(m.frames.last?.marker)
+        XCTAssertEqual(m.markers?.box, EmpathyMarkerBox(left: 0.73, top: 0.025, size: 0.23))
+        XCTAssertEqual(m.markers?.sprites["hourglass"], ["hourglass-half", "hourglass-full", "hourglass-empty"])
+        XCTAssertNil(try JSONDecoder().decode(EmpathyArtManifest.self, from: Data(manifestJSON.utf8)).markers)
+    }
+
+    /// The marker moves only once the frame without it and every sprite are on disk; until then
+    /// the column draws the still frame, marker painted in, never a bare frame with no marker.
+    func testADEV604AMarkerMovesOnlyOnceItsBareFrameAndSpritesAreOnDisk() throws {
+        let store = try tempStore()
+        store.saveManifest(try JSONDecoder().decode(EmpathyArtManifest.self, from: Data(markersJSON.utf8)))
+        let sha = EmpathyArtStore.sha256Hex(pixel)
+        XCTAssertNil(store.movingMarker(metaphor: "race", state: .doing))
+        XCTAssertTrue(store.saveBare(pixel, metaphor: "race", state: .doing, sha256: sha))
+        XCTAssertNil(store.movingMarker(metaphor: "race", state: .doing), "the sprite is not there yet")
+        XCTAssertFalse(store.saveSprite(pixel, name: "gear", sha256: String(repeating: "0", count: 64)),
+                       "a sprite is kept only when its checksum matches")
+        XCTAssertTrue(store.saveSprite(pixel, name: "gear", sha256: sha))
+        XCTAssertTrue(store.hasSprite(name: "gear", sha256: sha))
+        let marker = try XCTUnwrap(store.movingMarker(metaphor: "race", state: .doing))
+        XCTAssertEqual(marker.kind, .gear)
+        XCTAssertEqual(marker.sprites, ["gear"])
+        XCTAssertEqual(store.bareData(metaphor: "race", state: .doing), pixel)
+        XCTAssertNil(store.movingMarker(metaphor: "race", state: .ready), "Ready's marker stands still")
     }
 
     // MARK: - Who may show it

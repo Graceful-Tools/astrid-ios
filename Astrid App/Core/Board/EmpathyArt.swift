@@ -15,6 +15,13 @@ import Foundation
 /// A board column's state, as the art names it.
 nonisolated enum EmpathyArtState: String, CaseIterable, Sendable {
     case inbox, ready, doing, waiting, done
+    /// A column someone added ("Testing", "Experimenting"): Astrid deciding, A or B (ADEV-604).
+    case deciding
+
+    /// What must be on disk before a metaphor is drawn at all: the five states the art has always
+    /// had. A later state is drawn once it is there and is the built-in character until then, so a
+    /// server without it never costs a board its hi-fi art.
+    static let required: [EmpathyArtState] = [.inbox, .ready, .doing, .waiting, .done]
 }
 
 nonisolated enum EmpathyArt {
@@ -50,7 +57,9 @@ nonisolated enum EmpathyArt {
     }
 
     /// The fixture's column rule: Done wins, Inbox is no role, ready/doing/waiting are
-    /// themselves, a custom column has no frame.
+    /// themselves, and any other column is one someone added, which shows Astrid deciding
+    /// (ADEV-604). Jon, 2026-12-06: "only if the user creates a new custom board … the existing
+    /// board images are great. don't change them".
     static func state(completed: Bool, statusRole: String?) -> EmpathyArtState? {
         if completed { return .done }
         guard let statusRole else { return .inbox }
@@ -58,7 +67,7 @@ nonisolated enum EmpathyArt {
         case "ready": return .ready
         case "doing": return .doing
         case "waiting": return .waiting
-        default: return nil
+        default: return .deciding
         }
     }
 
@@ -98,16 +107,98 @@ nonisolated enum EmpathyArt {
     static let missingFramesRetryInterval: TimeInterval = 10 * 60
 }
 
+// MARK: - Moving markers (ADEV-604)
+
+/// A frame's state marker that moves: Inbox's bulb blinks, Doing's gear turns, Waiting's hourglass
+/// runs through its sand and turns over. The column draws the frame without its marker and lays
+/// the marker's 3D sprites in the square the still frame has it painted in.
+nonisolated enum EmpathyMarkerKind: String, Sendable {
+    case bulb, gear, hourglass
+}
+
+/// Where a marker sits, as fractions of the frame's side, from its top-left corner.
+nonisolated struct EmpathyMarkerBox: Codable, Equatable, Sendable {
+    let left: Double
+    let top: Double
+    let size: Double
+}
+
+/// How each marker moves, from the wall clock so every marker on screen keeps the same time, in
+/// step with web (`.empathy-marker-*` in astrid-web `styles/components.css`).
+nonisolated enum EmpathyMarkerMotion {
+    /// One gear turn, as the column header's gear (`BoardColumnSymbolView.secondsPerTurn`).
+    static let gearSecondsPerTurn: Double = 8
+    static let hourglassCycle: Double = 5
+    static let bulbCycle: Double = 4
+
+    private static func phase(_ date: Date, _ cycle: Double) -> Double {
+        date.timeIntervalSince1970.truncatingRemainder(dividingBy: cycle) / cycle
+    }
+
+    static func gearAngle(at date: Date) -> Double { phase(date, gearSecondsPerTurn) * 360 }
+
+    /// Which hourglass sprite shows and how far it has turned over. Sprites are named in the
+    /// manifest's order: 0 half (the still pose), 1 full, 2 empty. Full, half, run through, then
+    /// it turns over, and run through upside down is full again, so the loop has no jump.
+    struct HourglassPose: Equatable {
+        let sprite: Int
+        let degrees: Double
+    }
+
+    static func hourglass(at date: Date) -> HourglassPose {
+        let p = phase(date, hourglassCycle)
+        let sprite = p < 0.255 ? 1 : p < 0.495 ? 0 : 2
+        let turn = min(max((p - 0.78) / 0.18, 0), 1)
+        return HourglassPose(sprite: sprite, degrees: turn * turn * (3 - 2 * turn) * 180)
+    }
+
+    /// The unlit bulb's opacity over the lit one: lit, then a double flicker off and back.
+    static func bulbOffOpacity(at date: Date) -> Double {
+        // Percent of the cycle, as web's `@keyframes empathy-bulb-off` writes them.
+        let p = phase(date, bulbCycle) * 100
+        let keys: [(Double, Double)] = [(0, 0), (74, 0), (76, 1), (80, 1), (82, 0),
+                                        (85, 0), (87, 1), (91, 1), (93, 0), (100, 0)]
+        guard let upper = keys.firstIndex(where: { $0.0 >= p }), upper > 0 else { return 0 }
+        let (x0, y0) = keys[upper - 1], (x1, y1) = keys[upper]
+        return x1 == x0 ? y1 : y0 + (y1 - y0) * (p - x0) / (x1 - x0)
+    }
+}
+
 // MARK: - Wire shape
 
 /// `GET /api/v1/empathy-art` (astrid-web `docs/API_CONTRACT.md`).
 nonisolated struct EmpathyArtManifest: Codable, Equatable, Sendable {
+    struct File: Codable, Equatable, Sendable {
+        let url: String
+        let sha256: String
+        let bytes: Int
+    }
+
     struct Frame: Codable, Equatable, Sendable {
         let metaphor: String
         let state: String
         let url: String
         let sha256: String
         let bytes: Int
+        /// The marker painted in this frame, when it is one that moves (ADEV-604).
+        var marker: String? = nil
+        /// The same frame with no marker, to draw the moving one over.
+        var bare: File? = nil
+    }
+
+    /// The moving markers (ADEV-604). Absent from an older server, which leaves every frame still.
+    struct Markers: Codable, Equatable, Sendable {
+        struct Sprite: Codable, Equatable, Sendable {
+            let name: String
+            let url: String
+            let sha256: String
+            let bytes: Int
+        }
+
+        let box: EmpathyMarkerBox
+        /// Each marker's sprites by name, the first being the still pose painted into the frame.
+        let sprites: [String: [String]]
+        let files: [Sprite]
     }
 
     let version: Int
@@ -115,6 +206,7 @@ nonisolated struct EmpathyArtManifest: Codable, Equatable, Sendable {
     let metaphors: [String]
     let states: [String]
     let frames: [Frame]
+    var markers: Markers? = nil
 
     /// The manifest version this client understands. A newer one is ignored and the built-in
     /// art stays, rather than guessing at a shape that changed.
@@ -157,6 +249,75 @@ nonisolated final class EmpathyArtStore: @unchecked Sendable {
         frameURL(metaphor: metaphor, state: state).appendingPathExtension("sha256")
     }
 
+    /// The frame with no marker (ADEV-604), beside the frame.
+    private func bareURL(metaphor: String, state: EmpathyArtState) -> URL {
+        let safe = metaphor.filter { $0.isLetter || $0.isNumber || $0 == "-" }
+        return directory.appendingPathComponent("\(safe)-\(state.rawValue)-bare.img")
+    }
+
+    /// A moving marker's sprite (ADEV-604).
+    private func spriteURL(name: String) -> URL {
+        let safe = name.filter { $0.isLetter || $0.isNumber || $0 == "-" }
+        return directory.appendingPathComponent("marker-\(safe).img")
+    }
+
+    private func has(_ url: URL, sha256: String) -> Bool {
+        guard let stored = try? String(contentsOf: url.appendingPathExtension("sha256"), encoding: .utf8)
+        else { return false }
+        return stored == sha256.lowercased() && fileManager.fileExists(atPath: url.path)
+    }
+
+    private func save(_ data: Data, to url: URL, sha256: String) -> Bool {
+        guard Self.sha256Hex(data) == sha256.lowercased() else { return false }
+        do {
+            try data.write(to: url, options: .atomic)
+            try sha256.lowercased().write(to: url.appendingPathExtension("sha256"), atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func hasBare(metaphor: String, state: EmpathyArtState, sha256: String) -> Bool {
+        has(bareURL(metaphor: metaphor, state: state), sha256: sha256)
+    }
+
+    @discardableResult
+    func saveBare(_ data: Data, metaphor: String, state: EmpathyArtState, sha256: String) -> Bool {
+        save(data, to: bareURL(metaphor: metaphor, state: state), sha256: sha256)
+    }
+
+    func bareData(metaphor: String, state: EmpathyArtState) -> Data? {
+        try? Data(contentsOf: bareURL(metaphor: metaphor, state: state))
+    }
+
+    func hasSprite(name: String, sha256: String) -> Bool { has(spriteURL(name: name), sha256: sha256) }
+
+    @discardableResult
+    func saveSprite(_ data: Data, name: String, sha256: String) -> Bool {
+        save(data, to: spriteURL(name: name), sha256: sha256)
+    }
+
+    func spriteData(name: String) -> Data? { try? Data(contentsOf: spriteURL(name: name)) }
+
+    /// How this frame's marker moves, when it does and everything to draw it is on disk: the
+    /// bare frame and every sprite. Nil draws the still frame, marker painted in.
+    func movingMarker(metaphor: String, state: EmpathyArtState) -> (kind: EmpathyMarkerKind, box: EmpathyMarkerBox, sprites: [String])? {
+        guard let manifest, let markers = manifest.markers,
+              let frame = manifest.frames.first(where: { $0.metaphor == metaphor && $0.state == state.rawValue }),
+              let kind = frame.marker.flatMap(EmpathyMarkerKind.init(rawValue:)), frame.bare != nil,
+              let sprites = markers.sprites[kind.rawValue], !sprites.isEmpty,
+              fileManager.fileExists(atPath: bareURL(metaphor: metaphor, state: state).path),
+              sprites.allSatisfy({ fileManager.fileExists(atPath: spriteURL(name: $0).path) })
+        else { return nil }
+        return (kind, markers.box, sprites)
+    }
+
+    /// This state's frame is on disk.
+    func hasFrame(metaphor: String, state: EmpathyArtState) -> Bool {
+        fileManager.fileExists(atPath: frameURL(metaphor: metaphor, state: state).path)
+    }
+
     static func sha256Hex(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
@@ -196,9 +357,10 @@ nonisolated final class EmpathyArtStore: @unchecked Sendable {
         try? Data(contentsOf: frameURL(metaphor: metaphor, state: state))
     }
 
-    /// Every state of this metaphor is on disk — the condition for drawing any of them.
+    /// Every state this metaphor needs is on disk — the condition for drawing any of them. A
+    /// later state (deciding) is not required, so a server without it keeps the rest.
     func isComplete(metaphor: String) -> Bool {
-        EmpathyArtState.allCases.allSatisfy {
+        EmpathyArtState.required.allSatisfy {
             fileManager.fileExists(atPath: frameURL(metaphor: metaphor, state: $0).path)
         }
     }
