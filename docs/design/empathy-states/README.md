@@ -43,8 +43,9 @@ Inbox, Doing and Waiting share one set of marker sprites, `hifi/markers/*.webp`,
 `markers.mjs` (paid): `bulb-lit`/`bulb-off`, `gear`, and `hourglass-full`/`-half`/`-empty`.
 Variants of one marker are drawn in a single image so they match, then cut onto one shared square.
 `paint.mjs` (free) clears each of those frames' original marker (the bulb, a progress bar, a
-clock) and paints the sprite into the same box in every frame, `MARKER_BOX` (left 0.73, top 0.025,
-side 0.23 of the frame). The apps draw the same sprite in that box over the still frame and
+clock) and paints the sprite into the same box in every frame (`markers/markers.json`: left 0.73,
+top 0.025, side 0.23 of the frame). It also writes each of those frames with no marker,
+`hifi/bare/<metaphor>-<state>.webp`, which is what an animating app draws under the moving sprite. The apps draw the same sprite in that box over the still frame and
 animate it: the gear turns, the hourglass steps through its sand, the bulb blinks between lit and
 off. The moving marker then lands exactly on the painted one. Only the markers' own pixels change:
 the characters and props are untouched.
