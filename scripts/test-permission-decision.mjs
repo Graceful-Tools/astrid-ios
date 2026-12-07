@@ -21,6 +21,23 @@ test('ADEV-249 the signature is stable for the same request and differs for anot
   assert.notEqual(sig, requestSignature({ tool_name: 'Bash', tool_input: { command: 'rm -rf build' } }));
 });
 
+test('ADEV-640 a timeout or background flag does not make an approved command a new request', () => {
+  // Jon allowed 7358f6bf for the task; the next run added timeout 300000, got a new id, and waited
+  // 20 minutes unanswered.
+  const cmd = { tool_name: 'Bash', tool_input: { command: 'node docs/design/empathy-states/generate.mjs', description: 'Render' } };
+  const s = requestSignature(cmd);
+  assert.equal(requestSignature({ ...cmd, tool_input: { ...cmd.tool_input, timeout: 300000 } }), s);
+  assert.equal(requestSignature({ ...cmd, tool_input: { ...cmd.tool_input, run_in_background: true } }), s);
+  assert.equal(requestSignature({ ...cmd, tool_input: { ...cmd.tool_input, description: 'Other words' } }), s);
+});
+
+test('ADEV-640 what changes what runs still changes the request', () => {
+  const cmd = { tool_name: 'Bash', tool_input: { command: 'make' } };
+  assert.notEqual(requestSignature({ tool_name: 'Bash', tool_input: { command: 'make', dangerouslyDisableSandbox: true } }), requestSignature(cmd));
+  const edit = c => ({ tool_name: 'Edit', tool_input: { file_path: '/a', old_string: 'x', new_string: c } });
+  assert.notEqual(requestSignature(edit('y')), requestSignature(edit('z')));
+});
+
 test('ADEV-249 the comment is a decision with the command and three numbered options', () => {
   const md = decisionComment(bash);
   assert.match(md, /^\*\*Decision:\*\*/);

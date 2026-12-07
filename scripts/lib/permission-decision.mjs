@@ -17,8 +17,13 @@ const MAX_SHOWN = 500;
 
 /** Stable across runs for the same request. The model's `description` is left out: it words
  *  the same command differently each time. */
+// Keys that change how a request runs, not what it does (ADEV-640): an approval must survive a
+// rerun that only adds a timeout or moves it to the background. Everything else stays in the
+// hash, dangerouslyDisableSandbox and an edit's content included.
+const NOT_WHAT_RUNS = new Set(['description', 'timeout', 'run_in_background']);
+
 export function requestSignature({ tool_name, tool_input = {} }) {
-  const { description: _ignored, ...rest } = tool_input;
+  const rest = Object.fromEntries(Object.entries(tool_input).filter(([k]) => !NOT_WHAT_RUNS.has(k)));
   const stable = JSON.stringify(rest, Object.keys(rest).sort());
   return createHash('sha256').update(`${tool_name}\0${stable}`).digest('hex').slice(0, 8);
 }
