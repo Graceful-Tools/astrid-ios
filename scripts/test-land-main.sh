@@ -1,6 +1,8 @@
 #!/bin/zsh
 # test-land-main.sh — self-test for scripts/land-main.sh against a throwaway origin and a stub gh.
 set -u
+# predeploy runs inside the scheduled loop, which exports the loop tree's branch (ADEV-681).
+unset ASTRID_FIXALL_MAIN_BRANCH
 HERE="${0:A:h}"
 LAND="$HERE/land-main.sh"
 pass=0; failed=0
@@ -56,6 +58,15 @@ check "a dirty tree is refused" '[[ "$out" == "RESULT: FAILED — uncommitted ch
 
 setup; git -C "$T/work" push -q origin main; : > "$T/log"; out=$(run)
 check "nothing to land opens no PR but still builds" '[[ "$out" == "RESULT: OK — main already on origin"* ]] && ! grep -q "pr create" "$T/log" && [ "$(origin iosdev)" = "$(local_main)" ]'
+
+# ADEV-681: the scheduled loop's worktree lands its own branch, since main is checked out elsewhere.
+setup; git -C "$T/work" checkout -q -b fixall-loop
+out=$(ASTRID_FIXALL_MAIN_BRANCH=fixall-loop run)
+loop_head() { git -C "$T/work" rev-parse fixall-loop; }
+check "ADEV-681: the loop tree lands its branch through a PR" '[[ "$out" == "RESULT: OK — PR #7 merged"* ]] && [ "$(origin main)" = "$(loop_head)" ]'
+check "ADEV-681: …and iosdev and macdev follow it" '[ "$(origin iosdev)" = "$(loop_head)" ] && [ "$(origin macdev)" = "$(loop_head)" ]'
+setup; git -C "$T/work" checkout -q -b fixall-loop; out=$(run)
+check "without the variable, a non-main branch is still refused" '[[ "$out" == "RESULT: FAILED — not on main"* ]]'
 
 print -r -- "  $pass passed, $failed failed"
 [ "$failed" = 0 ]
