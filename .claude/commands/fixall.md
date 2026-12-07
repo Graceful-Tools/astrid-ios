@@ -327,7 +327,8 @@ command by its first words. The same work passes or stalls depending on how it i
   is not.
 - **In a core or web worktree, go through `scripts/core/worktree.sh` or
   `scripts/web/worktree.sh`.** Never `cd` into one.
-- **Run `cd ../astrid-ios` after every `cd ../astrid-web && …` helper.** The directory persists
+- **Return to your own checkout after every `cd ../astrid-web && …` helper**: `cd ../astrid-ios-loop`
+  in a scheduled run (ADEV-681), `cd ../astrid-ios` interactively. The directory persists
   between calls, and the next command would otherwise need a form that is not allowed
   (`npm --prefix`, `git -C ../astrid-ios`). ADEV-489 waited 20 minutes on each.
 
@@ -624,9 +625,26 @@ iOS, never blocked on Windows*. What it means here:
 Worked example: web did exactly this for AWTD-1673 (core PR #55) and AWTD-1676 (core PR #56).
 AITD-676 then took core `6b660db` here and deleted `ProjectBoardRows.swift`.
 
+## The loop's own worktree (ADEV-681)
+
+The scheduled loop runs in its own worktree, `../astrid-ios-loop` (`FIXALL_LOOP_TREE`; empty runs it
+in place), never in `~/mycode/astrid-ios`. An interactive session that ended on a feature branch
+with uncommitted edits once stalled the loop for a night (2026-12-06/07).
+
+- **Its "main" is the branch `fixall-loop`**, exported as `$ASTRID_FIXALL_MAIN_BRANCH`. Git checks
+  a branch out in one tree only, and the interactive checkout usually holds `main`. So in the loop
+  tree, branch from `$ASTRID_FIXALL_MAIN_BRANCH`, merge task branches into it, and land with
+  `npm run land`, which lands that branch through the same PR to `origin/main`. Never
+  `git checkout main` there.
+- **The tree lock is per tree**, so an interactive session in `~/mycode/astrid-ios` no longer
+  blocks the loop. The machine lock and the yield to a live interactive session still apply.
+- **The first build in a fresh loop tree is slow**, and it can hit the SwiftPM artifact lock that
+  fresh worktrees hit. A retry clears it.
+
 ## Pushing, at the end of the run
 
-Work lands on `main` (that is where the per-task branches merge), then both dev branches
+Work lands on `main` (`$ASTRID_FIXALL_MAIN_BRANCH` in the loop's worktree; that is where the
+per-task branches merge), then both dev branches
 fast-forward to it. Push all three so they cannot drift — the `Core/` tree is shared — and
 expect one build to carry several tasks. That is the trade for not burning the allotment: a
 build no longer maps to a single change, so the completion reports have to carry the detail.
