@@ -30,9 +30,10 @@ struct AstridSpeechBubble: View {
     /// frame (ADEV-127). Nil draws the built-in character, as always.
     var character: PlatformImage? = nil
     var density: EmptyStateDensity = .regular
-    /// Laid over `character`'s top-right corner, and only over it: an empty Doing or Waiting
-    /// column's gear or hourglass (ADEV-527). The built-in character never carries one.
-    var badge: BoardColumnSymbol? = nil
+    /// Laid over `character`, and only over it: the frame's moving marker (ADEV-604), Inbox's
+    /// bulb, Doing's gear or Waiting's hourglass, where the still frame has it painted. The
+    /// built-in character never carries one.
+    var marker: EmpathyMarkerArt? = nil
     /// Names the message for the UI suite when the copy is localized (AITD-526).
     var messageIdentifier: String? = nil
 
@@ -46,8 +47,8 @@ struct AstridSpeechBubble: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: density.artSize, height: density.artSize)
                     .overlay(alignment: .topLeading) {
-                        if let badge {
-                            EmptyArtBadge(symbol: badge, artSize: density.artSize)
+                        if let marker {
+                            EmpathyMarkerView(marker: marker, artSize: density.artSize)
                         }
                     }
                     .accessibilityHidden(true)

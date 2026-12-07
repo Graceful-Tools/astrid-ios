@@ -214,22 +214,57 @@ enum BoardSymbolAccents {
     }
 }
 
-/// The badge over an empty column's hi-fi frame (ADEV-527): the column's symbol on a white
-/// rounded square in the frame's top-right corner, as web draws it (ADEV-501). White with web's
-/// grey ink whatever the theme, so it reads as part of the picture rather than the chrome.
-struct EmptyArtBadge: View {
-    let symbol: BoardColumnSymbol
+/// The moving marker over an empty column's hi-fi frame (ADEV-604): Inbox's bulb blinks, Doing's
+/// gear turns, Waiting's hourglass runs and turns over. The column draws the frame without its
+/// marker and this lays the 3D sprites in the square the still frame has it painted in, so the
+/// picture is the same one, moving, with nothing showing through. It replaces ADEV-527's flat
+/// symbol on a white tile. Under reduced motion it holds the painted pose (the first sprite).
+struct EmpathyMarkerView: View {
+    let marker: EmpathyMarkerArt
     let artSize: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let side = artSize * EmptyArtBadgeGeometry.size
-        BoardColumnSymbolView(symbol: symbol, size: side * EmptyArtBadgeGeometry.glyph,
-                              ink: AstridTokens.light.textMuted)
-            .frame(width: side, height: side)
-            .background(AstridTokens.light.bgPrimary,
-                        in: RoundedRectangle(cornerRadius: side * EmptyArtBadgeGeometry.cornerRadius))
-            .offset(x: artSize * EmptyArtBadgeGeometry.leading, y: artSize * EmptyArtBadgeGeometry.top)
-            .accessibilityHidden(true)
+        let side = artSize * marker.box.size
+        Group {
+            if reduceMotion {
+                pose(at: nil)
+            } else {
+                TimelineView(.animation(minimumInterval: BoardColumnSymbolView.frameInterval)) { context in
+                    pose(at: context.date)
+                }
+            }
+        }
+        .frame(width: side, height: side)
+        .offset(x: artSize * marker.box.left, y: artSize * marker.box.top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// The marker at a moment, or its still pose when `date` is nil.
+    @ViewBuilder
+    private func pose(at date: Date?) -> some View {
+        switch marker.kind {
+        case .gear:
+            sprite(0).rotationEffect(.degrees(date.map(EmpathyMarkerMotion.gearAngle(at:)) ?? 0))
+        case .hourglass:
+            let pose = date.map(EmpathyMarkerMotion.hourglass(at:)) ?? EmpathyMarkerMotion.HourglassPose(sprite: 0, degrees: 0)
+            sprite(pose.sprite).rotationEffect(.degrees(pose.degrees))
+        case .bulb:
+            ZStack {
+                sprite(0)
+                sprite(1).opacity(date.map(EmpathyMarkerMotion.bulbOffOpacity(at:)) ?? 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sprite(_ index: Int) -> some View {
+        if marker.sprites.indices.contains(index) {
+            Image(platformImage: marker.sprites[index]).resizable().scaledToFit()
+        } else if let first = marker.sprites.first {
+            Image(platformImage: first).resizable().scaledToFit()
+        }
     }
 }
 
