@@ -14,7 +14,7 @@ final class EmpathyArtTests: XCTestCase {
     private struct Fixture: Decodable {
         struct Hash: Decodable { let text: String; let fnv1a32: UInt32 }
         struct Rotation: Decodable { let listId: String; let at: String; let daysSinceEpochUTC: Int; let metaphor: String }
-        struct Column: Decodable { let completed: Bool; let statusRole: String?; let state: String? }
+        struct Column: Decodable { let completed: Bool; let statusRole: String?; let name: String?; let state: String? }
         let metaphors: [String]
         let states: [String]
         let hashes: [Hash]
@@ -60,8 +60,8 @@ final class EmpathyArtTests: XCTestCase {
 
     func testADEV127ColumnsMapToStatesLikeTheFixture() throws {
         for c in try fixture().columns {
-            XCTAssertEqual(EmpathyArt.state(completed: c.completed, statusRole: c.statusRole)?.rawValue, c.state,
-                           "completed=\(c.completed) statusRole=\(c.statusRole ?? "nil")")
+            XCTAssertEqual(EmpathyArt.state(completed: c.completed, statusRole: c.statusRole, name: c.name)?.rawValue, c.state,
+                           "completed=\(c.completed) statusRole=\(c.statusRole ?? "nil") name=\(c.name ?? "nil")")
         }
     }
 
@@ -74,7 +74,9 @@ final class EmpathyArtTests: XCTestCase {
         XCTAssertEqual(EmpathyArt.state(for: col("doing")), .doing)
         XCTAssertEqual(EmpathyArt.state(for: col("waiting")), .waiting)
         XCTAssertEqual(EmpathyArt.state(for: col(VIRTUAL_DONE_COLUMN_ID, .done)), .done)
-        XCTAssertEqual(EmpathyArt.state(for: col("custom-review")), .deciding, "ADEV-604: a column someone added")
+        XCTAssertNil(EmpathyArt.state(for: col("custom-review")), "ADEV-604: a column someone added, not for testing")
+        XCTAssertEqual(EmpathyArt.state(for: ProjectBoardColumn(id: "custom-1", name: "Testing", description: "", kind: .status)),
+                       .deciding)
     }
 
     func testADEV127NoMetaphorsMeansNoMetaphor() {
@@ -166,11 +168,16 @@ final class EmpathyArtTests: XCTestCase {
 
     // MARK: - ADEV-604: Astrid deciding, and the markers that move
 
-    /// Jon, 2026-12-06: "only if the user creates a new custom board, eg 'testing'
-    /// 'experimenting' etc. the existing board images are great. don't change them!!!"
-    func testADEV604ACustomColumnShowsAstridDeciding() {
-        XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "testing"), .deciding)
-        XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "ready"), .ready)
+    /// Jon, 2026-12-06: "the art can be in any column named experiment or testing … don't be so
+    /// rigid", and "the existing board images are great. don't change them!!!"
+    func testADEV604ATestingColumnShowsAstridDeciding() {
+        for name in ["Testing", "Tests", "Experimenting", "A/B tests", "a-b", "QA", "Trial run", "User testing"] {
+            XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "custom-1", name: name), .deciding, name)
+        }
+        XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "testing"), .deciding, "no name: the role")
+        XCTAssertNil(EmpathyArt.state(completed: false, statusRole: "custom-2", name: "Pending results"))
+        XCTAssertFalse(EmpathyArt.isDecidingColumnName("Latest"))
+        XCTAssertEqual(EmpathyArt.state(completed: false, statusRole: "ready", name: "Testing"), .ready)
         XCTAssertEqual(EmpathyArt.state(completed: true, statusRole: "testing"), .done)
     }
 
