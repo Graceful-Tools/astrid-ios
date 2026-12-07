@@ -11,13 +11,14 @@
 // The rules live in lib/built-task-closer.mjs and are pinned by test-close-built-tasks.mjs.
 //
 // Usage: node scripts/close-built-tasks.mjs [--dry-run]
-// Needs ASTRID_OAUTH_CLIENT_ID / _SECRET in astrid-web/.env.local (ASTRID_WEB overrides the
-// path) and the ASC key in this repo's .env.local. Exit 0 unless something could not be asked.
+// Needs ASTRID_OAUTH_CLIENT_ID / _SECRET in astrid-web/.env.local, or the secret in the Keychain
+// item astrid-oauth-client-secret (ASTRID_WEB overrides the path; lib/astrid-oauth-credentials.mjs),
+// and the ASC key in this repo's .env.local or ASC_ENV_FILE. Exit 0 unless something could not be asked.
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ascRequest, pick } from './lib/asc-jwt.mjs';
+import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
   AWAITING_BUILD, awaitingSha, buildCarrying, buildWatch, closingComment, watchComment, watchSaid,
 } from './lib/built-task-closer.mjs';
@@ -32,11 +33,9 @@ const DRY = process.argv.includes('--dry-run');
 const fail = m => { console.log(`close-built: could not check — ${m}`); process.exit(1); };
 
 // ── Astrid (OAuth client credentials, the same pair the astrid-web scripts use) ──────────────
-const webEnv = (() => { try { return fs.readFileSync(path.join(WEB, '.env.local'), 'utf8'); } catch { return ''; } })();
-const webVar = k => (webEnv.match(new RegExp('^' + k + '=(.*)$', 'm')) || [])[1]?.replace(/^["']|["']$/g, '');
-const clientId = webVar('ASTRID_OAUTH_CLIENT_ID');
-const clientSecret = webVar('ASTRID_OAUTH_CLIENT_SECRET');
-if (!clientId || !clientSecret) fail(`no ASTRID_OAUTH_CLIENT_ID/_SECRET in ${WEB}/.env.local`);
+// The secret may be in the Keychain instead of .env.local (ADEV-643).
+const { clientId, clientSecret, missing } = astridOAuthCredentials({ webDir: WEB });
+if (missing) fail(missing);
 
 const tokenRes = await fetch(`${API}/api/v1/oauth/token`, {
   method: 'POST',
