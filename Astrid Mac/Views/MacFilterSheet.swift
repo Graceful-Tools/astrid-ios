@@ -18,10 +18,10 @@ import SwiftUI
 
 /// The sort and filter controls for one list.
 ///
-/// THESE ARE NOT PERSONAL SETTINGS, however much they read like them: sort, the six filters,
-/// "saved filter" and "show subtasks" are all columns on the shared list row, so changing one
-/// changes it for every member — on Mac, iOS and Web alike. The tab that hosts this says so out
-/// loud rather than implying a private view that does not exist (AITD-388).
+/// Sort and the six filters are the VIEWER's own (AITD-394); "saved filter" and "show subtasks"
+/// are columns of the shared list row. An owner or admin can, on purpose, make their view the
+/// list's default for everyone without one of their own, and Clear returns a person to that
+/// default (ADEV-698, core ADEV-694, `ListDefaultView`).
 struct MacListSortFiltersContent: View {
     let list: TaskList
     /// Whether the form has its Sort section. The List Settings window keeps it (the header's
@@ -43,6 +43,8 @@ struct MacListSortFiltersContent: View {
     @State private var showSubtasks: Bool
     /// Whether a trade-off policy applies, which offers the Policy sort (ADEV-321).
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
+    /// For `followsDefaultView`, which the sheet's controls depend on (ADEV-698).
+    @ObservedObject private var listService = ListService.shared
 
     init(list: TaskList, showsSort: Bool = true) {
         self.list = list
@@ -104,14 +106,17 @@ struct MacListSortFiltersContent: View {
             .task(id: list.id) { if showsSort { await tradeoffPolicy.load(listId: list.id) } }
 
             HStack {
-                Button(NSLocalizedString("mac.clear_filters", comment: "")) {
-                    // Clears every dimension the sheet offers — leaving repeating and assigned-by
-                    // behind made "Clear filters" a half-truth (task 70d849f8).
-                    completion = "default"; priority = "all"; dueDate = "all"; assignee = "all"
-                    repeatingFilter = "all"; assignedBy = "all"
-                    save()
+                Button(NSLocalizedString("mac.clear_filters", comment: "")) { clearFilters() }
+                    .disabled(!canClear)
+                // The one new control of the list's shared default view (ADEV-698): shown only
+                // to whom core allows, and not while already looking at the default.
+                if ListDefaultView.offersMakeDefault(currentList, userId: AuthManager.shared.userId) {
+                    Button(NSLocalizedString("lists.make_default_for_everyone", comment: "")) {
+                        AppActions.perform("Make default view") {
+                            _ = try await ListService.shared.setListDefaultView(listId: list.id)
+                        }
+                    }
                 }
-                .disabled(activeFilters == 0)
                 Spacer()
             }
         }
@@ -123,6 +128,35 @@ struct MacListSortFiltersContent: View {
         MacListFilter.activeCount(completion: completion, priority: priority, dueDate: dueDate,
                                   assignee: assignee, repeating: repeatingFilter,
                                   assignedBy: assignedBy)
+    }
+
+    /// The list as the cache holds it now: `followsDefaultView` changes under this sheet as the
+    /// person edits a filter or an admin's default arrives.
+    private var currentList: TaskList {
+        listService.lists.first { $0.id == list.id } ?? list
+    }
+
+    /// Clear is offered with something to clear — or, on a list with a default, while the person
+    /// has a view of their own to leave.
+    private var canClear: Bool {
+        activeFilters > 0
+            || (ListDefaultView.clearAction(for: currentList) == .returnToDefault
+                && currentList.followsDefaultView == false)
+    }
+
+    private func clearFilters() {
+        switch ListDefaultView.clearAction(for: currentList) {
+        case .returnToDefault:
+            AppActions.perform("Return to list default view") {
+                _ = try await ListService.shared.returnToListDefaultView(listId: list.id)
+            }
+        case .clearFilters:
+            // Clears every dimension the sheet offers — leaving repeating and assigned-by
+            // behind made "Clear filters" a half-truth (task 70d849f8).
+            completion = "default"; priority = "all"; dueDate = "all"; assignee = "all"
+            repeatingFilter = "all"; assignedBy = "all"
+            save()
+        }
     }
 
     /// Only an actual change is sent — an unrelated edit must never carry a value that resets

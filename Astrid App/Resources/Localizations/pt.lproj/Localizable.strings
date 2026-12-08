@@ -418,6 +418,7 @@
 "lists.admin" = "Administrador";
 "lists.filters" = "Filtros";
 "lists.clear_all_filters" = "Limpar todos os filtros";
+"lists.make_default_for_everyone" = "Definir como padrão para todos";
 "lists.sort_by" = "Ordenar por";
 "lists.sort_order" = "Ordem";
 "lists.auto" = "Automático";

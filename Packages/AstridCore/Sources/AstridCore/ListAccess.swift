@@ -23,14 +23,17 @@ public struct ListAccess: Decodable, Equatable, Sendable {
     public let canDelete: Bool
     /// Change the task the question was asked about (its creator was passed in).
     public let canEditTask: Bool
+    /// Make one's own sort and filters the list's default view for everyone (core ADEV-694).
+    /// Owner and admin. A core older than the rule never says, which reads as no.
+    public let canSetDefaultView: Bool
 
     /// Nobody signed in, or a question the core could not read.
     public static let none = ListAccess(
         role: nil, canView: false, canEditTasks: false, hasExplicitRole: false, canManage: false,
-        canManageMembers: false, canDelete: false, canEditTask: false)
+        canManageMembers: false, canDelete: false, canEditTask: false, canSetDefaultView: false)
 
     init(role: Role?, canView: Bool, canEditTasks: Bool, hasExplicitRole: Bool, canManage: Bool,
-         canManageMembers: Bool, canDelete: Bool, canEditTask: Bool) {
+         canManageMembers: Bool, canDelete: Bool, canEditTask: Bool, canSetDefaultView: Bool) {
         self.role = role
         self.canView = canView
         self.canEditTasks = canEditTasks
@@ -39,6 +42,25 @@ public struct ListAccess: Decodable, Equatable, Sendable {
         self.canManageMembers = canManageMembers
         self.canDelete = canDelete
         self.canEditTask = canEditTask
+        self.canSetDefaultView = canSetDefaultView
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case role, canView, canEditTasks, hasExplicitRole, canManage, canManageMembers, canDelete
+        case canEditTask, canSetDefaultView
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decodeIfPresent(Role.self, forKey: .role)
+        canView = try c.decode(Bool.self, forKey: .canView)
+        canEditTasks = try c.decode(Bool.self, forKey: .canEditTasks)
+        hasExplicitRole = try c.decode(Bool.self, forKey: .hasExplicitRole)
+        canManage = try c.decode(Bool.self, forKey: .canManage)
+        canManageMembers = try c.decode(Bool.self, forKey: .canManageMembers)
+        canDelete = try c.decode(Bool.self, forKey: .canDelete)
+        canEditTask = try c.decode(Bool.self, forKey: .canEditTask)
+        canSetDefaultView = try c.decodeIfPresent(Bool.self, forKey: .canSetDefaultView) ?? false
     }
 }
 
