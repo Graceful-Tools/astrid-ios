@@ -418,6 +418,7 @@
 "lists.admin" = "管理员";
 "lists.filters" = "筛选器";
 "lists.clear_all_filters" = "清除所有筛选器";
+"lists.make_default_for_everyone" = "设为所有人的默认视图";
 "lists.sort_by" = "排序依据";
 "lists.sort_order" = "排序顺序";
 "lists.auto" = "自动";

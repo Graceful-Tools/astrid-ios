@@ -154,21 +154,21 @@ struct ListSortFiltersTab: View {
                 .onChange(of: filterInLists) { saveSettings() }
             }
 
-            // Clear Filters
+            // Clear Filters — and, on a list whose server knows about a shared default view, the
+            // way back to it (ADEV-698). The one new control, "make this the default for
+            // everyone", sits beside it and is shown only to whom core allows.
             Section {
                 Button(NSLocalizedString("lists.clear_all_filters", comment: "")) {
-                    sortBy = "auto"
-                    filterPriority = "all"
-                    filterAssignee = "all"
-                    filterDueDate = "all"
-                    filterCompletion = "default"
-                    filterAssignedBy = "all"
-                    filterRepeating = "all"
-                    filterInLists = "dont_filter"
-                    // Keep favorite status (user intent to favorite should persist)
-                    saveSettings()
+                    clearFilters()
                 }
                 .foregroundColor(Theme.accent)
+
+                if ListDefaultView.offersMakeDefault(currentList, userId: AuthManager.shared.userId) {
+                    Button(NSLocalizedString("lists.make_default_for_everyone", comment: "")) {
+                        makeDefaultForEveryone()
+                    }
+                    .foregroundColor(Theme.accent)
+                }
             }
 
             // Per-list inline subtasks (ba1deb9d). Separate from the account-wide Sub-tasks
@@ -274,6 +274,48 @@ struct ListSortFiltersTab: View {
             || filterAssignedBy != "all"
             || filterRepeating != "all"
             || filterInLists != "dont_filter"
+    }
+
+    /// The list as the cache holds it now: `followsDefaultView` changes under this view as the
+    /// person edits a filter or an admin's default arrives.
+    private var currentList: TaskList {
+        listService.lists.first { $0.id == list.id } ?? list
+    }
+
+    private func clearFilters() {
+        switch ListDefaultView.clearAction(for: currentList) {
+        case .returnToDefault:
+            _Concurrency.Task {
+                do {
+                    let updated = try await listService.returnToListDefaultView(listId: list.id)
+                    onUpdate(updated)
+                } catch {
+                    AppLog.debug("❌ [ListSortFiltersTab] Failed to return to the list default: \(error)")
+                }
+            }
+        case .clearFilters:
+            sortBy = "auto"
+            filterPriority = "all"
+            filterAssignee = "all"
+            filterDueDate = "all"
+            filterCompletion = "default"
+            filterAssignedBy = "all"
+            filterRepeating = "all"
+            filterInLists = "dont_filter"
+            // Keep favorite status (user intent to favorite should persist)
+            saveSettings()
+        }
+    }
+
+    private func makeDefaultForEveryone() {
+        _Concurrency.Task {
+            do {
+                let updated = try await listService.setListDefaultView(listId: list.id)
+                onUpdate(updated)
+            } catch {
+                AppLog.debug("❌ [ListSortFiltersTab] Failed to set the list default view: \(error)")
+            }
+        }
     }
 
     private func loadMembers() async {

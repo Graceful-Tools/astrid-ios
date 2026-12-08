@@ -418,6 +418,7 @@
 "lists.admin" = "管理者";
 "lists.filters" = "フィルター";
 "lists.clear_all_filters" = "すべてのフィルターをクリア";
+"lists.make_default_for_everyone" = "全員のデフォルトにする";
 "lists.sort_by" = "並び替え";
 "lists.sort_order" = "並び順";
 "lists.auto" = "自動";
