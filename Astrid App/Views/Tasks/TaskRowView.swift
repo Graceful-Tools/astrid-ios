@@ -195,10 +195,12 @@ struct TaskRowView: View {
                 // A card's "New question" pill, right after the id (ADEV-550; order: BoardCardMeta).
                 let boardQuestion = surface == .boardCard ? TaskAttention.badge(for: task, viewerId: AuthManager.shared.userId) : nil
                 // The board column as a coloured pill, on list rows only (AITD-613) — a board
-                // card's column header already says it.
+                // card's column header already says it — and only in a view of the task's own
+                // board, never My Tasks (ADEV-720).
                 let boardStatus = surface == .boardCard ? nil
-                    : TaskBoardStatus.of(task, lists: listService.lists,
-                                         projects: ProjectService.shared.projects)
+                    : TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
+                                             lists: listService.lists,
+                                             projects: ProjectService.shared.projects)
                 if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardQuestion != nil
                     || boardStatus != nil {
                     // Wraps to a second line when the items don't fit, and an item wider than the
