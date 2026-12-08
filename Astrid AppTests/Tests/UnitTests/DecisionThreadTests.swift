@@ -104,5 +104,29 @@ final class DecisionThreadTests: XCTestCase {
         let thread = [asked, comment("r", "Leaning towards going, thoughts?", by: jon, at: 2)]
         XCTAssertNil(DecisionThread.answer(to: asked, in: thread))
     }
+
+    // MARK: ADEV-732 — Jon, 2026-12-08: "I don't see land it". A comment synced from GitHub (a
+    // Copilot review, a PR event) has no Astrid author and must not answer a Decision.
+
+    private func synced(_ id: String, _ content: String, at minute: Int) -> Comment {
+        var c = comment(id, content, by: nil, at: minute)
+        c.remoteAuthorLogin = "copilot-pull-request-reviewer"
+        return c
+    }
+
+    func testADEV732_aSyncedGitHubCommentLeavesTheCardOpen() {
+        let asked = comment("q", question, by: agent, at: 1)
+        let thread = [asked, synced("g", "Copilot reviewed 3 files and left 1 comment", at: 2)]
+        let response = DecisionResponse(answer: DecisionThread.answer(to: asked, in: thread), choose: { _ in })
+        XCTAssertEqual(response.state(for: decision), .open)
+    }
+
+    func testADEV732_aPersonsLaterChoiceStillAnswersAfterASyncedComment() {
+        let asked = comment("q", question, by: agent, at: 1)
+        let thread = [asked, synced("g", "Pull request opened", at: 2),
+                      comment("r", decision.options[1].reply, by: jon, at: 3)]
+        let response = DecisionResponse(answer: DecisionThread.answer(to: asked, in: thread), choose: { _ in })
+        XCTAssertEqual(response.state(for: decision), .chosen(2))
+    }
 }
 
