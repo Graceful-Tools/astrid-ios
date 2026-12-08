@@ -156,6 +156,7 @@
 "lists.admin" = "Admin";
 "lists.filters" = "Filters";
 "lists.clear_all_filters" = "Clear All Filters";
+"lists.make_default_for_everyone" = "Make this the default for everyone";
 "lists.sort_by" = "Sort By";
 "lists.sort_order" = "Sort Order";
 "lists.auto" = "Auto";

@@ -57,6 +57,10 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// Which backend holds this list (astrid-web AWTD-1256, spec §11.2): `"github_project"` for a
     /// GitHub Projects board, nil for a classic one. Ask through `isGitHubBacked`, not the field.
     var backend: String?
+    /// Whether the sort and filters below are the list's shared default view rather than this
+    /// person's own (core ADEV-694, Apple ADEV-698). **nil means the server did not say** — a
+    /// server older than the default — which reads as their own view. Ask `ListDefaultView`.
+    var followsDefaultView: Bool?
 
     // Filter settings for virtual lists
     var filterCompletion: String?
@@ -97,7 +101,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         case aiAgentConfiguredBy, copyCount
         case createdAt, updatedAt, description, tasks, taskCount
         case isFavorite, favoriteOrder, isVirtual, virtualListType, sortBy, manualSortOrder
-        case showSubtasks, supports, backend
+        case showSubtasks, supports, backend, followsDefaultView
         case filterCompletion, filterDueDate, filterAssignee, filterAssignedBy
         case filterRepeating, filterPriority, filterInLists
         case projectId, listType, statusRole, statusOrder
@@ -319,6 +323,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         showSubtasks = try c.decodeIfPresent(Bool.self, forKey: .showSubtasks)
         supports = try c.decodeIfPresent(ListSupports.self, forKey: .supports)
         backend = try? c.decodeIfPresent(String.self, forKey: .backend)
+        followsDefaultView = try? c.decodeIfPresent(Bool.self, forKey: .followsDefaultView)
         filterCompletion = try c.decodeIfPresent(String.self, forKey: .filterCompletion)
         filterDueDate = try c.decodeIfPresent(String.self, forKey: .filterDueDate)
         filterAssignee = try c.decodeIfPresent(String.self, forKey: .filterAssignee)

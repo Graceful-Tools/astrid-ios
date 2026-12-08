@@ -418,6 +418,7 @@
 "lists.admin" = "管理員";
 "lists.filters" = "篩選器";
 "lists.clear_all_filters" = "清除所有篩選器";
+"lists.make_default_for_everyone" = "設為所有人的預設檢視";
 "lists.sort_by" = "排序依據";
 "lists.sort_order" = "排序順序";
 "lists.auto" = "自動";

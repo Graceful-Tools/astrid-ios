@@ -272,6 +272,28 @@ class ListService: ObservableObject {
         LocalMutation.note()
     }
 
+    /// Make my current sort and filters this list's default view for everyone who has not chosen
+    /// their own (ADEV-698, core ADEV-694). Owner or admin; core refuses anyone else
+    /// (`LIST_DEFAULT_VIEW_FORBIDDEN`) and the server again with 403. Journaled, so it works offline.
+    @discardableResult
+    func setListDefaultView(listId: String) async throws -> TaskList {
+        try await runListCommand(CoreCommand(kind: "setListDefaultView", ["listId": .value(listId)]))
+    }
+
+    /// Drop my own view and follow the list's default again — the clear control on a list whose
+    /// server knows about defaults (`ListDefaultView.clearAction`). Any member. Journaled.
+    @discardableResult
+    func returnToListDefaultView(listId: String) async throws -> TaskList {
+        try await runListCommand(CoreCommand(kind: "returnToListDefaultView", ["listId": .value(listId)]))
+    }
+
+    private func runListCommand(_ command: CoreCommand) async throws -> TaskList {
+        let list = try await core.run(command, as: TaskList.self)
+        show(list)
+        LocalMutation.note()
+        return list
+    }
+
     /// isFavorite is a field on the list, not a sub-resource: v1 has no /lists/{id}/favorite, and
     /// the core's `setListFavorite` is an ordinary list edit (AITD-349) — journaled, like the rest.
     func toggleFavorite(listId: String, isFavorite: Bool) async throws {

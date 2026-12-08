@@ -418,6 +418,7 @@
 "lists.admin" = "Beheerder";
 "lists.filters" = "Filters";
 "lists.clear_all_filters" = "Alle filters wissen";
+"lists.make_default_for_everyone" = "Instellen als standaard voor iedereen";
 "lists.sort_by" = "Sorteren op";
 "lists.sort_order" = "Sorteervolgorde";
 "lists.auto" = "Automatisch";
