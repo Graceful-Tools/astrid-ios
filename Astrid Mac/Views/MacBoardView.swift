@@ -289,14 +289,15 @@ struct MacBoardView: View {
                 // metadata row (AITD-505; the pill's place is ADEV-550, in `BoardCardMeta`).
                 let meta = BoardCardMeta.items(for: t, viewerId: AuthManager.shared.userId)
                 if !meta.isEmpty {
-                    HStack(spacing: 6) {
+                    // Wraps when the items don't fit; one wider than the card truncates (ADEV-690).
+                    FlowLayout(spacing: 6, rowSpacing: Theme.spacing2) {
                         ForEach(Array(meta.enumerated()), id: \.offset) { _, item in
                             switch item {
                             case .identifier(let identifier):
-                                Text(identifier).lineLimit(1).fixedSize()
+                                Text(identifier).lineLimit(1)
                                     .accessibilityIdentifier("board.card.taskId")
                             case .question:
-                                BoardQuestionBadge(task: t).fixedSize()
+                                BoardQuestionBadge(task: t)
                             case .due:
                                 // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
                                 if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
