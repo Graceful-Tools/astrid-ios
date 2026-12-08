@@ -76,8 +76,12 @@ export function closingComment({ sha, ios, mac }) {
 // in silence. So a task whose fix has no VALID build says why on the task, once per commit and
 // reason, and a push that started no run gets its Internal workflows started.
 
-/** How long after the marker a missing run counts as skipped rather than queued. */
-export const BUILD_WATCH_MINUTES = 90;
+/**
+ * How long after the marker a missing run counts as skipped rather than queued. 40, not 90 (Jon,
+ * 2026-12-08, after cf811bd9 sat unbuilt for an hour): a normal push starts its run within a
+ * minute, and the slowest webhook seen took ~36 minutes, so 40 still avoids starting a duplicate.
+ */
+export const BUILD_WATCH_MINUTES = 40;
 
 /** The watch's own line: `**Build watch:** \`<sha>\` <kind>`. The next tick reads it back. */
 export const BUILD_WATCH = /\*\*Build watch:\*\*\s*`([0-9a-f]{7,40})`\s*(\w+)/i;

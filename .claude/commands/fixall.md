@@ -497,8 +497,8 @@ task.
   workflows' Xcode Cloud runs and comments on the task once per commit and reason, under a
   `**Build watch:** \`<sha>\` <reason>` line:
   - every run containing the fix ended **failed** or cancelled: it names the runs;
-  - the fix is **unpushed**, not on `iosdev`/`macdev` 90 minutes after the marker;
-  - no run picked the fix up within 90 minutes: it **triggered** iOS Internal testers and Mac
+  - the fix is **unpushed**, not on `iosdev`/`macdev` 40 minutes after the marker;
+  - no run picked the fix up within 40 minutes: it **triggered** iOS Internal testers and Mac
     app internal testers on their dev branches (`POST /v1/ciBuildRuns`), once per commit.
   These comments are posted as the agent and never count as a reply to a person (ADEV-360).
 
