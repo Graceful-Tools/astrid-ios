@@ -48,8 +48,11 @@ struct AstridPill: View {
     private func label(_ ink: Color) -> some View {
         Text(verbatim: text)
             .foregroundColor(ink)
+            // One line, truncated with "…" when the row is too narrow for it (ADEV-690). It used
+            // to be `fixedSize()`, which squeezed whatever sat beside it instead: the card's date
+            // wrapped one letter per line. A row of pills wraps through `FlowLayout`.
             .lineLimit(1)
-            .fixedSize()
+            .truncationMode(.tail)
             .padding(.horizontal, Theme.spacing8)
             .padding(.vertical, Theme.spacing2)
     }
