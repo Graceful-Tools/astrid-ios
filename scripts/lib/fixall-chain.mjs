@@ -33,7 +33,10 @@ export function lastResult(output) {
   return verdict
 }
 
-/** Runs allowed in one chain, from FIXALL_MAX_CHAIN. Unreadable means the default; under 1 means 1. */
+/**
+ * Runs allowed in one chain, from FIXALL_MAX_CHAIN. Unreadable means the default; under 1 means 1.
+ * @param {Record<string, string | undefined>} [env]
+ */
 export function chainMax(env = process.env) {
   const raw = String(env.FIXALL_MAX_CHAIN ?? '').trim()
   const n = Number(raw)
@@ -49,6 +52,16 @@ export function shouldRunAgain({ result, runs, max, stopped }) {
 /**
  * Run `command args` until shouldRunAgain says stop. Output goes through to this process's
  * stdout and stderr (the launchd log) unchanged. Resolves to the last run's exit code.
+ * @param {object} options
+ * @param {string} options.command
+ * @param {string[]} options.args
+ * @param {Record<string, string | undefined>} [options.env]
+ * @param {number} [options.pauseMs]
+ * @param {(command: string, args: string[], options: object) => any} [options.spawnImpl]
+ * @param {{ write: (chunk: string | Buffer) => unknown }} [options.out]
+ * @param {{ on: (signal: string, listener: () => void) => unknown }} [options.signals]
+ * @param {(ms: number) => Promise<unknown>} [options.sleep]
+ * @returns {Promise<number>}
  */
 export async function runChain({
   command,
