@@ -218,8 +218,10 @@ struct MacTaskRow: View {
 
                 let chips = chipLists   // computed ONCE per row render (was 3 references = 3 computations)
                 // The board column as a coloured pill (AITD-613); this row is never a board card.
-                let boardStatus = TaskBoardStatus.of(task, lists: listService.lists,
-                                                     projects: ProjectService.shared.projects)
+                // Only in a view of the task's own board, never My Tasks (ADEV-720).
+                let boardStatus = TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
+                                                         lists: listService.lists,
+                                                         projects: ProjectService.shared.projects)
                 if dueText != nil || !chips.isEmpty || boardStatus != nil {
                     HStack(spacing: 8) {
                         if let dueText {

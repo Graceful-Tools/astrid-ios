@@ -61,4 +61,36 @@ final class TaskBoardStatusPillTests: XCTestCase {
         // Never show a raw `custom-…` role to a person.
         XCTAssertNil(status(task(statusRole: "custom-review")))
     }
+
+    // MARK: - ADEV-720: only in a list/project view of the task's own board
+
+    private let siblingProjectList = TaskList(id: "l3", name: "iOS bugs", projectId: "p1")
+    private let otherProjectList = TaskList(id: "l4", name: "Web", projectId: "p2")
+
+    private func statusInView(_ t: Task, viewing: Set<String>) -> TaskBoardStatus? {
+        TaskBoardStatus.inView(t, viewingListIds: viewing,
+                               lists: [projectList, plainList, siblingProjectList, otherProjectList],
+                               projects: [])
+    }
+
+    func testADEV720_myTasksAndOtherVirtualViewsShowNoBoardState() {
+        // My Tasks, search, shared and favorites pass no list: nothing conveys the board there.
+        XCTAssertNil(statusInView(task(statusRole: "doing"), viewing: []))
+        XCTAssertNil(statusInView(task(completed: true), viewing: []))
+    }
+
+    func testADEV720_theBoardsOwnListShowsTheBoardState() {
+        XCTAssertEqual(statusInView(task(statusRole: "doing"), viewing: ["l1"])?.kind, .doing)
+        // Another list on the same board is the same project view.
+        XCTAssertEqual(statusInView(task(statusRole: "ready"), viewing: ["l3"])?.kind, .ready)
+    }
+
+    func testADEV720_aListThatIsNotTheTasksBoardShowsNoBoardState() {
+        // A plain list the board task is also on.
+        XCTAssertNil(statusInView(task(listIds: ["l1", "l2"], statusRole: "doing"), viewing: ["l2"]))
+        // Another board's list.
+        XCTAssertNil(statusInView(task(statusRole: "doing"), viewing: ["l4"]))
+        // A task on no board, even viewed in a board's list.
+        XCTAssertNil(statusInView(task(listIds: ["l2"]), viewing: ["l1"]))
+    }
 }

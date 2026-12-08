@@ -56,4 +56,21 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
         guard let key = nameKey(for: kind) else { return nil }
         return TaskBoardStatus(kind: kind, name: NSLocalizedString(key, comment: ""))
     }
+
+    /// The pill a ROW draws (ADEV-720): only in a list or project view of a board the task is on.
+    ///
+    /// Jon: "My tasks should NOT show board state for tasks on task rows. Board states should only
+    /// show the list / project view the board task is in." `viewingListIds` is the real list the
+    /// row is shown in, the same set the row hides from its chips. My Tasks, search, shared and
+    /// favorites pass none, so they draw nothing. A list on the same board (`projectId`) counts
+    /// as that board's view. A plain list, or another board's list, does not.
+    static func inView(_ task: Task, viewingListIds: Set<String>,
+                       lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
+        let viewedBoards = Set(lists.filter { viewingListIds.contains($0.id) }.compactMap(\.projectId))
+        guard !viewedBoards.isEmpty else { return nil }
+        let membership = taskListMembershipIds(task)
+        let taskBoards = Set(lists.filter { membership.contains($0.id) }.compactMap(\.projectId))
+        guard !viewedBoards.isDisjoint(with: taskBoards) else { return nil }
+        return of(task, lists: lists, projects: projects)
+    }
 }
