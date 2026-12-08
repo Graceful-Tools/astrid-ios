@@ -5,6 +5,9 @@
 //  repeat sit on one line when there is room and wrap when there is not. The
 //  packing arithmetic lives in `FlowRows` so it can be tested; this is the
 //  SwiftUI shell around it.
+//
+//  A card's metadata row (id, pills, date) packs through it too (ADEV-690). An item wider than the
+//  whole row is offered the row's width, so a one-line label truncates instead of overflowing.
 
 import SwiftUI
 
@@ -14,9 +17,9 @@ struct FlowLayout: Layout {
     var rowSpacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
         // No width proposed (e.g. inside a scroll view sizing itself): one row.
         let maxWidth = proposal.width ?? .infinity
+        let sizes = fittedSizes(subviews, maxWidth: maxWidth)
         let rows = FlowRows.rows(itemWidths: sizes.map(\.width),
                                  maxWidth: maxWidth,
                                  spacing: spacing)
@@ -41,7 +44,7 @@ struct FlowLayout: Layout {
                        proposal: ProposedViewSize,
                        subviews: Subviews,
                        cache: inout Void) {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let sizes = fittedSizes(subviews, maxWidth: bounds.width)
         let rows = FlowRows.rows(itemWidths: sizes.map(\.width),
                                  maxWidth: bounds.width,
                                  spacing: spacing)
@@ -59,6 +62,19 @@ struct FlowLayout: Layout {
                 x += sizes[index].width + spacing
             }
             y += rowHeight + rowSpacing
+        }
+    }
+
+    /// Each subview's own size, with any wider than the row re-measured at the row's width
+    /// (`FlowRows.fittedWidths`), so its height is the one it draws at once capped.
+    private func fittedSizes(_ subviews: Subviews, maxWidth: CGFloat) -> [CGSize] {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let widths = FlowRows.fittedWidths(ideal.map(\.width), maxWidth: maxWidth)
+        return zip(subviews, zip(ideal, widths)).map { subview, pair in
+            let (size, width) = pair
+            guard width < size.width else { return size }
+            let capped = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            return CGSize(width: width, height: capped.height)
         }
     }
 }

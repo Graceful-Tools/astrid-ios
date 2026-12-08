@@ -43,6 +43,14 @@ enum FlowRows {
         return rows
     }
 
+    /// The width each item is offered: its own, capped at the row's (ADEV-690). An item wider than
+    /// the whole row would otherwise overflow it; capped, a one-line label truncates with "…".
+    /// With no width to cap against (`.infinity`, a view sizing itself), widths pass through.
+    static func fittedWidths(_ itemWidths: [CGFloat], maxWidth: CGFloat) -> [CGFloat] {
+        guard maxWidth.isFinite, maxWidth > 0 else { return itemWidths }
+        return itemWidths.map { min($0, maxWidth) }
+    }
+
     /// Total height of the packed rows, given a uniform row height.
     static func height(rowCount: Int, rowHeight: CGFloat, spacing: CGFloat) -> CGFloat {
         guard rowCount > 0 else { return 0 }

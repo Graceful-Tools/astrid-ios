@@ -201,18 +201,19 @@ struct TaskRowView: View {
                                          projects: ProjectService.shared.projects)
                 if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardQuestion != nil
                     || boardStatus != nil {
-                    HStack(spacing: Theme.spacing8) {
+                    // Wraps to a second line when the items don't fit, and an item wider than the
+                    // whole row truncates (ADEV-690: as one HStack the id and pill kept their
+                    // width and the date wrapped one letter per line).
+                    FlowLayout(spacing: Theme.spacing8, rowSpacing: Theme.spacing4) {
                         if let boardIdentifier {
                             Text(boardIdentifier)
                                 .font(Theme.Typography.subheadline())
                                 .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
                                 .lineLimit(1)
-                                .fixedSize()
                         }
                         if boardQuestion != nil {
                             BoardQuestionBadge(task: task)
                                 .font(Theme.Typography.caption2())
-                                .fixedSize()
                         }
                         // Date/Time (left side, plain text) - hide for public list tasks
                         // Use dueDateTime + isAllDay to determine display
@@ -223,11 +224,13 @@ struct TaskRowView: View {
                                     Text(DueDateLabel.rowMediumText(for: dueDateTime, isAllDay: true))
                                         .font(Theme.Typography.subheadline()) // 15pt
                                         .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
+                                        .lineLimit(1)
                                 } else {
                                     // Timed task - show date + time (local timezone)
                                     Text(formatDateTimeShort(dueDateTime))
                                         .font(Theme.Typography.subheadline()) // 15pt
                                         .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
+                                        .lineLimit(1)
                                 }
                             }
                         }
@@ -241,8 +244,8 @@ struct TaskRowView: View {
                         // Status lists ("Ready"/"Doing"/"Waiting") are filtered out so the
                         // regular project list survives `prefix(2)`; status only makes sense
                         // inside the board view, not the flat list.
+                        // Each chip is its own item in the flow, so the second one can wrap.
                         if !chipLists.isEmpty {
-                            HStack(spacing: 4) {
                                 ForEach(chipLists.prefix(2)) { list in
                                     HStack(spacing: 4) {
                                         // A tag (label, milestone, sprint) draws its own glyph
@@ -284,13 +287,11 @@ struct TaskRowView: View {
                                         .font(Theme.Typography.subheadline())
                                         .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
                                 }
-                            }
                         }
-
-                        Spacer()
                     }
                     // Consistent height for metadata row - matches badge height (15pt font + 8pt padding)
                     .frame(minHeight: 27)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
 
