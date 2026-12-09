@@ -180,6 +180,8 @@
 "board.card.attention_label" = "Te necesita";
 "board.card.attention_agent_stalled" = "El agente se detuvo sin terminar · %@";
 "board.card.attention_agent_wake_capped" = "Los agentes se despertaban entre sí · %@";
+"board.card.working_in_progress" = "En curso · %@";
+"board.card.working_waiting_to_land" = "Pendiente de integrar · %@";
 "board.card.new_question" = "Nueva pregunta";
 "board.card.waiting_on_you" = "Esperando por ti · %@";
 "empty_state.board.custom" = "¡Aún no hay nada aquí! Arrastra una tarea para hacerla avanzar.";

@@ -182,6 +182,8 @@
 "board.card.attention_label" = "Serve il tuo intervento";
 "board.card.attention_agent_stalled" = "L’agente si è fermato senza finire · %@";
 "board.card.attention_agent_wake_capped" = "Gli agenti continuavano a svegliarsi a vicenda · %@";
+"board.card.working_in_progress" = "In corso · %@";
+"board.card.working_waiting_to_land" = "In attesa di integrazione · %@";
 "board.card.new_question" = "Nuova domanda";
 "board.card.waiting_on_you" = "In attesa di te · %@";
 "empty_state.board.custom" = "Ancora niente qui! Trascina un'attività per farla avanzare.";

@@ -165,6 +165,8 @@
 "board.card.attention_label" = "A besoin de vous";
 "board.card.attention_agent_stalled" = "L’agent s’est arrêté sans terminer · %@";
 "board.card.attention_agent_wake_capped" = "Les agents se réveillaient mutuellement · %@";
+"board.card.working_in_progress" = "En cours · %@";
+"board.card.working_waiting_to_land" = "En attente d’intégration · %@";
 "board.card.new_question" = "Nouvelle question";
 "board.card.waiting_on_you" = "En attente de vous · %@";
 "empty_state.board.custom" = "Rien ici pour l'instant ! Glissez une tâche ici pour la faire avancer.";
