@@ -487,6 +487,12 @@ task.
   message. The webhook has lagged up to ~36 minutes and a build takes longer still, so the
   last thing a run does is often not the last thing a task needs.
 
+  **Never wait for the build** (Jon, 2026-12-08: *"Don't block on the build step"*). Once the
+  task is pushed and its comment ends with the marker below, it is finished as far as this run
+  is concerned: take the next Ready task, or end the run so the launchd shim can chain the next
+  one. Do not poll Xcode Cloud or App Store Connect for it. The closer completes the task when
+  its build is VALID, on every tick, without a session.
+
   **End the pushed task's comment with the marker line** — the fix commit, full or short sha:
 
   ```
