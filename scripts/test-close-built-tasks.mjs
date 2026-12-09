@@ -157,6 +157,14 @@ test('build watch: no run yet, but the push is recent — wait', () => {
   assert.deepEqual(watch({ now: later(30) }), { action: 'wait' });
 });
 
+test('build watch: a push Xcode Cloud missed is started after 40 minutes, not 90 (Jon, 2026-12-08)', () => {
+  // cf811bd9 was pushed at 07:12 and Xcode Cloud started no run; a normal push starts within a
+  // minute, and the slowest webhook seen was ~36 minutes. 90 minutes cost the build an hour.
+  assert.equal(BUILD_WATCH_MINUTES, 40);
+  assert.deepEqual(watch({ now: later(39) }), { action: 'wait' });
+  assert.deepEqual(watch({ now: later(41) }), { action: 'trigger', workflows: INTERNAL });
+});
+
 test('build watch: no run long after the push — start the Internal builds, once', () => {
   assert.deepEqual(watch(), { action: 'trigger', workflows: INTERNAL });
   assert.deepEqual(watch({ said: new Set(['triggered']) }), { action: 'wait' });

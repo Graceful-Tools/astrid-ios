@@ -487,6 +487,12 @@ task.
   message. The webhook has lagged up to ~36 minutes and a build takes longer still, so the
   last thing a run does is often not the last thing a task needs.
 
+  **Never wait for the build** (Jon, 2026-12-08: *"Don't block on the build step"*). Once the
+  task is pushed and its comment ends with the marker below, it is finished as far as this run
+  is concerned: take the next Ready task, or end the run so the launchd shim can chain the next
+  one. Do not poll Xcode Cloud or App Store Connect for it. The closer completes the task when
+  its build is VALID, on every tick, without a session.
+
   **End the pushed task's comment with the marker line** — the fix commit, full or short sha:
 
   ```
@@ -507,8 +513,8 @@ task.
   workflows' Xcode Cloud runs and comments on the task once per commit and reason, under a
   `**Build watch:** \`<sha>\` <reason>` line:
   - every run containing the fix ended **failed** or cancelled: it names the runs;
-  - the fix is **unpushed**, not on `iosdev`/`macdev` 90 minutes after the marker;
-  - no run picked the fix up within 90 minutes: it **triggered** iOS Internal testers and Mac
+  - the fix is **unpushed**, not on `iosdev`/`macdev` 40 minutes after the marker;
+  - no run picked the fix up within 40 minutes: it **triggered** iOS Internal testers and Mac
     app internal testers on their dev branches (`POST /v1/ciBuildRuns`), once per commit.
   These comments are posted as the agent and never count as a reply to a person (ADEV-360).
 
