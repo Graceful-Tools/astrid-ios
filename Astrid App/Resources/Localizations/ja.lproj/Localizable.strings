@@ -1208,6 +1208,14 @@
 "mac.show_scroll_bars" = "スクロールバーを表示";
 "mac.list_default" = "リストの既定";
 "mac.complete_count" = "%d 件を完了";
+"selection.skipped.one" = "%1$d 件をスキップしました: %2$@";
+"selection.skipped.other" = "%1$d 件をスキップしました: %2$@";
+"selection.skip_reason.cannot_edit" = "編集権限がありません";
+"selection.skip_reason.needs_wait_condition" = "待機には日付またはブロックするタスクが必要です";
+"selection.skip_reason.not_found" = "利用できなくなりました";
+"selection.delete.title" = "%d 件のタスクを削除しますか?";
+"selection.delete.message" = "選択したすべてのタスクが削除されます。";
+"selection.delete.confirm" = "削除";
 "mac.delete_list_named" = "「%@」を削除";
 "mac.empty.chat" = "会話を始めましょう — あいさつするか、@%1$@ にメンションを。";
 "mac.empty.filtered_out" = "このリストのフィルタに一致するものはありません。";

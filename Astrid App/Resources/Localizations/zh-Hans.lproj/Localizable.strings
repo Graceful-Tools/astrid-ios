@@ -1208,6 +1208,14 @@
 "mac.show_scroll_bars" = "显示滚动条";
 "mac.list_default" = "列表默认";
 "mac.complete_count" = "完成 %d 项";
+"selection.skipped.one" = "已跳过 %1$d 项任务：%2$@";
+"selection.skipped.other" = "已跳过 %1$d 项任务：%2$@";
+"selection.skip_reason.cannot_edit" = "无编辑权限";
+"selection.skip_reason.needs_wait_condition" = "等待需要日期或阻塞任务";
+"selection.skip_reason.not_found" = "已不可用";
+"selection.delete.title" = "删除 %d 项任务？";
+"selection.delete.message" = "所选任务将全部删除。";
+"selection.delete.confirm" = "删除";
 "mac.delete_list_named" = "删除“%@”";
 "mac.empty.chat" = "开始对话 — 打个招呼或 @%1$@。";
 "mac.empty.filtered_out" = "没有符合此列表筛选条件的内容。";

@@ -3,6 +3,7 @@
 //  and the scroll-dismiss threshold.
 
 #if os(macOS)
+import AstridCore
 import XCTest
 @testable import Astrid_Mac
 
@@ -27,6 +28,32 @@ final class MacSelectionModelTests: XCTestCase {
         XCTAssertEqual(MacSelectionModel.tap(current: ["a"], tapped: "b", commandKey: true), ["a", "b"])
         XCTAssertEqual(MacSelectionModel.tap(current: ["a", "b"], tapped: "b", commandKey: true), ["a"])
         XCTAssertEqual(MacSelectionModel.tap(current: [], tapped: "a", commandKey: true), ["a"])
+    }
+
+    // MARK: extending the selection (ADEV-706)
+
+    func testADEV706_shiftClickSelectsTheRangeInDisplayedOrder() {
+        let shown = ["a", "b", "c", "d"]
+        let one = MacSelectionModel.select(current: [], ends: .init(), tapped: "b", shift: false,
+                                           command: false, displayed: shown)
+        let range = MacSelectionModel.select(current: Set(one.ids), ends: one, tapped: "d", shift: true,
+                                             command: false, displayed: shown)
+        XCTAssertEqual(range.ids, ["b", "c", "d"])
+        XCTAssertEqual(range.focus, "d")
+        // A plain click inside the range returns to one task.
+        let back = MacSelectionModel.select(current: Set(range.ids), ends: range, tapped: "c", shift: false,
+                                            command: false, displayed: shown)
+        XCTAssertEqual(back.ids, ["c"])
+    }
+
+    func testADEV706_shiftArrowAndEscapeAreSelectionGestures_otherKeysAreNot() {
+        XCTAssertEqual(MacSelectionModel.keyGesture(key: "↓", shift: true, isEscape: false, selectionCount: 1), .step(.down))
+        XCTAssertEqual(MacSelectionModel.keyGesture(key: "↑", shift: true, isEscape: false, selectionCount: 1), .step(.up))
+        XCTAssertNil(MacSelectionModel.keyGesture(key: "↓", shift: false, isEscape: false, selectionCount: 1),
+                     "a bare arrow still moves the single selection through the shortcut table")
+        XCTAssertEqual(MacSelectionModel.keyGesture(key: "\u{1b}", shift: false, isEscape: true, selectionCount: 3), .clear)
+        XCTAssertNil(MacSelectionModel.keyGesture(key: "\u{1b}", shift: false, isEscape: true, selectionCount: 1))
+        XCTAssertNil(MacSelectionModel.keyGesture(key: "x", shift: true, isEscape: false, selectionCount: 2))
     }
 
     // MARK: arrow clamping
