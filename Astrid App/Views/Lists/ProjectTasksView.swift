@@ -24,11 +24,10 @@ struct ProjectTasksView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                header
-                content
-            }
-            .background(palette.bgPrimary)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top) { header.background(palette.bgPrimary) }
+                .background(palette.bgPrimary)
             .navigationBarHidden(true)
             .navigationDestination(for: String.self) { taskId in
                 if let task = taskService.tasksById[taskId] {
