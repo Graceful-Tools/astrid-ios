@@ -150,6 +150,11 @@ struct ListSortFiltersTab: View {
                     Text(NSLocalizedString("lists.all_tasks", comment: "")).tag("dont_filter")
                     Text(NSLocalizedString("lists.in_any_list", comment: "")).tag("in_list")
                     Text(NSLocalizedString("lists.not_in_any_list", comment: "")).tag("not_in_list")
+                    // Also in one named list or label (ADEV-702, core D76): filters the list, and
+                    // the board, by another list. Names are the lists' own, not copy.
+                    ForEach(ListViewFilters.inListChoices(listService.lists, for: list.id)) { choice in
+                        Text(verbatim: choice.name).tag(choice.value)
+                    }
                 }
                 .onChange(of: filterInLists) { saveSettings() }
             }

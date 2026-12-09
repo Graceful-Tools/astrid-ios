@@ -520,11 +520,14 @@ struct TaskListView: View {
                             .foregroundColor(palette.textPrimary)
                     }
                     .buttonStyle(.plain)
-                } else if selectedList != nil && canShowListSettings {
+                } else if let list = selectedList, canShowListSettings {
                     Button {
                         showingListSettings = true
                     } label: {
-                        Image(systemName: "gearshape")
+                        // "Filters are on" (ADEV-702): the same state as a list and as a board,
+                        // which follows the list's filters since core ADEV-695.
+                        Image(systemName: ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
+                              ? "line.3.horizontal.decrease.circle.fill" : "gearshape")
                             .font(Theme.Typography.headline())
                             .foregroundColor(palette.textPrimary)
                     }
