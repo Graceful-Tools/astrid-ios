@@ -175,13 +175,6 @@ struct TaskRowView: View {
                     }
                 }
 
-                // A Done card's completed date, as a pill under the title (Jon, 2026-11-19). A
-                // finished card is only ever in Done; a list row never draws it.
-                if surface == .boardCard, let completedOn = CompletedOnLabel.text(for: task) {
-                    CompletedOnPill(text: completedOn)
-                        .font(Theme.Typography.subheadline())
-                }
-
                 // Combined metadata row: date first (left), then lists - matching web
                 // Drop the row entirely when there's nothing useful to show
                 // (no chips after context-filtering AND no due date). Without
@@ -201,8 +194,15 @@ struct TaskRowView: View {
                     : TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
                                              lists: listService.lists,
                                              projects: ProjectService.shared.projects)
+                // A card's status notes share this row with the id, never a line of their own
+                // (ADEV-743, ADEV-744; order: BoardCardMeta): the Done card's "✓ on Dec 9" pill
+                // (Jon, 2026-11-19), "In progress · 12m" (ADEV-723) and an escalation's reason.
+                // A list row draws none of them.
+                let boardCompletedOn = surface == .boardCard ? CompletedOnLabel.text(for: task) : nil
+                let boardWorking = surface == .boardCard && TaskWorkingLine.line(for: task) != nil
+                let boardAttention = surface == .boardCard && TaskAttention.line(for: task) != nil
                 if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardQuestion != nil
-                    || boardStatus != nil {
+                    || boardStatus != nil || boardCompletedOn != nil || boardWorking || boardAttention {
                     // Wraps to a second line when the items don't fit, and an item wider than the
                     // whole row truncates (ADEV-690: as one HStack the id and pill kept their
                     // width and the date wrapped one letter per line).
@@ -213,9 +213,19 @@ struct TaskRowView: View {
                                 .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
                                 .lineLimit(1)
                         }
+                        if let boardCompletedOn {
+                            CompletedOnPill(text: boardCompletedOn)
+                                .font(Theme.Typography.subheadline())
+                        }
                         if boardQuestion != nil {
                             BoardQuestionBadge(task: task)
                                 .font(Theme.Typography.caption2())
+                        }
+                        if boardWorking {
+                            BoardWorkingLine(task: task)
+                        }
+                        if boardAttention {
+                            BoardAttentionLine(task: task)
                         }
                         // Date/Time (left side, plain text) - hide for public list tasks
                         // Use dueDateTime + isAllDay to determine display

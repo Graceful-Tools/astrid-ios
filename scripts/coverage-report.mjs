@@ -35,8 +35,15 @@ export const GROUPS = [
   'Shared', 'Astrid', 'Astrid Mac/App', 'Astrid Mac/Commands', 'Astrid Mac/Views', 'Astrid Mac',
 ]
 
+/** The path with symlinks resolved, or as given when it does not exist here (a report read elsewhere). */
+function resolved(file) {
+  try { return fs.realpathSync(file) } catch { return file }
+}
+
 /** Group the files of an xccov report into the directories above, plus the whole target. */
 export function summarize(report, platform, repoRoot) {
+  // Compared resolved: xccov can record /tmp/… while the root is /private/tmp/… (2026-12-09).
+  const root = resolved(repoRoot)
   const targets = (report.targets ?? []).filter((t) => APP_TARGETS[platform].includes(t.name))
   const totals = new Map()
   const add = (key, covered, executable) => {
@@ -48,7 +55,7 @@ export function summarize(report, platform, repoRoot) {
   for (const target of targets) {
     add(`target:${target.name}`, target.coveredLines ?? 0, target.executableLines ?? 0)
     for (const file of target.files ?? []) {
-      const rel = path.relative(repoRoot, file.path)
+      const rel = path.relative(root, resolved(file.path))
       for (const group of GROUPS) {
         if (rel === group || rel.startsWith(`${group}/`)) add(group, file.coveredLines ?? 0, file.executableLines ?? 0)
       }

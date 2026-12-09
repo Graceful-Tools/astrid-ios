@@ -278,15 +278,9 @@ struct MacBoardView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.title).foregroundStyle(Theme.textPrimary).strikethrough(t.completed)
-                // A Done card's completed date, as a pill under the title — the iOS card's
-                // (Jon, 2026-11-19). A finished card is only ever in Done.
-                if let completedOn = CompletedOnLabel.text(for: t) {
-                    CompletedOnPill(text: completedOn)
-                        .macFont(.caption2)
-                        .padding(.vertical, Theme.spacing2)
-                }
-                // The task id, muted, then a question's pill, then the date — the iOS card's
-                // metadata row (AITD-505; the pill's place is ADEV-550, in `BoardCardMeta`).
+                // The task id, muted, then the completed pill, a question's pill, the working and
+                // escalation notes, then the date — the iOS card's metadata row (AITD-505, ADEV-550).
+                // Every status note is on this row, never a line of its own (ADEV-743, ADEV-744).
                 let meta = BoardCardMeta.items(for: t, viewerId: AuthManager.shared.userId)
                 if !meta.isEmpty {
                     // Wraps when the items don't fit; one wider than the card truncates (ADEV-690).
@@ -296,8 +290,19 @@ struct MacBoardView: View {
                             case .identifier(let identifier):
                                 Text(identifier).lineLimit(1)
                                     .accessibilityIdentifier("board.card.taskId")
+                            case .completedOn(let completedOn):
+                                // "✓ on Dec 9" (Jon, 2026-11-19). A finished card is only ever in Done.
+                                CompletedOnPill(text: completedOn)
                             case .question:
                                 BoardQuestionBadge(task: t)
+                            case .working(let working):
+                                // "In progress · 14m", muted once it waits to land (ADEV-723).
+                                Text(working.text).lineLimit(1)
+                                    .foregroundStyle(working.live ? Theme.accent : Theme.textMuted)
+                                    .accessibilityIdentifier("board.card.working")
+                            case .attention(let attention):
+                                // Why the server escalated the card (`TaskAttention`).
+                                Text(attention).lineLimit(2).foregroundStyle(Theme.warningInk)
                             case .due:
                                 // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
                                 if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
@@ -307,16 +312,6 @@ struct MacBoardView: View {
                         }
                     }
                     .macFont(.caption2).foregroundStyle(Theme.textMuted)
-                }
-                // A card the server escalated says why it is in the Inbox (`TaskAttention`).
-                if let attention = TaskAttention.line(for: t) {
-                    Text(attention).macFont(.caption2).foregroundStyle(Theme.warningInk).lineLimit(2)
-                }
-                // A Doing card an agent is on: "In progress · 14m", muted once it waits to land (ADEV-723).
-                if let working = TaskWorkingLine.line(for: t) {
-                    Text(working.text).macFont(.caption2)
-                        .foregroundStyle(working.live ? Theme.accent : Theme.textMuted).lineLimit(1)
-                        .accessibilityIdentifier("board.card.working")
                 }
                 // The Pending results column draws each card's experiment results (ADEV-323).
                 if col.id == GoalSignalsWording.resultsColumnRole {

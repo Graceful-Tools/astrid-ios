@@ -386,10 +386,8 @@ struct BoardColumnView: View {
         VStack(alignment: .leading, spacing: Theme.spacing2) {
             BoardTaskCardView(task: task, hiddenListIds: rowHiddenListIds,
                               isSelected: task.id == selectedTaskId)
-            // A card the server escalated says why it is in the Inbox (`TaskAttention`).
-            BoardAttentionLine(task: task)
-            // A Doing card an agent is on: "In progress · 14m" (ADEV-723).
-            BoardWorkingLine(task: task)
+            // The escalation reason and "In progress · 14m" are on the card's meta row now, never
+            // under the card (ADEV-743; `BoardCardMeta`).
             // The Pending results column draws each card's experiment results (ADEV-323).
             if column.id == GoalSignalsWording.resultsColumnRole {
                 PendingResultsCardStrip(taskId: task.id)
