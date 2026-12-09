@@ -4,6 +4,7 @@
 //  Shell state only — no business logic. Commands route through the shared services.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 import Combine
 import AppKit
@@ -90,7 +91,8 @@ final class MacAppModel: ObservableObject {
     /// Set `priority` (0–3) on `tasks` — the priority shortcut and the bulk menu (AITD-532).
     /// The rows change on the tap: the write queues behind earlier ones on the main actor, and
     /// waiting for it is the stall `OptimisticPriorityTests` describes.
-    @MainActor static func setPriority(_ priority: Int, on tasks: [Task]) {
+    @MainActor static func setPriority(_ priority: Int, on all: [Task]) {
+        let tasks = reachable(all, .setPriority)
         if let level = Task.Priority(rawValue: priority) {
             for t in tasks { TaskService.shared.applyOptimisticPriority(taskId: t.id, priority: level) }
         }
@@ -99,15 +101,42 @@ final class MacAppModel: ObservableObject {
         }
     }
 
+    /// The selected tasks an action reaches (ADEV-706): astrid-core's skip rule drops the ones the
+    /// person may not edit, and the one line saying so goes in the existing banner. A single task
+    /// is never planned, so one edit behaves exactly as before.
+    @MainActor static func reachable(_ tasks: [Task], _ action: SelectionPlanAction) -> [Task] {
+        let answer = BulkSelection.reachable(tasks, action: action, lists: ListService.shared.lists,
+                                             userId: AuthManager.shared.userId)
+        if let notice = answer.notice { AppErrorCenter.shared.show(notice) }
+        return answer.tasks
+    }
+
+    /// Delete asks once, with the count, when more than one task is selected (ADEV-706).
+    @MainActor static func confirmDelete(count: Int) -> Bool {
+        guard let copy = BulkSelection.deleteConfirmation(count: count) else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = copy.title
+        alert.informativeText = copy.message
+        alert.addButton(withTitle: copy.confirm)
+        alert.addButton(withTitle: CompletionConfirmation.cancelLabel)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     /// Apply a pure task-data effect to every selected task through the canonical service.
     @MainActor private func applyData(_ effect: MacShortcutEffect.DataEffect) {
-        let ids = selectedTaskIds
-        guard !ids.isEmpty else { return }
+        guard !selectedTaskIds.isEmpty else { return }
         let all = TaskService.shared.tasks
         if case .priority(let p) = effect {
-            Self.setPriority(p, on: ids.compactMap { id in all.first { $0.id == id } })
+            Self.setPriority(p, on: selectedTaskIds.compactMap { id in all.first { $0.id == id } })
             return
         }
+        let action: SelectionPlanAction = switch effect {
+        case .shiftDueDays, .clearDueDate: .setDueDate
+        case .assignNoOne: .setAssignee
+        default: .setPriority   // indent/outdent: an edit like any other
+        }
+        let ids = Self.reachable(all.filter { selectedTaskIds.contains($0.id) }, action).map(\.id)
         for id in ids {
             guard let t = all.first(where: { $0.id == id }) else { continue }
             // Keyboard actions report failures like every other write — a shortcut that silently
@@ -179,7 +208,8 @@ final class MacAppModel: ObservableObject {
         guard !ids.isEmpty else { return }
         // A task that is not yours — someone else's or nobody's — asks first (ADEV-70), as web's
         // complete-task shortcut does. One question for the selection, naming the first such task.
-        let selected = TaskService.shared.tasks.filter { ids.contains($0.id) }
+        let selected = Self.reachable(TaskService.shared.tasks.filter { ids.contains($0.id) }, .complete)
+        guard !selected.isEmpty else { return }
         if let first = selected.first(where: {
             TaskLeadingControl.completionNeedsConfirmation(assigneeId: $0.assigneeId,
                                                            currentUserId: AuthManager.shared.userId,
@@ -193,23 +223,23 @@ final class MacAppModel: ObservableObject {
             alert.addButton(withTitle: CompletionConfirmation.cancelLabel)
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        let byId = Dictionary(uniqueKeysWithValues: TaskService.shared.tasks
-            .filter { ids.contains($0.id) }.map { ($0.id, $0.completed) })
+        let byId = Dictionary(uniqueKeysWithValues: selected.map { ($0.id, $0.completed) })
         MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: byId, to: true))
+        let reached = selected.map(\.id)
         AppActions.perform("Complete tasks") {
-            for id in ids { _ = try await TaskService.shared.completeTask(id: id, completed: true) }
+            for id in reached { _ = try await TaskService.shared.completeTask(id: id, completed: true) }
         }
     }
 
     @MainActor func deleteSelectedTasks() {
         let ids = selectedTaskIds
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, Self.confirmDelete(count: ids.count) else { return }
+        let targets = Self.reachable(TaskService.shared.tasks.filter { ids.contains($0.id) }, .delete)
         selectedTaskIds = []
-        let targets = TaskService.shared.tasks.filter { ids.contains($0.id) }
         MacUndoCoordinator.shared.record(MacUndo.deleteStep(
             snapshots: MacUndoCoordinator.shared.deletionSnapshots(for: targets, allTasks: TaskService.shared.tasks)))
         AppActions.perform("Delete tasks") {
-            for id in ids { try await TaskService.shared.deleteTask(id: id) }
+            for t in targets { try await TaskService.shared.deleteTask(id: t.id) }
         }
     }
 

@@ -1224,6 +1224,14 @@
 "mac.show_scroll_bars" = "Afficher les barres de défilement";
 "mac.list_default" = "Par défaut de la liste";
 "mac.complete_count" = "Terminer %d";
+"selection.skipped.one" = "%1$d tâche ignorée : %2$@";
+"selection.skipped.other" = "%1$d tâches ignorées : %2$@";
+"selection.skip_reason.cannot_edit" = "pas le droit de modifier";
+"selection.skip_reason.needs_wait_condition" = "En attente nécessite une date ou une tâche bloquante";
+"selection.skip_reason.not_found" = "n'est plus disponible";
+"selection.delete.title" = "Supprimer %d tâches ?";
+"selection.delete.message" = "Toutes les tâches sélectionnées seront supprimées.";
+"selection.delete.confirm" = "Supprimer";
 "mac.delete_list_named" = "Supprimer « %@ »";
 "mac.empty.chat" = "Lancez la conversation — dites bonjour ou @mentionnez %1$@.";
 "mac.empty.filtered_out" = "Rien ne correspond aux filtres de cette liste.";

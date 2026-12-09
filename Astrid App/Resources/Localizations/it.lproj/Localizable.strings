@@ -1208,6 +1208,14 @@
 "mac.show_scroll_bars" = "Mostra barre di scorrimento";
 "mac.list_default" = "Predefinito dell'elenco";
 "mac.complete_count" = "Completa %d";
+"selection.skipped.one" = "%1$d attività saltata: %2$@";
+"selection.skipped.other" = "%1$d attività saltate: %2$@";
+"selection.skip_reason.cannot_edit" = "nessun permesso di modifica";
+"selection.skip_reason.needs_wait_condition" = "In attesa richiede una data o un'attività bloccante";
+"selection.skip_reason.not_found" = "non più disponibile";
+"selection.delete.title" = "Eliminare %d attività?";
+"selection.delete.message" = "Tutte le attività selezionate verranno eliminate.";
+"selection.delete.confirm" = "Elimina";
 "mac.delete_list_named" = "Elimina “%@”";
 "mac.empty.chat" = "Inizia la conversazione: saluta o menziona @%1$@.";
 "mac.empty.filtered_out" = "Nessun elemento corrisponde ai filtri di questo elenco.";

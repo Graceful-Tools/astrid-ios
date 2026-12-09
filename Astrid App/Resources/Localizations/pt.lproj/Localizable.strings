@@ -1208,6 +1208,14 @@
 "mac.show_scroll_bars" = "Mostrar barras de deslocamento";
 "mac.list_default" = "Predefinição da lista";
 "mac.complete_count" = "Concluir %d";
+"selection.skipped.one" = "%1$d tarefa ignorada: %2$@";
+"selection.skipped.other" = "%1$d tarefas ignoradas: %2$@";
+"selection.skip_reason.cannot_edit" = "sem permissão para editar";
+"selection.skip_reason.needs_wait_condition" = "Aguardando precisa de uma data ou de uma tarefa bloqueadora";
+"selection.skip_reason.not_found" = "não está mais disponível";
+"selection.delete.title" = "Excluir %d tarefas?";
+"selection.delete.message" = "Todas as tarefas selecionadas serão excluídas.";
+"selection.delete.confirm" = "Excluir";
 "mac.delete_list_named" = "Eliminar “%@”";
 "mac.empty.chat" = "Comece a conversa — diga olá ou @mencione o %1$@.";
 "mac.empty.filtered_out" = "Nada corresponde aos filtros desta lista.";

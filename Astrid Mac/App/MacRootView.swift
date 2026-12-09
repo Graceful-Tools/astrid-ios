@@ -6,6 +6,7 @@
 //  services (the same ones iOS uses), writes go back through TaskService.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
@@ -175,7 +176,7 @@ struct MacRootView: View {
 
     /// Cross-list move (C3): move the given tasks into another list via the canonical service.
     private func move(_ ids: Set<String>, to listId: String) {
-        let toMove = tasksForSelection.filter { ids.contains($0.id) }
+        let toMove = MacAppModel.reachable(tasksForSelection.filter { ids.contains($0.id) }, .addToList)
         // Capture each task's own origin BEFORE the write — ⌘Z has to send three tasks back to
         // three different lists, not all to the one they happened to share.
         MacUndoCoordinator.shared.record(
@@ -323,6 +324,10 @@ struct MacRootView: View {
 
     /// Row currently under a drag-to-indent drop, for the highlight.
     @State private var indentDropTargetId: String?
+
+    /// The anchor and focus of the selection (ADEV-706), beside `selectedTaskIds`. Reconciled on
+    /// every gesture, so code that replaces the selection directly needs to know nothing of it.
+    @State private var selectionEnds = TaskSelection()
 
     /// The task currently being dragged, if any. Needed because the promote-to-top-level
     /// target is offered ONLY while a SUBTASK is in flight (task 2ed0d0de) — a permanent
@@ -589,7 +594,8 @@ struct MacRootView: View {
 
     /// Complete every selected task through the canonical service (repeat rollover honored).
     private func completeSelected() {
-        let toComplete = tasksForSelection.filter { selectedTaskIds.contains($0.id) && !$0.completed }
+        let toComplete = MacAppModel.reachable(
+            tasksForSelection.filter { selectedTaskIds.contains($0.id) && !$0.completed }, .complete)
         MacUndoCoordinator.shared.record(
             MacUndo.completeStep(previous: Dictionary(uniqueKeysWithValues: toComplete.map { ($0.id, $0.completed) }),
                                  to: true))
@@ -725,6 +731,13 @@ struct MacRootView: View {
                        onOpen: { selectedTaskIds = [$0.id] })
     }
 
+    /// Take a selection the core answered: the ids the rows read, and the anchor and focus kept for
+    /// the next Shift gesture (ADEV-706).
+    private func applySelection(_ next: TaskSelection) {
+        selectionEnds = next
+        selectedTaskIds = Set(next.ids)
+    }
+
     /// Which tasks a row action targets: the whole selection when right-clicking a selected row in
     /// a multi-selection, otherwise just the clicked task.
     private func actionTargets(_ task: Task) -> Set<String> {
@@ -806,8 +819,11 @@ struct MacRootView: View {
             // Selection lives on the row CONTENT (see MacTaskRow): a row-level tap gesture
             // swallowed the checkbox click and left it dead (task 652edb22).
             onSelect: {
-                let cmd = NSEvent.modifierFlags.contains(.command)
-                selectedTaskIds = MacSelectionModel.tap(current: selectedTaskIds, tapped: task.id, commandKey: cmd)
+                let flags = NSEvent.modifierFlags
+                applySelection(MacSelectionModel.select(
+                    current: selectedTaskIds, ends: selectionEnds, tapped: task.id,
+                    shift: flags.contains(.shift), command: flags.contains(.command),
+                    displayed: renderedTasks.map(\.id)))
                 scrollAccum = 0
             },
             // Which task is in flight decides whether the promote strip is offered at all.
@@ -921,14 +937,16 @@ struct MacRootView: View {
     }
 
     private func bulkComplete(_ ids: Set<String>) {
-        for t in tasksForSelection where ids.contains(t.id) && !t.completed { setCompleted(t) }
+        let open = tasksForSelection.filter { ids.contains($0.id) && !$0.completed }
+        for t in MacAppModel.reachable(open, .complete) { setCompleted(t) }
         selectedTaskIds.removeAll()
     }
     private func bulkSetPriority(_ ids: Set<String>, _ p: Task.Priority) {
         MacAppModel.setPriority(p.rawValue, on: tasksForSelection.filter { ids.contains($0.id) })
     }
     private func bulkDelete(_ ids: Set<String>) {
-        let targets = tasksForSelection.filter { ids.contains($0.id) }
+        guard MacAppModel.confirmDelete(count: ids.count) else { return }
+        let targets = MacAppModel.reachable(tasksForSelection.filter { ids.contains($0.id) }, .delete)
         selectedTaskIds.removeAll()
         MacUndoCoordinator.shared.record(MacUndo.deleteStep(
             snapshots: MacUndoCoordinator.shared.deletionSnapshots(for: targets, allTasks: taskService.tasks)))
@@ -977,6 +995,16 @@ struct MacRootView: View {
         if let r = NSApp.keyWindow?.firstResponder, r is NSText || r is NSTextView { return false }
         let key = MacKeyMonitor.normalizedKey(chars: event.charactersIgnoringModifiers, keyCode: event.keyCode)
         guard let key else { return false }
+        // Shift+↑/↓ extends the selection, Escape returns several to one (ADEV-706). List view
+        // only, and never under a modal; everything else falls through to the shared table.
+        if contentMode == .list, !(appModel.showPalette || appModel.showShortcutsHelp || settingsOpen),
+           let gesture = MacSelectionModel.keyGesture(key: key, shift: event.modifierFlags.contains(.shift),
+                                                      isEscape: event.keyCode == 53,
+                                                      selectionCount: selectedTaskIds.count) {
+            applySelection(BulkSelection.step(current: selectedTaskIds, ends: selectionEnds, gesture,
+                                              displayed: renderedTasks.map(\.id)))
+            return true
+        }
         let ctx = KeyboardShortcutHandler.Context(
             hasSelection: !selectedTaskIds.isEmpty,
             isTextFieldFocused: false,
