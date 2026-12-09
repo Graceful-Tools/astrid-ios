@@ -1216,6 +1216,10 @@
 "selection.delete.title" = "%d Aufgaben löschen?";
 "selection.delete.message" = "Alle ausgewählten Aufgaben werden gelöscht.";
 "selection.delete.confirm" = "Löschen";
+"selection.touch.select" = "Auswählen";
+"selection.touch.complete" = "%d erledigen";
+"selection.touch.delete" = "%d löschen";
+"selection.touch.deselect_all" = "Auswahl aufheben";
 "mac.delete_list_named" = "„%@“ löschen";
 "mac.empty.chat" = "Starte das Gespräch — sag Hallo oder @erwähne %1$@.";
 "mac.empty.filtered_out" = "Nichts entspricht den Filtern dieser Liste.";

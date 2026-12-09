@@ -1216,6 +1216,10 @@
 "selection.delete.title" = "Удалить задачи (%d)?";
 "selection.delete.message" = "Все выбранные задачи будут удалены.";
 "selection.delete.confirm" = "Удалить";
+"selection.touch.select" = "Выбрать";
+"selection.touch.complete" = "Завершить: %d";
+"selection.touch.delete" = "Удалить: %d";
+"selection.touch.deselect_all" = "Снять выбор";
 "mac.delete_list_named" = "Удалить «%@»";
 "mac.empty.chat" = "Начните разговор — поздоровайтесь или упомяните @%1$@.";
 "mac.empty.filtered_out" = "Ничего не соответствует фильтрам этого списка.";

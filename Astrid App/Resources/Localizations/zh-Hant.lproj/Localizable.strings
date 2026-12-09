@@ -1218,6 +1218,10 @@
 "selection.delete.title" = "刪除 %d 項任務？";
 "selection.delete.message" = "所選任務將全部刪除。";
 "selection.delete.confirm" = "刪除";
+"selection.touch.select" = "選取";
+"selection.touch.complete" = "完成 %d 項";
+"selection.touch.delete" = "刪除 %d 項";
+"selection.touch.deselect_all" = "取消全選";
 "mac.delete_list_named" = "刪除「%@」";
 "mac.empty.chat" = "開始對話 — 打個招呼或 @%1$@。";
 "mac.empty.filtered_out" = "沒有符合此列表篩選條件的內容。";

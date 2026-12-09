@@ -1216,6 +1216,10 @@
 "selection.delete.title" = "Eliminare %d attività?";
 "selection.delete.message" = "Tutte le attività selezionate verranno eliminate.";
 "selection.delete.confirm" = "Elimina";
+"selection.touch.select" = "Seleziona";
+"selection.touch.complete" = "Completa %d";
+"selection.touch.delete" = "Elimina %d";
+"selection.touch.deselect_all" = "Deseleziona tutto";
 "mac.delete_list_named" = "Elimina “%@”";
 "mac.empty.chat" = "Inizia la conversazione: saluta o menziona @%1$@.";
 "mac.empty.filtered_out" = "Nessun elemento corrisponde ai filtri di questo elenco.";

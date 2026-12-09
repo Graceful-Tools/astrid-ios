@@ -1224,6 +1224,10 @@
 "selection.delete.title" = "Delete %d tasks?";
 "selection.delete.message" = "Every selected task will be deleted.";
 "selection.delete.confirm" = "Delete";
+"selection.touch.select" = "Select";
+"selection.touch.complete" = "Complete %d";
+"selection.touch.delete" = "Delete %d";
+"selection.touch.deselect_all" = "Deselect All";
 "mac.delete_list_named" = "Delete “%@”";
 "mac.empty.chat" = "Start the conversation — say hi or @mention %1$@.";
 "mac.empty.filtered_out" = "Nothing matches this list’s filters.";

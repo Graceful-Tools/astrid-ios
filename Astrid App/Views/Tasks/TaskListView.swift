@@ -55,6 +55,7 @@ struct TaskListView: View {
     @State private var isLoadingFeaturedTasks = false
     @State private var showingCopySheet = false
     @State private var taskToCopy: Task?
+    @State private var touchSelection = TouchSelection()  // several tasks selected by touch (ADEV-750)
 
     // MARK: Re-nesting by drag (shared rules live in DragNesting)
 
@@ -618,8 +619,6 @@ struct TaskListView: View {
                                         ? { await refreshFromPull() } : nil
                                 )
                             } else {
-                                // Compute the filtered rows ONCE per body eval
-                                // (was computed twice: here and in taskList).
                                 if let rows = answeredRows, rows.isEmpty {
                                     emptyState
                                 } else {
@@ -864,11 +863,11 @@ struct TaskListView: View {
                         taskToCopy = task
                         showingCopySheet = true
                     },
-                    isSelected: DetailPanelChrome.rowIsOutlined(taskId: task.id,
-                                                                panelSelectionId: selectedTaskForPanel?.id,
-                                                                returningTaskId: returningTaskId),
+                    isSelected: touchSelection.ids.contains(task.id) || DetailPanelChrome.rowIsOutlined(
+                        taskId: task.id, panelSelectionId: selectedTaskForPanel?.id, returningTaskId: returningTaskId),
                     compactMode: usesSplitLayout,  // Always truncate in the split layout
-                    hiddenListIds: rowHiddenListIds
+                    hiddenListIds: rowHiddenListIds, selectionMenu: isViewingFromFeatured ? [] : touchSelection.menu(for: task.id),
+                    onSelectionMenu: { touchSelection.perform($0, on: task.id, rows: rows) }
                 )
                 // The nesting indent is PADDING INSIDE the row, not a row inset (task 4eb92ce1).
                 // It looks identical — the card still starts at the indent — but the row view
@@ -885,6 +884,7 @@ struct TaskListView: View {
                     trailing: 8  // Horizontal margin
                 ))
                 .onTapGesture {
+                    if touchSelection.tap(task.id, displayed: rows.map(\.id)) == .toggled { return }
                     // iPad: toggle the side panel (tap the same task to close).
                     // Set instantly so the row's selected state changes immediately;
                     // the panel's slide is animated by the container. iPhone /
@@ -918,6 +918,7 @@ struct TaskListView: View {
         // Selected-row highlight is instant even though the container animates the
         // detail panel's slide.
         .animation(nil, value: selectedTaskForPanel?.id)
+        .modifier(TouchSelectionDeleteAlert(selection: $touchSelection, displayed: rows.map(\.id)))
     }
 
     /// Rows to render, in order, subtasks spliced under their parents — astrid-core's answer

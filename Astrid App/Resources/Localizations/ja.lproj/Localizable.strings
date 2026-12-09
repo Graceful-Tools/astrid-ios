@@ -1216,6 +1216,10 @@
 "selection.delete.title" = "%d 件のタスクを削除しますか?";
 "selection.delete.message" = "選択したすべてのタスクが削除されます。";
 "selection.delete.confirm" = "削除";
+"selection.touch.select" = "選択";
+"selection.touch.complete" = "%d件を完了";
+"selection.touch.delete" = "%d件を削除";
+"selection.touch.deselect_all" = "すべての選択を解除";
 "mac.delete_list_named" = "「%@」を削除";
 "mac.empty.chat" = "会話を始めましょう — あいさつするか、@%1$@ にメンションを。";
 "mac.empty.filtered_out" = "このリストのフィルタに一致するものはありません。";
