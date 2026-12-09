@@ -145,7 +145,7 @@ test('ADEV-328 stall: a typed option name is the answer, with or without a full 
 });
 
 test('ADEV-328 stall: the question says a typed allow or deny counts', () => {
-  assert.match(decisionComment(bash), /Typing \*\*allow\*\* or \*\*deny\*\* works too/);
+  assert.match(decisionComment(bash), /Typing \*\*allow\*\*, \*\*allow everything\*\* or \*\*deny\*\* works too/);
 });
 
 const parent = '/Users/someone/code';
@@ -289,4 +289,38 @@ test('a person who moved the task on while it waited is not overridden', () => {
   assert.equal(resumeAfterWait(doing({ statusRole: 'waiting', assigneeId: 'jon' }), 'jon'), null);
   assert.equal(resumeAfterWait(doing({ statusRole: null, assigneeId: 'amy' }), 'jon'), null);
   assert.equal(resumeAfterWait(doing({ statusRole: null, assigneeId: 'jon', completed: true }), 'jon'), null);
+});
+
+// ADEV-729 (2026-12-08/09): a four-step chore on the Mac came back to Jon seven times in 21 hours.
+// "Allow for this task" covers one exact command, so every next command (even gui/501 → gui/502)
+// was a new question, and each answer waited for the next tick. Option 4 covers the whole task:
+// one tap, and the rest of the task's commands run (the settings deny list still refuses its own).
+const other = { tool_name: 'Bash', tool_input: { command: 'git -C ../astrid-android push -u origin agent/x' } };
+
+test('ADEV-729 the card offers a fourth option that covers everything this task needs', () => {
+  const card = decisionComment(bash);
+  assert.match(card, /- \*\*3\.\*\* Deny/, 'Deny keeps its number, so an old card answered 3 still denies');
+  assert.match(card, /- \*\*4\.\*\* Allow everything this task needs/);
+  assert.equal(readAnswer('4 — Allow everything this task needs').choice, 4);
+  assert.equal(readAnswer('allow everything').choice, 4);
+  assert.equal(readAnswer('Allow all').choice, 4);
+});
+
+test('ADEV-729 after option 4, a different command on the same task runs without asking', () => {
+  const thread = [asked(), reply('4 — Allow everything this task needs')];
+  assert.deepEqual(nextStep(other, thread, new Set(), ok), { step: 'allow' });
+  assert.deepEqual(nextStep(bash, thread, new Set(), ok), { step: 'allow' });
+});
+
+test('ADEV-729 option 4 counts only from an approver, and only answering one of the run\'s cards', () => {
+  const stranger = { ...reply('4 — Allow everything this task needs'), authorId: 'amy' };
+  assert.deepEqual(nextStep(other, [asked(), stranger], new Set(), ok), { step: 'ask' });
+  // A "4" typed before any card was posted answers nothing.
+  assert.deepEqual(nextStep(other, [reply('4', '2026-11-24T09:00:00Z'), asked('c1', '2026-11-24T10:00:00Z')], new Set(), ok).step, 'ask');
+});
+
+test('ADEV-729 "Allow for this task" still covers only the same command', () => {
+  const thread = [asked(), reply('2 — Allow for this task')];
+  assert.deepEqual(nextStep(bash, thread, new Set(), ok), { step: 'allow' });
+  assert.deepEqual(nextStep(other, thread, new Set(), ok), { step: 'ask' });
 });
