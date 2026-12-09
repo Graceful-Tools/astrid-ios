@@ -511,9 +511,7 @@ struct TaskListView: View {
                 }
 
                 // Settings/Filter button
-                // A filtered view is marked in the accent ink and read as "Filtered" (ADEV-740,
-                // as Windows ADEV-704 / Android ADEV-739). Both read published state — the list
-                // and MyTasksPreferencesService — so the mark follows a change made in settings.
+                // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
                 if selectedListId == "my-tasks" {
                     let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
                     Button {
