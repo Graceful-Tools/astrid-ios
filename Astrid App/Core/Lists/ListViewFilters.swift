@@ -32,6 +32,22 @@ enum ListViewFilters {
         onBoard ? hidesTasksOnBoard(list) : hidesTasksInList(list)
     }
 
+    /// My Tasks hides tasks (ADEV-740): a priority subset (all four is everything), a due date, an
+    /// assignee or a completion filter. The sort hides nothing.
+    static func hidesTasks(_ prefs: MyTasksPreferences) -> Bool {
+        let priorities = Set(prefs.filterPriority ?? [])
+        return (!priorities.isEmpty && priorities != [0, 1, 2, 3])
+            || isOn(prefs.filterDueDate, off: "all")
+            || !(prefs.filterAssignee ?? []).isEmpty
+            || isOn(prefs.filterCompletion, off: "default")
+    }
+
+    /// The header button's accessibility value: "Filtered" (core key `filter.button.active`, as
+    /// Windows ADEV-704 and Android ADEV-739 say it) while filters are on, nothing otherwise.
+    static func accessibilityValue(filtered: Bool) -> String {
+        filtered ? NSLocalizedString("filter.button.active", comment: "Header filter button is narrowing the view") : ""
+    }
+
     /// One "in lists" choice that names a list: the card must also be in it (core D76).
     struct InListChoice: Identifiable, Equatable {
         let listId: String
