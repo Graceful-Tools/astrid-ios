@@ -25,6 +25,9 @@ nonisolated struct Task: Identifiable, Codable, Equatable, Hashable {
     /// Nil from a server older than the fields, and for every task nobody escalated.
     var attentionReason: String?
     var attentionAt: Date?
+    /// Who is working this Doing task and since when (web ADEV-733). Read it through
+    /// `TaskWorkingLine`, never directly. Nil from an older server and on every unclaimed task.
+    var working: TaskWorking?
     var dueDateTime: Date?  // The due date/time (single source of truth)
     var isAllDay: Bool  // Whether this is an all-day task (true = all-day, false = timed)
     var reminderTime: Date?
@@ -165,7 +168,7 @@ nonisolated struct Task: Identifiable, Codable, Equatable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, assigneeId, assignee, assigneeIds, creatorId, creator, assignedBy, assignedAt, attentionReason, attentionAt
+        case id, title, description, assigneeId, assignee, assigneeIds, creatorId, creator, assignedBy, assignedAt, attentionReason, attentionAt, working
         case dueDateTime  // Primary datetime field
         case isAllDay  // All-day task flag
         case reminderTime, reminderSent, reminderType

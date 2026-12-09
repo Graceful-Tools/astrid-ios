@@ -312,6 +312,12 @@ struct MacBoardView: View {
                 if let attention = TaskAttention.line(for: t) {
                     Text(attention).macFont(.caption2).foregroundStyle(Theme.warningInk).lineLimit(2)
                 }
+                // A Doing card an agent is on: "In progress · 14m", muted once it waits to land (ADEV-723).
+                if let working = TaskWorkingLine.line(for: t) {
+                    Text(working.text).macFont(.caption2)
+                        .foregroundStyle(working.live ? Theme.accent : Theme.textMuted).lineLimit(1)
+                        .accessibilityIdentifier("board.card.working")
+                }
                 // The Pending results column draws each card's experiment results (ADEV-323).
                 if col.id == GoalSignalsWording.resultsColumnRole {
                     MacPendingResultsCardLines(taskId: t.id)

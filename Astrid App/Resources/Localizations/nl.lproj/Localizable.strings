@@ -183,6 +183,8 @@
 "board.card.attention_label" = "Heeft je nodig";
 "board.card.attention_agent_stalled" = "Agent stopte zonder af te ronden · %@";
 "board.card.attention_agent_wake_capped" = "Agents bleven elkaar wekken · %@";
+"board.card.working_in_progress" = "Bezig · %@";
+"board.card.working_waiting_to_land" = "Wacht op samenvoegen · %@";
 "board.card.new_question" = "Nieuwe vraag";
 "board.card.waiting_on_you" = "Wacht op jou · %@";
 "empty_state.board.custom" = "Nog niets hier! Sleep een taak hierheen om hem verder te helpen.";
