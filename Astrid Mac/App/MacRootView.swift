@@ -661,7 +661,7 @@ struct MacRootView: View {
             myTasksFilterButton
         case .listSettings:
             if let list = currentRealList {
-                MacListSettingsButton(list: list, isPresented: $settingsOpen, onDelete: deleteList)
+                MacListSettingsButton(list: list, isPresented: $settingsOpen, onBoard: contentMode == .board, onDelete: deleteList)
             }
         }
     }
