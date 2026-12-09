@@ -1706,6 +1706,9 @@
 "projects.edit_forbidden" = "只有專案的擁有者和管理員可以更改它。";
 "projects.color_invalid" = "無法使用該顏色。請從色票中選擇。";
 "projects.name_required" = "專案需要一個名稱。";
+"projects.sort_list" = "列表";
+"projects.view_empty" = "此專案的列表中沒有任務";
+"projects.open_project" = "開啟%@";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "使用其他伺服器";

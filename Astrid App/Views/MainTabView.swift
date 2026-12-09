@@ -261,6 +261,12 @@ struct MainTabView: View {
                                     }
                                 }
                         )
+                } else if let projectId = ProjectViewRule.projectId(fromSelection: selectedListId) {
+                    // A project opened from the sidebar (ADEV-711).
+                    ProjectTasksView(projectId: projectId, onMenuTap: {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        withAnimation(ReducedMotion.drawerSpring()) { showSidebar = true }
+                    })
                 } else {
                     TaskListView(
                         selectedListId: $selectedListId,
