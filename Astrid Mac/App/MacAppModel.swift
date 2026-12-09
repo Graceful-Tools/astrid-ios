@@ -233,13 +233,33 @@ final class MacAppModel: ObservableObject {
 
     @MainActor func deleteSelectedTasks() {
         let ids = selectedTaskIds
-        guard !ids.isEmpty, Self.confirmDelete(count: ids.count) else { return }
-        let targets = Self.reachable(TaskService.shared.tasks.filter { ids.contains($0.id) }, .delete)
-        selectedTaskIds = []
+        guard !ids.isEmpty else { return }
+        if Self.delete(TaskService.shared.tasks.filter { ids.contains($0.id) }) { selectedTaskIds = [] }
+    }
+
+    /// Delete `tasks` — the Delete key, the menu and a row menu on a selection. Asks once, with the
+    /// count, for several; skips what the person may not edit. False if they cancelled (ADEV-706).
+    @MainActor static func delete(_ tasks: [Task]) -> Bool {
+        guard confirmDelete(count: tasks.count) else { return false }
+        let targets = reachable(tasks, .delete)
         MacUndoCoordinator.shared.record(MacUndo.deleteStep(
             snapshots: MacUndoCoordinator.shared.deletionSnapshots(for: targets, allTasks: TaskService.shared.tasks)))
         AppActions.perform("Delete tasks") {
-            for t in targets { try await TaskService.shared.deleteTask(id: t.id) }
+            for t in targets { try await TaskService.shared.deleteTask(id: t.id, task: t) }
+        }
+        return true
+    }
+
+    /// Complete the open tasks among `tasks` through the canonical service (repeat rollover
+    /// honoured), as one undo step — the toolbar's Complete N and a row menu on a selection.
+    @MainActor static func complete(_ tasks: [Task]) {
+        let open = reachable(tasks.filter { !$0.completed }, .complete)
+        MacUndoCoordinator.shared.record(MacUndo.completeStep(
+            previous: Dictionary(uniqueKeysWithValues: open.map { ($0.id, false) }), to: true))
+        for t in open {
+            AppActions.perform("Complete task") {
+                _ = try await TaskService.shared.completeTask(id: t.id, completed: true, task: t)
+            }
         }
     }
 

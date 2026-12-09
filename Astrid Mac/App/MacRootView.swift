@@ -325,8 +325,7 @@ struct MacRootView: View {
     /// Row currently under a drag-to-indent drop, for the highlight.
     @State private var indentDropTargetId: String?
 
-    /// The anchor and focus of the selection (ADEV-706), beside `selectedTaskIds`. Reconciled on
-    /// every gesture, so code that replaces the selection directly needs to know nothing of it.
+    /// Anchor and focus beside `selectedTaskIds` (ADEV-706); `BulkSelection.reconcile` keeps them honest.
     @State private var selectionEnds = TaskSelection()
 
     /// The task currently being dragged, if any. Needed because the promote-to-top-level
@@ -593,19 +592,7 @@ struct MacRootView: View {
     }
 
     /// Complete every selected task through the canonical service (repeat rollover honored).
-    private func completeSelected() {
-        let toComplete = MacAppModel.reachable(
-            tasksForSelection.filter { selectedTaskIds.contains($0.id) && !$0.completed }, .complete)
-        MacUndoCoordinator.shared.record(
-            MacUndo.completeStep(previous: Dictionary(uniqueKeysWithValues: toComplete.map { ($0.id, $0.completed) }),
-                                 to: true))
-        for task in toComplete {
-            AppActions.perform("Complete task") {
-                _ = try await taskService.completeTask(id: task.id, completed: true, task: task)
-            }
-        }
-        selectedTaskIds.removeAll()
-    }
+    private func completeSelected() { bulkComplete(selectedTaskIds) }
 
     @ViewBuilder private var taskTable: some View {
         // Compute the row pipeline ONCE per body eval (4e0ce183) — previously displayedTasks/
@@ -731,8 +718,7 @@ struct MacRootView: View {
                        onOpen: { selectedTaskIds = [$0.id] })
     }
 
-    /// Take a selection the core answered: the ids the rows read, and the anchor and focus kept for
-    /// the next Shift gesture (ADEV-706).
+    /// Take a selection the core answered, keeping its anchor and focus for the next Shift gesture.
     private func applySelection(_ next: TaskSelection) {
         selectionEnds = next
         selectedTaskIds = Set(next.ids)
@@ -936,30 +922,16 @@ struct MacRootView: View {
                     override: $taskSortOverride)
     }
 
+    // The selection's actions live on MacAppModel, shared with the shortcuts and menus (ADEV-706).
     private func bulkComplete(_ ids: Set<String>) {
-        let open = tasksForSelection.filter { ids.contains($0.id) && !$0.completed }
-        for t in MacAppModel.reachable(open, .complete) { setCompleted(t) }
+        MacAppModel.complete(tasksForSelection.filter { ids.contains($0.id) })
         selectedTaskIds.removeAll()
     }
     private func bulkSetPriority(_ ids: Set<String>, _ p: Task.Priority) {
         MacAppModel.setPriority(p.rawValue, on: tasksForSelection.filter { ids.contains($0.id) })
     }
     private func bulkDelete(_ ids: Set<String>) {
-        guard MacAppModel.confirmDelete(count: ids.count) else { return }
-        let targets = MacAppModel.reachable(tasksForSelection.filter { ids.contains($0.id) }, .delete)
-        selectedTaskIds.removeAll()
-        MacUndoCoordinator.shared.record(MacUndo.deleteStep(
-            snapshots: MacUndoCoordinator.shared.deletionSnapshots(for: targets, allTasks: taskService.tasks)))
-        AppActions.perform("Delete tasks") {
-            for t in targets { try await taskService.deleteTask(id: t.id, task: t) }
-        }
-    }
-
-    private func setCompleted(_ t: Task) {
-        MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: [t.id: t.completed], to: true))
-        AppActions.perform("Complete task") {
-            _ = try await taskService.completeTask(id: t.id, completed: true, task: t)
-        }
+        if MacAppModel.delete(tasksForSelection.filter { ids.contains($0.id) }) { selectedTaskIds.removeAll() }
     }
 
     /// Toggle completion from the row glyph (both directions; repeat rollover honored).
