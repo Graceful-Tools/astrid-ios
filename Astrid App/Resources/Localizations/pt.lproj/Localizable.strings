@@ -1216,6 +1216,10 @@
 "selection.delete.title" = "Excluir %d tarefas?";
 "selection.delete.message" = "Todas as tarefas selecionadas serão excluídas.";
 "selection.delete.confirm" = "Excluir";
+"selection.touch.select" = "Selecionar";
+"selection.touch.complete" = "Concluir %d";
+"selection.touch.delete" = "Excluir %d";
+"selection.touch.deselect_all" = "Desmarcar tudo";
 "mac.delete_list_named" = "Eliminar “%@”";
 "mac.empty.chat" = "Comece a conversa — diga olá ou @mencione o %1$@.";
 "mac.empty.filtered_out" = "Nada corresponde aos filtros desta lista.";
