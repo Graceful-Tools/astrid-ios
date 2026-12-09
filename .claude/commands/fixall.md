@@ -315,6 +315,9 @@ simply refused. `scripts/fixall-loop.sh` installs a `PermissionRequest` hook
 posts the request on the run's claimed task as a decision signed by Claude: **1. Allow once / 2.
 Allow for this task / 3. Deny**. It then waits up to 20 minutes (`FIXALL_APPROVAL_WAIT_SECONDS`)
 for Jon to tap an answer on the phone, web or Mac.
+For that wait the task is handed to the list's owner in the Inbox, so the card says **Waiting on
+you**. When the wait ends the hook gives it back to Claude in Doing, unless Jon moved it elsewhere
+in the meantime (2026-12-09, ADEV-729: a 20-minute wait sat in Doing with no label).
 
 **Most requests never need to be asked, so write commands the allowlist can match.** It matches a
 command by its first words. The same work passes or stalls depending on how it is spelled:

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID,
+  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait,
 } from './lib/permission-decision.mjs';
 
 const bash = { tool_name: 'Bash', tool_input: { command: 'curl -s https://example.com', description: 'Fetch it' } };
@@ -260,4 +260,33 @@ test('safe: the file tools read anything but a secret, and never write', () => {
   assert.equal(safeToAllow({ tool_name: 'Read', tool_input: { file_path: '/Users/x/mycode/astrid-web/.env.local' } }), null);
   assert.equal(safeToAllow({ tool_name: 'Write', tool_input: { file_path: '/tmp/x', content: 'y' } }), null);
   assert.equal(safeToAllow({ tool_name: 'Edit', tool_input: { file_path: '/tmp/x' } }), null);
+});
+
+// 2026-12-09 (ADEV-729): a run waited 20 minutes on Jon's answer with the task in Doing, assigned
+// to Claude, so the card never said "Waiting on you". While it waits, the task is handed to the
+// list's owner in the Inbox (an agent's hand-back, which the server marks agent_question), and
+// given back to the agent in Doing once the wait ends.
+const doing = (over = {}) => ({ id: 't1', statusRole: 'doing', assigneeId: AGENT_ID, completed: false, lists: [{ ownerId: 'jon', listMembers: [] }], ...over });
+
+test('a run waiting on a person hands the task to the list owner in the Inbox, signed by the agent', () => {
+  assert.deepEqual(waitingHandBack(doing()), { assigneeId: 'jon', statusRole: null, aiAgentId: AGENT_ID });
+});
+
+test('no hand-back when the task is not the agent\'s in Doing, or has no owner', () => {
+  assert.equal(waitingHandBack(doing({ statusRole: 'ready' })), null);
+  assert.equal(waitingHandBack(doing({ assigneeId: 'someone' })), null);
+  assert.equal(waitingHandBack(doing({ completed: true })), null);
+  assert.equal(waitingHandBack(doing({ lists: [{ ownerId: null, listMembers: [] }] })), null);
+});
+
+test('after the wait the task goes back to the agent in Doing, whether or not the tap reassigned it', () => {
+  const back = { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+  assert.deepEqual(resumeAfterWait(doing({ statusRole: null, assigneeId: 'jon' }), 'jon'), back);
+  assert.deepEqual(resumeAfterWait(doing({ statusRole: null, assigneeId: AGENT_ID }), 'jon'), back);
+});
+
+test('a person who moved the task on while it waited is not overridden', () => {
+  assert.equal(resumeAfterWait(doing({ statusRole: 'waiting', assigneeId: 'jon' }), 'jon'), null);
+  assert.equal(resumeAfterWait(doing({ statusRole: null, assigneeId: 'amy' }), 'jon'), null);
+  assert.equal(resumeAfterWait(doing({ statusRole: null, assigneeId: 'jon', completed: true }), 'jon'), null);
 });

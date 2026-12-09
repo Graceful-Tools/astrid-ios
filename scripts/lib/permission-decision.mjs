@@ -162,6 +162,30 @@ export function nextStep(request, comments, consumed, approvers) {
   };
 }
 
+/**
+ * While the run waits on a person, the task is theirs to act on, so the board must say so
+ * (2026-12-09, ADEV-729: a 20-minute wait sat in Doing, assigned to Claude, with no "Waiting on
+ * you"). This is an agent's hand-back write: Inbox, assigned to the list's owner, signed by the
+ * agent, which the server marks `agent_question`. Null when the task is not the agent's in Doing
+ * or has no owner to hand it to.
+ */
+export function waitingHandBack(task) {
+  if (!task || task.completed || task.statusRole !== 'doing' || task.assigneeId !== AGENT_ID) return null;
+  const owner = (task.lists ?? []).map(list => list.ownerId).find(id => id && id !== AGENT_ID);
+  return owner ? { assigneeId: owner, statusRole: null, aiAgentId: AGENT_ID } : null;
+}
+
+/**
+ * When the wait ends (an answer or the timeout), the task goes back to the agent in Doing: the run
+ * is still working it. A tapped card may already have reassigned it to the agent. A person who
+ * moved it on meanwhile (another status, completed, given to someone else) is not overridden.
+ */
+export function resumeAfterWait(task, handedTo) {
+  if (!task || task.completed || (task.statusRole ?? null) !== null) return null;
+  if (task.assigneeId !== handedTo && task.assigneeId !== AGENT_ID) return null;
+  return { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+}
+
 export function timeoutMessage(sig, waitMinutes) {
   return `No answer on the task within ${waitMinutes} minutes to request ${sig}. Do not retry it now. ` +
     'Hand the task back as .claude/commands/fixall.md describes (a comment ending AGENT-HANDBACK: claude, then ' +

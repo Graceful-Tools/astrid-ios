@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
-  AGENT_ID, approversOf, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
+  AGENT_ID, approversOf, waitingHandBack, resumeAfterWait, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
   timeoutMessage,
 } from './lib/permission-decision.mjs';
 
@@ -135,11 +135,34 @@ try {
     log(`asked on ${claimed}`);
     step = { step: 'wait' };
   }
+  // The card says "Waiting on you" only for a task handed to a person (ADEV-729): hand it over
+  // for the wait, and give it back to the agent in Doing before answering the hook.
+  let handedTo = null;
+  if (step.step === 'wait') {
+    const handBack = waitingHandBack(task);
+    if (handBack) {
+      try {
+        await astrid(`/api/v1/tasks/${taskId}`, { method: 'PUT', body: JSON.stringify(handBack) });
+        handedTo = handBack.assigneeId;
+        log(`handed ${claimed} to its owner while waiting`);
+      } catch (e) { log(`could not hand ${claimed} over for the wait (${e.message})`); }
+    }
+  }
+  const resume = async () => {
+    if (!handedTo) return;
+    try {
+      const now = await astrid(`/api/v1/tasks/${taskId}`);
+      const back = resumeAfterWait(now.task ?? now, handedTo);
+      if (back) await astrid(`/api/v1/tasks/${taskId}`, { method: 'PUT', body: JSON.stringify(back) });
+      log(back ? `gave ${claimed} back to the agent in Doing` : `left ${claimed} where a person moved it`);
+    } catch (e) { log(`could not give ${claimed} back after the wait (${e.message})`); }
+  };
   while (step.step === 'wait' && Date.now() < deadline) {
     await new Promise(r => setTimeout(r, POLL * 1000));
     step = nextStep(request, await comments(), used(), approvers);
     if (step.step === 'ask') step = { step: 'wait' };  // our question is not visible yet
   }
+  await resume();
   if (step.step === 'allow') {
     if (step.consume) {
       fs.mkdirSync(path.dirname(USED), { recursive: true });
