@@ -121,6 +121,31 @@ final class BoardFollowsListViewTests: XCTestCase {
         XCTAssertFalse(ListViewFilters.hidesTasks(list, onBoard: true))
     }
 
+    // MARK: - ADEV-740: the header marks a filtered view, on My Tasks too
+
+    func testADEV740_myTasksIsFilteredWhenAnyPreferenceHidesTasks() {
+        XCTAssertFalse(ListViewFilters.hidesTasks(MyTasksPreferences()))
+        XCTAssertFalse(ListViewFilters.hidesTasks(MyTasksPreferences(
+            filterPriority: nil, filterAssignee: nil, filterDueDate: nil, filterCompletion: nil)))
+        XCTAssertFalse(ListViewFilters.hidesTasks(MyTasksPreferences(filterPriority: [0, 1, 2, 3])),
+                       "every priority hides nothing")
+        XCTAssertFalse(ListViewFilters.hidesTasks(MyTasksPreferences(sortBy: "priority")),
+                       "the sort hides nothing")
+        XCTAssertTrue(ListViewFilters.hidesTasks(MyTasksPreferences(filterPriority: [3])))
+        XCTAssertTrue(ListViewFilters.hidesTasks(MyTasksPreferences(filterDueDate: "today")))
+        XCTAssertTrue(ListViewFilters.hidesTasks(MyTasksPreferences(filterAssignee: ["me"])))
+        XCTAssertTrue(ListViewFilters.hidesTasks(MyTasksPreferences(filterCompletion: "incomplete")))
+    }
+
+    /// VoiceOver hears "Filtered" (core key `filter.button.active`) only while a filter is on.
+    func testADEV740_filteredAccessibilityValue() {
+        XCTAssertEqual(ListViewFilters.accessibilityValue(filtered: true),
+                       NSLocalizedString("filter.button.active", comment: ""))
+        XCTAssertNotEqual(ListViewFilters.accessibilityValue(filtered: true), "filter.button.active",
+                          "the key is in Localizable.strings")
+        XCTAssertEqual(ListViewFilters.accessibilityValue(filtered: false), "")
+    }
+
     func testADEV702_inListsOffersOtherRealListsAndLabelsByName() {
         var label = TaskList(id: "label", name: "urgent"); label.listType = "label"
         var status = TaskList(id: "status", name: "Doing"); status.listType = "status"

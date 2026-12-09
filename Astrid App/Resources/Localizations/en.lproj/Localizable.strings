@@ -1227,6 +1227,7 @@
 "mac.empty.search_prompt" = "Search your tasks";
 
 "board.full_screen" = "Full Screen";
+"filter.button.active" = "Filtered";
 "board.exit_full_screen" = "Exit Full Screen";
 "tasks.when" = "When";
 "picker.add_date" = "Add date";

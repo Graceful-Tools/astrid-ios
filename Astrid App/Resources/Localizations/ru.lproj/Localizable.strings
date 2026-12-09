@@ -1219,6 +1219,7 @@
 "mac.empty.search_prompt" = "Поиск по задачам";
 
 "board.full_screen" = "Полный экран";
+"filter.button.active" = "Фильтр включён";
 "board.exit_full_screen" = "Выйти из полноэкранного режима";
 "tasks.when" = "Когда";
 "picker.add_date" = "Добавить дату";

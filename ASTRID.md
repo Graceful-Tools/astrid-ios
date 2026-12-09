@@ -316,6 +316,7 @@ local-only (chat has no server delete) and withdraws a message not yet sent.
 | My Tasks empty-state message (single string per list type, no completed-task threshold) | `astrid-web/components/ui/astrid-empty-state.tsx` | `EmptyStateMessage.decide` (`Core/Lists/EmptyStateMessage.swift`) | `EmptyStateMessageTests` |
 | Preferences + settings wire shape (`/api/v1/users/me/my-tasks-preferences`, `/api/v1/users/me/settings`) | web endpoints under `app/api/` | `MyTasksPreferences`, `UserSettings` structs | `CanonicalControlPointsTests` |
 | Keyboard shortcuts (bare-key scheme + input/modal guard) | `astrid-web/hooks/useKeyboardShortcuts.ts` (`KEYBOARD_SHORTCUTS`) | `Astrid Mac/Keyboard/KeyboardShortcuts.swift` (`KeyboardShortcuts`/`KeyboardShortcutHandler`) | `KeyboardShortcutsParityTests`, `KeyboardShortcutHandlerTests` |
+| "Filters are on" header mark (list, board and My Tasks): the trailing header button turns accent (`accentInk`) and reads "Filtered" (core key `filter.button.active`) while the view hides tasks — as Windows ADEV-704 / Android ADEV-739 | core `filterOptions.isFiltered` (D76: the board follows the list's filters, minus completion) | `ListViewFilters.hidesTasks(_:onBoard:)` / `hidesTasks(_ prefs:)` / `accessibilityValue(filtered:)`, drawn in `TaskListView`'s header (ADEV-702, ADEV-740) | `BoardFollowsListViewTests` |
 
 **Cross-repo change order:** make the web API change first, deploy it, then update iOS
 to consume it. For breaking changes, add a new API/app version and keep the old one working.
