@@ -511,27 +511,33 @@ struct TaskListView: View {
                 }
 
                 // Settings/Filter button
+                // A filtered view is marked in the accent ink and read as "Filtered" (ADEV-740,
+                // as Windows ADEV-704 / Android ADEV-739). Both read published state — the list
+                // and MyTasksPreferencesService — so the mark follows a change made in settings.
                 if selectedListId == "my-tasks" {
+                    let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
                     Button {
                         showingMyTasksFilter = true
                     } label: {
                         Image(systemName: "line.3.horizontal.decrease.circle")
                             .font(Theme.Typography.headline())
-                            .foregroundColor(palette.textPrimary)
+                            .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
                 } else if let list = selectedList, canShowListSettings {
+                    // "Filters are on" (ADEV-702): the same state as a list and as a board,
+                    // which follows the list's filters since core ADEV-695.
+                    let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
                     Button {
                         showingListSettings = true
                     } label: {
-                        // "Filters are on" (ADEV-702): the same state as a list and as a board,
-                        // which follows the list's filters since core ADEV-695.
-                        Image(systemName: ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
-                              ? "line.3.horizontal.decrease.circle.fill" : "gearshape")
+                        Image(systemName: filtered ? "line.3.horizontal.decrease.circle.fill" : "gearshape")
                             .font(Theme.Typography.headline())
-                            .foregroundColor(palette.textPrimary)
+                            .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("listSettingsButton")
+                    .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
                 }
             }
         }
