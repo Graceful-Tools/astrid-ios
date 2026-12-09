@@ -296,9 +296,8 @@ struct MacBoardView: View {
                             case .question:
                                 BoardQuestionBadge(task: t)
                             case .working(let working):
-                                // "In progress · 14m", muted once it waits to land (ADEV-723).
-                                Text(working.text).lineLimit(1)
-                                    .foregroundStyle(working.live ? Theme.accent : Theme.textMuted)
+                                // "In progress · 14m" or "Waiting to land" (ADEV-723), a solid pill (ADEV-753).
+                                AstridPill(text: working.text, style: BoardWorkingLine.style)
                                     .accessibilityIdentifier("board.card.working")
                             case .attention(let attention):
                                 // Why the server escalated the card (`TaskAttention`).

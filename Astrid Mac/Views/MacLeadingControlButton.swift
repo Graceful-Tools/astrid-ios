@@ -213,11 +213,11 @@ struct MacProjectStateSection: View {
                     Text(column.name)
                         .macFont(MacTypography.label)
                         .padding(.horizontal, 8).padding(.vertical, 4)
+                        // ADEV-753: the column it is in is solid accent with white text.
                         .background(RoundedRectangle(cornerRadius: 6)
-                            .fill(column.id == currentColumnId
-                                  ? Theme.accent.opacity(0.22) : Theme.bgTertiary))
+                            .fill(column.id == currentColumnId ? Theme.accent : Theme.bgTertiary))
                         .foregroundStyle(column.id == currentColumnId
-                                         ? Theme.accent : Theme.textPrimary)
+                                         ? Theme.accentText : Theme.textPrimary)
                 }
                 .buttonStyle(.plain)
                 .macPointingHand()
