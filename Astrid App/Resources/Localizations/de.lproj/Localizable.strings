@@ -292,6 +292,8 @@
 "board.card.attention_label" = "Braucht dich";
 "board.card.attention_agent_stalled" = "Agent hat ohne Abschluss aufgehört · %@";
 "board.card.attention_agent_wake_capped" = "Agenten haben sich gegenseitig geweckt · %@";
+"board.card.working_in_progress" = "In Arbeit · %@";
+"board.card.working_waiting_to_land" = "Wartet auf Übernahme · %@";
 "board.card.new_question" = "Neue Frage";
 "board.card.waiting_on_you" = "Wartet auf dich · %@";
 "empty_state.board.custom" = "Noch nichts hier! Zieh eine Aufgabe hierher, um sie voranzubringen.";

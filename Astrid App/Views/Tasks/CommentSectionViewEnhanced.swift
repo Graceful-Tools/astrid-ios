@@ -390,6 +390,9 @@ struct CommentSectionViewEnhanced: View {
             } else {
                 // A repeating task appends a completion line per rollover; a run of them folds
                 // into one streak row you can tap open (dd3fda86).
+                // Opened from a Doing card: land on its pickup comment (ADEV-723). Taken once, when
+                // that comment is on screen.
+                ScrollViewReader { proxy in
                 ForEach(CompletionStreak.fold(displayedComments)) { item in
                     switch item {
                     case .streak(let streak):
@@ -418,7 +421,16 @@ struct CommentSectionViewEnhanced: View {
                     // A question's cards answer in this thread (AITD-579). Your own question's
                     // cards only show the options.
                     .environment(\.decisionResponse, decisionResponse(to: comment))  // your own too (ADEV-232)
+                    .id(TaskCommentFocus.anchor(comment.id))
                     }
+                }
+                .onChange(of: displayedComments.map(\.id), initial: true) { _, ids in
+                    guard let focus = TaskCommentFocus.peek(taskId: taskId), ids.contains(focus) else { return }
+                    _ = TaskCommentFocus.take(taskId: taskId)
+                    withAnimation(.easeInOut(duration: AstridTokens.Motion.panelDuration)) {
+                        proxy.scrollTo(TaskCommentFocus.anchor(focus), anchor: .top)
+                    }
+                }
                 }
             }
 

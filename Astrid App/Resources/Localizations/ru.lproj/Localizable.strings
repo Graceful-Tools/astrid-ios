@@ -183,6 +183,8 @@
 "board.card.attention_label" = "Нужно ваше участие";
 "board.card.attention_agent_stalled" = "Агент остановился, не закончив · %@";
 "board.card.attention_agent_wake_capped" = "Агенты будили друг друга · %@";
+"board.card.working_in_progress" = "В работе · %@";
+"board.card.working_waiting_to_land" = "Ожидает слияния · %@";
 "board.card.new_question" = "Новый вопрос";
 "board.card.waiting_on_you" = "Ждёт вас · %@";
 "empty_state.board.custom" = "Здесь пока пусто! Перетащите задачу сюда, чтобы продвинуть её.";

@@ -183,6 +183,8 @@
 "board.card.attention_label" = "확인이 필요함";
 "board.card.attention_agent_stalled" = "에이전트가 완료하지 못하고 멈춤 · %@";
 "board.card.attention_agent_wake_capped" = "에이전트들이 서로를 계속 깨움 · %@";
+"board.card.working_in_progress" = "진행 중 · %@";
+"board.card.working_waiting_to_land" = "반영 대기 중 · %@";
 "board.card.new_question" = "새 질문";
 "board.card.waiting_on_you" = "회원님을 기다리는 중 · %@";
 "empty_state.board.custom" = "아직 아무것도 없어요! 작업을 끌어와 진행해 보세요.";

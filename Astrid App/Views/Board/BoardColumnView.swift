@@ -388,6 +388,8 @@ struct BoardColumnView: View {
                               isSelected: task.id == selectedTaskId)
             // A card the server escalated says why it is in the Inbox (`TaskAttention`).
             BoardAttentionLine(task: task)
+            // A Doing card an agent is on: "In progress · 14m" (ADEV-723).
+            BoardWorkingLine(task: task)
             // The Pending results column draws each card's experiment results (ADEV-323).
             if column.id == GoalSignalsWording.resultsColumnRole {
                 PendingResultsCardStrip(taskId: task.id)
@@ -403,6 +405,8 @@ struct BoardColumnView: View {
             // the card.
             .modifier(BoardCardCalloutAnchor(taskId: task.id,
                                              isSelected: task.id == selectedTaskId) {
+                // A Doing card an agent is on opens at its pickup comment (ADEV-723).
+                TaskCommentFocus.request(for: task)
                 if let onOpenCard { onOpenCard(task) } else { TaskPresenter.shared.showTask(task) }
             })
             .draggable(BoardCardPayload(taskId: task.id)) {
