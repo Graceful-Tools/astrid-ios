@@ -1,6 +1,7 @@
 //  BoardAttentionLine.swift
-//  Why an Inbox card needs the person it is assigned to (`TaskAttention`): one line under the
-//  card. Draws nothing unless the server escalated the task and it is still an open Inbox card.
+//  Why an Inbox card needs the person it is assigned to (`TaskAttention`), as an item on the card's
+//  meta row with the id (ADEV-743: never a line under the card). Draws nothing unless the server
+//  escalated the task and it is still an open Inbox card.
 
 import SwiftUI
 
@@ -13,14 +14,13 @@ struct BoardAttentionLine: View {
                 .font(Theme.Typography.caption1())
                 .foregroundStyle(Theme.warningInk)
                 .lineLimit(2)
-                .padding(.horizontal, Theme.spacing8)
                 .accessibilityLabel(Text(NSLocalizedString("board.card.attention_label", comment: "") + ": " + line))
                 .accessibilityIdentifier("board-attention-line")
         }
     }
 }
 
-/// A Doing card an agent is on says so, in the attention line's place (ADEV-723, `TaskWorkingLine`):
+/// A Doing card an agent is on says so on its meta row (ADEV-723, ADEV-743; `TaskWorkingLine`):
 /// "In progress · 14m", or "Waiting to land · 14m" muted once the session is over. Opening the
 /// card lands on the pickup comment, where the device and session are.
 struct BoardWorkingLine: View {
@@ -35,7 +35,6 @@ struct BoardWorkingLine: View {
                     .font(Theme.Typography.caption1())
                     .foregroundStyle(line.live ? Theme.accent : palette.textMuted)
                     .lineLimit(1)
-                    .padding(.horizontal, Theme.spacing8)
                     .accessibilityIdentifier("board-working-line")
             }
         }
