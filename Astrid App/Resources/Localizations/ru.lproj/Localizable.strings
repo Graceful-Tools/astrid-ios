@@ -1704,6 +1704,9 @@
 "projects.edit_forbidden" = "Изменять проект могут только его владелец и администраторы.";
 "projects.color_invalid" = "Этот цвет нельзя использовать. Выберите один из образцов.";
 "projects.name_required" = "У проекта должно быть название.";
+"projects.sort_list" = "Список";
+"projects.view_empty" = "В списках этого проекта нет задач";
+"projects.open_project" = "Открыть %@";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "Использовать другой сервер";

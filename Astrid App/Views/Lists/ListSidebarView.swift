@@ -313,7 +313,9 @@ struct ListSidebarView: View {
 
     /// One section per project, its lists beneath its name, from the core's sidebar rule (AITD-682, ADEV-47).
     private var projectsSection: some View {
-        SidebarProjectsSection(lists: listService.lists, open: openList) { list in
+        SidebarProjectsSection(lists: listService.lists, open: openList,
+                               openProject: openProject,
+                               selectedProjectId: ProjectViewRule.projectId(fromSelection: selectedListId)) { list in
             ListRowView(
                 list: list,
                 taskCount: badges.lists[list.id] ?? 0,
@@ -325,6 +327,15 @@ struct ListSidebarView: View {
 
     private func openList(_ list: TaskList) {
         selectedListId = list.id
+        isViewingFromFeatured = false
+        featuredList = nil
+        searchText = ""
+        onListTap?()
+    }
+
+    /// The project's name opens the project view (ADEV-711); its chevron still expands its lists.
+    private func openProject(_ project: Project) {
+        selectedListId = ProjectViewRule.selectionId(for: project.id)
         isViewingFromFeatured = false
         featuredList = nil
         searchText = ""

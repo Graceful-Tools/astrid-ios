@@ -1720,6 +1720,9 @@
 "projects.edit_forbidden" = "Seuls le propriétaire et les administrateurs du projet peuvent le modifier.";
 "projects.color_invalid" = "Cette couleur n'est pas utilisable. Choisissez l'une des pastilles.";
 "projects.name_required" = "Un projet doit avoir un nom.";
+"projects.sort_list" = "Liste";
+"projects.view_empty" = "Aucune tâche dans les listes de ce projet";
+"projects.open_project" = "Ouvrir %@";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "Utiliser un autre serveur";

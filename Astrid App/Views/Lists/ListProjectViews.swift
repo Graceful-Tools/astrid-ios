@@ -134,6 +134,10 @@ struct SidebarProjectsSection<ListRow: View>: View {
     let lists: [TaskList]
     /// Opens a list (the sidebar's own tap), so a list made in a project opens at once.
     let open: (TaskList) -> Void
+    /// Opens the project view (ADEV-711): the project's name, as a list's name opens the list.
+    let openProject: (Project) -> Void
+    /// The project on screen, drawn as selected.
+    let selectedProjectId: String?
     @ViewBuilder let listRow: (TaskList) -> ListRow
     @StateObject private var projectService = ProjectService.shared
     @StateObject private var listService = ListService.shared
@@ -156,8 +160,14 @@ struct SidebarProjectsSection<ListRow: View>: View {
 
     private func projectHeader(_ project: Project, name: String) -> some View {
         HStack {
-            SidebarProjectHeaderTitle(name: name)
-                .accessibilityAddTraits(.isHeader)
+            Button { openProject(project) } label: {
+                SidebarProjectHeaderTitle(name: name)
+            }
+            .buttonStyle(.plain)
+            .fontWeight(selectedProjectId == project.id ? .semibold : nil)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(String(format: NSLocalizedString("projects.open_project", comment: ""), name))
+            .accessibilityIdentifier("sidebar.project.open.\(project.id)")
             // Hide or show this project's lists (ADEV-57); the whole header stays the menu's.
             SidebarProjectCollapseToggle(projectId: project.id, name: name, collapse: collapse)
         }
