@@ -1704,6 +1704,9 @@
 "projects.edit_forbidden" = "Alleen de eigenaar en beheerders van het project kunnen het wijzigen.";
 "projects.color_invalid" = "Die kleur kan niet. Kies een van de stalen.";
 "projects.name_required" = "Een project heeft een naam nodig.";
+"projects.sort_list" = "Lijst";
+"projects.view_empty" = "Geen taken in de lijsten van dit project";
+"projects.open_project" = "%@ openen";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "Andere server gebruiken";

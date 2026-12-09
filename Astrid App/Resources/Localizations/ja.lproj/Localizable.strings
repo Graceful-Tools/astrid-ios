@@ -1704,6 +1704,9 @@
 "projects.edit_forbidden" = "プロジェクトのオーナーと管理者だけが変更できます。";
 "projects.color_invalid" = "この色は使えません。見本から選んでください。";
 "projects.name_required" = "プロジェクトには名前が必要です。";
+"projects.sort_list" = "リスト";
+"projects.view_empty" = "このプロジェクトのリストにタスクはありません";
+"projects.open_project" = "%@を開く";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "別のサーバーを使用";
