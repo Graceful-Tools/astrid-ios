@@ -315,6 +315,9 @@ simply refused. `scripts/fixall-loop.sh` installs a `PermissionRequest` hook
 posts the request on the run's claimed task as a decision signed by Claude: **1. Allow once / 2.
 Allow for this task / 3. Deny**. It then waits up to 20 minutes (`FIXALL_APPROVAL_WAIT_SECONDS`)
 for Jon to tap an answer on the phone, web or Mac.
+For that wait the task is handed to the list's owner in the Inbox, so the card says **Waiting on
+you**. When the wait ends the hook gives it back to Claude in Doing, unless Jon moved it elsewhere
+in the meantime (2026-12-09, ADEV-729: a 20-minute wait sat in Doing with no label).
 
 **Most requests never need to be asked, so write commands the allowlist can match.** It matches a
 command by its first words. The same work passes or stalls depending on how it is spelled:
@@ -344,13 +347,19 @@ What the run sees:
 - **Allowed:** the call runs.
 - **Denied:** the call fails with a reason. Do not retry it; find another way, or say why in the
   report.
+- **Option 4, "Allow everything this task needs"** (or a typed `allow everything` / `allow all`)
+  on any of the run's cards allows every later request on that task without asking again
+  (ADEV-729: a four-step chore asked Jon seven times in 21 hours, one command at a time). The
+  settings deny list still refuses what it refuses: the hook only sees requests that would be asked.
 - **A typed `allow`, `yes`, `allow for this task`, `deny` or `no`** counts as the option it
   names, when it is the whole reply ("Allow." used to be read as a deny).
 - **Answered in any other words:** the call is denied and you are told to read the task's latest comments.
   Do that, and treat the comment like any of Jon's instructions on the task.
 - **No answer in time:** do not retry it. Hand the task back as §Questions describes, saying the
   run is waiting on that request. The question comment is already the Decision, so the handback
-  comment only needs to point at it. When Jon answers, the resumed run calls the hook again. The
+  comment only points at it. **Never post a Decision of your own there**: its answer covers one
+  command, and the next command comes back to Jon again (ADEV-729). List the other commands the
+  task still needs and say that option 4 on the card allows them all. When Jon answers, the resumed run calls the hook again. The
   hook finds the answer and allows or denies without asking a second time.
 
 **A request that only reads is allowed without asking** (Jon, 2026-12-06: "give claude [the]
@@ -370,7 +379,8 @@ Widening the list is a change to that function and its test, not to the allowlis
 Notes:
 
 - With no task claimed yet, there is nowhere to ask, so the request is denied.
-- "Allow for this task" covers the same request again, across runs. "Allow once" is used up by
+- "Allow for this task" covers the same request again, across runs. "Allow everything this task
+  needs" covers every request on the task, across runs. "Allow once" is used up by
   one call; the used answers are listed in `~/Library/Application Support/Astrid/fixall-approvals-used`.
 - `FIXALL_APPROVALS=0` turns the hook off.
 - Interactive sessions never get the hook.

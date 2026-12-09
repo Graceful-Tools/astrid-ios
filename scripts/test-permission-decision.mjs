@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID,
+  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait,
 } from './lib/permission-decision.mjs';
 
 const bash = { tool_name: 'Bash', tool_input: { command: 'curl -s https://example.com', description: 'Fetch it' } };
@@ -145,7 +145,7 @@ test('ADEV-328 stall: a typed option name is the answer, with or without a full 
 });
 
 test('ADEV-328 stall: the question says a typed allow or deny counts', () => {
-  assert.match(decisionComment(bash), /Typing \*\*allow\*\* or \*\*deny\*\* works too/);
+  assert.match(decisionComment(bash), /Typing \*\*allow\*\*, \*\*allow everything\*\* or \*\*deny\*\* works too/);
 });
 
 const parent = '/Users/someone/code';
@@ -260,4 +260,67 @@ test('safe: the file tools read anything but a secret, and never write', () => {
   assert.equal(safeToAllow({ tool_name: 'Read', tool_input: { file_path: '/Users/x/mycode/astrid-web/.env.local' } }), null);
   assert.equal(safeToAllow({ tool_name: 'Write', tool_input: { file_path: '/tmp/x', content: 'y' } }), null);
   assert.equal(safeToAllow({ tool_name: 'Edit', tool_input: { file_path: '/tmp/x' } }), null);
+});
+
+// 2026-12-09 (ADEV-729): a run waited 20 minutes on Jon's answer with the task in Doing, assigned
+// to Claude, so the card never said "Waiting on you". While it waits, the task is handed to the
+// list's owner in the Inbox (an agent's hand-back, which the server marks agent_question), and
+// given back to the agent in Doing once the wait ends.
+const doing = (over = {}) => ({ id: 't1', statusRole: 'doing', assigneeId: AGENT_ID, completed: false, lists: [{ ownerId: 'jon', listMembers: [] }], ...over });
+
+test('a run waiting on a person hands the task to the list owner in the Inbox, signed by the agent', () => {
+  assert.deepEqual(waitingHandBack(doing()), { assigneeId: 'jon', statusRole: null, aiAgentId: AGENT_ID });
+});
+
+test('no hand-back when the task is not the agent\'s in Doing, or has no owner', () => {
+  assert.equal(waitingHandBack(doing({ statusRole: 'ready' })), null);
+  assert.equal(waitingHandBack(doing({ assigneeId: 'someone' })), null);
+  assert.equal(waitingHandBack(doing({ completed: true })), null);
+  assert.equal(waitingHandBack(doing({ lists: [{ ownerId: null, listMembers: [] }] })), null);
+});
+
+test('after the wait the task goes back to the agent in Doing, whether or not the tap reassigned it', () => {
+  const back = { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+  assert.deepEqual(resumeAfterWait(doing({ statusRole: null, assigneeId: 'jon' }), 'jon'), back);
+  assert.deepEqual(resumeAfterWait(doing({ statusRole: null, assigneeId: AGENT_ID }), 'jon'), back);
+});
+
+test('a person who moved the task on while it waited is not overridden', () => {
+  assert.equal(resumeAfterWait(doing({ statusRole: 'waiting', assigneeId: 'jon' }), 'jon'), null);
+  assert.equal(resumeAfterWait(doing({ statusRole: null, assigneeId: 'amy' }), 'jon'), null);
+  assert.equal(resumeAfterWait(doing({ statusRole: null, assigneeId: 'jon', completed: true }), 'jon'), null);
+});
+
+// ADEV-729 (2026-12-08/09): a four-step chore on the Mac came back to Jon seven times in 21 hours.
+// "Allow for this task" covers one exact command, so every next command (even gui/501 → gui/502)
+// was a new question, and each answer waited for the next tick. Option 4 covers the whole task:
+// one tap, and the rest of the task's commands run (the settings deny list still refuses its own).
+const other = { tool_name: 'Bash', tool_input: { command: 'git -C ../astrid-android push -u origin agent/x' } };
+
+test('ADEV-729 the card offers a fourth option that covers everything this task needs', () => {
+  const card = decisionComment(bash);
+  assert.match(card, /- \*\*3\.\*\* Deny/, 'Deny keeps its number, so an old card answered 3 still denies');
+  assert.match(card, /- \*\*4\.\*\* Allow everything this task needs/);
+  assert.equal(readAnswer('4 — Allow everything this task needs').choice, 4);
+  assert.equal(readAnswer('allow everything').choice, 4);
+  assert.equal(readAnswer('Allow all').choice, 4);
+});
+
+test('ADEV-729 after option 4, a different command on the same task runs without asking', () => {
+  const thread = [asked(), reply('4 — Allow everything this task needs')];
+  assert.deepEqual(nextStep(other, thread, new Set(), ok), { step: 'allow' });
+  assert.deepEqual(nextStep(bash, thread, new Set(), ok), { step: 'allow' });
+});
+
+test('ADEV-729 option 4 counts only from an approver, and only answering one of the run\'s cards', () => {
+  const stranger = { ...reply('4 — Allow everything this task needs'), authorId: 'amy' };
+  assert.deepEqual(nextStep(other, [asked(), stranger], new Set(), ok), { step: 'ask' });
+  // A "4" typed before any card was posted answers nothing.
+  assert.deepEqual(nextStep(other, [reply('4', '2026-11-24T09:00:00Z'), asked('c1', '2026-11-24T10:00:00Z')], new Set(), ok).step, 'ask');
+});
+
+test('ADEV-729 "Allow for this task" still covers only the same command', () => {
+  const thread = [asked(), reply('2 — Allow for this task')];
+  assert.deepEqual(nextStep(bash, thread, new Set(), ok), { step: 'allow' });
+  assert.deepEqual(nextStep(other, thread, new Set(), ok), { step: 'ask' });
 });

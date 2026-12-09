@@ -34,7 +34,7 @@ test('ADEV-336 the approval hook asks with tappable cards', () => {
   const md = decisionComment({ tool_name: 'Bash', tool_input: { command: 'curl -s https://example.com' } });
   const parsed = parseDecision(md);
   assert.ok(parsed, md);
-  assert.deepEqual(parsed.options.map(o => o.text), ['Allow once', 'Allow for this task', 'Deny']);
+  assert.deepEqual(parsed.options.map(o => o.text), ['Allow once', 'Allow for this task', 'Deny', 'Allow everything this task needs']);
 });
 
 test('ADEV-336 the example fixall.md teaches is one', () => {

@@ -1,7 +1,8 @@
 // permission-decision.mjs: what the scheduled loop does with a command its allowlist does not cover
 // (ADEV-249). Instead of being refused, the request is asked on the claimed task as a decision
 // (astrid-web docs/DECISIONS.md), so the person answers it with a tap on the phone, web or Mac:
-//   1. Allow once   2. Allow for this task   3. Deny   (a typed "allow" or "deny" counts too; any
+//   1. Allow once   2. Allow for this task   3. Deny   4. Allow everything this task needs
+//   (a typed "allow", "allow everything" or "deny" counts too; any
 //   other reply in words is a deny, and the agent is sent to read that comment the way it reads
 //   any instruction on the task)
 // A request that has a plain form the allowlist already covers is not asked at all the first
@@ -12,7 +13,11 @@
 import { createHash } from 'node:crypto';
 
 export const AGENT_ID = 'ai-agent-claude';
-export const CHOICES = ['Allow once', 'Allow for this task', 'Deny'];
+// Deny stays 3 and the wider grant is 4, after it: a card answered "3" before option 4 existed must
+// still read as a deny (ADEV-729).
+export const CHOICES = ['Allow once', 'Allow for this task', 'Deny', 'Allow everything this task needs'];
+/** The choice that covers every command for the rest of the claimed task (ADEV-729). */
+export const ALLOW_TASK = 4;
 const MAX_SHOWN = 500;
 
 /** Stable across runs for the same request. The model's `description` is left out: it words
@@ -43,7 +48,7 @@ export function decisionComment(request, waitMinutes = 20) {
     // A bold number opens each option, or no client draws the cards (ADEV-336, DECISIONS.md).
     ...CHOICES.map((c, i) => `- **${i + 1}.** ${c}`),
     '',
-    `${why}Request \`${requestSignature(request)}\`. Typing **allow** or **deny** works too. Any other reply denies it, and the agent reads your comment on the task instead. ` +
+    `${why}Request \`${requestSignature(request)}\`. **4** covers every command for the rest of this task, not just this one. Typing **allow**, **allow everything** or **deny** works too. Any other reply denies it, and the agent reads your comment on the task instead. ` +
       `With no answer in ${waitMinutes} minutes the run stops asking and hands the task back to you.`,
   ].join('\n');
 }
@@ -53,13 +58,14 @@ export function decisionComment(request, waitMinutes = 20) {
 const TYPED = {
   allow: 1, 'allow once': 1, 'allow it': 1, yes: 1, ok: 1, approve: 1, approved: 1,
   'allow for this task': 2, 'allow for task': 2,
+  'allow everything': 4, 'allow all': 4, 'allow everything this task needs': 4, 'allow everything for this task': 4,
   deny: 3, denied: 3, no: 3,
 };
 
 /** A tapped card posts `1 — Allow once`; a typed `2` or `allow` counts too. Anything else is words. */
 export function readAnswer(content) {
   const text = String(content ?? '').trim();
-  const m = text.match(/^([1-3])\s*(?:[—–\-.:)]|$)/);
+  const m = text.match(/^([1-4])\s*(?:[—–\-.:)]|$)/);
   if (m) return { choice: Number(m[1]) };
   const typed = TYPED[text.toLowerCase().replace(/[.!\s]+$/, '').replace(/\s+/g, ' ')];
   return typed ? { choice: typed } : { words: text };
@@ -137,10 +143,16 @@ export function nextStep(request, comments, consumed, approvers) {
   const sig = requestSignature(request);
   const sorted = [...comments].sort((a, b) => time(a) - time(b));
   const questions = sorted.filter(c => c.authorId === AGENT_ID && signatureIn(c) === sig);
-  if (questions.length === 0) return { step: 'ask' };
   const answers = isApprover(approvers);
   const answerTo = q => sorted.find(c => answers(c) && time(c) > time(q));
 
+  // Option 4 on ANY of the run's cards on this task covers this request too: one tap for the
+  // whole task, instead of a new question for every command (ADEV-729: seven in 21 hours).
+  const cards = sorted.filter(c => c.authorId === AGENT_ID && signatureIn(c));
+  if (cards.some(q => sorted.some(c => answers(c) && time(c) > time(q) && readAnswer(c.content).choice === ALLOW_TASK))) {
+    return { step: 'allow' };
+  }
+  if (questions.length === 0) return { step: 'ask' };
   if (questions.some(q => { const a = answerTo(q); return a && readAnswer(a.content).choice === 2; })) {
     return { step: 'allow' };
   }
@@ -162,11 +174,38 @@ export function nextStep(request, comments, consumed, approvers) {
   };
 }
 
+/**
+ * While the run waits on a person, the task is theirs to act on, so the board must say so
+ * (2026-12-09, ADEV-729: a 20-minute wait sat in Doing, assigned to Claude, with no "Waiting on
+ * you"). This is an agent's hand-back write: Inbox, assigned to the list's owner, signed by the
+ * agent, which the server marks `agent_question`. Null when the task is not the agent's in Doing
+ * or has no owner to hand it to.
+ */
+export function waitingHandBack(task) {
+  if (!task || task.completed || task.statusRole !== 'doing' || task.assigneeId !== AGENT_ID) return null;
+  const owner = (task.lists ?? []).map(list => list.ownerId).find(id => id && id !== AGENT_ID);
+  return owner ? { assigneeId: owner, statusRole: null, aiAgentId: AGENT_ID } : null;
+}
+
+/**
+ * When the wait ends (an answer or the timeout), the task goes back to the agent in Doing: the run
+ * is still working it. A tapped card may already have reassigned it to the agent. A person who
+ * moved it on meanwhile (another status, completed, given to someone else) is not overridden.
+ */
+export function resumeAfterWait(task, handedTo) {
+  if (!task || task.completed || (task.statusRole ?? null) !== null) return null;
+  if (task.assigneeId !== handedTo && task.assigneeId !== AGENT_ID) return null;
+  return { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+}
+
 export function timeoutMessage(sig, waitMinutes) {
+  // ADEV-729: runs posted a new Decision of their own here ("1. Allow request X for this task"),
+  // whose answer covered that one command, so every later command came back to Jon again.
   return `No answer on the task within ${waitMinutes} minutes to request ${sig}. Do not retry it now. ` +
     'Hand the task back as .claude/commands/fixall.md describes (a comment ending AGENT-HANDBACK: claude, then ' +
-    'assign-task.ts --handback), saying the run is waiting on that request. When it is answered, the resumed run ' +
-    'is allowed or told why not.';
+    'assign-task.ts --handback). Do NOT post a Decision of your own: the request card above is the decision. ' +
+    'Point at it, list the other commands this task still needs that the allowlist does not cover, and say ' +
+    'that option 4 there allows all of them at once. When it is answered, the resumed run is allowed or told why not.';
 }
 
 /** The JSON a PermissionRequest hook prints (code.claude.com/docs/en/hooks). */
