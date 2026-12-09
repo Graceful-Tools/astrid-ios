@@ -56,6 +56,23 @@ final class TouchSelectionTests: XCTestCase {
         XCTAssertEqual(s.menu(for: "c"), [.select], "an unselected row still offers Select")
     }
 
+    @MainActor
+    func testADEV750_theMenuSelects_deselects_andADeleteOfSeveralWaitsForConfirmation() {
+        let rows = shown.map { TestHelpers.createTestTask(id: $0) }
+        var s = TouchSelection()
+        s.perform(.select, on: "a", rows: rows)
+        s.perform(.select, on: "c", rows: rows)
+        XCTAssertEqual(s.ids, ["a", "c"])
+
+        s.perform(.delete(count: 2), on: "a", rows: rows)
+        XCTAssertEqual(s.pendingDelete.map(\.id), ["a", "c"], "two tasks: asked first, nothing deleted yet")
+        XCTAssertEqual(s.ids, ["a", "c"])
+
+        s.perform(.deselectAll, on: "a", rows: rows)
+        XCTAssertTrue(s.ids.isEmpty)
+        XCTAssertTrue(s.pendingDelete.isEmpty)
+    }
+
     func testADEV750_menuTitlesResolveInEnglish() {
         for item in [TouchSelection.MenuItem.select, .complete(count: 2), .delete(count: 2), .deselectAll] {
             let title = item.title

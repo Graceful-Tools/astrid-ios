@@ -8,7 +8,7 @@ import Foundation
 /// **Select** sits in the row's existing long-press menu, and from then on each tap adds or
 /// removes a task until the selection is empty. With nothing selected a tap opens the task as
 /// before. No new control; the selection rule itself is astrid-core's, through `BulkSelection`.
-struct TouchSelection: Equatable {
+struct TouchSelection {
     private(set) var ids: Set<String> = []
     private var ends = TaskSelection()
 
@@ -37,6 +37,7 @@ struct TouchSelection: Equatable {
     mutating func clear() {
         ids = []
         ends = TaskSelection()
+        pendingDelete = []
     }
 
     /// Drop tasks that are no longer on screen (completed away, deleted, another list).
@@ -98,6 +99,36 @@ struct TouchSelection: Equatable {
     /// The selected tasks, in the order shown.
     func tasks(in rows: [Task]) -> [Task] {
         rows.filter { ids.contains($0.id) }
+    }
+
+    /// The tasks a bulk Delete is asking about, until it is confirmed or cancelled.
+    var pendingDelete: [Task] = []
+
+    /// Carry out a menu item chosen on row `id`. A Delete of several sets `pendingDelete` for the
+    /// view to confirm, then `confirmDelete`.
+    @MainActor mutating func perform(_ item: MenuItem, on id: String, rows: [Task]) {
+        switch item {
+        case .select:
+            select(id, displayed: rows.map(\.id))
+        case .deselectAll:
+            clear()
+        case .complete:
+            Self.complete(tasks(in: rows))
+            clear()
+        case .delete:
+            let selected = tasks(in: rows)
+            if BulkSelection.deleteConfirmation(count: selected.count) != nil {
+                pendingDelete = selected
+            } else {
+                Self.delete(selected)
+                clear()
+            }
+        }
+    }
+
+    @MainActor mutating func confirmDelete() {
+        Self.delete(pendingDelete)
+        clear()
     }
 }
 
