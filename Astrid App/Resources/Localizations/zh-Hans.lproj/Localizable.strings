@@ -1216,6 +1216,10 @@
 "selection.delete.title" = "删除 %d 项任务？";
 "selection.delete.message" = "所选任务将全部删除。";
 "selection.delete.confirm" = "删除";
+"selection.touch.select" = "选择";
+"selection.touch.complete" = "完成 %d 项";
+"selection.touch.delete" = "删除 %d 项";
+"selection.touch.deselect_all" = "取消全选";
 "mac.delete_list_named" = "删除“%@”";
 "mac.empty.chat" = "开始对话 — 打个招呼或 @%1$@。";
 "mac.empty.filtered_out" = "没有符合此列表筛选条件的内容。";

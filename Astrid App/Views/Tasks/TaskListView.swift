@@ -55,6 +55,9 @@ struct TaskListView: View {
     @State private var isLoadingFeaturedTasks = false
     @State private var showingCopySheet = false
     @State private var taskToCopy: Task?
+    /// Several tasks selected by touch (ADEV-750), and the ones a bulk Delete is asking about.
+    @State private var touchSelection = TouchSelection()
+    @State private var pendingBulkDelete: [Task] = []
 
     // MARK: Re-nesting by drag (shared rules live in DragNesting)
 
@@ -864,11 +867,14 @@ struct TaskListView: View {
                         taskToCopy = task
                         showingCopySheet = true
                     },
-                    isSelected: DetailPanelChrome.rowIsOutlined(taskId: task.id,
-                                                                panelSelectionId: selectedTaskForPanel?.id,
-                                                                returningTaskId: returningTaskId),
+                    isSelected: touchSelection.ids.contains(task.id)
+                        || DetailPanelChrome.rowIsOutlined(taskId: task.id,
+                                                           panelSelectionId: selectedTaskForPanel?.id,
+                                                           returningTaskId: returningTaskId),
                     compactMode: usesSplitLayout,  // Always truncate in the split layout
-                    hiddenListIds: rowHiddenListIds
+                    hiddenListIds: rowHiddenListIds,
+                    selectionMenu: isViewingFromFeatured ? [] : touchSelection.menu(for: task.id),
+                    onSelectionMenu: { handleSelectionMenu($0, on: task, rows: rows) }
                 )
                 // The nesting indent is PADDING INSIDE the row, not a row inset (task 4eb92ce1).
                 // It looks identical — the card still starts at the indent — but the row view
@@ -885,6 +891,8 @@ struct TaskListView: View {
                     trailing: 8  // Horizontal margin
                 ))
                 .onTapGesture {
+                    // While tasks are selected by touch, a tap adds or removes one (ADEV-750).
+                    if touchSelection.tap(task.id, displayed: rows.map(\.id)) == .toggled { return }
                     // iPad: toggle the side panel (tap the same task to close).
                     // Set instantly so the row's selected state changes immediately;
                     // the panel's slide is animated by the container. iPhone /
@@ -918,6 +926,41 @@ struct TaskListView: View {
         // Selected-row highlight is instant even though the container animates the
         // detail panel's slide.
         .animation(nil, value: selectedTaskForPanel?.id)
+        // A task that leaves the list (completed away, deleted, another list) leaves the selection.
+        .onChange(of: rows.map(\.id)) { _, ids in touchSelection.prune(displayed: ids) }
+        .alert(BulkSelection.deleteConfirmation(count: pendingBulkDelete.count)?.title ?? "",
+               isPresented: Binding(get: { !pendingBulkDelete.isEmpty },
+                                    set: { if !$0 { pendingBulkDelete = [] } })) {
+            Button(NSLocalizedString("selection.delete.confirm", comment: ""), role: .destructive) {
+                TouchSelection.delete(pendingBulkDelete)
+                touchSelection.clear()
+                pendingBulkDelete = []
+            }
+            Button(CompletionConfirmation.cancelLabel, role: .cancel) { pendingBulkDelete = [] }
+        } message: {
+            Text(NSLocalizedString("selection.delete.message", comment: ""))
+        }
+    }
+
+    /// The long-press menu's selection items (ADEV-750).
+    private func handleSelectionMenu(_ item: TouchSelection.MenuItem, on task: Task, rows: [Task]) {
+        switch item {
+        case .select:
+            touchSelection.select(task.id, displayed: rows.map(\.id))
+        case .deselectAll:
+            touchSelection.clear()
+        case .complete:
+            TouchSelection.complete(touchSelection.tasks(in: rows))
+            touchSelection.clear()
+        case .delete:
+            let tasks = touchSelection.tasks(in: rows)
+            if BulkSelection.deleteConfirmation(count: tasks.count) == nil {
+                TouchSelection.delete(tasks)
+                touchSelection.clear()
+            } else {
+                pendingBulkDelete = tasks
+            }
+        }
     }
 
     /// Rows to render, in order, subtasks spliced under their parents — astrid-core's answer

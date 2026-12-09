@@ -100,6 +100,9 @@ struct TaskRowView: View {
     /// and its leading control means something different there (task f9d7ed42) — `embeddedInCard`
     /// is about chrome and is deliberately not reused to answer a behaviour question.
     var surface: TaskLeadingControlSurface = .listRow
+    /// The long-press menu's selection items (ADEV-750); empty where the host has no selection.
+    var selectionMenu: [TouchSelection.MenuItem] = []
+    var onSelectionMenu: ((TouchSelection.MenuItem) -> Void)? = nil
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
@@ -363,8 +366,18 @@ struct TaskRowView: View {
         // tasks found", "Task detail did not appear") pointed at the app rather than at the
         // query. One identifier removes the whole class of guessing.
         .accessibilityIdentifier(TaskRowView.accessibilityIdentifier)
+        // VoiceOver says "selected", and a UI test can see the selection (ADEV-750).
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         // Long-press → "Copy task id", whenever the task has one (AITD-437, spec §7).
         .contextMenu {
+            // Select several by touch (ADEV-750): Select, or the actions on the whole selection.
+            ForEach(selectionMenu, id: \.self) { item in
+                Button(role: item.isDestructive ? .destructive : nil) {
+                    onSelectionMenu?(item)
+                } label: {
+                    Label(item.title, systemImage: item.systemImage)
+                }
+            }
             if TaskIdentifiers.canCopy(identifier: task.identifier), let identifier = task.identifier {
                 Button {
                     UIPasteboard.general.string = identifier
