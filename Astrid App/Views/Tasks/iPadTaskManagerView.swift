@@ -13,6 +13,15 @@ private struct iPadTaskListView: View {
     var onViewModeChange: ((HeaderToggleSegment) -> Void)?
 
     var body: some View {
+        if let projectId = ProjectViewRule.projectId(fromSelection: selectedListId) {
+            // A project opened from the sidebar (ADEV-711).
+            ProjectTasksView(projectId: projectId, onMenuTap: onMenuTap)
+        } else {
+            taskList
+        }
+    }
+
+    private var taskList: some View {
         TaskListView(
             selectedListId: $selectedListId,
             isViewingFromFeatured: $isViewingFromFeatured,

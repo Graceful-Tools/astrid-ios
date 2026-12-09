@@ -1712,6 +1712,9 @@
 "projects.edit_forbidden" = "Only the project's owner and admins can change it.";
 "projects.color_invalid" = "That color can't be used. Pick one of the swatches.";
 "projects.name_required" = "A project needs a name.";
+"projects.sort_list" = "List";
+"projects.view_empty" = "No tasks in this project's lists";
+"projects.open_project" = "Open %@";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "Use a different server";

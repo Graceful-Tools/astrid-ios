@@ -1704,6 +1704,9 @@
 "projects.edit_forbidden" = "只有项目的所有者和管理员可以更改它。";
 "projects.color_invalid" = "无法使用该颜色。请从色板中选择。";
 "projects.name_required" = "项目需要一个名称。";
+"projects.sort_list" = "列表";
+"projects.view_empty" = "此项目的列表中没有任务";
+"projects.open_project" = "打开%@";
 
 /* Bring your own server (ADEV-118) */
 "server.use_different" = "使用其他服务器";
