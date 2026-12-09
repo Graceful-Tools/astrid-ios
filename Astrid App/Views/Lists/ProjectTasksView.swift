@@ -7,6 +7,7 @@
 //  The arrangement is the core's (`ProjectViewRule`); this view only draws it. The sort is kept per
 //  project on this device until the server holds a person's project view (web ADEV-710).
 
+#if os(iOS)
 import SwiftUI
 
 struct ProjectTasksView: View {
@@ -136,3 +137,4 @@ struct ProjectTasksView: View {
         }
     }
 }
+#endif
