@@ -21,12 +21,13 @@ struct ProjectTasksView: View {
     @StateObject private var taskService = TaskService.shared
     @StateObject private var boardRows = ProjectBoardRowsService.shared
     @ThemedPalette private var palette
-    @State private var sortBy: String?
-    @State private var viewMode = ProjectViewMode.list
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
+    /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
+    private var viewMode: String { boardRows.viewMode(projectId: projectId) }
+    private var sortBy: String? { boardRows.sortBy(projectId: projectId) }
 
     var body: some View {
         NavigationStack {
@@ -42,8 +43,6 @@ struct ProjectTasksView: View {
             }
         }
         .onAppear {
-            sortBy = ProjectViewSort.saved(projectId: projectId)
-            viewMode = ProjectViewMode.saved(projectId: projectId)
             doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId)
         }
         .onChange(of: doneSince) { _, since in
@@ -212,14 +211,11 @@ struct ProjectTasksView: View {
     }
 
     private func chooseMode(_ mode: String) {
-        viewMode = mode
-        ProjectViewMode.save(mode, projectId: projectId)
+        _Concurrency.Task { await boardRows.saveViewMode(mode, projectId: projectId) }
     }
 
     private func choose(_ value: String) {
-        let stored = value == ProjectViewSort.automatic ? nil : value
-        sortBy = stored
-        ProjectViewSort.save(stored, projectId: projectId)
+        _Concurrency.Task { await boardRows.saveSort(value, projectId: projectId) }
     }
 
     private func toggle(_ task: Task) {

@@ -140,4 +140,111 @@ final class ProjectBoardRowsServiceTests: XCTestCase {
         XCTAssertEqual(service.rowIds(projectId: "p"), ["b"])
         XCTAssertEqual(service.saveFailed, "p")
     }
+
+    // MARK: - ADEV-766: the project view's mode and sort live on the server, not the device
+
+    private func answer(view: ProjectBoardRowsService.ProjectView?) -> ProjectBoardRowsService.Answer {
+        .init(projectId: "p", savedListIds: nil, rowListIds: ["a"], candidateListIds: [],
+              canAddRow: true, view: view, fromCache: false)
+    }
+
+    func testADEV766_theSavedViewModeAndSortComeFromTheCoresAnswer() async throws {
+        let core = Core()
+        core.answer = { _ in self.answer(view: .init(viewMode: "board", sortBy: "priority")) }
+        let service = service(core)
+
+        XCTAssertEqual(service.viewMode(projectId: "p"), ProjectViewMode.list, "a phone opens a project in list view")
+        XCTAssertNil(service.sortBy(projectId: "p"))
+
+        await service.load(projectId: "p")
+
+        XCTAssertEqual(service.viewMode(projectId: "p"), ProjectViewMode.board)
+        XCTAssertEqual(service.sortBy(projectId: "p"), "priority")
+    }
+
+    func testADEV766_theAnswerDecodesTheServersView() throws {
+        let json = """
+        {"projectId":"p","savedListIds":null,"rowListIds":[],"candidateListIds":[],"canAddRow":true,
+         "view":{"viewMode":"board","sortBy":"auto","filterPriority":null,"defaultListId":"l"},
+         "fromCache":false}
+        """
+        let answer = try JSONDecoder().decode(ProjectBoardRowsService.Answer.self, from: Data(json.utf8))
+        XCTAssertEqual(answer.view?.viewMode, "board")
+        XCTAssertEqual(answer.view?.sortBy, "auto")
+        XCTAssertEqual(answer.view?.defaultListId, "l")
+
+        let none = """
+        {"projectId":"p","savedListIds":null,"rowListIds":[],"candidateListIds":[],"canAddRow":true,
+         "view":null,"fromCache":true}
+        """
+        XCTAssertNil(try JSONDecoder().decode(ProjectBoardRowsService.Answer.self, from: Data(none.utf8)).view)
+    }
+
+    func testADEV766_choosingAModeSavesOnlyTheViewPatchThroughTheCore() async throws {
+        let core = Core()
+        core.answer = { json in
+            json["kind"] as? String == "saveProjectBoardRows"
+                ? self.answer(view: .init(viewMode: "board", sortBy: nil)) : self.answer(view: nil)
+        }
+        let service = service(core)
+        await service.load(projectId: "p")
+
+        await service.saveViewMode(ProjectViewMode.board, projectId: "p")
+
+        let save = try XCTUnwrap(core.commands.last)
+        XCTAssertEqual(save["kind"] as? String, "saveProjectBoardRows")
+        XCTAssertEqual(save["view"] as? [String: String], ["viewMode": "board"])
+        XCTAssertNil(save["listIds"], "a view-only save leaves the rows alone")
+        XCTAssertEqual(service.viewMode(projectId: "p"), ProjectViewMode.board)
+    }
+
+    func testADEV766_theAutomaticSortIsSavedAsAuto() async throws {
+        let core = Core()
+        core.answer = { _ in self.answer(view: .init(viewMode: nil, sortBy: "auto")) }
+        let service = service(core)
+
+        await service.saveSort(ProjectViewSort.automatic, projectId: "p")
+
+        let save = try XCTUnwrap(core.commands.last)
+        XCTAssertEqual(save["view"] as? [String: String], ["sortBy": "auto"])
+        XCTAssertNil(service.sortBy(projectId: "p"), "auto reads as the core's default sort")
+    }
+
+    func testADEV766_aChoiceShowsAtOnceEvenBeforeTheFirstAnswer() async throws {
+        let core = Core()
+        core.answer = { _ in throw Refused() }
+        let service = service(core)
+
+        await service.saveSort("when", projectId: "p")
+
+        XCTAssertNil(service.sortBy(projectId: "p"), "a refused save goes back")
+        XCTAssertEqual(service.saveFailed, "p")
+    }
+
+    func testADEV766_aRefusedViewSaveGoesBack() async throws {
+        let core = Core()
+        core.answer = { json in
+            if json["kind"] as? String == "saveProjectBoardRows" { throw Refused() }
+            return self.answer(view: .init(viewMode: "list", sortBy: "priority"))
+        }
+        let service = service(core)
+        await service.load(projectId: "p")
+
+        await service.saveSort("when", projectId: "p")
+
+        XCTAssertEqual(service.sortBy(projectId: "p"), "priority")
+        XCTAssertEqual(service.saveFailed, "p")
+    }
+
+    func testADEV766_aRowSaveKeepsTheViewItAlreadyHad() async throws {
+        let core = Core()
+        core.answer = { _ in self.answer(view: .init(viewMode: "board", sortBy: nil)) }
+        let service = service(core)
+        await service.load(projectId: "p")
+        core.answer = { _ in throw Refused() }
+
+        await service.addRow(projectId: "p", listId: "z")
+
+        XCTAssertEqual(service.viewMode(projectId: "p"), ProjectViewMode.board)
+    }
 }
