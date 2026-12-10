@@ -434,7 +434,7 @@ enum AstridTokens {
             static let boardColumnHeaderPaddingX: CGFloat = 12
             static let boardColumnMinWidth: CGFloat = 300
             static let boardColumnRadius: CGFloat = 12
-            static let boardColumnWall: CGFloat = 6
+            static let boardColumnWall: CGFloat = 5
             static let detailIconColumn: CGFloat = 62
             static let detailLabelColumn: CGFloat = 80
             static let detailPanelRadius: CGFloat = 16

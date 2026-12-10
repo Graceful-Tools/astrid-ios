@@ -41,6 +41,19 @@ final class BoardColumnGeometryTests: XCTestCase {
                        BoardColumnGeometry.cardControlCentre, accuracy: 0.001)
     }
 
+    // MARK: ADEV-806 — a 1pt thinner column wall, the card 1pt wider on both sides
+
+    /// The column's side wall is 5pt (it was 6pt). The card edge moves 1pt out on each side and
+    /// its leading padding grows by that 1pt, so the checkbox and title stay put and the assignee
+    /// box at the trailing edge has 1pt more room.
+    func testADEV_806ThinnerWallWidensTheCardWithoutMovingTheCheckbox() {
+        XCTAssertEqual(BoardColumnGeometry.wall, 5, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnGeometry.cardEdgeInset, 11, accuracy: 0.001, "6pt wall + 6pt body was 12")
+        XCTAssertEqual(BoardColumnGeometry.cardLeadingPadding, 5, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnGeometry.cardControlCentre, 33, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnGeometry.cardTextStart, RowTextColumn.textInset, accuracy: 0.001)
+    }
+
     /// 2. One symbol per state, as listed in the task; a custom column has none.
     func testADEV_483EachStateHasItsSymbol() {
         XCTAssertEqual(BoardColumnSymbol.forColumn(id: "inbox", kind: .inbox), .ideas)
