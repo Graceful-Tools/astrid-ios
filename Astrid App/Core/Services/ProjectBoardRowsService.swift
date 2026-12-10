@@ -94,6 +94,20 @@ final class ProjectBoardRowsService: ObservableObject {
         return sort
     }
 
+    /// The default list the person chose for `projectId` (ADEV-765), as saved; nil when none was.
+    /// Whether it is still one of the project's, and what stands in for it, is the core's
+    /// (`ProjectViewRule.newTaskListId`).
+    func defaultListId(projectId: String) -> String? { views[projectId]?.defaultListId }
+
+    /// The project view's saved list filter (`list:<id>`), for where a new task goes.
+    func filterInLists(projectId: String) -> String? { views[projectId]?.filterInLists }
+
+    func saveDefaultList(_ listId: String, projectId: String) async {
+        var view = views[projectId] ?? ProjectView()
+        view.defaultListId = listId
+        await saveView(projectId: projectId, field: "defaultListId", value: listId, showing: view)
+    }
+
     func saveViewMode(_ mode: String, projectId: String) async {
         var view = views[projectId] ?? ProjectView()
         view.viewMode = mode

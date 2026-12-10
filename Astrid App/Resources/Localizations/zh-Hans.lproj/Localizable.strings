@@ -1715,6 +1715,11 @@
 "projects.name_required" = "项目需要一个名称。";
 "projects.sort_list" = "列表";
 "projects.view_empty" = "此项目的列表中没有任务";
+"project_view.add_to_list" = "添加到列表";
+"project_view.adding_to" = "添加到 %@";
+"project_view.default_list" = "%@，默认列表";
+"project_view.make_default_list" = "将 %@ 设为默认列表";
+"project_view.default_badge" = "默认";
 "projects.open_project" = "打开%@";
 
 /* Bring your own server (ADEV-118) */

@@ -100,6 +100,9 @@ struct TaskRowView: View {
     /// and its leading control means something different there (task f9d7ed42) — `embeddedInCard`
     /// is about chrome and is deliberately not reused to answer a behaviour question.
     var surface: TaskLeadingControlSurface = .listRow
+    /// The project view a list row stands in (ADEV-765): its row carries the status pill, worked
+    /// out from the cached task because the row's `lists` are the core's chips.
+    var viewingProjectId: String? = nil
     /// The long-press menu's selection items (ADEV-750); empty where the host has no selection.
     var selectionMenu: [TouchSelection.MenuItem] = []
     var onSelectionMenu: ((TouchSelection.MenuItem) -> Void)? = nil
@@ -194,7 +197,11 @@ struct TaskRowView: View {
                 // card's column header already says it — and only in a view of the task's own
                 // board, never My Tasks (ADEV-720).
                 let boardStatus = surface == .boardCard ? nil
-                    : TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
+                    : viewingProjectId.map { projectId in
+                        TaskBoardStatus.inProject(TaskService.shared.tasksById[task.id] ?? task, projectId: projectId,
+                                                  lists: listService.lists,
+                                                  projects: ProjectService.shared.projects)
+                    } ?? TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
                                              lists: listService.lists,
                                              projects: ProjectService.shared.projects)
                 // A card's status notes share this row with the id, never a line of their own
