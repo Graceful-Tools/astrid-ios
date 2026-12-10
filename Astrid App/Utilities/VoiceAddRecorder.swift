@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVFoundation
 import Combine
 import Speech
@@ -8,8 +8,9 @@ import Speech
 /// Apple's SpeechAnalyzer with a progressive SpeechTranscriber (iOS 26): the words appear while
 /// the person speaks, and the audio never leaves the phone. If the language's model is not on the
 /// device yet, the OS fetches it on the first tap (it is the system's asset, not the app's). On
-/// iOS before 26 `isSupported` is false and the mic never shows. The rules — when the mic shows,
-/// how the words join the field — are in `VoiceAdd` / `VoiceTranscript`.
+/// iOS before 26 `isSupported` is false and the mic never shows. The Mac uses the same recorder on
+/// macOS 26 (ADEV-796), minus the iOS audio session. The rules — when the mic shows, how the words
+/// join the field — are in `VoiceAdd` / `VoiceTranscript`.
 @MainActor
 final class VoiceAddRecorder: ObservableObject {
     enum Phase: Equatable {
@@ -32,7 +33,7 @@ final class VoiceAddRecorder: ObservableObject {
 
     /// Whether this device can transcribe on device at all.
     static var isSupported: Bool {
-        if #available(iOS 26, *) { return SpeechTranscriber.isAvailable }
+        if #available(iOS 26, macOS 26, *) { return SpeechTranscriber.isAvailable }
         return false
     }
 
@@ -40,7 +41,7 @@ final class VoiceAddRecorder: ObservableObject {
     /// for this language; the recorder is back to idle either way.
     func start() async throws {
         guard phase == .idle else { return }
-        guard #available(iOS 26, *) else { throw Failure.unavailable }
+        guard #available(iOS 26, macOS 26, *) else { throw Failure.unavailable }
         phase = .preparing
         transcript = VoiceTranscript()
         let session = VoiceAddSession { [weak self] text, isFinal in
@@ -63,7 +64,7 @@ final class VoiceAddRecorder: ObservableObject {
     /// Stops listening and returns what was said.
     func stop() async -> String {
         guard phase == .listening else { return transcript.text }
-        if #available(iOS 26, *), let session = session as? VoiceAddSession {
+        if #available(iOS 26, macOS 26, *), let session = session as? VoiceAddSession {
             await session.finish()
         }
         session = nil
@@ -73,7 +74,7 @@ final class VoiceAddRecorder: ObservableObject {
 }
 
 /// One dictation: the audio engine, the analyzer and the results loop.
-@available(iOS 26, *)
+@available(iOS 26, macOS 26, *)
 @MainActor
 private final class VoiceAddSession {
     private let onResult: (String, Bool) -> Void
@@ -95,9 +96,11 @@ private final class VoiceAddSession {
             try await install.downloadAndInstall()
         }
 
+        #if os(iOS)
         let audio = AVAudioSession.sharedInstance()
         try audio.setCategory(.record, mode: .measurement, options: .duckOthers)
         try audio.setActive(true, options: .notifyOthersOnDeactivation)
+        #endif
 
         let engine = AVAudioEngine()
         self.engine = engine
@@ -157,7 +160,9 @@ private final class VoiceAddSession {
         analyzer = nil
         input = nil
         results = nil
+        #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
     }
 
     /// The tap runs on the audio thread, so it is built outside the main actor: a closure formed
