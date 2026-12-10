@@ -957,6 +957,31 @@ export const rules = [
     },
   },
   {
+    id: 'nothing-below-board-cards',
+    why: 'Jon, ADEV-752: "There should never be below card text. Make a design rule and enforce!" — after ADEV-743 ("In progress" under the card), ADEV-744 and an Estimate chip under an Inbox card. A board card says everything inside itself: a note goes on its meta row (`BoardCardMeta`) or inside `BoardTaskCardView`. The card slot draws the card and nothing beside it.',
+    file: 'Astrid App/Views/Board/BoardColumnView.swift',
+    run(ctx) {
+      const missing = missingFile(ctx, this.file)
+      if (missing.length) return missing
+      const text = ctx.read(this.file)
+      const start = text.indexOf('func cardSlot(')
+      if (start < 0) return [{ file: this.file, line: 0, message: 'has no func cardSlot( — point this rule at the card slot\'s new name' }]
+      const end = text.indexOf('.modifier(', start)
+      const first = lineOf(text, start)
+      const violations = []
+      // The signature line names types (Task, Int, View); the body is what the slot draws.
+      text.slice(start, end < 0 ? undefined : end).split('\n').slice(1).forEach((line, i) => {
+        if (isComment(line)) return
+        for (const match of line.replace(/\/\/.*$/, '').matchAll(/\b([A-Z]\w*)\s*[({]/g)) {
+          if (match[1] === 'BoardTaskCardView') continue
+          violations.push({ file: this.file, line: first + i + 1,
+            message: `draws ${match[1]} beside the card — put it on the card (BoardCardMeta or BoardTaskCardView), never under it` })
+        }
+      })
+      return violations
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {

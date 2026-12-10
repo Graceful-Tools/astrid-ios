@@ -227,6 +227,19 @@ const trips = {
       + '  { key: "]", description: "", action: "onIndentTask" },\n  { key: "x", description: "", action: "onCompleteTask" },\n] as const\n' })
     return path.join(root, 'ios')
   },
+  // ADEV-752: the Estimate chip drew under the card; the card itself and a comment are fine.
+  'nothing-below-board-cards': () => fixture({
+    'Astrid App/Views/Board/BoardColumnView.swift': [
+      '    @ViewBuilder',
+      '    private func cardSlot(for task: Task, at index: Int) -> some View {',
+      '        VStack(alignment: .leading, spacing: Theme.spacing2) {',
+      '            BoardTaskCardView(task: task, isSelected: true)',
+      '            // EstimateCardControl(task: task) in a comment',
+      '            EstimateCardControl(task: task)',
+      '        }',
+      '            .modifier(BoardCardCalloutAnchor(taskId: task.id))',
+    ].join('\n') + '\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -237,6 +250,16 @@ for (const [id, build] of Object.entries(trips)) {
 }
 
 // ─── What each rule must NOT flag, where the line between them is the point ─────────────────────
+
+test('ADEV-752 nothing-below-board-cards flags the stack and what is in it, never the card or a comment', () => {
+  const found = violations(trips['nothing-below-board-cards'](), 'nothing-below-board-cards')
+  assert.deepEqual(found.map((v) => v.line), [3, 6])
+  const onlyTheCard = fixture({ 'Astrid App/Views/Board/BoardColumnView.swift':
+    '    private func cardSlot(for task: Task, at index: Int) -> some View {\n'
+    + '        BoardTaskCardView(task: task, showsResults: column.id == GoalSignalsWording.resultsColumnRole)\n'
+    + '            .modifier(BoardCardCalloutAnchor(taskId: task.id))\n' })
+  assert.deepEqual(violations(onlyTheCard, 'nothing-below-board-cards'), [])
+})
 
 test('shared-url-session ignores comments and the networking layer itself', () => {
   const found = violations(trips['shared-url-session'](), 'shared-url-session')

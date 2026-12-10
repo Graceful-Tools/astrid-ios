@@ -108,46 +108,6 @@ struct EstimateAskControls: View {
     }
 }
 
-/// An idea card's Estimate (web `EstimateControl compact`): the button, then the label chip once
-/// an estimate has been read, or what came of asking. The card itself opens task details, where
-/// the full card is; so a board of ideas reads nothing until someone asks.
-struct EstimateCardControl: View {
-    let task: Task
-
-    @ObservedObject private var service = GoalSignalsService.shared
-    @ObservedObject private var capabilities = ServerCapabilityService.shared
-    @ObservedObject private var goalsService = ProjectGoalsService.shared
-    @ObservedObject private var listService = ListService.shared
-    @ThemedPalette private var palette
-    @State private var outcome: EstimateRequestOutcome?
-
-    private var offer: EstimateOffer {
-        let projectId = EstimateOffer.projectId(for: task, lists: listService.lists)
-        return EstimateOffer(projectMode: ListProjectControl.isOffered, projectId: projectId,
-                             goals: projectId.flatMap { goalsService.goals(projectId: $0) },
-                             estimators: capabilities.capabilities.goalSignals.estimators, isReadOnly: false)
-    }
-
-    var body: some View {
-        if EstimateOffer.isIdea(task), offer.showsButton {
-            let latest = service.signals(taskId: task.id)?.estimates?.latest
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
-                HStack(spacing: Theme.spacing8) {
-                    EstimateAskControls(task: task, offer: offer, hasEstimate: latest != nil, outcome: $outcome)
-                    if let label = latest?.label {
-                        Text(GoalSignalsWording.label(label))
-                            .foregroundColor(palette.textPrimary)
-                            .chipBackground(palette)
-                    }
-                }
-                if let outcome, let message = GoalSignalsWording.outcome(outcome) {
-                    EstimateOutcomeLine(outcome: outcome, message: message)
-                }
-            }
-        }
-    }
-}
-
 /// What came of asking: pending, no key, failed — or not granted, with the request-access button.
 private struct EstimateOutcomeLine: View {
     let outcome: EstimateRequestOutcome
