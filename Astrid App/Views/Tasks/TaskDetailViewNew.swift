@@ -711,34 +711,21 @@ struct TaskDetailViewNew: View {
             }
 
             HStack(alignment: .center, spacing: Theme.spacing12) {
-                // Attachment menu button
-                // Three sources (Task a72e09ca). Photos covers images and videos together.
+                // Attachment menu — the core's entries and order (ADEV-758). Photos covers
+                // images and videos together (Task a72e09ca).
                 Menu {
-                    Button {
-                        showingPhotoPicker = true
-                    } label: {
-                        Label(NSLocalizedString("attachments.from_photos", comment: "From Photos"), systemImage: "photo.on.rectangle")
-                    }
-                    Button {
-                        showingDocumentPicker = true
-                    } label: {
-                        Label(NSLocalizedString("attachments.from_documents", comment: "From Documents"), systemImage: "doc")
-                    }
-                    // Only where a camera exists — otherwise the sheet would be dead.
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button {
-                            isCommentFocused = false
-                            showingCamera = true
-                        } label: {
-                            Label(NSLocalizedString("attachments.from_camera", comment: "From Camera"), systemImage: "camera")
-                        }
-                    }
+                    CommentAttachMenuItems(surface: .taskComment, actions: [
+                        "camera": { isCommentFocused = false; showingCamera = true },
+                        "documents": { showingDocumentPicker = true },
+                        "photos": { showingPhotoPicker = true },
+                    ])
                 } label: {
                     Image(systemName: isUploadingFile ? "arrow.up.circle" : "paperclip")
                         .font(.system(size: 20))
                         .foregroundColor(isUploadingFile ? .gray : commentInputMutedColor)
                         .frame(width: 34, height: 34)
                 }
+                .menuOrder(.fixed)
                 .buttonStyle(.plain)
                 .disabled(isUploadingFile || isSubmittingComment)
 

@@ -2070,3 +2070,9 @@
 "list_settings.sources.state_error" = "Needs attention";
 "list_settings.sources.credential_stored" = "key stored";
 "list_settings.sources.remove" = "Remove connection";
+
+/* Comment bar attach menu — ids and order from astrid-core's commentAttachMenu (ADEV-758) */
+"comment_attach.decision" = "Ask for a decision";
+"comment_attach.camera" = "From Camera";
+"comment_attach.documents" = "From Documents";
+"comment_attach.photos" = "From Photos";
