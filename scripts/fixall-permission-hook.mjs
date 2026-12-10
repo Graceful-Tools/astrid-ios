@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
   AGENT_ID, approversOf, waitingHandBack, resumeAfterWait, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
-  timeoutMessage,
+  timeoutMessage, givesBackAfterWait,
 } from './lib/permission-decision.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -136,7 +136,8 @@ try {
     step = { step: 'wait' };
   }
   // The card says "Waiting on you" only for a task handed to a person (ADEV-729): hand it over
-  // for the wait, and give it back to the agent in Doing before answering the hook.
+  // for the wait. An answer gives it back to the agent in Doing; no answer leaves it with the person
+  // (ADEV-745), where the card's AGENT-HANDBACK line lets their later reply resume it.
   let handedTo = null;
   if (step.step === 'wait') {
     const handBack = waitingHandBack(task);
@@ -162,7 +163,8 @@ try {
     step = nextStep(request, await comments(), used(), approvers);
     if (step.step === 'ask') step = { step: 'wait' };  // our question is not visible yet
   }
-  await resume();
+  // ADEV-745: unanswered, the task stays with its owner ("Waiting on you"); only an answer gives it back.
+  if (givesBackAfterWait(step)) await resume();
   if (step.step === 'allow') {
     if (step.consume) {
       fs.mkdirSync(path.dirname(USED), { recursive: true });
@@ -172,7 +174,7 @@ try {
     answer('allow');
   }
   if (step.step === 'deny') answer('deny', step.message);
-  answer('deny', timeoutMessage(requestSignature(request), waitMinutes));
+  answer('deny', timeoutMessage(requestSignature(request), waitMinutes, Boolean(handedTo)));
 } catch (e) {
   refuse(`The permission hook could not ask on ${claimed} (${e.message}).`);
 }
