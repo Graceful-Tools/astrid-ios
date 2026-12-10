@@ -142,10 +142,14 @@ struct MacProjectBoardView: View {
         }
     }
 
+    /// As the list's checkbox does: undoable, and a failure is reported, never swallowed.
     private func toggle(_ task: Task) {
         // The cached task, not the chip-carrying copy: completion goes through the one door.
         let held = taskService.tasksById[task.id] ?? task
-        _Concurrency.Task { _ = try? await taskService.completeTask(id: held.id, completed: !held.completed, task: held) }
+        MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: [held.id: held.completed], to: !held.completed))
+        AppActions.perform("Complete task") {
+            _ = try await TaskService.shared.completeTask(id: held.id, completed: !held.completed, task: held)
+        }
     }
 
     /// The List View / Board View switch a list has, and in list view its sort (ADEV-764).
