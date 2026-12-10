@@ -44,7 +44,7 @@ struct BoardTaskCardView: View {
     var body: some View {
         // A question the assignee owes an answer is a pill in the card's bottom row, after the
         // task id (ADEV-550; it sat at the top of the card under ADEV-538). TaskRowView draws it.
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.spacing2) {
             row
             if showsResults {
                 PendingResultsCardStrip(taskId: task.id)
