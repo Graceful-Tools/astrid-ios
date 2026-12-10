@@ -303,6 +303,16 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             break   // tap on the body → open the task (handled below)
         }
 
+        // A "waiting on you" notification opens the task itself, not the reminder card (ADEV-793).
+        if case .openTask(let taskId) = NotificationTapRoute.route(userInfo: userInfo) {
+            #if os(macOS)
+            MacAppModel.shared.openTask(listId: nil, taskId: taskId)
+            #else
+            TaskPresenter.shared.showTask(taskId: taskId)
+            #endif
+            return
+        }
+
         // Extract task ID for deep linking
         if let taskId = userInfo["taskId"] as? String {
             AppLog.debug("📱 [NotificationDelegate] User tapped notification for task: \(taskId)")
