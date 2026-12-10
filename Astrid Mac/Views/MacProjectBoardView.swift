@@ -99,7 +99,7 @@ struct MacProjectBoardView: View {
     private func listView(sortBy: String) -> some View {
         let sections = arranged(sortBy: sortBy)?.sections ?? []
         return ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: .zero) {
                 if sections.allSatisfy({ $0.tasks.isEmpty }) {
                     Text(NSLocalizedString("projects.view_empty", comment: ""))
                         .macFont(.callout).foregroundStyle(Theme.textMuted)
