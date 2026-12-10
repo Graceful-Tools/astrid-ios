@@ -463,13 +463,26 @@ task.
   [[xcode-cloud-runs-canceled]]. (The two Release workflows became manual-only on 2026-08-27,
   so a push now starts two runs rather than four — batching still matters.)
 
-- **A task is DONE when the TestFlight build carrying it is ready — not when it merges**
-  (Jon, 2026-09-21: *"Completion of tasks should update when the TestFlight build is ready.
-  Should keep in 'working on it' until this lands."*). A merge is not something he can open.
-  So the task stays in `Doing` through the gates, the merge and the push, and is completed
-  only once a build containing its commit is VALID. Merged-but-not-built is still in progress.
+- **Landed work moves to Testing; a VALID build is reported there; Done is a person's move**
+  (ADEV-781). The rule is the same on every board and is stated once, in astrid-web
+  [docs/FIXALL_WORKFLOW.md → *Work on `main` moves to Testing; only a person moves it to
+  Done*](../../../astrid-web/docs/FIXALL_WORKFLOW.md) (Jon, 2026-12-10: *"Humans can move to
+  done."*). On this board:
+  1. **Doing** while the run builds it and until it lands (`npm run land`).
+  2. **Testing** once its commit is on `main`. The closer moves it there on the next tick and
+     removes it as a blocker from the tasks waiting on it, so they wake. A session may also move
+     it at once with `update_task { statusRole: "testing" }`.
+  3. **In TestFlight:** when a VALID build carries the commit, the closer comments once ("Ready
+     to try", ending with a `**Live in TestFlight:**` line) and **leaves it in Testing**.
+  4. **Done** is Jon's move, or an agent's on his say-so on the task. A task behind a feature
+     flag or waiting on experiment results stays in Testing as long as needed.
 
-  The completion comment names the build. Nothing on `/v1/builds` carries a commit, so the
+  Only a repeating task (it rolls on only when completed) or one closed as not done is still
+  completed by the closer, with the old closing comment. This replaced "a task is DONE when the
+  TestFlight build carrying it is ready" (2026-09-21), which kept follow-ups waiting a build
+  cycle after the code they needed was on `main`.
+
+  The build report names the build. Nothing on `/v1/builds` carries a commit, so the
   link runs through the Xcode Cloud run number, which is also the build number:
 
   ```bash
@@ -483,15 +496,15 @@ task.
 
   Never say it shipped: an App Store submission is a separate, deliberate act.
 
-- **When a run ends before its build does**, leave the tasks in `Doing` and say so in the run
-  message. The webhook has lagged up to ~36 minutes and a build takes longer still, so the
+- **When a run ends before its build does**, leave the landed tasks to the closer (it moves them
+  to Testing) and say so in the run message. The webhook has lagged up to ~36 minutes and a build takes longer still, so the
   last thing a run does is often not the last thing a task needs.
 
   **Never wait for the build** (Jon, 2026-12-08: *"Don't block on the build step"*). Once the
   task is pushed and its comment ends with the marker below, it is finished as far as this run
   is concerned: take the next Ready task, or end the run so the launchd shim can chain the next
-  one. Do not poll Xcode Cloud or App Store Connect for it. The closer completes the task when
-  its build is VALID, on every tick, without a session.
+  one. Do not poll Xcode Cloud or App Store Connect for it. The closer moves the task to Testing
+  and reports its build when it is VALID, on every tick, without a session.
 
   **End the pushed task's comment with the marker line** — the fix commit, full or short sha:
 
@@ -499,11 +512,12 @@ task.
   **Awaiting build:** `<fix-sha>`
   ```
 
-  The loop closes the task from that line itself, on every tick, without a session:
-  `scripts/close-built-tasks.mjs` finds each Doing task assigned to claude, takes its newest
-  marker (only if newer than the task's last completion, so a reopened task is never closed on
-  the fix that missed), and completes it with a comment naming the build once a VALID iOS or Mac
-  build contains the commit. **Without the marker nothing closes it.** Closing used to be a
+  The loop works from that line itself, on every tick, without a session:
+  `scripts/close-built-tasks.mjs` finds each Doing or Testing task assigned to claude and takes
+  its newest marker (only if newer than the task's last completion, so a reopened task is never
+  reported on the fix that missed). It moves the task to Testing once the commit is on `main`,
+  and reports the build once a VALID iOS or Mac build contains it, signed as the agent.
+  **Without the marker nothing moves it.** Closing used to be a
   step inside a session, and a quiet queue never starts one, so tasks sat in Doing until
   someone noticed (Jon, 2026-09-27: *"Make sure the fixall script resolves the doing tasks"*).
   A task with no marker is still closed by hand, as below.

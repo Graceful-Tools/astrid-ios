@@ -5,7 +5,7 @@
 // as what it must: a reopened task, a task with no marker, a build that does not carry the fix.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitingSha, buildCarrying, closeRequests, closingComment } from './lib/built-task-closer.mjs';
+import { agentMayComplete, alreadyLive, awaitingSha, buildCarrying, closeRequests, closingComment, testingRequests } from './lib/built-task-closer.mjs';
 
 const AGENT = 'ai-agent-claude';
 const c = (createdAt, content, extra = {}) => ({ createdAt, content, authorId: AGENT, systemEventType: null, ...extra });
@@ -204,7 +204,7 @@ test('build watch: its own comment never counts as an agent answering a person (
 // as the OAuth client's owner. "In TestFlight: iOS build N" and "marked this as complete" read as
 // Jon, and the fleet throughput report credited him with 27 of 38 iOS completions in a week.
 test('the closing comment and the completion are both signed as the agent (ADEV-772)', () => {
-  const [comment, complete] = closeRequests({ taskId: 't1', sha: 'abc1234', ios: { number: 1641 }, mac: null, agentId: AGENT });
+  const [comment, complete] = closeRequests({ taskId: 't1', sha: 'abc1234', ios: { number: 1641 }, mac: null, agentId: AGENT, complete: true });
   assert.equal(comment.path, '/api/v1/tasks/t1/comments');
   assert.equal(comment.method, 'POST');
   assert.equal(JSON.parse(comment.body).aiAgentId, AGENT);
@@ -212,4 +212,43 @@ test('the closing comment and the completion are both signed as the agent (ADEV-
   assert.equal(complete.path, '/api/v1/tasks/t1');
   assert.equal(complete.method, 'PUT');
   assert.deepEqual(JSON.parse(complete.body), { completed: true, aiAgentId: AGENT });
+});
+
+// ── ADEV-781: landed work moves to Testing; Done is a person's move ───────────────────────────
+// Jon, 2026-12-10: "Humans can move to done." The rule is astrid-web docs/FIXALL_WORKFLOW.md →
+// "Work on main moves to Testing; only a person moves it to Done" (ADEV-783).
+
+test('only a repeating task or one closed as not done is still completed by the agent (ADEV-781)', () => {
+  assert.equal(agentMayComplete({ repeating: 'never' }), false);
+  assert.equal(agentMayComplete({}), false);
+  assert.equal(agentMayComplete({ repeating: 'weekly' }), true);
+  assert.equal(agentMayComplete({ repeating: 'never', closedReason: 'duplicate' }), true);
+});
+
+test('moving to Testing is a signed status write, and wakes each open task it blocks (ADEV-781)', () => {
+  const requests = testingRequests({
+    task: { id: 'x', blocks: [{ id: 'f1', completed: false }, { id: 'f2', completed: true }, { id: 'f3' }] },
+    agentId: AGENT,
+  });
+  assert.deepEqual(requests.map(r => `${r.method} ${r.path}`), [
+    'PUT /api/v1/tasks/x', 'DELETE /api/v1/tasks/f1/blockers/x', 'DELETE /api/v1/tasks/f3/blockers/x',
+  ]);
+  assert.deepEqual(JSON.parse(requests[0].body), { statusRole: 'testing', aiAgentId: AGENT });
+});
+
+test('a VALID build is reported with one signed comment, and the task is not completed (ADEV-781)', () => {
+  const requests = closeRequests({ taskId: 't1', sha: 'abc1234def', ios: { number: 1641 }, mac: { number: 1642 }, agentId: AGENT, complete: false });
+  assert.deepEqual(requests.map(r => `${r.method} ${r.path}`), ['POST /api/v1/tasks/t1/comments']);
+  const body = JSON.parse(requests[0].body);
+  assert.equal(body.aiAgentId, AGENT);
+  assert.match(body.content, /iOS build \*\*1641\*\*/);
+  assert.match(body.content, /\*\*Live in TestFlight:\*\* `abc1234def`/);
+  assert.doesNotMatch(body.content, /Closing/);
+});
+
+test('a build already reported for this fix is not reported again (ADEV-781)', () => {
+  const live = JSON.parse(closeRequests({ taskId: 't', sha: 'abc1234', ios: { number: 1 }, mac: null, agentId: AGENT, complete: false })[0].body).content;
+  assert.equal(alreadyLive([c('2026-12-10T06:00:00Z', live)], 'abc1234'), true);
+  assert.equal(alreadyLive([c('2026-12-10T06:00:00Z', live)], 'def5678'), false, 'a newer fix is reported anew');
+  assert.equal(alreadyLive([], 'abc1234'), false);
 });

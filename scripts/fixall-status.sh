@@ -57,7 +57,7 @@ else
   print -r -- "  cannot tell (no tsx at $TSX)"
 fi
 
-section "Doing (waiting on a build)"
+section "Doing and Testing (landed work and its build)"
 node "$REPO/scripts/close-built-tasks.mjs" --dry-run 2>&1 | sed 's/^close-built: //' | indent
 
 section "Builds (Xcode Cloud run = build number)"

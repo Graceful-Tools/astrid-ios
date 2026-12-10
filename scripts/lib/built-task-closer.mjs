@@ -1,7 +1,8 @@
 // built-task-closer.mjs — the decisions behind scripts/close-built-tasks.mjs, kept free of
 // network and git so scripts/test-close-built-tasks.mjs can pin them.
 //
-// A /fixall task stays in Doing until a TestFlight build carries its commit (Jon, 2026-09-21).
+// Since ADEV-781 a landed task waits in Testing, and a VALID build carrying its commit is reported
+// there; only a person completes it. Before that it stayed in Doing until the build (2026-09-21).
 // Closing it used to be a step inside a session, and the scheduled loop only starts a session
 // when the queue has work — so on a quiet board nothing ever came back to close them, and Doing
 // filled up until a person noticed (Jon, 2026-09-27: "Make sure the fixall script resolves the
@@ -81,12 +82,58 @@ export function closingComment({ sha, ios, mac }) {
  * 2026-12-08, after cf811bd9 sat unbuilt for an hour): a normal push starts its run within a
  * minute, and the slowest webhook seen took ~36 minutes, so 40 still avoids starting a duplicate.
  */
+// ── Testing (ADEV-781; the shared rule is astrid-web docs/FIXALL_WORKFLOW.md → "Work on main
+// moves to Testing; only a person moves it to Done", ADEV-783) ─────────────────────────────────
+// Landed work moves to Testing, and the tasks waiting on it wake, because its code is on main. A
+// VALID build is reported once, and the task stays in Testing: Done is a person's move.
+
+/** A repeating task (it rolls to its next date only when completed) or one closed as not done. */
+export function agentMayComplete(task) {
+  return Boolean(task?.closedReason) || (task?.repeating != null && task.repeating !== 'never');
+}
+
+/** The line a "live in TestFlight" comment carries, so the same fix is reported once. */
+export const LIVE_IN_TESTFLIGHT = /\*\*Live in TestFlight:\*\*\s*`([0-9a-f]{7,40})`/i;
+
+/** Whether a comment already reported a build carrying `sha`. */
+export function alreadyLive(comments, sha) {
+  return comments.some(c => (c.content ?? '').match(LIVE_IN_TESTFLIGHT)?.[1]?.toLowerCase() === sha.toLowerCase());
+}
+
+/** The report for a task that stays in Testing: which build to try, and that Done is a person's call. */
+export function liveComment({ sha, ios, mac }) {
+  const builds = [ios && `iOS build **${ios.number}**`, mac && `Mac build **${mac.number}**`]
+    .filter(Boolean).join(' and ');
+  return `## In TestFlight: ${builds} (scheduled /fixall)\n\n` +
+    `${builds} ${ios && mac ? 'are' : 'is'} **VALID** and contain${ios && mac ? '' : 's'} ` +
+    `\`${sha.slice(0, 7)}\` (checked with \`git merge-base --is-ancestor\`). Ready to try.\n\n` +
+    `This stays in Testing: move it to Done when it's right, or reopen it and say what you saw.\n\n` +
+    `**Live in TestFlight:** \`${sha}\``;
+}
+
 /**
- * The two writes that close a task once a VALID build carries its fix: the closing comment, then
- * the completion. Both are signed as the agent (ADEV-772). Unsigned, the server signs them as the
- * OAuth client's owner, so they read as Jon and the throughput report credits him with the close.
+ * Move a landed task to Testing and wake what it blocks: one signed status write, then the task
+ * removed as a blocker from each open task waiting on it (the server wakes a task when its last
+ * blocker goes). `task.blocks` is the task detail's `[{ id, completed }]`.
  */
-export function closeRequests({ taskId, sha, ios, mac, agentId }) {
+export function testingRequests({ task, agentId }) {
+  return [
+    { path: `/api/v1/tasks/${task.id}`, method: 'PUT', body: JSON.stringify({ statusRole: 'testing', aiAgentId: agentId }) },
+    ...(task.blocks ?? []).filter(b => !b.completed).map(b => (
+      { path: `/api/v1/tasks/${b.id}/blockers/${task.id}`, method: 'DELETE' })),
+  ];
+}
+
+/**
+ * What a VALID build carrying the fix writes, signed as the agent (ADEV-772). With `complete` (a
+ * task the agent may still complete, see agentMayComplete) the old closing comment and the
+ * completion; otherwise one "live in TestFlight" comment, and the task stays in Testing (ADEV-781).
+ */
+export function closeRequests({ taskId, sha, ios, mac, agentId, complete }) {
+  if (!complete) {
+    return [{ path: `/api/v1/tasks/${taskId}/comments`, method: 'POST',
+      body: JSON.stringify({ content: liveComment({ sha, ios, mac }), type: 'MARKDOWN', aiAgentId: agentId }) }];
+  }
   return [
     { path: `/api/v1/tasks/${taskId}/comments`, method: 'POST',
       body: JSON.stringify({ content: closingComment({ sha, ios, mac }), type: 'MARKDOWN', aiAgentId: agentId }) },
