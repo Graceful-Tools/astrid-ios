@@ -760,22 +760,27 @@ struct TaskDetailViewNew: View {
                         .stroke(commentInputBorderColor, lineWidth: 1)
                 )
 
-                // Send button
-                Button {
-                    _Concurrency.Task { await submitComment() }
-                } label: {
-                    if isSubmittingComment {
-                        ProgressView()
-                            .tint(Theme.accent)
-                    } else {
-                        Image(systemName: "paperplane.fill")
-                            .font(.system(size: 20))
-                            .foregroundColor(canSubmitComment ? Theme.accent : commentInputMutedColor)
+                // One slot, as in WhatsApp (ADEV-808): the mic while there is nothing to send,
+                // send once there is. A comment being sent keeps the send button's spinner.
+                CommentVoiceSlot(text: $newCommentText, hasAttachments: !attachedFiles.isEmpty,
+                                 isSubmitting: isSubmittingComment, onDictationEnded: { isCommentFocused = true }) {
+                    Button {
+                        _Concurrency.Task { await submitComment() }
+                    } label: {
+                        if isSubmittingComment {
+                            ProgressView()
+                                .tint(Theme.accent)
+                        } else {
+                            Image(systemName: "paperplane.fill")
+                                .foregroundColor(canSubmitComment ? Theme.accent : commentInputMutedColor)
+                        }
                     }
+                    .buttonStyle(.plain)
+                    .disabled(!canSubmitComment || isSubmittingComment)
+                    .accessibilityIdentifier("comment.send")
                 }
+                .font(.system(size: 20))
                 .frame(width: 34, height: 34)
-                .buttonStyle(.plain)
-                .disabled(!canSubmitComment || isSubmittingComment)
             }
         }
         .padding(.horizontal, Theme.spacing16)
@@ -841,6 +846,7 @@ struct TaskDetailViewNew: View {
     private var canSubmitComment: Bool {
         ChatComposer.canSend(text: newCommentText, hasAttachments: !attachedFiles.isEmpty)
     }
+
 
     private var commentInputTextColor: Color {
         if effectiveTheme == .ocean {

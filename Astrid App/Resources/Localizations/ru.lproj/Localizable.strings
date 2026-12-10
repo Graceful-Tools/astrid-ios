@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "Добавить задачу голосом";
+"voice_add.comment_start" = "Прокомментировать голосом";
 "voice_add.stop" = "Остановить запись";
 "voice_add.failed_title" = "Голосовое добавление недоступно";
 "voice_add.microphone_denied" = "Доступ к микрофону выключен. Включите его в Настройках, чтобы добавлять задачи голосом.";

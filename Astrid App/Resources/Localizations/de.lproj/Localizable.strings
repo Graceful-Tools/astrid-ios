@@ -1,6 +1,7 @@
 /* User Menu */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "Aufgabe per Sprache hinzufügen";
+"voice_add.comment_start" = "Per Sprache kommentieren";
 "voice_add.stop" = "Zuhören beenden";
 "voice_add.failed_title" = "Spracheingabe nicht verfügbar";
 "voice_add.microphone_denied" = "Der Mikrofonzugriff ist aus. Schalte ihn in den Einstellungen ein, um Aufgaben per Sprache hinzuzufügen.";

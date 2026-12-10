@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "Ajouter une tâche à la voix";
+"voice_add.comment_start" = "Commenter à la voix";
 "voice_add.stop" = "Arrêter l'écoute";
 "voice_add.failed_title" = "L'ajout vocal n'est pas disponible";
 "voice_add.microphone_denied" = "L'accès au micro est désactivé. Activez-le dans Réglages pour ajouter des tâches à la voix.";

@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "Taak toevoegen met je stem";
+"voice_add.comment_start" = "Reageren met je stem";
 "voice_add.stop" = "Stoppen met luisteren";
 "voice_add.failed_title" = "Toevoegen met spraak is niet beschikbaar";
 "voice_add.microphone_denied" = "Microfoontoegang staat uit. Zet hem aan in Instellingen om taken met je stem toe te voegen.";
