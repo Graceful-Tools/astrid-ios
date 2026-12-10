@@ -219,6 +219,9 @@ class TaskService: ObservableObject {
         cachedTasks = Dictionary(sorted.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         tasksChanged.send(touching)
         _Concurrency.Task { await badgeManager.updateBadge(with: sorted) }
+        // A card that started waiting on the signed-in person gets a notification (ADEV-793).
+        let viewerId = AuthManager.shared.userId
+        _Concurrency.Task { await WaitingOnYouNotifier.shared.notify(for: sorted, viewerId: viewerId) }
     }
 
     /// Join every task with its lists again — the lists changed under them.
