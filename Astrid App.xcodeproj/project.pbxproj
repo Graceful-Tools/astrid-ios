@@ -851,7 +851,9 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Astrid links your lists with your calendar so due dates sit alongside your events.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Graceful Tools LLC. All rights reserved.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Astrid listens when you click the mic in quick add, so you can add a task by voice. Your voice is transcribed on this Mac.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Astrid links your lists with Apple Reminders so your tasks stay in sync.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Astrid turns what you say into a task on this Mac. Your voice is not sent anywhere.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -893,7 +895,9 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Astrid links your lists with your calendar so due dates sit alongside your events.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Graceful Tools LLC. All rights reserved.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Astrid listens when you click the mic in quick add, so you can add a task by voice. Your voice is transcribed on this Mac.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Astrid links your lists with Apple Reminders so your tasks stay in sync.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Astrid turns what you say into a task on this Mac. Your voice is not sent anywhere.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -935,7 +939,9 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Whitelabel links your lists with your calendar so due dates sit alongside your events.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Graceful Tools LLC. All rights reserved.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Whitelabel listens when you click the mic in quick add, so you can add a task by voice. Your voice is transcribed on this Mac.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Whitelabel links your lists with Apple Reminders so your tasks stay in sync.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Whitelabel turns what you say into a task on this Mac. Your voice is not sent anywhere.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
