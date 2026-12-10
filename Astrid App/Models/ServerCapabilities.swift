@@ -303,6 +303,74 @@ struct ServerCapabilities: Codable, Equatable {
         }
     }
 
+    var speech = SpeechOffering()
+
+    /// Where the on-device speech model for voice add-task comes from (ADEV-745; web ADEV-768,
+    /// `lib/speech-model.ts`). Absent means voice add is not offered — like goal signals and
+    /// unlike the groups above, because the model is a third-party download that a partner has to
+    /// choose, so failing open would send their users somewhere they never agreed to.
+    ///
+    /// The address is the server's to give (`docs/NETWORK_POLICY.md`, "Addresses your server
+    /// returns"), and every field is validated, since it becomes a download URL.
+    struct SpeechOffering: Codable, Equatable {
+        struct Model: Codable, Equatable {
+            let endpoint: URL
+            let repo: String
+            let variant: String
+            let sizeBytes: Int64
+
+            init?(endpoint: URL, repo: String, variant: String, sizeBytes: Int64) {
+                guard endpoint.scheme?.lowercased() == "https", endpoint.host?.isEmpty == false,
+                      endpoint.user == nil, endpoint.password == nil,
+                      Self.isSafeRepo(repo), Self.isSafeName(variant), sizeBytes > 0 else { return nil }
+                self.endpoint = endpoint
+                self.repo = repo
+                self.variant = variant
+                self.sizeBytes = sizeBytes
+            }
+
+            private struct Wire: Decodable {
+                let endpoint: String
+                let repo: String
+                let variant: String
+                let sizeBytes: Int64
+            }
+
+            init(from decoder: Decoder) throws {
+                let wire = try Wire(from: decoder)
+                guard let url = URL(string: wire.endpoint),
+                      let model = Model(endpoint: url, repo: wire.repo, variant: wire.variant, sizeBytes: wire.sizeBytes)
+                else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                               debugDescription: "unsafe speech model")) }
+                self = model
+            }
+
+            /// `owner/name`, each segment a safe path name.
+            static func isSafeRepo(_ repo: String) -> Bool {
+                let parts = repo.split(separator: "/", omittingEmptySubsequences: false)
+                return parts.count == 2 && parts.allSatisfy { isSafeName(String($0)) }
+            }
+
+            /// One path segment: letters, digits, `.`, `_`, `-`, and never only dots.
+            static func isSafeName(_ name: String) -> Bool {
+                let allowed = CharacterSet(charactersIn:
+                    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+                return !name.isEmpty && name.count <= 128
+                    && name.unicodeScalars.allSatisfy(allowed.contains)
+                    && !name.allSatisfy { $0 == "." }
+            }
+        }
+
+        var model: Model?
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            model = try? c.decodeIfPresent(Model.self, forKey: .model)
+        }
+    }
+
     /// Which API this server speaks (ADEV-121). `apiLevel` rises by one whenever the server
     /// gains behaviour a client may depend on (astrid-web `lib/api-level.ts`); a server older
     /// than the field sends none, read as level 0.
@@ -336,5 +404,31 @@ struct ServerCapabilities: Codable, Equatable {
         copy = try c.decodeIfPresent(BrandCopy.self, forKey: .copy)
         meta = (try? c.decodeIfPresent(Meta.self, forKey: .meta)) ?? Meta()
         goalSignals = (try? c.decodeIfPresent(GoalSignalsOffering.self, forKey: .goalSignals)) ?? GoalSignalsOffering()
+        speech = (try? c.decodeIfPresent(SpeechOffering.self, forKey: .speech)) ?? SpeechOffering()
+    }
+}
+
+/// Whether voice add-task is offered, and what the mic does when tapped (ADEV-745).
+///
+/// The model is never part of the app: the person opts in to a one-time download on the first
+/// tap, may hold it to Wi-Fi, and can turn voice add off in Settings.
+enum VoiceAdd {
+    enum State: Equatable {
+        /// No mic: the server offers no model, or the person turned voice add off.
+        case hidden
+        /// The mic shows; tapping it asks before downloading this many bytes.
+        case needsDownload(bytes: Int64)
+        /// The model is on the device; tapping the mic listens.
+        case ready
+    }
+
+    static func state(model: ServerCapabilities.SpeechOffering.Model?, enabled: Bool, modelInstalled: Bool) -> State {
+        guard let model, enabled else { return .hidden }
+        return modelInstalled ? .ready : .needsDownload(bytes: model.sizeBytes)
+    }
+
+    /// A Wi-Fi-only download waits while the network is expensive (cellular or a hotspot).
+    static func mayDownload(wifiOnly: Bool, onExpensiveNetwork: Bool) -> Bool {
+        !(wifiOnly && onExpensiveNetwork)
     }
 }
