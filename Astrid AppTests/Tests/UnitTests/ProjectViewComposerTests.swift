@@ -4,6 +4,7 @@
 //  list rows.
 
 import XCTest
+import AstridCore
 @testable import Astrid_App
 
 final class ProjectViewComposerTests: XCTestCase {
