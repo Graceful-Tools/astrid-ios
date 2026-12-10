@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { ascRequest, pick } from './lib/asc-jwt.mjs';
 import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
-  AWAITING_BUILD, awaitingSha, buildCarrying, buildWatch, closeRequests, watchComment, watchSaid,
+  AWAITING_BUILD, agentMayComplete, alreadyLive, awaitingSha, buildCarrying, buildWatch, closeRequests, testingRequests, watchComment, watchSaid,
 } from './lib/built-task-closer.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,12 +51,16 @@ const astrid = async (p, opts = {}) => {
     headers: { 'X-OAuth-Token': token, 'Content-Type': 'application/json', ...(opts.headers || {}) },
   });
   if (!r.ok) throw new Error(`${opts.method || 'GET'} ${p.split('?')[0]} → HTTP ${r.status}`);
-  return r.json();
+  const text = await r.text(); // a DELETE answers 204 with no body
+  return text ? JSON.parse(text) : {};
 };
+const send = async requests => { for (const { path: route, method, body } of requests) await astrid(route, { method, body }); };
 
-const doing = (await astrid(`/api/v1/tasks?listId=${IOS_LIST_ID}&statusRole=doing&assigneeId=${AGENT_ID}` +
-  `&completed=false&limit=100`).catch(e => fail(e.message))).tasks ?? [];
-if (doing.length === 0) { console.log('close-built: nothing in Doing'); process.exit(0); }
+// Doing (landed work moves on to Testing) and Testing (its build is reported there, ADEV-781).
+const lane = async role => (await astrid(`/api/v1/tasks?listId=${IOS_LIST_ID}&statusRole=${role}` +
+  `&assigneeId=${AGENT_ID}&completed=false&limit=100`).catch(e => fail(e.message))).tasks ?? [];
+const doing = [...await lane('doing'), ...await lane('testing')];
+if (doing.length === 0) { console.log('close-built: nothing in Doing or Testing'); process.exit(0); }
 
 // ── Which fix each task is waiting on ─────────────────────────────────────────────────────────
 const waiting = [];
@@ -183,10 +187,30 @@ const watchFix = async ({ task, name, sha, comments, markedAt }) => {
   }
 };
 
+// On main means landed: the task moves to Testing and what it blocks wakes (ADEV-781).
+const mainHead = (() => { try { return git('rev-parse', 'origin/main'); } catch { return null; } })();
+const onMain = sha => Boolean(mainHead) && contains(sha, mainHead);
+
 let closed = 0;
 for (const entry of waiting) {
-  const { task, name, sha } = entry;
+  const { task, name, sha, comments } = entry;
   if (!known(sha)) { console.log(`close-built: ${name} — ${sha} is not a commit here, left alone`); continue; }
+  const mayComplete = agentMayComplete(task);
+  let stage = String(task.statusRole ?? '').toLowerCase();
+  if (stage === 'doing' && !mayComplete && onMain(sha)) {
+    if (DRY) {
+      console.log(`close-built: ${name} — would move to Testing (${sha.slice(0, 7)} is on main)`);
+    } else {
+      try {
+        const detail = await astrid(`/api/v1/tasks/${task.id}`);
+        await send(testingRequests({ task: { id: task.id, blocks: (detail.task ?? detail).blocks }, agentId: AGENT_ID }));
+        console.log(`close-built: ${name} — moved to Testing (${sha.slice(0, 7)} is on main)`);
+        stage = 'testing';
+      } catch (e) {
+        console.log(`close-built: ${name} — could not move to Testing: ${e.message}`);
+      }
+    }
+  }
   const ios = buildCarrying(sha, builds.filter(b => b.platform === 'IOS'), contains);
   const mac = buildCarrying(sha, builds.filter(b => b.platform === 'MAC_OS'), contains);
   if (!ios && !mac) {
@@ -194,15 +218,14 @@ for (const entry of waiting) {
     continue;
   }
   const label = [ios && `iOS ${ios.number}`, mac && `Mac ${mac.number}`].filter(Boolean).join(', ');
-  if (DRY) { console.log(`close-built: ${name} — would close (${label})`); continue; }
+  if (!mayComplete && alreadyLive(comments, sha)) { console.log(`close-built: ${name} — ${label} already reported, stays in ${stage}`); continue; }
+  if (DRY) { console.log(`close-built: ${name} — would ${mayComplete ? 'close' : 'report'} (${label})`); continue; }
   try {
-    for (const { path: route, method, body } of closeRequests({ taskId: task.id, sha, ios, mac, agentId: AGENT_ID })) {
-      await astrid(route, { method, body });
-    }
-    console.log(`close-built: ${name} — closed (${label})`);
+    await send(closeRequests({ taskId: task.id, sha, ios, mac, agentId: AGENT_ID, complete: mayComplete }));
+    console.log(`close-built: ${name} — ${mayComplete ? 'closed' : 'reported, stays in Testing'} (${label})`);
     closed++;
   } catch (e) {
-    console.log(`close-built: ${name} — could not close: ${e.message}`);
+    console.log(`close-built: ${name} — could not ${mayComplete ? 'close' : 'report'}: ${e.message}`);
   }
 }
 console.log(`close-built: ${closed} closed, ${doing.length - closed} still in Doing`);
