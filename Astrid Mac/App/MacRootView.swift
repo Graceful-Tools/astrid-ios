@@ -513,14 +513,14 @@ struct MacRootView: View {
         }
     }
 
-    /// The board. One definition, because it is drawn in two places — with the chat column and
-    /// without it.
+    /// The board, drawn with the chat column and without it; Shift/⌘ on a card extend the selection (ADEV-749).
     ///
     /// No floating quick-add under the whole board (e466eab8): each column draws the list's own
     /// bar (`MacQuickAddBar`), so two boxes no longer disagree about a new task (AITD-431).
     @ViewBuilder private func boardColumn(_ listId: String) -> some View {
         MacBoardView(listId: listId,
                      selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
+                     selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
                      onOpenCard: { openBoardCard($0, frame: $1) }, openedCardFrame: openedBoardCard?.frame,
                      onCardMoved: { openedBoardCard = MacTaskDetailPopout.reanchored(openedBoardCard, movedTaskId: $0,
                          selectedTaskIds: selectedTaskIds, cardFrame: selectedCardFrame) })
@@ -861,8 +861,8 @@ struct MacRootView: View {
             if draggingTaskId != nil { outdentBand(for: task) }
         }
         // The SHARED menu (AITD-372) — a board card renders the same items from the same model.
-        // Only the targets differ: right-clicking inside a multi-selection acts on all of it,
-        // which a card, having no selection, cannot do.
+        // Only the targets differ: right-clicking inside a multi-selection acts on all of it, as
+        // it does on a card (ADEV-749).
         .contextMenu {
             let targets = actionTargets(task)
             MacTaskRowMenuContent(
