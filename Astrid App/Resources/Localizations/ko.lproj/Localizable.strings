@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "음성으로 작업 추가";
+"voice_add.comment_start" = "음성으로 댓글 달기";
 "voice_add.stop" = "듣기 중지";
 "voice_add.failed_title" = "음성 추가를 사용할 수 없음";
 "voice_add.microphone_denied" = "마이크 접근이 꺼져 있습니다. 음성으로 작업을 추가하려면 설정에서 켜세요.";

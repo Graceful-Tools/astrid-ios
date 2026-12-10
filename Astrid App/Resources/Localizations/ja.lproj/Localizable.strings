@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "音声でタスクを追加";
+"voice_add.comment_start" = "音声でコメント";
 "voice_add.stop" = "聞き取りを停止";
 "voice_add.failed_title" = "音声追加は利用できません";
 "voice_add.microphone_denied" = "マイクへのアクセスがオフです。音声でタスクを追加するには設定でオンにしてください。";

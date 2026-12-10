@@ -184,20 +184,27 @@ struct QuickAddTaskView: View {
                     .stroke(inputBorderColor, lineWidth: 1)
             )
 
-            if VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled) {
+            // One slot, as in WhatsApp (ADEV-808): the mic while the field is empty, the plus
+            // once there is something to add.
+            switch VoiceAdd.trailingControl(
+                text: taskTitle,
+                micAvailable: VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled),
+                listening: voiceRecorder.phase != .idle
+            ) {
+            case .mic:
                 voiceButton
+            case .submit:
+                Button(action: {
+                    addTask(navigateToDetails: true)  // Plus button: add task and navigate to details
+                }) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(Theme.Typography.title2())
+                        .foregroundColor(taskTitle.isEmpty ? mutedTextColor : Theme.accent)
+                }
+                .disabled(taskTitle.isEmpty)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("quickAdd.add")
             }
-
-            // Add button
-            Button(action: {
-                addTask(navigateToDetails: true)  // Plus button: add task and navigate to details
-            }) {
-                Image(systemName: "plus.circle.fill")
-                    .font(Theme.Typography.title2())
-                    .foregroundColor(taskTitle.isEmpty ? mutedTextColor : Theme.accent)
-            }
-            .disabled(taskTitle.isEmpty)
-            .buttonStyle(.plain)
         }
         // Board footer aligns its checkbox with the task cards: cards
         // sit at 8pt (column LazyVStack) + 14pt (row) = 22pt, so the
@@ -319,8 +326,9 @@ struct QuickAddTaskView: View {
                     Image(systemName: "stop.circle.fill")
                         .foregroundColor(Theme.priorityHigh)
                 case .idle:
-                    Image(systemName: "mic.fill")
-                        .foregroundColor(mutedTextColor)
+                    // Filled like the plus it swaps with, so the slot keeps its shape (ADEV-808).
+                    Image(systemName: "mic.circle.fill")
+                        .foregroundColor(Theme.accent)
                 }
             }
             .font(Theme.Typography.title2())

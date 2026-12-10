@@ -136,21 +136,27 @@ struct MacQuickAddBar: View {
                 .accessibilityIdentifier("tasks.quickAdd.defaultDueDate")
             }
 
-            if VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled) {
+            // Right: one slot, as on iOS (ADEV-808): the mic while the field is empty, ⊕ once
+            // there is something to add. ⊕ adds the task AND opens its details (iOS / web
+            // parity); Return just adds.
+            switch VoiceAdd.trailingControl(
+                text: draftTitle,
+                micAvailable: VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled),
+                listening: voiceRecorder.phase != .idle
+            ) {
+            case .mic:
                 voiceButton
+            case .submit:
+                Button { commitDraft(openDetails: true) } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .macFont(style == .list ? .title2 : .title3)
+                        .foregroundStyle(MacQuickAdd.isCommittable(draftTitle) ? Theme.accent : Theme.textMuted)
+                }
+                .buttonStyle(.plain)
+                .disabled(!MacQuickAdd.isCommittable(draftTitle))
+                .macPointingHand()
+                .help(NSLocalizedString("tasks.new_task", comment: ""))
             }
-
-            // Right: ⊕ commits the draft (iOS parity); dimmed and inert while empty.
-            // ⊕ adds the task AND opens its details (iOS / web parity); Return just adds.
-            Button { commitDraft(openDetails: true) } label: {
-                Image(systemName: "plus.circle.fill")
-                    .macFont(style == .list ? .title2 : .title3)
-                    .foregroundStyle(MacQuickAdd.isCommittable(draftTitle) ? Theme.accent : Theme.textMuted)
-            }
-            .buttonStyle(.plain)
-            .disabled(!MacQuickAdd.isCommittable(draftTitle))
-            .macPointingHand()
-            .help(NSLocalizedString("tasks.new_task", comment: ""))
         }
         // ONE input card holding the checkbox, the field and ⊕ (iOS / web parity). The internal
         // padding matches MacTaskRow's card, so the quick-add checkbox sits in the same column as
@@ -212,7 +218,8 @@ struct MacQuickAddBar: View {
                 case .listening:
                     Image(systemName: "stop.circle.fill").foregroundStyle(Theme.priorityHigh)
                 case .idle:
-                    Image(systemName: "mic.fill").foregroundStyle(Theme.textMuted)
+                    // Filled like the ⊕ it swaps with, so the slot keeps its shape (ADEV-808).
+                    Image(systemName: "mic.circle.fill").foregroundStyle(Theme.accent)
                 }
             }
             .macFont(style == .list ? .title2 : .title3)

@@ -19,6 +19,26 @@ enum VoiceAdd {
         speechAvailable && enabled
     }
 
+    /// What the composer's trailing slot holds (ADEV-808). The mic and the add/send button share
+    /// one slot, as in WhatsApp: the mic while there is nothing to add or send, the + (quick add)
+    /// or send (comments) once there is. While listening it stays the stop button.
+    enum TrailingControl: Equatable {
+        case mic
+        case submit
+    }
+
+    static func trailingControl(
+        text: String,
+        hasAttachments: Bool = false,
+        micAvailable: Bool,
+        listening: Bool
+    ) -> TrailingControl {
+        guard micAvailable else { return .submit }
+        if listening { return .mic }
+        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !hasAttachments
+        return empty ? .mic : .submit
+    }
+
     /// The quick-add field after dictation: what was already typed stays first (a `#list` typed
     /// before speaking keeps working), the words follow after one space, and silence changes
     /// nothing. The task is added by the person's usual tap, and the quick-add parser then reads
