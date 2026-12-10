@@ -1,4 +1,13 @@
 /* User Menu */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "Aufgabe per Sprache hinzufügen";
+"voice_add.stop" = "Zuhören beenden";
+"voice_add.failed_title" = "Spracheingabe nicht verfügbar";
+"voice_add.microphone_denied" = "Der Mikrofonzugriff ist aus. Schalte ihn in den Einstellungen ein, um Aufgaben per Sprache hinzuzufügen.";
+"voice_add.unavailable" = "Spracherkennung auf dem Gerät ist für deine Sprache hier nicht verfügbar.";
+"voice_add.setting_title" = "Spracheingabe";
+"voice_add.setting_description" = "Zeigt ein Mikrofon beim schnellen Hinzufügen. Deine Stimme wird auf diesem Gerät umgewandelt.";
+
 "userMenu.refreshData" = "Daten aktualisieren";
 
 /* Navigation */

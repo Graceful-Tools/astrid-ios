@@ -1,4 +1,13 @@
 /* Navigation */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "Taak toevoegen met je stem";
+"voice_add.stop" = "Stoppen met luisteren";
+"voice_add.failed_title" = "Toevoegen met spraak is niet beschikbaar";
+"voice_add.microphone_denied" = "Microfoontoegang staat uit. Zet hem aan in Instellingen om taken met je stem toe te voegen.";
+"voice_add.unavailable" = "Spraakherkenning op het apparaat is niet beschikbaar voor jouw taal.";
+"voice_add.setting_title" = "Toevoegen met spraak";
+"voice_add.setting_description" = "Toont een microfoon bij snel toevoegen. Je stem wordt op dit apparaat omgezet.";
+
 "navigation.my_tasks" = "Mijn taken";
 "navigation.today" = "Vandaag";
 "navigation.lists" = "Lijsten";

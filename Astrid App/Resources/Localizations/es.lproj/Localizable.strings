@@ -1,4 +1,13 @@
 /* Navigation */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "Añadir una tarea por voz";
+"voice_add.stop" = "Dejar de escuchar";
+"voice_add.failed_title" = "La entrada por voz no está disponible";
+"voice_add.microphone_denied" = "El acceso al micrófono está desactivado. Actívalo en Ajustes para añadir tareas por voz.";
+"voice_add.unavailable" = "El reconocimiento de voz en el dispositivo no está disponible para tu idioma.";
+"voice_add.setting_title" = "Añadir por voz";
+"voice_add.setting_description" = "Muestra un micrófono al añadir rápido. Tu voz se transcribe en este dispositivo.";
+
 "navigation.my_tasks" = "Mis Tareas";
 "navigation.today" = "Hoy";
 "navigation.lists" = "Listas";

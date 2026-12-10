@@ -1,4 +1,13 @@
 /* Navigation */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "음성으로 작업 추가";
+"voice_add.stop" = "듣기 중지";
+"voice_add.failed_title" = "음성 추가를 사용할 수 없음";
+"voice_add.microphone_denied" = "마이크 접근이 꺼져 있습니다. 음성으로 작업을 추가하려면 설정에서 켜세요.";
+"voice_add.unavailable" = "이 기기에서는 사용 중인 언어의 온디바이스 음성 인식을 사용할 수 없습니다.";
+"voice_add.setting_title" = "음성 추가";
+"voice_add.setting_description" = "빠른 추가에 마이크를 표시합니다. 음성은 이 기기에서 텍스트로 변환됩니다.";
+
 "navigation.my_tasks" = "내 작업";
 "navigation.today" = "오늘";
 "navigation.lists" = "목록";

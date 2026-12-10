@@ -1,7 +1,10 @@
 //  VoiceAddOfferingTests.swift
-//  ADEV-745 (web ADEV-768): voice add-task. The server names where the on-device speech model
-//  comes from in `/api/v1/capabilities` → `speech.model`; absent means the mic is not offered.
-//  The person opts in to the one-time download, and can turn voice add off.
+//  ADEV-745: voice add-task. Jon chose Apple's built-in on-device speech (SpeechAnalyzer /
+//  SpeechTranscriber, iOS 26) over a downloaded WhisperKit model (2026-12-10), so nothing is
+//  downloaded by the app and no server offering gates the mic: it shows when the OS can
+//  transcribe on the device and the person has not turned voice add off in Settings.
+//  The words land in the quick-add field after anything already typed, and the person adds the
+//  task with the usual tap; the quick-add parser then reads dates, priority and lists from them.
 
 import XCTest
 @testable import Astrid_App
@@ -9,56 +12,37 @@ import XCTest
 @MainActor
 final class VoiceAddOfferingTests: XCTestCase {
 
-    private func caps(_ json: String) throws -> ServerCapabilities {
-        try JSONDecoder().decode(ServerCapabilities.self, from: Data(json.utf8))
+    func test_ADEV745_micShowsOnlyWhenSpeechIsAvailableAndNotTurnedOff() {
+        XCTAssertTrue(VoiceAdd.showsMic(speechAvailable: true, enabled: true))
+        XCTAssertFalse(VoiceAdd.showsMic(speechAvailable: false, enabled: true))
+        XCTAssertFalse(VoiceAdd.showsMic(speechAvailable: true, enabled: false))
     }
 
-    private let astridSpeech = #"""
-    { "speech": { "model": { "endpoint": "https://huggingface.co", "repo": "argmaxinc/whisperkit-coreml",
-      "variant": "openai_whisper-large-v3-v20240930_turbo_632MB", "sizeBytes": 662700000 } } }
-    """#
-
-    func test_ADEV745_decodesTheOfferedModel() throws {
-        let model = try XCTUnwrap(caps(astridSpeech).speech.model)
-        XCTAssertEqual(model.endpoint.absoluteString, "https://huggingface.co")
-        XCTAssertEqual(model.repo, "argmaxinc/whisperkit-coreml")
-        XCTAssertEqual(model.variant, "openai_whisper-large-v3-v20240930_turbo_632MB")
-        XCTAssertEqual(model.sizeBytes, 662_700_000)
+    func test_ADEV745_voiceAddIsOnByDefault() {
+        let defaults = UserDefaults(suiteName: "ADEV745-\(UUID().uuidString)")!
+        XCTAssertTrue(VoiceAdd.isEnabled(in: defaults))
+        defaults.set(false, forKey: VoiceAdd.enabledKey)
+        XCTAssertFalse(VoiceAdd.isEnabled(in: defaults))
     }
 
-    func test_ADEV745_absentSpeechOffersNothing() throws {
-        XCTAssertNil(try caps("{}").speech.model)
-        XCTAssertNil(ServerCapabilities.permissive.speech.model, "failing open must not send anyone to a third party")
+    func test_ADEV745_progressiveResultsReplaceTheVolatileTail() {
+        var transcript = VoiceTranscript()
+        transcript.apply("call", isFinal: false)
+        XCTAssertEqual(transcript.text, "call")
+        transcript.apply("call mom", isFinal: false)
+        XCTAssertEqual(transcript.text, "call mom", "a newer guess replaces the older one, never appends to it")
+        transcript.apply("Call mom", isFinal: true)
+        XCTAssertEqual(transcript.text, "Call mom")
+        transcript.apply(" tomorrow", isFinal: false)
+        XCTAssertEqual(transcript.text, "Call mom tomorrow")
+        transcript.apply(" tomorrow at 5", isFinal: true)
+        XCTAssertEqual(transcript.text, "Call mom tomorrow at 5", "final segments join with one space")
     }
 
-    func test_ADEV745_rejectsAnUnsafeModel() throws {
-        let bad = [
-            #"{ "speech": { "model": { "endpoint": "http://huggingface.co", "repo": "a/b", "variant": "v", "sizeBytes": 1 } } }"#,
-            #"{ "speech": { "model": { "endpoint": "https://u:p@huggingface.co", "repo": "a/b", "variant": "v", "sizeBytes": 1 } } }"#,
-            #"{ "speech": { "model": { "endpoint": "https://huggingface.co", "repo": "../etc", "variant": "v", "sizeBytes": 1 } } }"#,
-            #"{ "speech": { "model": { "endpoint": "https://huggingface.co", "repo": "a/b", "variant": "v/../x", "sizeBytes": 1 } } }"#,
-            #"{ "speech": { "model": { "endpoint": "https://huggingface.co", "repo": "a/b", "variant": "v", "sizeBytes": 0 } } }"#,
-            #"{ "speech": { "model": "nonsense" } }"#,
-        ]
-        for json in bad {
-            XCTAssertNil(try caps(json).speech.model, json)
-        }
-        // A bad speech block never blanks out the rest of the capabilities.
-        let mixed = try caps(#"{ "auth": { "github": true }, "speech": { "model": 7 } }"#)
-        XCTAssertTrue(mixed.auth.github)
-    }
-
-    func test_ADEV745_micShowsOnlyWhenOfferedAndNotTurnedOff() throws {
-        let model = try XCTUnwrap(caps(astridSpeech).speech.model)
-        XCTAssertEqual(VoiceAdd.state(model: nil, enabled: true, modelInstalled: false), .hidden)
-        XCTAssertEqual(VoiceAdd.state(model: model, enabled: false, modelInstalled: true), .hidden)
-        XCTAssertEqual(VoiceAdd.state(model: model, enabled: true, modelInstalled: false), .needsDownload(bytes: 662_700_000))
-        XCTAssertEqual(VoiceAdd.state(model: model, enabled: true, modelInstalled: true), .ready)
-    }
-
-    func test_ADEV745_downloadWaitsForWiFiWhenAsked() {
-        XCTAssertTrue(VoiceAdd.mayDownload(wifiOnly: false, onExpensiveNetwork: true))
-        XCTAssertFalse(VoiceAdd.mayDownload(wifiOnly: true, onExpensiveNetwork: true))
-        XCTAssertTrue(VoiceAdd.mayDownload(wifiOnly: true, onExpensiveNetwork: false))
+    func test_ADEV745_transcriptFollowsWhatWasTyped() {
+        XCTAssertEqual(VoiceAdd.field(typed: "", transcript: "Call mom"), "Call mom")
+        XCTAssertEqual(VoiceAdd.field(typed: "#home", transcript: "Call mom"), "#home Call mom")
+        XCTAssertEqual(VoiceAdd.field(typed: "Buy milk ", transcript: " tomorrow "), "Buy milk tomorrow")
+        XCTAssertEqual(VoiceAdd.field(typed: "Buy milk", transcript: "   "), "Buy milk", "silence changes nothing")
     }
 }

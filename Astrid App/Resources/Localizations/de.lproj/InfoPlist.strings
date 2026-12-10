@@ -2,6 +2,8 @@
    so every brand build reads correctly. Keys must match the NS*UsageDescription keys the
    iOS and Mac Info.plists declare — scripts/check-localizations.sh enforces both. */
 
+"NSMicrophoneUsageDescription" = "Hört zu, wenn du beim schnellen Hinzufügen auf das Mikrofon tippst, damit du Aufgaben per Sprache hinzufügen kannst. Deine Stimme wird auf diesem Gerät umgewandelt.";
+"NSSpeechRecognitionUsageDescription" = "Macht auf diesem Gerät aus dem Gesagten eine Aufgabe. Deine Stimme wird nirgendwohin gesendet.";
 "NSCameraUsageDescription" = "Nimm ein Foto auf und häng es an eine Aufgabe oder einen Kommentar an.";
 "NSPhotoLibraryUsageDescription" = "Häng Fotos an Aufgaben und Kommentare an. Der Zugriff zeigt außerdem, welche Fotos auf diesem Gerät gespeichert sind, damit sie auch offline angehängt werden können.";
 "NSContactsUsageDescription" = "Beim Teilen einer Liste Mitwirkende aus deinen Kontakten vorschlagen. Deine Kontakte werden verschlüsselt und nie an Dritte weitergegeben.";

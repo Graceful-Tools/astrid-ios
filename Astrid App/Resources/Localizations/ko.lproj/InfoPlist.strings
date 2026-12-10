@@ -2,6 +2,8 @@
    so every brand build reads correctly. Keys must match the NS*UsageDescription keys the
    iOS and Mac Info.plists declare — scripts/check-localizations.sh enforces both. */
 
+"NSMicrophoneUsageDescription" = "빠른 추가에서 마이크를 탭하면 듣고, 음성으로 작업을 추가할 수 있습니다. 음성은 이 기기에서 텍스트로 변환됩니다.";
+"NSSpeechRecognitionUsageDescription" = "말한 내용을 이 기기에서 작업으로 만듭니다. 음성은 어디에도 전송되지 않습니다.";
 "NSCameraUsageDescription" = "사진을 찍어 작업이나 댓글에 첨부합니다.";
 "NSPhotoLibraryUsageDescription" = "작업과 댓글에 사진을 첨부합니다. 이 기기에 저장된 사진도 확인하여 오프라인에서도 첨부할 수 있습니다.";
 "NSContactsUsageDescription" = "목록을 공유할 때 연락처에서 공동 작업자를 추천합니다. 연락처는 암호화되며 제3자와 공유되지 않습니다.";

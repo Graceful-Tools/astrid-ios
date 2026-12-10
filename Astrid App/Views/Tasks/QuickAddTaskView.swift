@@ -67,6 +67,14 @@ struct QuickAddTaskView: View {
     // Submit debounce guard — prevents double-tap creating duplicate tasks
     @State private var isSubmitting = false
 
+    // Voice add-task (ADEV-745): on-device dictation into the field.
+    @AppStorage(VoiceAdd.enabledKey) private var voiceAddEnabled = true
+    @StateObject private var voiceRecorder = VoiceAddRecorder()
+    /// What the field held when listening started; the words follow it. Nil when not dictating,
+    /// so a final result arriving after the task was added cannot refill the cleared field.
+    @State private var dictationBase: String?
+    @State private var voiceFailure: VoiceAddRecorder.Failure?
+
     // Height constraints for expandable input
     private let minHeight: CGFloat = 36
 
@@ -176,6 +184,10 @@ struct QuickAddTaskView: View {
                     .stroke(inputBorderColor, lineWidth: 1)
             )
 
+            if VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled) {
+                voiceButton
+            }
+
             // Add button
             Button(action: {
                 addTask(navigateToDetails: true)  // Plus button: add task and navigate to details
@@ -217,6 +229,24 @@ struct QuickAddTaskView: View {
         .onAppear {
             // Initialize from list defaults on first appear
             applyListDefaults()
+        }
+        .onChange(of: voiceRecorder.transcript) { _, transcript in
+            guard let base = dictationBase else { return }
+            taskTitle = VoiceAdd.field(typed: base, transcript: transcript.text)
+        }
+        .onDisappear {
+            dictationBase = nil
+            _Concurrency.Task { _ = await voiceRecorder.stop() }
+        }
+        .alert(
+            NSLocalizedString("voice_add.failed_title", comment: "Voice add could not start"),
+            isPresented: Binding(get: { voiceFailure != nil }, set: { if !$0 { voiceFailure = nil } })
+        ) {
+            Button(NSLocalizedString("actions.ok", comment: "OK"), role: .cancel) {}
+        } message: {
+            Text(voiceFailure == .microphoneDenied
+                 ? NSLocalizedString("voice_add.microphone_denied", comment: "Mic access is off")
+                 : NSLocalizedString("voice_add.unavailable", comment: "Speech unavailable"))
         }
         .onChange(of: selectedList?.id) { _, _ in
             // Update when switching to a different list
@@ -272,6 +302,57 @@ struct QuickAddTaskView: View {
         } else {
             // List exists but has no default assignee (nil) - means "task_creator" (current user)
             selectedAssigneeId = authManager.currentUser?.id
+        }
+    }
+
+    // MARK: - Voice add (ADEV-745)
+
+    /// The mic: tap to dictate into the field, tap again to stop. The words are on-device
+    /// speech; the person still adds the task with return or the plus.
+    private var voiceButton: some View {
+        Button(action: toggleDictation) {
+            Group {
+                switch voiceRecorder.phase {
+                case .preparing:
+                    ProgressView()
+                case .listening:
+                    Image(systemName: "stop.circle.fill")
+                        .foregroundColor(Theme.priorityHigh)
+                case .idle:
+                    Image(systemName: "mic.fill")
+                        .foregroundColor(mutedTextColor)
+                }
+            }
+            .font(Theme.Typography.title2())
+        }
+        .buttonStyle(.plain)
+        .disabled(voiceRecorder.phase == .preparing)
+        .accessibilityIdentifier("quickAdd.voice")
+        .accessibilityLabel(voiceRecorder.phase == .listening
+            ? NSLocalizedString("voice_add.stop", comment: "Stop listening")
+            : NSLocalizedString("voice_add.start", comment: "Add a task by voice"))
+    }
+
+    private func toggleDictation() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if voiceRecorder.phase == .listening {
+            guard let base = dictationBase else { return }
+            dictationBase = nil
+            _Concurrency.Task {
+                let spoken = await voiceRecorder.stop()
+                taskTitle = VoiceAdd.field(typed: base, transcript: spoken)
+                isFocused = true
+            }
+            return
+        }
+        dictationBase = taskTitle
+        _Concurrency.Task {
+            do {
+                try await voiceRecorder.start()
+            } catch {
+                dictationBase = nil
+                voiceFailure = error as? VoiceAddRecorder.Failure ?? .unavailable
+            }
         }
     }
 
@@ -468,6 +549,11 @@ struct QuickAddTaskView: View {
         guard !taskTitle.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         guard !isSubmitting else { return } // Prevent double-tap
         isSubmitting = true
+        if dictationBase != nil {
+            // Adding while dictating keeps what is in the field and stops listening.
+            dictationBase = nil
+            _Concurrency.Task { _ = await voiceRecorder.stop() }
+        }
 
         // Dismiss keyboard immediately before any navigation to prevent
         // keyboard staying visible when navigating to task details
