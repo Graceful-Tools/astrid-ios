@@ -355,12 +355,13 @@ What the run sees:
   names, when it is the whole reply ("Allow." used to be read as a deny).
 - **Answered in any other words:** the call is denied and you are told to read the task's latest comments.
   Do that, and treat the comment like any of Jon's instructions on the task.
-- **No answer in time:** do not retry it. Hand the task back as §Questions describes, saying the
-  run is waiting on that request. The question comment is already the Decision, so the handback
-  comment only points at it. **Never post a Decision of your own there**: its answer covers one
-  command, and the next command comes back to Jon again (ADEV-729). List the other commands the
-  task still needs and say that option 4 on the card allows them all. When Jon answers, the resumed run calls the hook again. The
-  hook finds the answer and allows or denies without asking a second time.
+- **No answer in time:** do not retry it. The hook has already handed the task to its owner, and
+  it leaves it there, still drawn "Waiting on you" (ADEV-745). Until 2026-12-10 it gave the task back
+  to the agent after the wait, so an open card showed nothing. The card ends `AGENT-HANDBACK: claude`,
+  which makes it the hand-back question. Do not post another Decision or hand the task back again.
+  Stop working the task: commit any work in progress on its branch, say in the report that it waits
+  on the card, and take the next task. The owner's answer resumes it on a later run, and the hook
+  then finds the answer and allows or denies without asking again.
 
 **A request that only reads is allowed without asking** (Jon, 2026-12-06: "give claude [the]
 capability to approve more that are safe"). `safeToAllow` in `lib/permission-decision.mjs`
