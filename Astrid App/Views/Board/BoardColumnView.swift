@@ -214,7 +214,8 @@ struct BoardColumnView: View {
     }
 
     /// Width of the white side border between the column edge and the
-    /// cyan interior — roughly double the previous 3pt stroke.
+    /// cyan interior: 5pt, 1pt thinner than it was so each card gains that 1pt on both sides
+    /// (ADEV-806).
     private let columnBorderWidth: CGFloat = AstridTokens.Layout.Comfortable.boardColumnWall
 
     /// The column's own coordinate space. Card frames and the drag location are

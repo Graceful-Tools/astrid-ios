@@ -19,8 +19,12 @@ enum BoardColumnGeometry {
     static let wall: CGFloat = AstridTokens.Layout.Comfortable.boardColumnWall
     static let bodyPaddingX: CGFloat = AstridTokens.Layout.Comfortable.boardColumnBodyPaddingX
 
+    /// How far a card's edge sits in from the column's edge, on either side: the wall plus the
+    /// body padding. A thinner wall widens the card on both sides (ADEV-806).
+    static var cardEdgeInset: CGFloat { wall + bodyPaddingX }
+
     /// A card's leading padding: the control lands at `row-padding-x` from the column edge.
-    static var cardLeadingPadding: CGFloat { max(0, RowTextColumn.paddingX - wall - bodyPaddingX) }
+    static var cardLeadingPadding: CGFloat { max(0, RowTextColumn.paddingX - cardEdgeInset) }
 
     /// The state symbol's square, the same as the iOS hamburger it echoes
     /// (`HamburgerMenuIcon.size`, which this shared file cannot see; a test holds them equal).
