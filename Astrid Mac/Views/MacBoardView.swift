@@ -91,6 +91,13 @@ struct MacBoardView: View {
 
     private var columns: [ProjectBoardColumn] { board.columns.map(\.column) }
 
+    /// A column's panel, tinted while a card is dragged over it. Shared with the project's flat
+    /// board (ADEV-788), so the two boards cannot drift.
+    static func columnBackground(isDropTarget: Bool) -> some View {
+        RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardColumnRadius)
+            .fill(isDropTarget ? Theme.accent.opacity(0.15) : Theme.bgTertiary.opacity(0.4))
+    }
+
     /// What the cards draw as selected: the whole selection, or the one open card.
     private var selection: Set<String> {
         selectedTaskIds.union(selectedTaskId.map { [$0] } ?? [])
@@ -250,8 +257,7 @@ struct MacBoardView: View {
         .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)
         .frame(width: columnWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardColumnRadius)
-            .fill(dropTargetColumnId == col.id ? Theme.accent.opacity(0.15) : Theme.bgTertiary.opacity(0.4)))
+        .background(Self.columnBackground(isDropTarget: dropTargetColumnId == col.id))
         .animation(MacMotion.fast, value: dropTargetColumnId)   // drop-target highlight eases (4c7b9f08)
         .dropDestination(for: String.self) { items, _ in
             // A list dragged from the sidebar is not a card (web `PROJECT_BOARD_LIST_DRAG_TYPE`).

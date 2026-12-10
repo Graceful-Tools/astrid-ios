@@ -15,8 +15,9 @@
 //  The lanes are the project view's board sorted by List (ADEV-764; spec astrid-web
 //  `docs/specs/PROJECT_VIEW.md`). The toolbar's List View / Board View switch and, in list view,
 //  the sort a list has turn it into one list of the project's tasks (the core's `projectView`),
-//  in sections when sorted by List. The choice is saved with the person's project view (ADEV-766);
-//  `MacProjectViewPlan` decides.
+//  in sections when sorted by List. In board view a sort other than List is one flat board on the
+//  project's columns (ADEV-788, `MacProjectFlatBoardView`). The choice is saved with the person's
+//  project view (ADEV-766); `MacProjectViewPlan` decides.
 
 #if os(macOS)
 import SwiftUI
@@ -36,6 +37,9 @@ struct MacProjectBoardView: View {
     @State private var isDropTarget = false
     /// New List… from Add list (AITD-681): a list born in this project, then a row here.
     @State private var creatingList = false
+    /// The flat board's Done window, kept per project as iOS keeps it (ADEV-788).
+    @State private var doneSince: DoneSince = .default
+    private var doneSinceKey: String { "project:\(projectId)" }
 
     private var listsById: [String: TaskList] {
         Dictionary(listService.lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -57,6 +61,7 @@ struct MacProjectBoardView: View {
             switch plan {
             case .lanes: lanes
             case .list(let sortBy): listView(sortBy: sortBy)
+            case .board(let sortBy): flatBoard(sortBy: sortBy)
             }
         }
         .background(isDropTarget ? Theme.bgTertiary : Theme.bgPrimary)
@@ -69,6 +74,8 @@ struct MacProjectBoardView: View {
         } isTargeted: { isDropTarget = $0 }
         .task(id: projectId) { await rows.load(projectId: projectId) }
         .task(id: projectId) { await goalsService.load(projectId: projectId) }
+        .task(id: projectId) { doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId) }
+        .onChange(of: doneSince) { _, since in since.save(listId: doneSinceKey, userId: AuthManager.shared.userId) }
         .accessibilityIdentifier("projectBoard")
     }
 
@@ -126,15 +133,25 @@ struct MacProjectBoardView: View {
         .accessibilityIdentifier("projectView.list")
     }
 
-    /// The core's list view of the project, or nil when it could not answer.
-    private func arranged(sortBy: String) -> ProjectViewRule.View? {
+    /// Board view in a sort other than List (ADEV-788): one board on the project's columns.
+    @ViewBuilder private func flatBoard(sortBy: String) -> some View {
+        if let view = arranged(sortBy: sortBy, viewMode: ProjectViewMode.board) {
+            MacProjectFlatBoardView(view: view, doneSince: $doneSince, selectedTaskId: selectedTaskId,
+                                    onOpenTask: onOpenTask, onToggle: toggle)
+        } else {
+            Spacer()
+        }
+    }
+
+    /// The core's view of the project, or nil when it could not answer.
+    private func arranged(sortBy: String, viewMode: String = ProjectViewMode.list) -> ProjectViewRule.View? {
         var view = TaskList(id: "project-view", name: "")
         view.sortBy = sortBy
         do {
             return try ProjectViewRule.build(
                 projectId: projectId, savedListIds: rows.answers[projectId]?.savedListIds,
                 lists: listService.lists, tasks: taskService.tasks, view: view,
-                viewMode: ProjectViewMode.list, customStates: ProjectService.shared.project(id: projectId)?.customStates,
+                viewMode: viewMode, customStates: ProjectService.shared.project(id: projectId)?.customStates,
                 currentUserId: AuthManager.shared.userId, wide: true, now: Date())
         } catch {
             AppLog.debug("❌ [MacProjectBoardView] projectView failed: \(error)")
@@ -156,7 +173,7 @@ struct MacProjectBoardView: View {
     private var viewControls: some View {
         HStack(spacing: AstridTokens.Space.s8) {
             Picker("", selection: Binding(
-                get: { plan == .lanes ? ProjectViewMode.board : ProjectViewMode.list },
+                get: { plan.viewMode },
                 set: { mode in _Concurrency.Task { await rows.saveViewMode(mode, projectId: projectId) } })) {
                 Label(NSLocalizedString("mac.view_list", comment: ""), systemImage: "list.bullet").tag(ProjectViewMode.list)
                 Label(NSLocalizedString("mac.view_board", comment: ""), systemImage: "rectangle.split.3x1").tag(ProjectViewMode.board)
@@ -165,17 +182,16 @@ struct MacProjectBoardView: View {
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("projectView.mode")
-            if case .list = plan {
-                Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
-                    get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
-                    set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
-                    ForEach(ProjectViewSort.options, id: \.value) { option in
-                        Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
-                    }
+            // In both views (ADEV-788): in board view a sort other than List is the flat board.
+            Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
+                get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
+                set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
+                ForEach(ProjectViewSort.options, id: \.value) { option in
+                    Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
                 }
-                .fixedSize()
-                .accessibilityIdentifier("projectView.sort")
             }
+            .fixedSize()
+            .accessibilityIdentifier("projectView.sort")
         }
     }
 
