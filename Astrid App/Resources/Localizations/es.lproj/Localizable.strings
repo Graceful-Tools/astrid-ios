@@ -1731,6 +1731,11 @@
 "projects.name_required" = "Un proyecto necesita un nombre.";
 "projects.sort_list" = "Lista";
 "projects.view_empty" = "No hay tareas en las listas de este proyecto";
+"project_view.add_to_list" = "Añadir a la lista";
+"project_view.adding_to" = "Añadiendo a %@";
+"project_view.default_list" = "%@, lista predeterminada";
+"project_view.make_default_list" = "Hacer de %@ la lista predeterminada";
+"project_view.default_badge" = "Predeterminada";
 "projects.open_project" = "Abrir %@";
 
 /* Bring your own server (ADEV-118) */
