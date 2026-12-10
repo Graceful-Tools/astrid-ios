@@ -358,6 +358,15 @@ struct QuickAddTaskView: View {
 
     // MARK: - Quick Add Checkbox
 
+    /// The mark the task being added will wear (ADEV-807): the checkbox when it is yours, the
+    /// "U" when it is nobody's, the photo when it is someone else's — the task row's three states,
+    /// from the shared `TaskLeadingControl.draftKind`. Unassigned used to draw the checkbox, so a
+    /// task nobody would own looked like your own; web draws the "U".
+    private var draftKind: TaskLeadingControl {
+        TaskLeadingControl.draftKind(assigneeId: selectedAssigneeId,
+                                     currentUserId: authManager.currentUser?.id)
+    }
+
     /// Checkbox view showing priority color or assignee avatar
     @ViewBuilder
     private var quickAddCheckbox: some View {
@@ -365,8 +374,7 @@ struct QuickAddTaskView: View {
         // exactly as TaskRowView does. Without the fallback, assigning to someone the picker has
         // not loaded (another list's member, or someone added by email) silently reverted the
         // checkbox to a plain box, as though the task were unassigned (42013da7).
-        if let assigneeId = selectedAssigneeId, !assigneeId.isEmpty,
-           assigneeId != authManager.currentUser?.id,
+        if case .avatar(let assigneeId) = draftKind,
            let assignee = AssigneeResolver.resolve(id: assigneeId,
                                                    members: availableMembers,
                                                    taskAssignee: nil,
@@ -393,6 +401,9 @@ struct QuickAddTaskView: View {
                             .stroke(priorityColor, lineWidth: 2)
                     )
             }
+        } else if draftKind == .unassigned {
+            UnassignedMark(priority: selectedPriority, repeating: draftRepeats)
+                .accessibilityLabel(Text(NSLocalizedString("assignee.unassigned", comment: "")))
         } else {
             // Show priority-colored checkbox (unchecked state) — the repeat arrows when the
             // destination list's default repeats, as the Mac's add bar shows (ca13c94b).

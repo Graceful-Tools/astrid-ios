@@ -60,14 +60,29 @@ struct QuickEntryView: View {
         Task.Priority(rawValue: priorityOverride ?? 0) ?? .none
     }
 
+    /// The mark the task will wear (ADEV-807). With no list the default assignee is you, so only
+    /// an explicit "Unassigned" pick changes it.
+    private var draftKind: TaskLeadingControl {
+        let me = AuthManager.shared.userId
+        return TaskLeadingControl.draftKind(assigneeId: assigneeOverride ?? me, currentUserId: me)
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 // The same checkbox-as-options-button the add bar uses: it previews what the task
-                // will start as, and opens the picker (AITD-387).
-                MacTaskCheckbox(completed: false, priority: resolvedPriority,
-                                size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
-                                repeating: false)
+                // will start as, and opens the picker (AITD-387). Picked "Unassigned", it is the
+                // "U" the task will wear, not the checkbox that says "yours" (ADEV-807).
+                Group {
+                    if draftKind == .unassigned {
+                        MacUnassignedMark(priority: resolvedPriority,
+                                          size: MacTaskVisuals.rowCheckboxSize(scale: textScale))
+                    } else {
+                        MacTaskCheckbox(completed: false, priority: resolvedPriority,
+                                        size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                        repeating: false)
+                    }
+                }
                     .contentShape(Rectangle())
                     .onTapGesture { showingOptions = true }
                     .macPointingHand()

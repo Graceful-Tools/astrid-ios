@@ -54,6 +54,16 @@ enum TaskLeadingControl: Equatable {
         }
     }
 
+    /// The mark on an add-task field: the leading control the task it is about to create will
+    /// wear in a list row (ADEV-807). Quick add on iOS and both Mac add fields ask this, so an
+    /// unassigned draft is the "U", as on web, never the checkbox that says "yours".
+    ///
+    /// The pickers store an explicit "nobody" as the sentinel `"unassigned"`; it is not a person.
+    static func draftKind(assigneeId: String?, currentUserId: String?) -> TaskLeadingControl {
+        let id = assigneeId == "unassigned" ? nil : assigneeId
+        return kind(assigneeId: id, currentUserId: currentUserId, completed: false, surface: .listRow)
+    }
+
     /// The assignee this mark depicts — what the core is asked about. A checkbox is always the
     /// reader's own task.
     fileprivate func assigneeId(currentUserId: String?) -> String? {

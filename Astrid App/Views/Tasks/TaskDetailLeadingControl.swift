@@ -82,22 +82,7 @@ struct TaskDetailLeadingControl: View {
             .accessibilityLabel(Text(assignee.displayName))
         } else if leadingKind == .unassigned {
             // Nobody assigned gets "U", the same mark the assignee list uses (42013da7).
-            Group {
-                if showsRepeatFrame {
-                    RepeatFramedMark(priority: priority) {
-                        Text(TaskLeadingControl.unassignedGlyph)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(priorityColor)
-                    }
-                } else {
-                    Text(TaskLeadingControl.unassignedGlyph)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(priorityColor)
-                        .frame(width: 34, height: 34)
-                        .overlay(RoundedRectangle(cornerRadius: 8)
-                            .stroke(priorityColor, lineWidth: 2))
-                }
-            }
+            UnassignedMark(priority: priority, repeating: showsRepeatFrame)
             .accessibilityLabel(Text(NSLocalizedString("assignee.unassigned", comment: "")))
         } else {
             checkboxImage

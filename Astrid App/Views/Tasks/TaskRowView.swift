@@ -505,23 +505,8 @@ struct TaskRowView: View {
         // still completes the task — the mark changes, the action does not.
         else if leadingKind == .unassigned {
             Button(action: { handleLeadingTap() }) {
-                Group {
-                    if showsRepeatFrame {
-                        // Repeating: the U sits inside the repeat arrows (AITD-602).
-                        RepeatFramedMark(priority: task.priority) {
-                            Text(TaskLeadingControl.unassignedGlyph)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(priorityColor)
-                        }
-                    } else {
-                        Text(TaskLeadingControl.unassignedGlyph)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(priorityColor)
-                            .frame(width: 34, height: 34)
-                            .overlay(RoundedRectangle(cornerRadius: 8)
-                                .stroke(priorityColor, lineWidth: 2))
-                    }
-                }
+                // Repeating: the U sits inside the repeat arrows (AITD-602).
+                UnassignedMark(priority: task.priority, repeating: showsRepeatFrame)
                 .strikethrough(task.completed)
                 .opacity(task.completed ? 0.5 : 1)
             }
