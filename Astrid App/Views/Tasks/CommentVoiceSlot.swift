@@ -74,7 +74,10 @@ struct CommentVoiceSlot<Send: View>: View {
     }
 
     private func toggleDictation() {
+        #if os(iOS)
+        // The Mac target compiles this folder too; it has no haptics.
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
         if recorder.phase == .listening {
             guard let base = dictationBase else { return }
             dictationBase = nil
