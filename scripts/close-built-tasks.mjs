@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { ascRequest, pick } from './lib/asc-jwt.mjs';
 import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
-  AWAITING_BUILD, awaitingSha, buildCarrying, buildWatch, closingComment, watchComment, watchSaid,
+  AWAITING_BUILD, awaitingSha, buildCarrying, buildWatch, closeRequests, watchComment, watchSaid,
 } from './lib/built-task-closer.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -196,10 +196,9 @@ for (const entry of waiting) {
   const label = [ios && `iOS ${ios.number}`, mac && `Mac ${mac.number}`].filter(Boolean).join(', ');
   if (DRY) { console.log(`close-built: ${name} — would close (${label})`); continue; }
   try {
-    await astrid(`/api/v1/tasks/${task.id}/comments`, {
-      method: 'POST', body: JSON.stringify({ content: closingComment({ sha, ios, mac }), type: 'MARKDOWN' }),
-    });
-    await astrid(`/api/v1/tasks/${task.id}`, { method: 'PUT', body: JSON.stringify({ completed: true }) });
+    for (const { path: route, method, body } of closeRequests({ taskId: task.id, sha, ios, mac, agentId: AGENT_ID })) {
+      await astrid(route, { method, body });
+    }
     console.log(`close-built: ${name} — closed (${label})`);
     closed++;
   } catch (e) {

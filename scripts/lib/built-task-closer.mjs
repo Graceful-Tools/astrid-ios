@@ -81,6 +81,20 @@ export function closingComment({ sha, ios, mac }) {
  * 2026-12-08, after cf811bd9 sat unbuilt for an hour): a normal push starts its run within a
  * minute, and the slowest webhook seen took ~36 minutes, so 40 still avoids starting a duplicate.
  */
+/**
+ * The two writes that close a task once a VALID build carries its fix: the closing comment, then
+ * the completion. Both are signed as the agent (ADEV-772). Unsigned, the server signs them as the
+ * OAuth client's owner, so they read as Jon and the throughput report credits him with the close.
+ */
+export function closeRequests({ taskId, sha, ios, mac, agentId }) {
+  return [
+    { path: `/api/v1/tasks/${taskId}/comments`, method: 'POST',
+      body: JSON.stringify({ content: closingComment({ sha, ios, mac }), type: 'MARKDOWN', aiAgentId: agentId }) },
+    { path: `/api/v1/tasks/${taskId}`, method: 'PUT',
+      body: JSON.stringify({ completed: true, aiAgentId: agentId }) },
+  ];
+}
+
 export const BUILD_WATCH_MINUTES = 40;
 
 /** The watch's own line: `**Build watch:** \`<sha>\` <kind>`. The next tick reads it back. */
