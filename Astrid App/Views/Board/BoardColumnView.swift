@@ -156,9 +156,24 @@ struct BoardColumnView: View {
     /// those cards (ADEV-140) and keeps it per person and list.
     @Binding var doneSince: DoneSince
 
+    /// A section per list inside the column (ADEV-763): a project board sorted by List, on a phone.
+    /// nil for an ordinary column. With sections, `tasks` is ignored for drawing: the cards are the
+    /// sections' in order, and a card in two lists appears in both.
+    var sections: [BoardColumnSections.Section]? = nil
+
+    /// Done keeps only what finished since `doneSince`.
+    private func keepForColumn(_ tasks: [Task]) -> [Task] {
+        column.kind == .done ? doneSince.filter(tasks) : tasks
+    }
+
+    /// The sections' cards and where each section starts, after Done's window.
+    private var sectioned: (tasks: [Task], starts: [Int: String])? {
+        sections.map { BoardColumnSections.flatten($0, keep: keepForColumn) }
+    }
+
     /// The column's cards: the core's, and on Done only those finished since `doneSince`.
     private var columnTasks: [Task] {
-        column.kind == .done ? doneSince.filter(tasks) : tasks
+        sectioned?.tasks ?? keepForColumn(tasks)
     }
 
     private var effectiveTheme: String {
@@ -227,7 +242,8 @@ struct BoardColumnView: View {
     /// cross-column drops) are appended in their parent order.
     private var displayedTasks: [Task] {
         let tasks = columnTasks
-        guard !pendingTaskOrder.isEmpty else { return tasks }
+        // A sectioned column can hold one task twice, which the override can't (ADEV-763).
+        guard !pendingTaskOrder.isEmpty, sections == nil else { return tasks }
         let byId = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         var seen = Set<String>()
         var result: [Task] = []
@@ -256,8 +272,12 @@ struct BoardColumnView: View {
             ScrollViewReader { cardsProxy in
             ScrollView {
                 LazyVStack(spacing: AstridTokens.Layout.Comfortable.boardCardGap) {
-                    ForEach(Array(displayedTasks.enumerated()), id: \.element.id) { index, task in
-                        cardSlot(for: task, at: index)
+                    // Keyed by slot, not task: with sections a card in two lists is two rows (ADEV-763).
+                    ForEach(Array(BoardColumnSections.slots(tasks: displayedTasks,
+                                                            starts: sectioned?.starts ?? [:]).enumerated()),
+                            id: \.element.id) { index, slot in
+                        if let header = slot.header { sectionHeader(header) }
+                        cardSlot(for: slot.task, at: index)
                     }
                     appendSlot
                 }
@@ -427,6 +447,18 @@ struct BoardColumnView: View {
             )
     }
 
+    /// A list's name above its cards in a sectioned column (ADEV-763), as a list view's section
+    /// header names its list.
+    private func sectionHeader(_ title: String) -> some View {
+        Text(verbatim: title)
+            .font(Theme.Typography.footnote())
+            .fontWeight(.semibold)
+            .foregroundColor(palette.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Theme.spacing8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     /// Empty-column placeholder message, in Astrid's voice but about THIS
     /// column's state — Waiting, Doing, Ready… (ADEV-81).
     private var emptyColumnMessage: String {
@@ -471,8 +503,11 @@ struct BoardColumnView: View {
         let target = max(0, min(index, newIds.count))
         newIds.insert(taskId, at: target)
 
-        withAnimation(ReducedMotion.standardSpring()) {
-            pendingTaskOrder = newIds
+        // A sectioned column draws what the parent sends: its order is the lists' own (ADEV-763).
+        if sections == nil {
+            withAnimation(ReducedMotion.standardSpring()) {
+                pendingTaskOrder = newIds
+            }
         }
 
         onDropAt(payload, index)
@@ -482,7 +517,7 @@ struct BoardColumnView: View {
     /// and the Done menu use.
     @ViewBuilder
     private var countBadge: some View {
-        BoardHeaderBadge { Text(verbatim: "\(displayedTasks.count)") }
+        BoardHeaderBadge { Text(verbatim: "\(BoardColumnSections.cardCount(displayedTasks))") }
     }
 
     /// The header: the state's symbol centred over the cards' checkboxes and the title starting
@@ -528,7 +563,7 @@ struct BoardColumnView: View {
                 // "Done … 15 ✓ This week", on the right where every other column's count
                 // sits; a tap picks how far back (ADEV-131, ADEV-134).
                 Spacer()
-                DoneSinceMenu(since: $doneSince, count: displayedTasks.count) { text in
+                DoneSinceMenu(since: $doneSince, count: BoardColumnSections.cardCount(displayedTasks)) { text in
                     BoardHeaderBadge {
                         HStack(spacing: Theme.spacing4) {
                             Text(verbatim: text)

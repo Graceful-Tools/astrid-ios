@@ -140,14 +140,16 @@ struct ProjectTasksView: View {
             let columnWidth = geo.size.width / CGFloat(columnsVisible)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: .zero) {
-                    ForEach(boardColumns(view)) { column in
+                    ForEach(view.columns) { column in
                         BoardColumnView(
                             column: column.column,
                             tasks: column.tasks,
                             selectedList: nil,
                             onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
                             onOpenCard: { task in TaskPresenter.shared.showTask(task) },
-                            doneSince: $doneSince)
+                            doneSince: $doneSince,
+                            // Sorted by List, a section per list inside the column (ADEV-763).
+                            sections: BoardColumnSections.sections(of: column))
                         .padding(.horizontal, AstridTokens.Layout.Comfortable.boardColumnGap / 2)
                         .frame(width: columnWidth)
                         .id(column.id)
@@ -159,20 +161,6 @@ struct ProjectTasksView: View {
             .modifier(BoardScrollSnapModifier(multiColumn: columnsVisible > 1))
         }
         .accessibilityIdentifier("projectView.board")
-    }
-
-    /// The columns the board draws. Sorted by List, a card in two lists is in two sections; until a
-    /// column draws its sections (follow-up to ADEV-751), it shows each card once, in list order,
-    /// and a drop there only moves the column.
-    private func boardColumns(_ view: ProjectViewRule.View) -> [ProjectViewRule.BoardColumn] {
-        guard view.grouped else { return view.columns }
-        return view.columns.map { column in
-            var seen = Set<String>()
-            let once = column.tasks.filter { seen.insert($0.id).inserted }
-            return ProjectViewRule.BoardColumn(
-                column: column.column,
-                sections: [ProjectViewRule.Section(listId: nil, title: nil, tasks: once)])
-        }
     }
 
     /// What a drop writes (spec rule 6, `ProjectBoardDrop`), through the board's own doors. Into
