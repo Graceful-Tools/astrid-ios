@@ -2062,3 +2062,9 @@
 "list_settings.sources.state_error" = "需要处理";
 "list_settings.sources.credential_stored" = "已存储密钥";
 "list_settings.sources.remove" = "移除连接";
+
+/* Comment bar attach menu — ids and order from astrid-core's commentAttachMenu (ADEV-758) */
+"comment_attach.decision" = "请求决定";
+"comment_attach.camera" = "用相机拍摄";
+"comment_attach.documents" = "从文件选取";
+"comment_attach.photos" = "从照片选取";

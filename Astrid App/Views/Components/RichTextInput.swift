@@ -172,22 +172,17 @@ struct RichTextInput: View {
                         .stroke(inputBorderColor, lineWidth: 1)
                 )
 
-                // Paperclip — three sources, both pickers multi-select (Task a72e09ca).
+                // Paperclip — the core's entries and order (ADEV-758); both pickers multi-select
+                // (Task a72e09ca). A composer that can ask for a decision is a task's comments.
                 Menu {
-                    Button { showingPhotoPicker = true } label: {
-                        Label(NSLocalizedString("attachments.from_photos", comment: "From Photos"), systemImage: "photo.on.rectangle")
-                    }
-                    Button { showingDocumentPicker = true } label: {
-                        Label(NSLocalizedString("attachments.from_documents", comment: "From Documents"), systemImage: "doc")
-                    }
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button { showingCamera = true } label: {
-                            Label(NSLocalizedString("attachments.from_camera", comment: "From Camera"), systemImage: "camera")
-                        }
-                    }
-                    if let onAskForDecision {
-                        DecisionComposerView.menuItem { isFocused = false; onAskForDecision() }
-                    }
+                    CommentAttachMenuItems(
+                        surface: onAskForDecision == nil ? .listChat : .taskComment,
+                        actions: [
+                            "decision": { isFocused = false; onAskForDecision?() },
+                            "camera": { showingCamera = true },
+                            "documents": { showingDocumentPicker = true },
+                            "photos": { showingPhotoPicker = true },
+                        ])
                 } label: {
                     Image(systemName: isUploadingFile ? "arrow.up.circle" : "paperclip")
                         .font(.system(size: 16))
@@ -196,6 +191,7 @@ struct RichTextInput: View {
                         .background(isOceanTheme ? Color.white : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
                 }
+                .menuOrder(.fixed)
                 .buttonStyle(.plain)
                 .disabled(isUploadingFile || isSubmitting)
                 .accessibilityIdentifier("comment.attachMenu")

@@ -2064,3 +2064,9 @@
 "list_settings.sources.state_error" = "확인 필요";
 "list_settings.sources.credential_stored" = "키 저장됨";
 "list_settings.sources.remove" = "연결 제거";
+
+/* Comment bar attach menu — ids and order from astrid-core's commentAttachMenu (ADEV-758) */
+"comment_attach.decision" = "결정 요청";
+"comment_attach.camera" = "카메라로 촬영";
+"comment_attach.documents" = "파일에서";
+"comment_attach.photos" = "사진에서";

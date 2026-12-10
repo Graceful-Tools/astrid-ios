@@ -38,11 +38,24 @@ enum ProjectViewRule {
         var id: String { listId ?? "all" }
     }
 
+    /// One column of the board view (ADEV-751): the project's column, holding its cards in one
+    /// section, or one section per list when sorted by List.
+    struct BoardColumn: Identifiable, Equatable {
+        let column: ProjectBoardColumn
+        let sections: [Section]
+
+        var id: String { column.id }
+        /// Every card, sections in order.
+        var tasks: [Task] { sections.flatMap(\.tasks) }
+    }
+
     struct View: Equatable {
         let viewMode: String
         let sortBy: String?
         let grouped: Bool
         let sections: [Section]
+        /// The board view's columns, in board order (ADEV-751).
+        let columns: [BoardColumn]
         /// Where a task added with no section goes.
         let defaultListId: String?
     }
@@ -50,10 +63,11 @@ enum ProjectViewRule {
     /// Ask the core for the project view. `lists` are the lists the viewer can see; `tasks` the
     /// cached tasks (the core keeps the project's).
     static func build(projectId: String, savedListIds: [String]?, lists: [TaskList], tasks: [Task],
-                      view: TaskList?, customStates: [ProjectCustomState]?, currentUserId: String?,
-                      wide: Bool, now: Date, timeZone: TimeZone = .current) throws -> View {
+                      view: TaskList?, viewMode: String? = nil, customStates: [ProjectCustomState]?,
+                      currentUserId: String?, wide: Bool, now: Date,
+                      timeZone: TimeZone = .current) throws -> View {
         let request = Request(projectId: projectId, savedListIds: savedListIds, lists: lists,
-                              tasks: tasks, view: view, customStates: customStates,
+                              tasks: tasks, view: view, viewMode: viewMode, customStates: customStates,
                               currentUserId: currentUserId, wide: wide, now: now,
                               utcOffsetMinutes: timeZone.secondsFromGMT(for: now) / 60)
         let answer = try CoreRules.ask(request, as: Answer.self)
@@ -64,20 +78,32 @@ enum ProjectViewRule {
     static func arrange(_ answer: Answer, lists: [TaskList], tasks: [Task]) -> View {
         let tasksById = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let listsById = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Each task looked up, its `lists` replaced by the group's chips.
+        func rows(_ ids: [String], of group: Group) -> [Task] {
+            ids.compactMap { id -> Task? in
+                guard var task = tasksById[id] else { return nil }
+                let own = Dictionary((task.lists ?? []).map { ($0.id, $0) },
+                                     uniquingKeysWith: { first, _ in first })
+                task.lists = (group.chips[id] ?? []).compactMap { listsById[$0] ?? own[$0] }
+                return task
+            }
+        }
+        func title(_ group: Group) -> String? { group.listId.flatMap { listsById[$0]?.name } }
         let sections = answer.groups.map { group in
-            Section(
-                listId: group.listId,
-                title: group.listId.flatMap { listsById[$0]?.name },
-                tasks: group.taskIds.compactMap { id -> Task? in
-                    guard var task = tasksById[id] else { return nil }
-                    let own = Dictionary((task.lists ?? []).map { ($0.id, $0) },
-                                         uniquingKeysWith: { first, _ in first })
-                    task.lists = (group.chips[id] ?? []).compactMap { listsById[$0] ?? own[$0] }
-                    return task
-                })
+            Section(listId: group.listId, title: title(group), tasks: rows(group.taskIds, of: group))
+        }
+        // Every group is on the project's columns, so the first names them. A flat board's column
+        // is one section; sorted by List, a section per list that has cards there.
+        let columns = (answer.groups.first?.columns ?? []).map { first in
+            let sections = answer.groups.compactMap { group -> Section? in
+                guard let cards = group.columns.first(where: { $0.id == first.id }) else { return nil }
+                return Section(listId: group.listId, title: title(group), tasks: rows(cards.taskIds, of: group))
+            }
+            return BoardColumn(column: first.column,
+                               sections: answer.grouped ? sections.filter { !$0.tasks.isEmpty } : sections)
         }
         return View(viewMode: answer.viewMode, sortBy: answer.sortBy, grouped: answer.grouped,
-                    sections: sections, defaultListId: answer.defaultListId)
+                    sections: sections, columns: columns, defaultListId: answer.defaultListId)
     }
 
     struct Request: Encodable {
@@ -87,6 +113,7 @@ enum ProjectViewRule {
         let lists: [TaskList]
         let tasks: [Task]
         let view: TaskList?
+        let viewMode: String?
         let customStates: [ProjectCustomState]?
         let currentUserId: String?
         let wide: Bool
@@ -105,6 +132,23 @@ enum ProjectViewRule {
     struct Group: Decodable {
         let listId: String?
         let taskIds: [String]
+        /// The group's cards on the project's columns, in board order.
+        let columns: [ColumnCards]
         let chips: [String: [String]]
+    }
+
+    /// One column of one group: the column, as the board draws it, and its cards.
+    struct ColumnCards: Decodable {
+        let id: String
+        let name: String
+        let description: String
+        let kind: ProjectBoardColumnKind
+        let taskIds: [String]
+        var emptyMessageKey: String?
+
+        var column: ProjectBoardColumn {
+            ProjectBoardColumn(id: id, name: name, description: description, kind: kind,
+                               emptyMessageKey: emptyMessageKey)
+        }
     }
 }
