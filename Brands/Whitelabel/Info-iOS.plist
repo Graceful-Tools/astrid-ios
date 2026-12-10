@@ -67,6 +67,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Whitelabel uses your camera so you can take a photo and attach it to a task or comment.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Whitelabel listens when you tap the mic in quick add, so you can add a task by voice. Your voice is transcribed on this device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Whitelabel turns what you say into a task on this device. Your voice is not sent anywhere.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Whitelabel can suggest collaborators from your contacts when sharing lists. Your contacts are encrypted and never shared with third parties.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

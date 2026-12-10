@@ -1,4 +1,13 @@
 /* Navigation */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "语音添加任务";
+"voice_add.stop" = "停止聆听";
+"voice_add.failed_title" = "语音添加不可用";
+"voice_add.microphone_denied" = "麦克风访问已关闭。请在“设置”中打开，以便用语音添加任务。";
+"voice_add.unavailable" = "此设备不支持你所用语言的设备端语音识别。";
+"voice_add.setting_title" = "语音添加";
+"voice_add.setting_description" = "在快速添加中显示麦克风。你的语音在此设备上转换为文字。";
+
 "navigation.my_tasks" = "我的任务";
 "navigation.today" = "今天";
 "navigation.lists" = "清单";

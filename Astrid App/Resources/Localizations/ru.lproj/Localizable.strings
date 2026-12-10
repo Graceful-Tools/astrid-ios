@@ -1,4 +1,13 @@
 /* Navigation */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "Добавить задачу голосом";
+"voice_add.stop" = "Остановить запись";
+"voice_add.failed_title" = "Голосовое добавление недоступно";
+"voice_add.microphone_denied" = "Доступ к микрофону выключен. Включите его в Настройках, чтобы добавлять задачи голосом.";
+"voice_add.unavailable" = "Распознавание речи на устройстве недоступно для вашего языка.";
+"voice_add.setting_title" = "Голосовое добавление";
+"voice_add.setting_description" = "Показывает микрофон в быстром добавлении. Голос распознаётся на этом устройстве.";
+
 "navigation.my_tasks" = "Мои задачи";
 "navigation.today" = "Сегодня";
 "navigation.lists" = "Списки";
