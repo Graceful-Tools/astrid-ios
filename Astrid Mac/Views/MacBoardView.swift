@@ -5,12 +5,20 @@
 //  Transferable and move through the core's `moveTaskToColumn`.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 
 struct MacBoardView: View {
     let listId: String
     /// The task whose details pop-out is open, for the card's selection outline.
     var selectedTaskId: String?
+    /// Every selected card (ADEV-749): Shift extends within a column, ⌘ toggles across the board.
+    /// Empty from a caller that keeps one open card only (a project's board row).
+    var selectedTaskIds: Set<String> = []
+    /// The anchor and focus beside `selectedTaskIds`, for the next Shift click (ADEV-706).
+    var selectionEnds = TaskSelection()
+    /// Shift/⌘ changed the selection, or a bulk action ended it. Nil: the board keeps one card.
+    var onSelectionChange: ((TaskSelection) -> Void)? = nil
     /// A card was clicked: open its details the way a list row does — the pop-out, docked on the
     /// side of the card with more room (AITD-679). The frame is the card's, in the global space;
     /// nil when there is no card to stand beside (a card just added).
@@ -83,6 +91,11 @@ struct MacBoardView: View {
 
     private var columns: [ProjectBoardColumn] { board.columns.map(\.column) }
 
+    /// What the cards draw as selected: the whole selection, or the one open card.
+    private var selection: Set<String> {
+        selectedTaskIds.union(selectedTaskId.map { [$0] } ?? [])
+    }
+
     /// How far back Done goes on this list's board, per person (ADEV-131).
     @State private var doneSince: DoneSince = .default
 
@@ -106,7 +119,11 @@ struct MacBoardView: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: MacLayout.boardColumnSpacing) {
                     let buckets = cardsByColumn()
-                    ForEach(columns) { col in columnView(col, items: buckets[col.id] ?? []).id(col.id) }
+                    // Every card in board order: what ⌘ reaches and a bulk action is ordered by (ADEV-749).
+                    let boardIds = columns.flatMap { (buckets[$0.id] ?? []).map(\.id) }
+                    ForEach(columns) { col in
+                        columnView(col, items: buckets[col.id] ?? [], boardIds: boardIds).id(col.id)
+                    }
                 }
                 // A sideways wheel push, swipe or arrow key pages the board a screenful of
                 // columns and stops on a column edge, as the web board does (ADEV-315, ADEV-585).
@@ -150,7 +167,8 @@ struct MacBoardView: View {
         .onChange(of: doneSince) { _, since in since.save(listId: listId, userId: AuthManager.shared.userId) }
     }
 
-    private func columnView(_ col: ProjectBoardColumn, items: [Task]) -> some View {
+    private func columnView(_ col: ProjectBoardColumn, items: [Task], boardIds: [String]) -> some View {
+        let columnIds = items.map(\.id)
         return VStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardColumnHeaderPaddingBottom) {
             // iOS's header (ADEV-483, ADEV-490): the state's symbol centred over the cards'
             // controls, the title at the cards' text column. No stack spacing: the symbol's own
@@ -193,7 +211,7 @@ struct MacBoardView: View {
             ScrollViewReader { cardsProxy in
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardCardGap) {
-                    ForEach(items) { t in card(t, in: col).id(t.id) }
+                    ForEach(items) { t in card(t, in: col, columnIds: columnIds, boardIds: boardIds).id(t.id) }
                 }
                 // An empty column says something about its own state, as on iOS (ADEV-81).
                 if items.isEmpty {
@@ -238,7 +256,9 @@ struct MacBoardView: View {
         .dropDestination(for: String.self) { items, _ in
             // A list dragged from the sidebar is not a card (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
             guard let taskId = items.first, ProjectBoardListDrag.listId(from: taskId) == nil else { return false }
-            move(taskId: taskId, to: col)
+            // Dragging one card of a multi-selection moves all of it (ADEV-749).
+            let targets = MacBoardSelection.targets(of: taskId, selection: selection, board: boardIds)
+            if targets.count > 1 { move(taskIds: targets, to: col) } else { move(taskId: taskId, to: col) }
             return true
         } isTargeted: { dropTargetColumnId = $0 ? col.id : nil }
     }
@@ -253,8 +273,10 @@ struct MacBoardView: View {
                        onOpen: { created in onOpenCard(created.id, nil) })
     }
 
-    private func card(_ t: Task, in col: ProjectBoardColumn) -> some View {
-        let selected = selectedTaskId == t.id
+    private func card(_ t: Task, in col: ProjectBoardColumn, columnIds: [String],
+                      boardIds: [String]) -> some View {
+        let selected = MacBoardSelection.isSelected(t.id, selection: selection)
+        let targets = MacBoardSelection.targets(of: t.id, selection: selection, board: boardIds)
         return HStack(alignment: .top, spacing: BoardColumnGeometry.Compact.gap) {
             // The SAME control the detail panel uses (task 9be8cb1b). This was a button whose
             // only action was complete, which made the most prominent thing on a card a
@@ -327,10 +349,27 @@ struct MacBoardView: View {
         .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius)
             .stroke(MacSelectionStyle.borderColor(isSelected: selected, hovering: hoveredCardId == t.id),
                     lineWidth: MacSelectionStyle.borderWidth(isSelected: selected)))
+        // The card as one element that says whether it is selected — VoiceOver, and the UI test
+        // that Shift/⌘-clicks cards (ADEV-749).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("board.card.\(t.id)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
         // A click anywhere but the leading control opens the details the way a list row does —
         // the pop-out beside the card — never inline in the column (AITD-679). The control
         // takes its own clicks first.
-        .modifier(MacBoardCardAnchor(isSelected: selected) { onOpenCard(t.id, $0) })
+        // Shift+click extends within this column and ⌘-click toggles across the board, through the
+        // core's selection rule, as a list row does (ADEV-749). The pop-out frame is reported only
+        // for the one open card.
+        .modifier(MacBoardCardAnchor(isSelected: selectedTaskId == t.id) { frame in
+            let flags = NSEvent.modifierFlags
+            guard let onSelectionChange else { return onOpenCard(t.id, frame) }
+            switch MacBoardSelection.click(current: selection, ends: selectionEnds, tapped: t.id,
+                                           shift: flags.contains(.shift), command: flags.contains(.command),
+                                           column: columnIds, board: boardIds) {
+            case .open: onOpenCard(t.id, frame)
+            case .select(let next): onSelectionChange(next)
+            }
+        })
         .onHover { h in withAnimation(ReducedMotion.hover) { hoveredCardId = h ? t.id : (hoveredCardId == t.id ? nil : hoveredCardId) } }
         // Right-click gets the SAME actions as a list row (AITD-372). Rendered from the shared
         // model rather than restated here, so the board cannot fall behind the row: a card had no
@@ -344,7 +383,7 @@ struct MacBoardView: View {
                 surface: .boardCard,
                 lists: listService.lists,
                 currentListId: listId,
-                actions: cardActions(t)
+                actions: targets.count > 1 ? selectionActions(t, targets) : cardActions(t)
             )
         }
         .draggable(t.id)
@@ -365,6 +404,33 @@ struct MacBoardView: View {
                                                                listId: listId, wait: wait)
             }
         }
+    }
+
+    /// Several selected cards dropped on a column (ADEV-749): the core's plan says which it reaches
+    /// (`moveToColumn`), the banner names what it skipped, and each moves as a single drop would.
+    private func move(taskIds: [String], to col: ProjectBoardColumn) {
+        let tasks = taskIds.compactMap { taskService.tasksById[$0] }
+        let listId = self.listId
+        for t in MacAppModel.reachable(tasks, MacBoardSelection.moveAction(columnId: col.id)) {
+            AppActions.perform("Move task") {
+                try await TaskService.shared.moveToBoardColumn(taskId: t.id, columnId: col.id, listId: listId)
+            }
+        }
+    }
+
+    /// The card menu on a card inside a multi-selection acts on all of it (ADEV-749) — the same
+    /// selection actions a list row's menu uses (ADEV-706), skips and banner included.
+    private func selectionActions(_ t: Task, _ ids: [String]) -> MacTaskRowMenuActions {
+        let tasks = { ids.compactMap { taskService.tasksById[$0] } }
+        var actions = cardActions(t)
+        actions.toggleComplete = {
+            MacAppModel.complete(tasks())
+            onSelectionChange?(TaskSelection())
+        }
+        actions.setPriority = { MacAppModel.setPriority($0.rawValue, on: tasks()) }
+        actions.move = { target in for task in MacAppModel.reachable(tasks(), .addToList) { moveToList(task, target) } }
+        actions.delete = { if MacAppModel.delete(tasks()) { onSelectionChange?(TaskSelection()) } }
+        return actions
     }
 
     /// One set of card actions for both the right-click menu and the open card's ⋮ (AITD-470).
