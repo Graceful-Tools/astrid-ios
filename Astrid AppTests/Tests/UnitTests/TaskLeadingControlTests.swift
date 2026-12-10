@@ -414,3 +414,40 @@ final class TaskLeadingControlUnassignedTapTests: XCTestCase {
                        .openPicker)
     }
 }
+
+/// ADEV-807: the add-task field's leading control is the mark the task it is about to create
+/// will wear. An unassigned draft drew the plain checkbox on iOS and the Mac, so it looked like
+/// your own task; web draws the "U" box, as the task row does.
+final class TaskLeadingControlDraftTests: XCTestCase {
+    private let me = "me"
+
+    func testADEV_807UnassignedDraftIsTheUnassignedMark() {
+        XCTAssertEqual(TaskLeadingControl.draftKind(assigneeId: nil, currentUserId: me), .unassigned)
+        XCTAssertEqual(TaskLeadingControl.draftKind(assigneeId: "", currentUserId: me), .unassigned)
+    }
+
+    /// The pickers store an explicit "nobody" as the sentinel "unassigned"; that is not a person.
+    func testADEV_807TheUnassignedSentinelIsNotAnAvatar() {
+        XCTAssertEqual(TaskLeadingControl.draftKind(assigneeId: "unassigned", currentUserId: me),
+                       .unassigned)
+    }
+
+    func testADEV_807MyDraftIsTheCheckbox() {
+        XCTAssertEqual(TaskLeadingControl.draftKind(assigneeId: me, currentUserId: me), .checkbox)
+    }
+
+    func testADEV_807SomeoneElsesDraftIsTheirFace() {
+        XCTAssertEqual(TaskLeadingControl.draftKind(assigneeId: "someone", currentUserId: me),
+                       .avatar("someone"))
+    }
+
+    /// The draft wears what the new task's list row will: the same answer as `kind` for an open
+    /// task on a list row.
+    func testADEV_807DraftMatchesTheListRowItWillBecome() {
+        for assignee in [nil, me, "someone"] {
+            XCTAssertEqual(TaskLeadingControl.draftKind(assigneeId: assignee, currentUserId: me),
+                           TaskLeadingControl.kind(assigneeId: assignee, currentUserId: me,
+                                                   completed: false, surface: .listRow))
+        }
+    }
+}

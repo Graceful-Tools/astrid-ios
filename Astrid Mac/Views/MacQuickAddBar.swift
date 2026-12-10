@@ -72,6 +72,11 @@ struct MacQuickAddBar: View {
                     MacAssigneeAvatar(user: assignee, priority: draftPriority,
                                       size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
                                       repeating: draftRepeats)
+                } else if draftKind == .unassigned {
+                    // Nobody's: the "U", as the row and web's add field draw it (ADEV-807).
+                    MacUnassignedMark(priority: draftPriority,
+                                      size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                      repeating: draftRepeats)
                 } else {
                     MacTaskCheckbox(completed: false, priority: draftPriority,
                                     size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
@@ -267,17 +272,27 @@ struct MacQuickAddBar: View {
 
     // MARK: - Draft defaults
 
-    /// The assignee the next task will get — the override, else the list's default. nil means it
-    /// stays with the creator, which is drawn as a checkbox rather than an avatar (row parity).
-    private var draftAssignee: User? {
-        let id = draftAssigneeOverride
+    /// The assignee id the next task will get — the override (`"unassigned"` for nobody), else
+    /// the list's default.
+    private var draftAssigneeId: String? {
+        draftAssigneeOverride
             ?? ListQuickAddDefaults.resolve(list, currentUserId: auth.userId).assigneeId
-        // Unassigned, or assigned to ME, draws as the CHECKBOX — exactly like a task row. Only a
-        // task headed to someone ELSE shows an avatar.
-        guard let id, !id.isEmpty, id != auth.userId else { return nil }
+    }
+
+    /// Which mark the add row wears — the task row's three states, from the shared rule
+    /// (ADEV-807): the checkbox when it is mine, the "U" when it is nobody's, a photo otherwise.
+    private var draftKind: TaskLeadingControl {
+        TaskLeadingControl.draftKind(assigneeId: draftAssigneeId, currentUserId: auth.userId)
+    }
+
+    /// The person whose photo the add row shows, when the task is headed to someone ELSE.
+    private var draftAssignee: User? {
+        guard case .avatar(let id) = draftKind else { return nil }
         // Only show an avatar for someone we can actually name: a synthesised User with no name
-        // rendered as "??", which is not a person (task follow-up).
-        return listMembers.first { $0.userId == id }?.user
+        // rendered as "??", which is not a person (task follow-up). The list's owner is a person
+        // we can name too, whether or not the members feed has loaded them (as iOS's quick add).
+        if let member = listMembers.first(where: { $0.userId == id })?.user { return member }
+        return list?.owner?.id == id ? list?.owner : nil
     }
 
     /// What "list default" resolves to for the Who row, so the picker states the real outcome
