@@ -49,7 +49,11 @@ export function decisionComment(request, waitMinutes = 20) {
     ...CHOICES.map((c, i) => `- **${i + 1}.** ${c}`),
     '',
     `${why}Request \`${requestSignature(request)}\`. **4** covers every command for the rest of this task, not just this one. Typing **allow**, **allow everything** or **deny** works too. Any other reply denies it, and the agent reads your comment on the task instead. ` +
-      `With no answer in ${waitMinutes} minutes the run stops asking and hands the task back to you.`,
+      `With no answer in ${waitMinutes} minutes the run moves on and the task stays with you; answer here whenever you can and the next run picks it up.`,
+    '',
+    // ADEV-745: the marker makes this card the hand-back question, so a reply after the run has
+    // gone still resumes the task (FIXALL_WORKFLOW.md → "A human reply resumes an explicit handback").
+    `AGENT-HANDBACK: claude`,
   ].join('\n');
 }
 
@@ -198,7 +202,22 @@ export function resumeAfterWait(task, handedTo) {
   return { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
 }
 
-export function timeoutMessage(sig, waitMinutes) {
+/**
+ * ADEV-745: give the task back to the agent only when the card was answered. Unanswered, it stays
+ * with its owner, still drawn "Waiting on you" — the card is open, and the owner is who it waits on.
+ */
+export function givesBackAfterWait(step) {
+  return step?.step === 'allow' || step?.step === 'deny';
+}
+
+export function timeoutMessage(sig, waitMinutes, handedBack = false) {
+  if (handedBack) {
+    return `No answer on the task within ${waitMinutes} minutes to request ${sig}. Do not retry it. ` +
+      'The task is already handed back to its owner, waiting on the request card (it ends AGENT-HANDBACK: claude), ' +
+      'so do not post another Decision or hand it back again. Stop working this task: commit any work in progress ' +
+      'on its branch, say in your report that it waits on that card (option 4 there allows every command the task ' +
+      'still needs), and take the next task. The answer resumes it on a later run.';
+  }
   // ADEV-729: runs posted a new Decision of their own here ("1. Allow request X for this task"),
   // whose answer covered that one command, so every later command came back to Jon again.
   return `No answer on the task within ${waitMinutes} minutes to request ${sig}. Do not retry it now. ` +

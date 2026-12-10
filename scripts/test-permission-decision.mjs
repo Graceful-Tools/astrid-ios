@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait,
+  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait, timeoutMessage, givesBackAfterWait,
 } from './lib/permission-decision.mjs';
 
 const bash = { tool_name: 'Bash', tool_input: { command: 'curl -s https://example.com', description: 'Fetch it' } };
@@ -324,3 +324,25 @@ test('ADEV-729 "Allow for this task" still covers only the same command', () => 
   assert.deepEqual(nextStep(bash, thread, new Set(), ok), { step: 'allow' });
   assert.deepEqual(nextStep(other, thread, new Set(), ok), { step: 'ask' });
 });
+
+// ADEV-745 (2026-12-10): a card asked at 08:24 went unanswered for 20 minutes. The hook then gave
+// the task back to the agent, so "Waiting on you" vanished while the card was still open.
+test('ADEV-745 the task goes back to the agent only when the card was answered', () => {
+  assert.equal(givesBackAfterWait({ step: 'allow' }), true)
+  assert.equal(givesBackAfterWait({ step: 'deny', message: 'no' }), true)
+  assert.equal(givesBackAfterWait({ step: 'wait' }), false)
+})
+
+test('ADEV-745 the card is a marked hand-back, so a later answer resumes the task', () => {
+  const lines = decisionComment(bash).trimEnd().split('\n')
+  assert.equal(lines.at(-1), `AGENT-HANDBACK: claude`)
+})
+
+test('ADEV-745 a timed-out run is told the task is already with its owner, and stops', () => {
+  const kept = timeoutMessage('abc123', 20, true)
+  assert.match(kept, /already handed back/i)
+  assert.match(kept, /stop working this task/i)
+  assert.doesNotMatch(kept, /assign-task/)
+  // When the hand-over itself failed, the run still hands back the old way.
+  assert.match(timeoutMessage('abc123', 20, false), /assign-task\.ts --handback/)
+})
