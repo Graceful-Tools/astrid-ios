@@ -536,31 +536,14 @@ struct CommentSectionViewEnhanced: View {
                         }
                     )
 
-                    // Attachment menu — three sources (Task a72e09ca). Photos covers both
-                    // images and videos now, so there is no separate video entry.
+                    // Attachment menu — the core's entries and order (ADEV-758). Photos covers
+                    // both images and videos (Task a72e09ca).
                     Menu {
-                        Button {
-                            showingPhotoPicker = true
-                        } label: {
-                            Label(NSLocalizedString("attachments.from_photos", comment: "From Photos"), systemImage: "photo.on.rectangle")
-                        }
-
-                        Button {
-                            showingDocumentPicker = true
-                        } label: {
-                            Label(NSLocalizedString("attachments.from_documents", comment: "From Documents"), systemImage: "doc")
-                        }
-
-                        // Only offer the camera where there is one — the Simulator and
-                        // iPads without a usable capture device would present a dead sheet.
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button {
-                                isTextFieldFocused = false
-                                showingCamera = true
-                            } label: {
-                                Label(NSLocalizedString("attachments.from_camera", comment: "From Camera"), systemImage: "camera")
-                            }
-                        }
+                        CommentAttachMenuItems(surface: .taskComment, actions: [
+                            "camera": { isTextFieldFocused = false; showingCamera = true },
+                            "documents": { showingDocumentPicker = true },
+                            "photos": { showingPhotoPicker = true },
+                        ])
                     } label: {
                         Image(systemName: isUploadingFile ? "arrow.up.circle" : "paperclip")
                             .font(.system(size: 16))
@@ -569,6 +552,7 @@ struct CommentSectionViewEnhanced: View {
                             .background(themeMode == "ocean" ? Color.white : Color.clear)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
                     }
+                    .menuOrder(.fixed)
                     .buttonStyle(.plain)
                     .disabled(isUploadingFile || isSubmitting)
 

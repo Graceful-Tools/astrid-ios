@@ -213,14 +213,6 @@ struct DecisionComposerView: View {
 }
 
 extension DecisionComposerView {
-    /// The comment bar's menu entry that opens the composer.
-    static func menuItem(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(NSLocalizedString("decision_composer.title", comment: "Ask for a decision"), systemImage: "checklist")
-        }
-        .accessibilityIdentifier("taskDetail.askForDecision")
-    }
-
     /// Post a written decision as a comment, through the Outbox like any other.
     static func post(_ markdown: String, taskId: String) async {
         do {

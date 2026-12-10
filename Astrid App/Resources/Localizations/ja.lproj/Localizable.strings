@@ -2062,3 +2062,9 @@
 "list_settings.sources.state_error" = "要確認";
 "list_settings.sources.credential_stored" = "キー保存済み";
 "list_settings.sources.remove" = "接続を削除";
+
+/* Comment bar attach menu — ids and order from astrid-core's commentAttachMenu (ADEV-758) */
+"comment_attach.decision" = "決定を依頼";
+"comment_attach.camera" = "カメラで撮影";
+"comment_attach.documents" = "ファイルから";
+"comment_attach.photos" = "写真から";

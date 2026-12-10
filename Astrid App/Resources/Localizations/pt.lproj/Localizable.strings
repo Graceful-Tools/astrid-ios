@@ -2062,3 +2062,9 @@
 "list_settings.sources.state_error" = "Precisa de atenção";
 "list_settings.sources.credential_stored" = "chave armazenada";
 "list_settings.sources.remove" = "Remover conexão";
+
+/* Comment bar attach menu — ids and order from astrid-core's commentAttachMenu (ADEV-758) */
+"comment_attach.decision" = "Pedir uma decisão";
+"comment_attach.camera" = "Da câmera";
+"comment_attach.documents" = "De Arquivos";
+"comment_attach.photos" = "De Fotos";
