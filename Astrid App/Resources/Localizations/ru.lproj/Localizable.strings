@@ -1715,6 +1715,11 @@
 "projects.name_required" = "У проекта должно быть название.";
 "projects.sort_list" = "Список";
 "projects.view_empty" = "В списках этого проекта нет задач";
+"project_view.add_to_list" = "Добавить в список";
+"project_view.adding_to" = "Добавление в %@";
+"project_view.default_list" = "%@, список по умолчанию";
+"project_view.make_default_list" = "Сделать %@ списком по умолчанию";
+"project_view.default_badge" = "По умолчанию";
 "projects.open_project" = "Открыть %@";
 
 /* Bring your own server (ADEV-118) */

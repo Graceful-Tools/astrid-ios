@@ -63,15 +63,44 @@ enum ProjectViewRule {
     /// Ask the core for the project view. `lists` are the lists the viewer can see; `tasks` the
     /// cached tasks (the core keeps the project's).
     static func build(projectId: String, savedListIds: [String]?, lists: [TaskList], tasks: [Task],
-                      view: TaskList?, viewMode: String? = nil, customStates: [ProjectCustomState]?,
+                      view: TaskList?, viewMode: String? = nil, defaultListId: String? = nil,
+                      customStates: [ProjectCustomState]?,
                       currentUserId: String?, wide: Bool, now: Date,
                       timeZone: TimeZone = .current) throws -> View {
         let request = Request(projectId: projectId, savedListIds: savedListIds, lists: lists,
-                              tasks: tasks, view: view, viewMode: viewMode, customStates: customStates,
+                              tasks: tasks, view: view, viewMode: viewMode, defaultListId: defaultListId,
+                              customStates: customStates,
                               currentUserId: currentUserId, wide: wide, now: now,
                               utcOffsetMinutes: timeZone.secondsFromGMT(for: now) / 60)
         let answer = try CoreRules.ask(request, as: Answer.self)
         return arrange(answer, lists: lists, tasks: tasks)
+    }
+
+    /// Where a new task goes (spec rule 7, ADEV-765): the section it was added in, else the one list
+    /// the view is filtered to (`list:<id>`), else the person's default list while it is still one
+    /// of the project's, else the first. The core's `projectViewNewTask` decides; nil for a project
+    /// with no lists.
+    static func newTaskListId(projectId: String, savedListIds: [String]?, lists: [TaskList],
+                              groupListId: String? = nil, filterInLists: String? = nil,
+                              defaultListId: String?) throws -> String? {
+        let request = NewTaskRequest(projectId: projectId, savedListIds: savedListIds, lists: lists,
+                                     groupListId: groupListId, filterInLists: filterInLists,
+                                     defaultListId: defaultListId)
+        return try CoreRules.ask(request, as: NewTaskAnswer.self).listId
+    }
+
+    struct NewTaskRequest: Encodable {
+        let kind = "projectViewNewTask"
+        let projectId: String
+        let savedListIds: [String]?
+        let lists: [TaskList]
+        let groupListId: String?
+        let filterInLists: String?
+        let defaultListId: String?
+    }
+
+    struct NewTaskAnswer: Decodable {
+        let listId: String?
     }
 
     /// The answer as rows: each task looked up, its `lists` replaced by the core's chips.
@@ -114,6 +143,7 @@ enum ProjectViewRule {
         let tasks: [Task]
         let view: TaskList?
         let viewMode: String?
+        let defaultListId: String?
         let customStates: [ProjectCustomState]?
         let currentUserId: String?
         let wide: Bool

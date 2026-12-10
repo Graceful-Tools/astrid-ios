@@ -36,12 +36,22 @@ struct BoardRowsEditor<Row: View>: View {
         }
     }
 
+    /// The project's default list (ADEV-765, spec rule 7): the chosen one while it is still a row,
+    /// else the first. The core's `projectViewNewTask` decides, asked with no section or filter.
+    private func defaultListId(projectId: String) -> String? {
+        try? ProjectViewRule.newTaskListId(projectId: projectId,
+                                           savedListIds: rows.answers[projectId]?.savedListIds,
+                                           lists: listService.lists,
+                                           defaultListId: rows.defaultListId(projectId: projectId))
+    }
+
     private func content(projectId: String) -> some View {
         let byId = listsById
         let rowIds = rows.rowIds(projectId: projectId)
+        let defaultId = defaultListId(projectId: projectId)
         return VStack(alignment: .leading, spacing: Theme.spacing8) {
             ForEach(rowIds.compactMap { byId[$0] }) { rowList in
-                listRow(rowList, projectId: projectId,
+                listRow(rowList, projectId: projectId, isDefault: rowList.id == defaultId,
                         offer: BoardRowsEditing.offer(for: rowList.id, in: rowIds, operations: operations))
             }
             if BoardRowsEditing.offersAdd(operations: operations) {
@@ -59,10 +69,29 @@ struct BoardRowsEditor<Row: View>: View {
         .accessibilityIdentifier("listSettings.boardRows")
     }
 
-    private func listRow(_ rowList: TaskList, projectId: String, offer: BoardRowsEditing.Offer) -> some View {
+    private func listRow(_ rowList: TaskList, projectId: String, isDefault: Bool,
+                         offer: BoardRowsEditing.Offer) -> some View {
         HStack(spacing: Theme.spacing8) {
+            // The default list, where a task added in the project view goes (ADEV-765). Any other
+            // row's star makes it the default.
+            Button {
+                guard !isDefault else { return }
+                _Concurrency.Task { await rows.saveDefaultList(rowList.id, projectId: projectId) }
+            } label: {
+                Image(systemName: isDefault ? "star.fill" : "star")
+                    .foregroundColor(isDefault ? palette.accent : palette.textMuted)
+            }
+            .accessibilityLabel(String(format: NSLocalizedString(
+                isDefault ? "project_view.default_list" : "project_view.make_default_list", comment: ""),
+                rowList.name))
+            .accessibilityIdentifier("listSettings.boardRows.\(rowList.id).default")
             Text(rowList.name)
                 .foregroundColor(palette.textPrimary)
+            if isDefault {
+                Text(NSLocalizedString("project_view.default_badge", comment: ""))
+                    .font(Theme.Typography.caption1())
+                    .foregroundColor(palette.textMuted)
+            }
             Spacer()
             if offer.moveUp {
                 Button { move(rowList, projectId: projectId, up: true) } label: {

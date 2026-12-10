@@ -23,6 +23,8 @@ struct ProjectTasksView: View {
     @ThemedPalette private var palette
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
+    /// A list picked in the composer's menu, for this visit; nil follows the core's choice.
+    @State private var composerListId: String?
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -34,6 +36,10 @@ struct ProjectTasksView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top) { header.background(palette.bgPrimary) }
+                // List view's composer (ADEV-765); the board adds from each column's footer.
+                .safeAreaInset(edge: .bottom) {
+                    if viewMode != ProjectViewMode.board { composer }
+                }
                 .background(palette.bgPrimary)
             .navigationBarHidden(true)
             .navigationDestination(for: String.self) { taskId in
@@ -54,7 +60,10 @@ struct ProjectTasksView: View {
         } message: {
             Text(verbatim: dropError ?? "")
         }
-        .task(id: projectId) { await boardRows.load(projectId: projectId) }
+        .task(id: projectId) {
+            composerListId = nil
+            await boardRows.load(projectId: projectId)
+        }
         .accessibilityIdentifier("projectView.\(projectId)")
     }
 
@@ -113,7 +122,8 @@ struct ProjectTasksView: View {
                     Section {
                         ForEach(section.tasks) { task in
                             NavigationLink(value: task.id) {
-                                TaskRowView(task: task, onToggle: { toggle(task) })
+                                TaskRowView(task: task, onToggle: { toggle(task) },
+                                            viewingProjectId: projectId)
                             }
                             .listRowBackground(palette.bgPrimary)
                             .listRowSeparator(.hidden)
@@ -131,8 +141,7 @@ struct ProjectTasksView: View {
     }
 
     /// The board view (ADEV-751): the project's columns, one page per column on a phone and side by
-    /// side on a wide iPad, as a list's board. No "+ Add task" footer yet: where a new task goes in a
-    /// project is the composer's slice of ADEV-751.
+    /// side on a wide iPad, as a list's board. Each column's "+ Add task" adds to `newTaskList`.
     private func boardContent(_ view: ProjectViewRule.View) -> some View {
         GeometryReader { geo in
             let columnsVisible = boardColumnsVisible(availableWidth: geo.size.width)
@@ -143,7 +152,9 @@ struct ProjectTasksView: View {
                         BoardColumnView(
                             column: column.column,
                             tasks: column.tasks,
-                            selectedList: nil,
+                            // The footer adds to where a new task goes (ADEV-765).
+                            selectedList: newTaskList,
+                            conveysSelectedList: false,
                             onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
                             onOpenCard: { task in TaskPresenter.shared.showTask(task) },
                             doneSince: $doneSince,
@@ -190,6 +201,59 @@ struct ProjectTasksView: View {
         }
     }
 
+    // MARK: - Where a new task goes (ADEV-765, spec rule 7)
+
+    /// The project's lists, in board order: what the composer's list menu offers.
+    private var projectLists: [TaskList] {
+        let byId = Dictionary(listService.lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return boardRows.rowIds(projectId: projectId).compactMap { byId[$0] }
+    }
+
+    /// The list a new task joins: the one picked in the composer while it is still the project's,
+    /// else the core's choice from the saved filter and default list.
+    private var newTaskList: TaskList? {
+        let lists = projectLists
+        if let picked = composerListId, let list = lists.first(where: { $0.id == picked }) { return list }
+        do {
+            let id = try ProjectViewRule.newTaskListId(
+                projectId: projectId, savedListIds: boardRows.answers[projectId]?.savedListIds,
+                lists: listService.lists, filterInLists: boardRows.filterInLists(projectId: projectId),
+                defaultListId: boardRows.defaultListId(projectId: projectId))
+            return listService.lists.first { $0.id == id }
+        } catch {
+            AppLog.debug("❌ [ProjectTasksView] projectViewNewTask failed: \(error)")
+            return nil
+        }
+    }
+
+    /// The quick-add bar, with where the task goes and the list menu to send it elsewhere.
+    @ViewBuilder
+    private var composer: some View {
+        if let target = newTaskList {
+            VStack(alignment: .leading, spacing: Theme.spacing4) {
+                Menu {
+                    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: Binding(
+                        get: { target.id }, set: { composerListId = $0 })) {
+                        ForEach(projectLists) { list in
+                            Text(verbatim: list.name).tag(list.id)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: Theme.spacing4) {
+                        Text(String(format: NSLocalizedString("project_view.adding_to", comment: ""), target.name))
+                        Image(systemName: "chevron.down")
+                    }
+                    .font(Theme.Typography.caption1())
+                    .foregroundColor(palette.textSecondary)
+                }
+                .padding(.horizontal, Theme.spacing16)
+                .accessibilityIdentifier("projectView.composerList")
+                QuickAddTaskView(selectedList: target)
+            }
+            .padding(.bottom, Theme.spacing8)
+        }
+    }
+
     /// Done's window, kept per project as a list keeps its own.
     private var doneSinceKey: String { "project:\(projectId)" }
 
@@ -202,6 +266,7 @@ struct ProjectTasksView: View {
                 projectId: projectId,
                 savedListIds: boardRows.answers[projectId]?.savedListIds,
                 lists: listService.lists, tasks: taskService.tasks, view: view, viewMode: viewMode,
+                defaultListId: boardRows.defaultListId(projectId: projectId),
                 customStates: project?.customStates, currentUserId: AuthManager.shared.userId,
                 wide: false, now: Date())
         } catch {

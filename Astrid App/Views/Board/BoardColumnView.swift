@@ -122,6 +122,9 @@ struct BoardColumnView: View {
     /// The project's regular (domain) list — used by the inline footer
     /// so newly-added tasks land in the right list. Nil hides the footer.
     let selectedList: TaskList?
+    /// Whether the board is `selectedList`'s own, so its chip is noise on every card. A project
+    /// board (ADEV-765) only adds new tasks there: the core already chose each card's chips.
+    var conveysSelectedList: Bool = true
     /// Parent callback: persist the drop. `index` is the desired slot
     /// in the column AFTER the drop (0 = top; tasks.count = end).
     let onDropAt: (BoardCardPayload, Int) -> Void
@@ -228,7 +231,7 @@ struct BoardColumnView: View {
     /// (task e5c74b5e): a column is a role, and a card's status is its
     /// `statusRole`, never a membership.
     private var rowHiddenListIds: Set<String> {
-        guard let domainListId = selectedList?.id else { return [] }
+        guard conveysSelectedList, let domainListId = selectedList?.id else { return [] }
         return [domainListId]
     }
 

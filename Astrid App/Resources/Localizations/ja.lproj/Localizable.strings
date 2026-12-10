@@ -1715,6 +1715,11 @@
 "projects.name_required" = "プロジェクトには名前が必要です。";
 "projects.sort_list" = "リスト";
 "projects.view_empty" = "このプロジェクトのリストにタスクはありません";
+"project_view.add_to_list" = "リストに追加";
+"project_view.adding_to" = "%@ に追加";
+"project_view.default_list" = "%@（デフォルトのリスト）";
+"project_view.make_default_list" = "%@ をデフォルトのリストにする";
+"project_view.default_badge" = "デフォルト";
 "projects.open_project" = "%@を開く";
 
 /* Bring your own server (ADEV-118) */

@@ -73,4 +73,14 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
         guard !viewedBoards.isDisjoint(with: taskBoards) else { return nil }
         return of(task, lists: lists, projects: projects)
     }
+
+    /// The pill a row draws in the project view of `projectId` (ADEV-765, spec rule 2): the task's
+    /// status when it is on one of the project's lists. Pass the cached task: a project row's
+    /// `lists` are the core's chips, which leave out the section's own list.
+    static func inProject(_ task: Task, projectId: String,
+                          lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
+        let membership = taskListMembershipIds(task)
+        guard lists.contains(where: { $0.projectId == projectId && membership.contains($0.id) }) else { return nil }
+        return of(task, lists: lists, projects: projects)
+    }
 }
