@@ -383,20 +383,12 @@ struct BoardColumnView: View {
     /// where a release lands. The card reports its own extent so it can.
     @ViewBuilder
     private func cardSlot(for task: Task, at index: Int) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing2) {
-            BoardTaskCardView(task: task, hiddenListIds: rowHiddenListIds,
-                              isSelected: task.id == selectedTaskId)
-            // The escalation reason and "In progress · 14m" are on the card's meta row now, never
-            // under the card (ADEV-743; `BoardCardMeta`).
-            // The Pending results column draws each card's experiment results (ADEV-323).
-            if column.id == GoalSignalsWording.resultsColumnRole {
-                PendingResultsCardStrip(taskId: task.id)
-            }
-            // An idea card's one-tap Estimate (ADEV-329); nothing on any other card.
-            EstimateCardControl(task: task)
-                .font(Theme.Typography.caption1())
-                .padding(.horizontal, Theme.spacing8)
-        }
+        // The card and nothing beside it (ADEV-752, `nothing-below-board-cards`): every note is on the
+        // card's meta row (`BoardCardMeta`) or inside `BoardTaskCardView`, never under it. The Pending
+        // results column's experiment lines draw inside the card (ADEV-323).
+        BoardTaskCardView(task: task, hiddenListIds: rowHiddenListIds,
+                          isSelected: task.id == selectedTaskId,
+                          showsResults: column.id == GoalSignalsWording.resultsColumnRole)
             // A tap opens the details the way a list row does — the panel beside the card on
             // iPad, the push on iPhone — never inline in the column (AITD-679). The leading control
             // inside the card intercepts its own taps first, so picking a status doesn't also open

@@ -28,6 +28,8 @@ struct BoardTaskCardView: View {
     var hiddenListIds: Set<String> = []
     /// Highlighted when this card's task is the one open in the detail panel.
     var isSelected: Bool = false
+    /// The Pending results column's experiment lines, drawn inside the card (ADEV-752; ADEV-323).
+    var showsResults: Bool = false
 
     private var effectiveTheme: String {
         ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
@@ -42,7 +44,13 @@ struct BoardTaskCardView: View {
     var body: some View {
         // A question the assignee owes an answer is a pill in the card's bottom row, after the
         // task id (ADEV-550; it sat at the top of the card under ADEV-538). TaskRowView draws it.
-        row
+        VStack(alignment: .leading, spacing: Theme.spacing2) {
+            row
+            if showsResults {
+                PendingResultsCardStrip(taskId: task.id)
+                    .padding(.bottom, Theme.spacing4)
+            }
+        }
         .background(
             RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
                 .fill(cardBackgroundColor)
