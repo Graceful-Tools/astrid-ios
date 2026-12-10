@@ -139,7 +139,7 @@ struct ProjectTasksView: View {
             let columnsVisible = boardColumnsVisible(availableWidth: geo.size.width)
             let columnWidth = geo.size.width / CGFloat(columnsVisible)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 0) {
+                LazyHStack(alignment: .top, spacing: .zero) {
                     ForEach(boardColumns(view)) { column in
                         BoardColumnView(
                             column: column.column,
