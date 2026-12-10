@@ -796,6 +796,32 @@ export const rules = [
     },
   },
   {
+    id: 'mac-voice-add',
+    why: 'Voice add on the Mac (ADEV-796) needs the audio-input entitlement in every sandboxed build, or the mic records silence, and both prompts in every Mac configuration, or macOS kills the app when it asks.',
+    prompts: ['INFOPLIST_KEY_NSMicrophoneUsageDescription', 'INFOPLIST_KEY_NSSpeechRecognitionUsageDescription'],
+    run(ctx) {
+      const v = []
+      const shipped = ['Astrid Mac/Astrid Mac.entitlements', 'Astrid Mac/Astrid Mac Direct.entitlements',
+        ...['Brands/Whitelabel/Whitelabel-Mac.entitlements', 'Brands/Whitelabel/Whitelabel-Mac-Direct.entitlements'].filter(ctx.exists)]
+      for (const file of shipped) {
+        if (!ctx.exists(file)) { v.push(...missingFile(ctx, file)); continue }
+        if (ctx.plist(file)['com.apple.security.device.audio-input'] !== true) {
+          v.push({ file, line: 0, message: 'lacks com.apple.security.device.audio-input, so the voice-add mic hears nothing' })
+        }
+      }
+      const pbx = 'Astrid App.xcodeproj/project.pbxproj'
+      if (!ctx.exists(pbx)) return [...v, ...missingFile(ctx, pbx)]
+      // A Mac app configuration is the one that declares the Reminders prompt.
+      const configs = ctx.read(pbx).split(/\n\t\t[0-9A-F]{24} \/\* /).filter((b) => b.includes('INFOPLIST_KEY_NSRemindersFullAccessUsageDescription'))
+      if (!configs.length) v.push({ file: pbx, line: 0, message: 'found no Mac configuration (none declares the Reminders prompt)' })
+      for (const block of configs) {
+        const name = block.split(' ')[0]
+        for (const key of this.prompts) if (!block.includes(`${key} = `)) v.push({ file: pbx, line: 0, message: `Mac configuration ${name} lacks ${key}` })
+      }
+      return v
+    },
+  },
+  {
     id: 'mac-text-size',
     why: 'Mac views set fonts with .macFont(…), so the text-size setting reaches them.',
     run(ctx) {

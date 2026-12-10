@@ -69,6 +69,7 @@ struct MacGeneralSettingsView: View {
     // Scroll bars are hidden by default (task 01d8cfa1); this puts them back for anyone who
     // wants the system behaviour.
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
+    @AppStorage(VoiceAdd.enabledKey) private var voiceAddEnabled = true
 
     var body: some View {
         MacSettingsColumn {
@@ -100,6 +101,17 @@ struct MacGeneralSettingsView: View {
                     Text(NSLocalizedString("mac.smart_parse_hint", comment: ""))
                         .macFont(.caption).foregroundStyle(Theme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                // Voice add (ADEV-796): the device-local switch for the quick-add mic, shown only
+                // where this Mac can transcribe on device — elsewhere there is no mic to turn off.
+                if VoiceAddRecorder.isSupported {
+                    VStack(alignment: .leading, spacing: Theme.spacing4) {
+                        Toggle(NSLocalizedString("voice_add.setting_title", comment: ""), isOn: $voiceAddEnabled)
+                            .accessibilityIdentifier("settings.voiceAdd")
+                        Text(NSLocalizedString("voice_add.setting_description", comment: ""))
+                            .macFont(.caption).foregroundStyle(Theme.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 // Sub-tasks display (consumed by the list's subtask rendering, 3c945236).
                 Picker(NSLocalizedString("mac.subtasks", comment: ""), selection: Binding(

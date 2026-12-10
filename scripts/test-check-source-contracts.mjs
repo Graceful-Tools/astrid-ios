@@ -203,6 +203,14 @@ const trips = {
     'Astrid Mac/Astrid Mac Direct.entitlements': plist({ 'com.apple.security.personal-information.calendars': '<true/>' }),
     'ci_scripts/AstridMacCI.entitlements': plist({}),
   }),
+  // ADEV-796: a Mac build without the mic entitlement or a prompt.
+  'mac-voice-add': () => fixture({
+    'Astrid Mac/Astrid Mac.entitlements': plist({ 'com.apple.security.device.audio-input': '<true/>' }),
+    'Astrid Mac/Astrid Mac Direct.entitlements': plist({}),
+    'Astrid App.xcodeproj/project.pbxproj': '\t\tAAAAAAAAAAAAAAAAAAAAAAAA /* Debug */ = {\n'
+      + '\t\t\t\tINFOPLIST_KEY_NSMicrophoneUsageDescription = "x";\n'
+      + '\t\t\t\tINFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "x";\n\t\t};\n',
+  }),
   'mac-text-size': () => fixture({ 'Astrid Mac/V.swift': 'Text("x").font(.headline)\n' }),
   'localized-keys': () => fixture({
     ...strings({ 'present.key': 'Here', 'mac.quick_add_placeholder': 'Add a task…', 'update.available_title': 'A new %@ is ready' },

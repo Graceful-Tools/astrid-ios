@@ -47,6 +47,13 @@ struct MacQuickAddBar: View {
     @State private var draftAssigneeOverride: String?      // "" = explicitly no one
     @State private var showDraftDefaults = false
     @FocusState private var focused: Bool
+    // Voice add (ADEV-796): on-device dictation into the field, the iOS recorder and rules.
+    @AppStorage(VoiceAdd.enabledKey) private var voiceAddEnabled = true
+    @StateObject private var voiceRecorder = VoiceAddRecorder()
+    /// What the field held when listening started; the words follow it. Nil when not dictating,
+    /// so a result arriving after the task was added cannot refill the cleared field.
+    @State private var dictationBase: String?
+    @State private var voiceFailure: VoiceAddRecorder.Failure?
 
     var body: some View {
         // iOS QuickAddTaskView layout (task 022701f3): checkbox on the LEFT, the bordered input in
@@ -124,6 +131,10 @@ struct MacQuickAddBar: View {
                 .accessibilityIdentifier("tasks.quickAdd.defaultDueDate")
             }
 
+            if VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled) {
+                voiceButton
+            }
+
             // Right: ⊕ commits the draft (iOS parity); dimmed and inert while empty.
             // ⊕ adds the task AND opens its details (iOS / web parity); Return just adds.
             Button { commitDraft(openDetails: true) } label: {
@@ -145,9 +156,29 @@ struct MacQuickAddBar: View {
         .background(MacSelectionStyle.fill(isSelected: false), in: RoundedRectangle(cornerRadius: style == .list ? 10 : 6))
         .overlay(RoundedRectangle(cornerRadius: style == .list ? 10 : 6).stroke(Theme.inputBorder, lineWidth: 0.5))
 
+        let card = bar
+            .onChange(of: voiceRecorder.transcript) { _, transcript in
+                guard let base = dictationBase else { return }
+                draftTitle = VoiceAdd.field(typed: base, transcript: transcript.text)
+            }
+            .onDisappear {
+                dictationBase = nil
+                _Concurrency.Task { _ = await voiceRecorder.stop() }
+            }
+            .alert(
+                NSLocalizedString("voice_add.failed_title", comment: ""),
+                isPresented: Binding(get: { voiceFailure != nil }, set: { if !$0 { voiceFailure = nil } })
+            ) {
+                Button(NSLocalizedString("actions.ok", comment: ""), role: .cancel) {}
+            } message: {
+                Text(voiceFailure == .microphoneDenied
+                     ? NSLocalizedString("voice_add.microphone_denied", comment: "")
+                     : NSLocalizedString("voice_add.unavailable", comment: ""))
+            }
+
         switch style {
         case .list:
-            bar
+            card
                 // The lift shadow falls AWAY from the rows: down when the card leads the list, up
                 // when it trails.
                 .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: MacAddTaskBar.placement == .top ? 2 : -2)
@@ -159,7 +190,61 @@ struct MacQuickAddBar: View {
                 .macTextSelection()
         case .boardColumn:
             // The column is already the frame; the cards above it carry no lift either.
-            bar.frame(maxWidth: .infinity).macTextSelection()
+            card.frame(maxWidth: .infinity).macTextSelection()
+        }
+    }
+
+    // MARK: - Voice add (ADEV-796)
+
+    /// The mic: click to dictate into the field, click again to stop. The words are on-device
+    /// speech; the person still adds the task with Return or ⊕, as on iOS.
+    private var voiceButton: some View {
+        Button(action: toggleDictation) {
+            Group {
+                switch voiceRecorder.phase {
+                case .preparing:
+                    ProgressView().controlSize(.small)
+                case .listening:
+                    Image(systemName: "stop.circle.fill").foregroundStyle(Theme.priorityHigh)
+                case .idle:
+                    Image(systemName: "mic.fill").foregroundStyle(Theme.textMuted)
+                }
+            }
+            .macFont(style == .list ? .title2 : .title3)
+        }
+        .buttonStyle(.plain)
+        .disabled(voiceRecorder.phase == .preparing)
+        .macPointingHand()
+        .help(voiceLabel)
+        .accessibilityLabel(voiceLabel)
+        .accessibilityIdentifier("quickAdd.voice")
+    }
+
+    private var voiceLabel: String {
+        voiceRecorder.phase == .listening
+            ? NSLocalizedString("voice_add.stop", comment: "")
+            : NSLocalizedString("voice_add.start", comment: "")
+    }
+
+    private func toggleDictation() {
+        if voiceRecorder.phase == .listening {
+            guard let base = dictationBase else { return }
+            dictationBase = nil
+            _Concurrency.Task {
+                let spoken = await voiceRecorder.stop()
+                draftTitle = VoiceAdd.field(typed: base, transcript: spoken)
+                focused = true
+            }
+            return
+        }
+        dictationBase = draftTitle
+        _Concurrency.Task {
+            do {
+                try await voiceRecorder.start()
+            } catch {
+                dictationBase = nil
+                voiceFailure = error as? VoiceAddRecorder.Failure ?? .unavailable
+            }
         }
     }
 
@@ -271,6 +356,11 @@ struct MacQuickAddBar: View {
             complete = card.complete
         }
         draftTitle = ""
+        // Adding while still dictating ends the dictation; its last words must not refill the field.
+        if dictationBase != nil {
+            dictationBase = nil
+            _Concurrency.Task { _ = await voiceRecorder.stop() }
+        }
         if MacAddTaskBar.retainsFocusAfterCommit { focused = true }
         let assigneeOverride = draftAssigneeOverride
         draftPriorityOverride = nil          // the overrides apply to one task, like iOS
