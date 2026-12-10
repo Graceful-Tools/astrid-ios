@@ -27,6 +27,7 @@ struct ProjectStateQuickPicker: View {
     /// The task's columns and which one it is in, from the core (AITD-461). Shared, so a picker
     /// opened again draws its last answer at once while the core is asked again.
     @ObservedObject private var options = TaskStatusOptions.shared
+    @ThemedPalette private var palette
 
     private var answer: TaskStatusOptions.Answer? { options.answers[task.id] }
 
@@ -46,17 +47,14 @@ struct ProjectStateQuickPicker: View {
         // them hides states the task can be moved to.
         FlowLayout(spacing: Theme.spacing8, rowSpacing: Theme.spacing8) {
             ForEach(columns) { column in
+                let chip = StatusChipStyle.colors(selected: column.id == currentColumnId, palette: palette)
                 Button { move(to: column) } label: {
                     Text(column.name)
                         .font(Theme.Typography.caption1())
                         .padding(.horizontal, Theme.spacing12)
                         .padding(.vertical, Theme.spacing8)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                                .fill(column.id == currentColumnId
-                                      ? Theme.accent.opacity(0.22) : Theme.bgSecondary))
-                        .foregroundColor(column.id == currentColumnId
-                                         ? Theme.accent : Theme.textPrimary)
+                        .background(RoundedRectangle(cornerRadius: Theme.radiusMedium).fill(chip.fill))
+                        .foregroundColor(chip.text)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(column.name)

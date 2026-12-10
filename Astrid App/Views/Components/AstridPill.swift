@@ -58,6 +58,15 @@ struct AstridPill: View {
     }
 }
 
+/// A board-state chip (ADEV-753), iOS's task detail and the Mac's: the column the task is in is
+/// solid accent with white text; the others are the theme's pill, so dark mode is never a row of
+/// white chips.
+enum StatusChipStyle {
+    static func colors(selected: Bool, palette: AstridTokens.Palette) -> (fill: Color, text: Color) {
+        selected ? (palette.accent, palette.accentText) : (palette.pillBg, palette.textPrimary)
+    }
+}
+
 /// A card's "New question" badge (ADEV-538): the card's assignee owes an answer. Draws nothing
 /// unless `TaskAttention` says the card carries an open question. iOS and Mac cards both use it.
 /// Solid red with white text so it stands out from the card's other pills (Jon, ADEV-550).

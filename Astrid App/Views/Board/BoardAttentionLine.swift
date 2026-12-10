@@ -23,18 +23,19 @@ struct BoardAttentionLine: View {
 /// A Doing card an agent is on says so on its meta row (ADEV-723, ADEV-743; `TaskWorkingLine`):
 /// "In progress · 14m", or "Waiting to land · 14m" muted once the session is over. Opening the
 /// card lands on the pickup comment, where the device and session are.
+/// A solid blue pill with white text in every theme (ADEV-753: blue text on a dark card was hard to
+/// read). The words say whether the session is still live.
 struct BoardWorkingLine: View {
+    static let style = AstridPill.Style.solid(fill: Theme.accent, text: Theme.accentText)
+
     let task: Task
-    @ThemedPalette private var palette
 
     var body: some View {
         // Re-read every minute so the age moves while the board is open.
         TimelineView(.periodic(from: .now, by: 60)) { context in
             if let line = TaskWorkingLine.line(for: task, now: context.date) {
-                Label(line.text, systemImage: line.live ? "circle.fill" : "clock")
+                AstridPill(text: line.text, style: Self.style)
                     .font(Theme.Typography.caption1())
-                    .foregroundStyle(line.live ? Theme.accent : palette.textMuted)
-                    .lineLimit(1)
                     .accessibilityIdentifier("board-working-line")
             }
         }
