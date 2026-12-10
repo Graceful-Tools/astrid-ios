@@ -1,4 +1,13 @@
 /* Navigation */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "音声でタスクを追加";
+"voice_add.stop" = "聞き取りを停止";
+"voice_add.failed_title" = "音声追加は利用できません";
+"voice_add.microphone_denied" = "マイクへのアクセスがオフです。音声でタスクを追加するには設定でオンにしてください。";
+"voice_add.unavailable" = "このデバイスでは、お使いの言語のオンデバイス音声認識を利用できません。";
+"voice_add.setting_title" = "音声追加";
+"voice_add.setting_description" = "クイック追加にマイクを表示します。音声はこのデバイス上で文字に変換されます。";
+
 "navigation.my_tasks" = "マイタスク";
 "navigation.today" = "今日";
 "navigation.lists" = "リスト";

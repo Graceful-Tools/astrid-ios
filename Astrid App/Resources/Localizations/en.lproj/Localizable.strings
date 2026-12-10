@@ -1,4 +1,13 @@
 /* User Menu */
+/* Voice add-task (ADEV-745) */
+"voice_add.start" = "Add a task by voice";
+"voice_add.stop" = "Stop listening";
+"voice_add.failed_title" = "Voice add isn't available";
+"voice_add.microphone_denied" = "Microphone access is off. Turn it on in Settings to add tasks by voice.";
+"voice_add.unavailable" = "On-device speech isn't available for your language on this device.";
+"voice_add.setting_title" = "Voice add";
+"voice_add.setting_description" = "Show a mic in quick add. Your voice is transcribed on this device.";
+
 "userMenu.refreshData" = "Refresh Data";
 
 /* Navigation */

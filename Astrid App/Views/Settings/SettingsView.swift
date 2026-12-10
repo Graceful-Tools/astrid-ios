@@ -501,6 +501,8 @@ private struct SettingsSyncSection: View {
 private struct SettingsPreferencesSection: View {
     @ThemedPalette private var palette
     @ObservedObject private var userSettings = UserSettingsService.shared
+    /// Voice add-task (ADEV-745): a device-local switch for the quick-add mic.
+    @AppStorage(VoiceAdd.enabledKey) private var voiceAddEnabled = true
 
     var body: some View {
         Section(NSLocalizedString("preferences", comment: "")) {
@@ -532,6 +534,22 @@ private struct SettingsPreferencesSection: View {
                 }
             }
             .tint(Theme.accent)
+
+            // Only where the device can transcribe on device: elsewhere there is no mic to turn off.
+            if VoiceAddRecorder.isSupported {
+                Toggle(isOn: $voiceAddEnabled) {
+                    VStack(alignment: .leading, spacing: Theme.spacing4) {
+                        Text(NSLocalizedString("voice_add.setting_title", comment: "Voice add"))
+                            .font(Theme.Typography.body())
+                            .foregroundColor(palette.textPrimary)
+                        Text(NSLocalizedString("voice_add.setting_description", comment: "Show a mic in quick add"))
+                            .font(Theme.Typography.caption2())
+                            .foregroundColor(palette.textSecondary)
+                    }
+                }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("settings.voiceAdd")
+            }
         }
     }
 }
