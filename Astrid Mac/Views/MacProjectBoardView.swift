@@ -11,6 +11,12 @@
 //  Each row IS the list's board (ADEV-59): `MacBoardView` asked for the list's row of the project,
 //  at a fixed height — column panels with their names and counts, three or four cards that scroll
 //  inside each column, and Add a task at the bottom of every column.
+//
+//  The lanes are the project view's board sorted by List (ADEV-764; spec astrid-web
+//  `docs/specs/PROJECT_VIEW.md`). The toolbar's List View / Board View switch and, in list view,
+//  the sort a list has turn it into one list of the project's tasks (the core's `projectView`),
+//  in sections when sorted by List. The choice is saved with the person's project view (ADEV-766);
+//  `MacProjectViewPlan` decides.
 
 #if os(macOS)
 import SwiftUI
@@ -26,6 +32,7 @@ struct MacProjectBoardView: View {
     @StateObject private var listService = ListService.shared
     @StateObject private var rows = ProjectBoardRowsService.shared
     @StateObject private var goalsService = ProjectGoalsService.shared
+    @StateObject private var taskService = TaskService.shared
     @State private var isDropTarget = false
     /// New List… from Add list (AITD-681): a list born in this project, then a row here.
     @State private var creatingList = false
@@ -39,9 +46,34 @@ struct MacProjectBoardView: View {
         return rows.rowIds(projectId: projectId).compactMap { byId[$0] }
     }
 
+    /// Lanes or list, from the person's saved project view (ADEV-764).
+    private var plan: MacProjectViewPlan {
+        MacProjectViewPlan.plan(savedMode: rows.views[projectId]?.viewMode, savedSort: rows.views[projectId]?.sortBy)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             toolbar
+            switch plan {
+            case .lanes: lanes
+            case .list(let sortBy): listView(sortBy: sortBy)
+            }
+        }
+        .background(isDropTarget ? Theme.bgTertiary : Theme.bgPrimary)
+        // A list dragged from the sidebar becomes a row (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
+        .dropDestination(for: String.self) { payloads, _ in
+            let listIds = payloads.compactMap(ProjectBoardListDrag.listId(from:))
+            guard !listIds.isEmpty else { return false }
+            for listId in listIds { add(listId) }
+            return true
+        } isTargeted: { isDropTarget = $0 }
+        .task(id: projectId) { await rows.load(projectId: projectId) }
+        .task(id: projectId) { await goalsService.load(projectId: projectId) }
+        .accessibilityIdentifier("projectBoard")
+    }
+
+    /// The board sorted by List: a lane per list.
+    private var lanes: some View {
             // Rows stack and scroll down; each row's columns scroll across on their own, as the
             // list's board does, and its cards scroll inside the fixed-height column (ADEV-59).
             ScrollView(.vertical) {
@@ -60,22 +92,92 @@ struct MacProjectBoardView: View {
             }
             .macScrollBars(showScrollBars)
             .scrollContentBackground(.hidden)
+    }
+
+    /// List view (ADEV-764): every task in the project's lists, each once, with its lists as chips,
+    /// in sections when sorted by List. The arrangement is the core's `projectView`.
+    private func listView(sortBy: String) -> some View {
+        let sections = arranged(sortBy: sortBy)?.sections ?? []
+        return ScrollView(.vertical) {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if sections.allSatisfy({ $0.tasks.isEmpty }) {
+                    Text(NSLocalizedString("projects.view_empty", comment: ""))
+                        .macFont(.callout).foregroundStyle(Theme.textMuted)
+                        .padding(AstridTokens.Space.s16)
+                }
+                ForEach(sections) { section in
+                    if let title = section.title {
+                        Text(verbatim: title).macFont(.headline).foregroundStyle(Theme.textPrimary)
+                            .padding(.horizontal, MacLayout.boardPadding)
+                            .padding(.top, AstridTokens.Space.s16)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(section.tasks) { task in
+                        MacTaskRow(task: task, isEditing: false, editingTitle: .constant(""),
+                                   isSelected: task.id == selectedTaskId,
+                                   onToggle: { toggle(task) }, onCommitEdit: {}, onCancelEdit: {},
+                                   onSelect: { onOpenTask(task.id, nil) })
+                    }
+                }
+            }
         }
-        .background(isDropTarget ? Theme.bgTertiary : Theme.bgPrimary)
-        // A list dragged from the sidebar becomes a row (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
-        .dropDestination(for: String.self) { payloads, _ in
-            let listIds = payloads.compactMap(ProjectBoardListDrag.listId(from:))
-            guard !listIds.isEmpty else { return false }
-            for listId in listIds { add(listId) }
-            return true
-        } isTargeted: { isDropTarget = $0 }
-        .task(id: projectId) { await rows.load(projectId: projectId) }
-        .task(id: projectId) { await goalsService.load(projectId: projectId) }
-        .accessibilityIdentifier("projectBoard")
+        .macScrollBars(showScrollBars)
+        .scrollContentBackground(.hidden)
+        .accessibilityIdentifier("projectView.list")
+    }
+
+    /// The core's list view of the project, or nil when it could not answer.
+    private func arranged(sortBy: String) -> ProjectViewRule.View? {
+        var view = TaskList(id: "project-view", name: "")
+        view.sortBy = sortBy
+        do {
+            return try ProjectViewRule.build(
+                projectId: projectId, savedListIds: rows.answers[projectId]?.savedListIds,
+                lists: listService.lists, tasks: taskService.tasks, view: view,
+                viewMode: ProjectViewMode.list, customStates: ProjectService.shared.project(id: projectId)?.customStates,
+                currentUserId: AuthManager.shared.userId, wide: true, now: Date())
+        } catch {
+            AppLog.debug("❌ [MacProjectBoardView] projectView failed: \(error)")
+            return nil
+        }
+    }
+
+    private func toggle(_ task: Task) {
+        // The cached task, not the chip-carrying copy: completion goes through the one door.
+        let held = taskService.tasksById[task.id] ?? task
+        _Concurrency.Task { _ = try? await taskService.completeTask(id: held.id, completed: !held.completed, task: held) }
+    }
+
+    /// The List View / Board View switch a list has, and in list view its sort (ADEV-764).
+    private var viewControls: some View {
+        HStack(spacing: AstridTokens.Space.s8) {
+            Picker("", selection: Binding(
+                get: { plan == .lanes ? ProjectViewMode.board : ProjectViewMode.list },
+                set: { mode in _Concurrency.Task { await rows.saveViewMode(mode, projectId: projectId) } })) {
+                Label(NSLocalizedString("mac.view_list", comment: ""), systemImage: "list.bullet").tag(ProjectViewMode.list)
+                Label(NSLocalizedString("mac.view_board", comment: ""), systemImage: "rectangle.split.3x1").tag(ProjectViewMode.board)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityIdentifier("projectView.mode")
+            if case .list = plan {
+                Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
+                    get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
+                    set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
+                    ForEach(ProjectViewSort.options, id: \.value) { option in
+                        Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
+                    }
+                }
+                .fixedSize()
+                .accessibilityIdentifier("projectView.sort")
+            }
+        }
     }
 
     private var toolbar: some View {
         HStack(spacing: AstridTokens.Space.s12) {
+            viewControls
             Spacer()
             if rows.saveFailed == projectId {
                 Text(NSLocalizedString("project_mode.board_save_failed", comment: ""))
