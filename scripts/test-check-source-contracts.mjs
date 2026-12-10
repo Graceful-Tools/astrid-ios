@@ -64,6 +64,22 @@ test('every rule has a fixture below', () => {
 const view = (body) => `struct V: View {\n    var body: some View {\n        ${body}\n    }\n}\n`
 
 const trips = {
+  'mac-target-uikit': () => fixture({
+    'Astrid App.xcodeproj/project.pbxproj': [
+      '\t\tCBFACADE0000000000000001 /* Exceptions for "Astrid App" folder in "Astrid Mac" target */ = {',
+      '\t\t\tisa = PBXFileSystemSynchronizedBuildFileExceptionSet;',
+      '\t\t\tmembershipExceptions = (',
+      '\t\t\t\tViews/IOSOnly.swift,',
+      '\t\t\t\tViews/Chat,',
+      '\t\t\t);',
+      '\t\t};',
+    ].join('\n') + '\n',
+    'Astrid App/Views/Components/Shared.swift': '//  Shared.swift\nimport SwiftUI\nimport UIKit\n',
+    'Astrid App/Views/Components/Guarded.swift': '#if os(iOS)\nimport SwiftUI\nimport UIKit\n#endif\n',
+    'Astrid App/Views/IOSOnly.swift': 'import UIKit\n',
+    'Astrid App/Views/Chat/ChatThing.swift': 'import UIKit\n',
+    'Astrid App/Core/Mentions.swift': '// import UIKit is only a comment here\n',
+  }),
   'shared-url-session': () => fixture({
     'Astrid App/Core/Networking/AstridHTTP.swift': 'let s = URLSession.shared // the one place allowed\n',
     'Astrid App/Core/Services/Thing.swift': 'let data = try await URLSession.shared.data(from: url)\n',
@@ -259,6 +275,11 @@ test('ADEV-752 nothing-below-board-cards flags the stack and what is in it, neve
     + '        BoardTaskCardView(task: task, showsResults: column.id == GoalSignalsWording.resultsColumnRole)\n'
     + '            .modifier(BoardCardCalloutAnchor(taskId: task.id))\n' })
   assert.deepEqual(violations(onlyTheCard, 'nothing-below-board-cards'), [])
+})
+
+test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {
+  const found = violations(trips['mac-target-uikit'](), 'mac-target-uikit')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Components/Shared.swift:3'])
 })
 
 test('shared-url-session ignores comments and the networking layer itself', () => {

@@ -5,7 +5,7 @@
 // as what it must: a reopened task, a task with no marker, a build that does not carry the fix.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitingSha, buildCarrying, closingComment } from './lib/built-task-closer.mjs';
+import { awaitingSha, buildCarrying, closeRequests, closingComment } from './lib/built-task-closer.mjs';
 
 const AGENT = 'ai-agent-claude';
 const c = (createdAt, content, extra = {}) => ({ createdAt, content, authorId: AGENT, systemEventType: null, ...extra });
@@ -198,4 +198,18 @@ test('build watch: its own comment never counts as an agent answering a person (
     c('2026-12-06T11:00:00Z', 'This still scrolls wrong', { authorId: 'person' }),
     c('2026-12-06T12:00:00Z', watchComment({ sha: 'f0e1234', kind: 'triggered', workflows: INTERNAL })),
   ]), null);
+});
+
+// ADEV-772: the closing comment and the completion went out unsigned, so the server signed them
+// as the OAuth client's owner. "In TestFlight: iOS build N" and "marked this as complete" read as
+// Jon, and the fleet throughput report credited him with 27 of 38 iOS completions in a week.
+test('the closing comment and the completion are both signed as the agent (ADEV-772)', () => {
+  const [comment, complete] = closeRequests({ taskId: 't1', sha: 'abc1234', ios: { number: 1641 }, mac: null, agentId: AGENT });
+  assert.equal(comment.path, '/api/v1/tasks/t1/comments');
+  assert.equal(comment.method, 'POST');
+  assert.equal(JSON.parse(comment.body).aiAgentId, AGENT);
+  assert.equal(JSON.parse(comment.body).type, 'MARKDOWN');
+  assert.equal(complete.path, '/api/v1/tasks/t1');
+  assert.equal(complete.method, 'PUT');
+  assert.deepEqual(JSON.parse(complete.body), { completed: true, aiAgentId: AGENT });
 });

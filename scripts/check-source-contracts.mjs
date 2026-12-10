@@ -128,6 +128,33 @@ const lineOf = (text, index) => text.slice(0, index).split('\n').length
 
 export const rules = [
   {
+    id: 'mac-target-uikit',
+    why: 'The Astrid Mac target compiles every file under `Astrid App/` except those its pbxproj exception set ("Exceptions for \"Astrid App\" folder in \"Astrid Mac\" target") lists, so a new view under a shared folder that imports UIKit without `#if os(iOS)` breaks the Mac build. Step 7 builds only iOS, so it used to surface at step 8 (the Mac brand audit), about 20 minutes into predeploy (ADEV-777, found on ADEV-758).',
+    run(ctx) {
+      const pbx = 'Astrid App.xcodeproj/project.pbxproj'
+      const text = ctx.tryRead(pbx)
+      if (text === null) return missingFile(ctx, pbx)
+      const set = /Exceptions for "Astrid App" folder in "Astrid Mac" target \*\/ = \{[\s\S]*?membershipExceptions = \(([\s\S]*?)\);/.exec(text)
+      if (!set) return [{ file: pbx, line: 0, message: 'has no "Astrid App" exception set for the Astrid Mac target — this rule cannot tell which files the Mac compiles' }]
+      const excluded = set[1].split('\n').map((l) => l.trim().replace(/,$/, '').replace(/^"|"$/g, '')).filter(Boolean)
+      const skipsMac = (rel) => excluded.some((e) => rel === e || rel.startsWith(`${e}/`))
+      const v = []
+      for (const file of ctx.files(['Astrid App'])) {
+        if (skipsMac(file.slice('Astrid App/'.length))) continue
+        let depth = 0
+        ctx.read(file).split('\n').forEach((line, index) => {
+          const t = line.trim()
+          if (/^#if\b/.test(t)) depth += 1
+          else if (/^#endif\b/.test(t)) depth = Math.max(0, depth - 1)
+          else if (depth === 0 && /^(@\w+\s+)?import\s+UIKit\b/.test(t)) {
+            v.push({ file, line: index + 1, message: 'imports UIKit outside #if os(iOS), and the Mac target compiles it — wrap the file in #if os(iOS) or add it to the Mac exception set' })
+          }
+        })
+      }
+      return v
+    },
+  },
+  {
     id: 'shared-url-session',
     why: '`URLSession.shared` skips the timeout, the path-safety backstop and the UI-test cookie isolation `AstridHTTP` applies (AITD-338, AITD-353).',
     run(ctx) {
