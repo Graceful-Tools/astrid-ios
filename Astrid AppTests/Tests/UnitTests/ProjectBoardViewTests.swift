@@ -36,22 +36,8 @@ final class ProjectBoardViewTests: XCTestCase {
                                          now: Date())
     }
 
-    // MARK: The switch
-
-    /// ADEV-751: a phone opens a project in list view (spec decision 4); the switch is kept per
-    /// project on this device, beside the sort, until the server holds it (web ADEV-710).
-    func testTheViewModeIsListUntilBoardIsChosen_ADEV751() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ProjectBoardViewTests"))
-        defaults.removePersistentDomain(forName: "ProjectBoardViewTests")
-        XCTAssertEqual(ProjectViewMode.saved(projectId: "p1", defaults: defaults), ProjectViewMode.list)
-        ProjectViewMode.save(ProjectViewMode.board, projectId: "p1", defaults: defaults)
-        XCTAssertEqual(ProjectViewMode.saved(projectId: "p1", defaults: defaults), ProjectViewMode.board)
-        XCTAssertEqual(ProjectViewMode.saved(projectId: "p2", defaults: defaults), ProjectViewMode.list)
-        ProjectViewMode.save(ProjectViewMode.list, projectId: "p1", defaults: defaults)
-        XCTAssertEqual(ProjectViewMode.saved(projectId: "p1", defaults: defaults), ProjectViewMode.list)
-    }
-
     // MARK: The board
+    // The switch itself is saved on the server since ADEV-766: ProjectBoardRowsServiceTests.
 
     /// ADEV-751: board view is the project's columns, every task once, in one section per column.
     func testTheFlatBoardIsTheProjectsColumnsWithEveryTaskOnce_ADEV751() throws {
