@@ -1,6 +1,7 @@
 /* User Menu */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "Add a task by voice";
+"voice_add.comment_start" = "Comment by voice";
 "voice_add.stop" = "Stop listening";
 "voice_add.failed_title" = "Voice add isn't available";
 "voice_add.microphone_denied" = "Microphone access is off. Turn it on in Settings to add tasks by voice.";

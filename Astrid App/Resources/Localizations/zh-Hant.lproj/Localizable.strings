@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "語音新增任務";
+"voice_add.comment_start" = "語音留言";
 "voice_add.stop" = "停止聆聽";
 "voice_add.failed_title" = "語音新增無法使用";
 "voice_add.microphone_denied" = "麥克風存取已關閉。請在「設定」中開啟，以便用語音新增任務。";

@@ -45,4 +45,23 @@ final class VoiceAddOfferingTests: XCTestCase {
         XCTAssertEqual(VoiceAdd.field(typed: "Buy milk ", transcript: " tomorrow "), "Buy milk tomorrow")
         XCTAssertEqual(VoiceAdd.field(typed: "Buy milk", transcript: "   "), "Buy milk", "silence changes nothing")
     }
+
+    // ADEV-808: like WhatsApp, the mic and the add/send button share one slot. An empty field
+    // shows the mic; as soon as there is something to add or send, the slot becomes the + (quick
+    // add) or send (comments). While listening the slot stays the stop button, even though the
+    // words are already filling the field, so dictation can always be stopped.
+    func test_ADEV808_micShowsOnlyWhileThereIsNothingToSend() {
+        XCTAssertEqual(VoiceAdd.trailingControl(text: "", micAvailable: true, listening: false), .mic)
+        XCTAssertEqual(VoiceAdd.trailingControl(text: "  \n", micAvailable: true, listening: false), .mic,
+                       "whitespace is nothing to send")
+        XCTAssertEqual(VoiceAdd.trailingControl(text: "Buy milk", micAvailable: true, listening: false), .submit)
+        XCTAssertEqual(VoiceAdd.trailingControl(text: "", micAvailable: false, listening: false), .submit,
+                       "no mic on this device: the add/send button stays where it was")
+        XCTAssertEqual(VoiceAdd.trailingControl(text: "Call mom", micAvailable: true, listening: true), .mic,
+                       "listening keeps the stop button, not the + the transcript would otherwise bring")
+    }
+
+    func test_ADEV808_anAttachmentIsSomethingToSend() {
+        XCTAssertEqual(VoiceAdd.trailingControl(text: "", hasAttachments: true, micAvailable: true, listening: false), .submit)
+    }
 }

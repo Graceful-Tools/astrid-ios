@@ -79,6 +79,12 @@ struct TaskDetailViewNew: View {
     @State private var isSubmittingComment = false
     @FocusState private var isCommentFocused: Bool
 
+    // Voice comments (ADEV-808): the same on-device dictation as quick add, in the send slot.
+    @AppStorage(VoiceAdd.enabledKey) private var voiceAddEnabled = true
+    @StateObject private var commentVoiceRecorder = VoiceAddRecorder()
+    @State private var commentDictationBase: String?
+    @State private var commentVoiceFailure: VoiceAddRecorder.Failure?
+
     // Autocomplete state for comment input (@mentions, #lists, !tasks)
     @State private var activeTrigger: AutocompleteItem.AutocompleteType?
     @State private var triggerPosition: String.Index?
@@ -760,23 +766,55 @@ struct TaskDetailViewNew: View {
                         .stroke(commentInputBorderColor, lineWidth: 1)
                 )
 
-                // Send button
-                Button {
-                    _Concurrency.Task { await submitComment() }
-                } label: {
-                    if isSubmittingComment {
-                        ProgressView()
-                            .tint(Theme.accent)
-                    } else {
-                        Image(systemName: "paperplane.fill")
-                            .font(.system(size: 20))
-                            .foregroundColor(canSubmitComment ? Theme.accent : commentInputMutedColor)
+                // One slot, as in WhatsApp (ADEV-808): the mic while there is nothing to send,
+                // send once there is. A comment being sent keeps the send button's spinner.
+                Group {
+                    switch isSubmittingComment ? .submit : VoiceAdd.trailingControl(
+                        text: newCommentText,
+                        hasAttachments: !attachedFiles.isEmpty,
+                        micAvailable: VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled),
+                        listening: commentVoiceRecorder.phase != .idle
+                    ) {
+                    case .mic:
+                        commentVoiceButton
+                    case .submit:
+                        Button {
+                            _Concurrency.Task { await submitComment() }
+                        } label: {
+                            if isSubmittingComment {
+                                ProgressView()
+                                    .tint(Theme.accent)
+                            } else {
+                                Image(systemName: "paperplane.fill")
+                                    .foregroundColor(canSubmitComment ? Theme.accent : commentInputMutedColor)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!canSubmitComment || isSubmittingComment)
+                        .accessibilityIdentifier("comment.send")
                     }
                 }
+                .font(.system(size: 20))
                 .frame(width: 34, height: 34)
-                .buttonStyle(.plain)
-                .disabled(!canSubmitComment || isSubmittingComment)
             }
+        }
+        .onChange(of: commentVoiceRecorder.transcript) { _, transcript in
+            guard let base = commentDictationBase else { return }
+            newCommentText = VoiceAdd.field(typed: base, transcript: transcript.text)
+        }
+        .onDisappear {
+            commentDictationBase = nil
+            _Concurrency.Task { _ = await commentVoiceRecorder.stop() }
+        }
+        .alert(
+            NSLocalizedString("voice_add.failed_title", comment: "Voice add could not start"),
+            isPresented: Binding(get: { commentVoiceFailure != nil }, set: { if !$0 { commentVoiceFailure = nil } })
+        ) {
+            Button(NSLocalizedString("actions.ok", comment: "OK"), role: .cancel) {}
+        } message: {
+            Text(commentVoiceFailure == .microphoneDenied
+                 ? NSLocalizedString("voice_add.microphone_denied", comment: "Mic access is off")
+                 : NSLocalizedString("voice_add.unavailable", comment: "Speech unavailable"))
         }
         .padding(.horizontal, Theme.spacing16)
         .padding(.vertical, Theme.spacing12)
@@ -840,6 +878,54 @@ struct TaskDetailViewNew: View {
 
     private var canSubmitComment: Bool {
         ChatComposer.canSend(text: newCommentText, hasAttachments: !attachedFiles.isEmpty)
+    }
+
+    /// The comment mic (ADEV-808): tap to dictate into the comment, tap again to stop. The words
+    /// are on-device speech; the person still sends with the send button that replaces the mic.
+    private var commentVoiceButton: some View {
+        Button(action: toggleCommentDictation) {
+            Group {
+                switch commentVoiceRecorder.phase {
+                case .preparing:
+                    ProgressView()
+                case .listening:
+                    Image(systemName: "stop.circle.fill")
+                        .foregroundColor(Theme.priorityHigh)
+                case .idle:
+                    Image(systemName: "mic.fill")
+                        .foregroundColor(Theme.accent)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(commentVoiceRecorder.phase == .preparing)
+        .accessibilityIdentifier("comment.voice")
+        .accessibilityLabel(commentVoiceRecorder.phase == .listening
+            ? NSLocalizedString("voice_add.stop", comment: "Stop listening")
+            : NSLocalizedString("voice_add.comment_start", comment: "Comment by voice"))
+    }
+
+    private func toggleCommentDictation() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if commentVoiceRecorder.phase == .listening {
+            guard let base = commentDictationBase else { return }
+            commentDictationBase = nil
+            _Concurrency.Task {
+                let spoken = await commentVoiceRecorder.stop()
+                newCommentText = VoiceAdd.field(typed: base, transcript: spoken)
+                isCommentFocused = true
+            }
+            return
+        }
+        commentDictationBase = newCommentText
+        _Concurrency.Task {
+            do {
+                try await commentVoiceRecorder.start()
+            } catch {
+                commentDictationBase = nil
+                commentVoiceFailure = error as? VoiceAddRecorder.Failure ?? .unavailable
+            }
+        }
     }
 
     private var commentInputTextColor: Color {

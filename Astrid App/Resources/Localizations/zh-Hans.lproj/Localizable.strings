@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "语音添加任务";
+"voice_add.comment_start" = "语音评论";
 "voice_add.stop" = "停止聆听";
 "voice_add.failed_title" = "语音添加不可用";
 "voice_add.microphone_denied" = "麦克风访问已关闭。请在“设置”中打开，以便用语音添加任务。";

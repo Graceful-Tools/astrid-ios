@@ -1,6 +1,7 @@
 /* Navigation */
 /* Voice add-task (ADEV-745) */
 "voice_add.start" = "Añadir una tarea por voz";
+"voice_add.comment_start" = "Comentar por voz";
 "voice_add.stop" = "Dejar de escuchar";
 "voice_add.failed_title" = "La entrada por voz no está disponible";
 "voice_add.microphone_denied" = "El acceso al micrófono está desactivado. Actívalo en Ajustes para añadir tareas por voz.";
