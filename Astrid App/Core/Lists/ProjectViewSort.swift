@@ -1,7 +1,7 @@
 //  ProjectViewSort.swift
 //  The sorts a project view offers (ADEV-711): a list's, less Manual (a project stores no order of
-//  its own, spec rule 6), plus List, which groups by list. Kept per project on this device until the
-//  server holds a person's project view (web ADEV-710).
+//  its own, spec rule 6), plus List, which groups by list. The person's choice is saved on the server
+//  with the board rows (ADEV-766): `ProjectBoardRowsService.sortBy` / `saveSort`.
 
 import Foundation
 
@@ -22,18 +22,4 @@ enum ProjectViewSort {
         Option(value: "createdAt", labelKey: "lists.created_date"),
         Option(value: "completedAt", labelKey: "lists.recently_completed"),
     ]
-
-    private static func key(_ projectId: String) -> String { "projectView.sort.\(projectId)" }
-
-    static func saved(projectId: String, defaults: UserDefaults = .standard) -> String? {
-        defaults.string(forKey: key(projectId))
-    }
-
-    static func save(_ sort: String?, projectId: String, defaults: UserDefaults = .standard) {
-        if let sort, sort != automatic {
-            defaults.set(sort, forKey: key(projectId))
-        } else {
-            defaults.removeObject(forKey: key(projectId))
-        }
-    }
 }
