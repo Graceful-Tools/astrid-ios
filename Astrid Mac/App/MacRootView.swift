@@ -1201,8 +1201,7 @@ struct MacRootView: View {
             // room (AITD-679); full screen fills the content area.
             .overlay(alignment: MacDetailPresentation.alignment(for: detailStyle, side: popoutSide)) {
                 if detailStyle != .none, let id = selectedTaskIds.first,
-                   // O(1) only: `tasksForSelection` here would re-run the entire filter→sort→
-                   // splice pipeline on every body evaluation (the cost 4e0ce183 removed).
+                   // O(1) only: `tasksForSelection` re-runs the whole pipeline per body (4e0ce183).
                    let task = taskService.tasksById[id] {
                     if detailStyle == .fullScreen {
                         // Full screen (42013da7): the panel fills the content area so the
