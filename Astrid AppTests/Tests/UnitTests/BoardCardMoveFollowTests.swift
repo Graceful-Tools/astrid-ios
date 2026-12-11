@@ -92,4 +92,36 @@ final class BoardCardMoveFollowTests: XCTestCase {
         reporter.reanchorOpenedCard(taskId: "other")
         XCTAssertEqual(reporter.openedCard, .init(taskId: "t", frame: frame))
     }
+
+    // MARK: - Close, move, open again — ADEV-833
+    //
+    // "[mac] task details overlay doesn't land in correct location after board move. it should
+    // close task details, move card, open task details in right location."
+
+    func testTheOpenCardMovingClosesItsPanelUntilTheCardSettles_ADEV833() {
+        var reopen = BoardCardCallout.MoveReopen()
+        XCTAssertTrue(reopen.showsPanel(for: "t"))
+        reopen.began(.init(taskId: "t", columnId: "done"), openTaskId: "t")
+        XCTAssertFalse(reopen.showsPanel(for: "t"), "the panel closes while its card moves")
+        XCTAssertTrue(reopen.settled(taskId: "t"), "the card settled: open the panel again")
+        XCTAssertTrue(reopen.showsPanel(for: "t"))
+        XCTAssertFalse(reopen.settled(taskId: "t"), "only once per move")
+    }
+
+    func testAnotherCardMovingLeavesThePanelOpen_ADEV833() {
+        var reopen = BoardCardCallout.MoveReopen()
+        reopen.began(.init(taskId: "other", columnId: "done"), openTaskId: "t")
+        XCTAssertTrue(reopen.showsPanel(for: "t"))
+        XCTAssertFalse(reopen.settled(taskId: "other"), "nothing was closed, so nothing reopens")
+    }
+
+    func testOpeningAnotherTaskMidMoveShowsThatTask_ADEV833() {
+        var reopen = BoardCardCallout.MoveReopen()
+        reopen.began(.init(taskId: "t", columnId: "done"), openTaskId: "t")
+        reopen.selectionChanged(to: "u")
+        XCTAssertTrue(reopen.showsPanel(for: "u"))
+        XCTAssertFalse(reopen.settled(taskId: "t"), "the move it was waiting on no longer matters")
+        reopen.selectionChanged(to: nil)
+        XCTAssertFalse(reopen.showsPanel(for: nil), "nothing open, nothing shown")
+    }
 }
