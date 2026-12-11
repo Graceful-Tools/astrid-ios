@@ -29,6 +29,9 @@ struct MacQuickAddBar: View {
     /// Set on a board: the column the card should be born in, role and all (AITD-328).
     var column: ProjectBoardColumn? = nil
     var style: Style = .list
+    /// Where the card sits, so its lift shadow falls away from the rows: the list column's rule
+    /// unless the caller places it elsewhere (the project view's bar trails, ADEV-828).
+    var placement: MacAddTaskBar.Placement = MacAddTaskBar.placement
     /// Whether the caret belongs here right now (MacAddTaskBar.shouldTakeFocus), re-asked on
     /// appear and whenever `focusKey` changes.
     var takesFocus = false
@@ -192,7 +195,7 @@ struct MacQuickAddBar: View {
             card
                 // The lift shadow falls AWAY from the rows: down when the card leads the list, up
                 // when it trails.
-                .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: MacAddTaskBar.placement == .top ? 2 : -2)
+                .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: placement == .top ? 2 : -2)
                 .frame(maxWidth: .infinity)
                 // Same outer margin as a row CARD: the rows sit inside an inset List, so matching
                 // their 8pt card padding alone left the add row wider than the rows above it.
