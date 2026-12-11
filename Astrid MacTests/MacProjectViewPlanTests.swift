@@ -80,6 +80,19 @@ final class MacProjectViewPlanTests: XCTestCase {
         XCTAssertFalse(MacProjectViewPlan.board(sortBy: "priority").showsAddBar)
     }
 
+    /// ADEV-828 (reopened): the board in a sort other than List had no way to add a task. Like a
+    /// list's board, every column but Done gets an Add-a-task field at its foot.
+    func testTheFlatBoardAddsUnderEachColumnButDone_ADEV828() {
+        func column(_ id: String, _ kind: ProjectBoardColumnKind) -> ProjectBoardColumn {
+            ProjectBoardColumn(id: id, name: id, description: "", kind: kind)
+        }
+        XCTAssertTrue(MacProjectViewPlan.board(sortBy: "priority").addsUnderColumns)
+        XCTAssertTrue(MacProjectViewPlan.lanes.addsUnderColumns)
+        XCTAssertFalse(MacProjectViewPlan.list(sortBy: "auto").addsUnderColumns)
+        XCTAssertTrue(MacProjectViewPlan.columnAdds(column("ready", .status)))
+        XCTAssertFalse(MacProjectViewPlan.columnAdds(column("done", .done)))
+    }
+
     /// ADEV-828: the project's bar sits at the bottom of the view, as Jon asked and as iPhone's
     /// project composer does (ADEV-765).
     func testTheProjectAddBarSitsAtTheBottom_ADEV828() {

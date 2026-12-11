@@ -264,7 +264,7 @@ struct MacBoardView: View {
             .frame(maxHeight: .infinity)
             // Stays at the bottom of the column (iPad/web placement). Not on Done, as on iOS
             // (`BoardColumnView.shouldShowFooter`): a card is not born finished (ADEV-60).
-            if col.kind != .done { addCardField(col) }
+            if MacProjectViewPlan.columnAdds(col) { addCardField(col) }
         }
         .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)
         .frame(width: columnWidth, alignment: .leading)

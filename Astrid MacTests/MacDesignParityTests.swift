@@ -15,7 +15,10 @@ final class MacDesignParityTests: XCTestCase {
 
     func testDoneHasNoAddATaskBarAsOnIOS_ADEV60() throws {
         let source = try RepositoryLocator.source(at: "Astrid Mac/Views/MacBoardView.swift")
-        XCTAssertTrue(source.contains("if col.kind != .done { addCardField(col) }"))
+        // One rule for the list board and the project board (ADEV-828): never on Done.
+        XCTAssertTrue(source.contains("if MacProjectViewPlan.columnAdds(col) { addCardField(col) }"))
+        XCTAssertFalse(MacProjectViewPlan.columnAdds(
+            ProjectBoardColumn(id: "done", name: "Done", description: "", kind: .done)))
     }
 
     func testSidebarSharesFavoritesOrderAndPrivacyGlyphWithIOS_ADEV60() throws {
