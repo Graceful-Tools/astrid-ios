@@ -26,8 +26,10 @@ struct MacBoardView: View {
     /// Where the open card was when it was clicked (global), for which edge a column it moves
     /// into scrolls to (ADEV-175). Nil scrolls to the leading edge.
     var openedCardFrame: CGRect? = nil
+    /// The open card is leaving its column: close the pop-out while it moves (ADEV-833).
+    var onCardWillMove: (BoardCardCallout.Spot) -> Void = { _ in }
     /// The open card moved column and the board has scrolled it into view: dock the pop-out
-    /// beside it there (ADEV-175).
+    /// beside it there (ADEV-175), opening it again (ADEV-833).
     var onCardMoved: (String) -> Void = { _ in }
     /// Draw this list as its row of a project's board: the project's columns, the list's cards
     /// (core `projectBoardRow`, D67). Nil is the list's own board (ADEV-59).
@@ -63,6 +65,10 @@ struct MacBoardView: View {
     @State private var boardWidth: CGFloat = 0
     /// The board's frame in the global space — which half the open card was in (ADEV-175).
     @State private var boardFrame: CGRect = .zero
+    /// The moved card, once the board has scrolled its new column into view: that column then
+    /// scrolls the card into view, and only after both does the pop-out open again (ADEV-833).
+    /// The two scrolls used to run at once, and the pop-out docked at a mid-scroll frame.
+    @State private var settlingSpot: BoardCardCallout.Spot?
 
     /// The open task and the column its card is in (ADEV-175).
     private var selectedSpot: BoardCardCallout.Spot? {
@@ -146,14 +152,16 @@ struct MacBoardView: View {
             .contentMargins(.horizontal, MacLayout.boardPadding, for: .scrollContent)
             // The open card moved column — completed into Done, marked to-do out of it: scroll the
             // column it went to into view on the side it was opened on, clear of the pop-out, then
-            // dock the pop-out beside it so the arrow points at it (ADEV-175).
+            // the column scrolls the card into view (ADEV-175). The pop-out closes for the move and
+            // opens again beside the card once both scrolls are done (ADEV-833).
             .onChange(of: selectedSpot) { old, new in
                 guard let moved = BoardCardCallout.moved(from: old, to: new) else { return }
+                onCardWillMove(moved)
                 let edge = BoardCardCallout.scrollEdge(openedCard: openedCardFrame, board: boardFrame)
                 withAnimation(MacMotion.medium, completionCriteria: .logicallyComplete) {
                     proxy.scrollTo(moved.columnId, anchor: edge == .leading ? .leading : .trailing)
                 } completion: {
-                    onCardMoved(moved.taskId)
+                    settlingSpot = moved
                 }
             }
             } // ScrollViewReader
@@ -239,12 +247,16 @@ struct MacBoardView: View {
             }
             .macScrollBars(showScrollBars)
             .scrollContentBackground(.hidden)
-            // The open card arriving in this column scrolls into view, so the pop-out's arrow has
-            // a card to point at (ADEV-175).
-            .onChange(of: selectedSpot) { old, new in
-                guard let moved = BoardCardCallout.moved(from: old, to: new), moved.columnId == col.id
-                else { return }
-                withAnimation(MacMotion.medium) { cardsProxy.scrollTo(moved.taskId, anchor: .center) }
+            // The open card arriving in this column scrolls into view once the board has scrolled
+            // to the column, so the pop-out has a card to open beside (ADEV-175, ADEV-833).
+            .onChange(of: settlingSpot) { _, spot in
+                guard let spot, spot.columnId == col.id else { return }
+                withAnimation(MacMotion.medium, completionCriteria: .logicallyComplete) {
+                    cardsProxy.scrollTo(spot.taskId, anchor: .center)
+                } completion: {
+                    settlingSpot = nil
+                    onCardMoved(spot.taskId)
+                }
             }
             } // ScrollViewReader
             // Takes the room left over between the header and the add field, so those two

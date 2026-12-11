@@ -110,6 +110,44 @@ enum BoardCardCallout {
         return openedCard.midX > board.midX ? .trailing : .leading
     }
 
+    // MARK: - Close, move, open again — ADEV-833
+
+    /// The open card moving column closes its panel, and the panel opens again beside the card
+    /// once the card has settled (ADEV-833, Jon: "it should close task details, move card, open
+    /// task details in right location"). Keeping the panel up through the move left it docked
+    /// wherever the card was mid-scroll. Closing and opening reuse the panel's own transitions,
+    /// so the move adds nothing new to look at.
+    struct MoveReopen: Equatable {
+        /// The task whose panel is closed while its card moves.
+        private(set) var movingTaskId: String?
+
+        init() {}
+
+        /// The board saw a card change column. Only the open card's move closes the panel.
+        mutating func began(_ moved: Spot, openTaskId: String?) {
+            if moved.taskId == openTaskId { movingTaskId = moved.taskId }
+        }
+
+        /// The moved card has scrolled into view. True when its panel was closed for the move and
+        /// should open again now, beside the card where it is.
+        mutating func settled(taskId: String) -> Bool {
+            guard movingTaskId == taskId else { return false }
+            movingTaskId = nil
+            return true
+        }
+
+        /// Another task opened, or the panel closed, while a card was moving: that move no
+        /// longer holds anything back.
+        mutating func selectionChanged(to openTaskId: String?) {
+            if movingTaskId != openTaskId { movingTaskId = nil }
+        }
+
+        /// Whether the open task's panel is drawn.
+        func showsPanel(for openTaskId: String?) -> Bool {
+            openTaskId != nil && openTaskId != movingTaskId
+        }
+    }
+
     /// astrid-core's `rows::callout::GUTTER`, published in its fixture.
     static let gutter: CGFloat = 8
 }

@@ -50,6 +50,7 @@ struct MacRootView: View {
     /// The board card a click opened the pop-out from, and where it was then. The side is decided
     /// from this once: a pop-out that hopped sides as the board scrolled would chase the card.
     @State private var openedBoardCard: (taskId: String, frame: CGRect)?
+    @State private var boardMoveReopen = BoardCardCallout.MoveReopen()  // closes for a card move, reopens beside it (ADEV-833)
     @State private var scrollAccum: CGFloat = 0    // accumulated scroll while the pop-out is open
     @State private var contentWidth: CGFloat = 0   // responsive 2/3-column (23c98550)
     @State private var windowWidth: CGFloat = 0    // decides the chat column — see chatColumnVisible
@@ -522,8 +523,9 @@ struct MacRootView: View {
                      selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
                      selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
                      onOpenCard: { openBoardCard($0, frame: $1) }, openedCardFrame: openedBoardCard?.frame,
-                     onCardMoved: { openedBoardCard = MacTaskDetailPopout.reanchored(openedBoardCard, movedTaskId: $0,
-                         selectedTaskIds: selectedTaskIds, cardFrame: selectedCardFrame) })
+                     onCardWillMove: { MacTaskDetailPopout.cardWillMove($0, reopen: &boardMoveReopen, selectedTaskIds: selectedTaskIds) },
+                     onCardMoved: { MacTaskDetailPopout.cardMoved($0, opened: &openedBoardCard, reopen: &boardMoveReopen,
+                                                                  selectedTaskIds: selectedTaskIds, cardFrame: selectedCardFrame) })
     }
 
     /// A virtual/saved-filter list can't take a quick-add or a New Task (it owns no real tasks).
@@ -1211,7 +1213,7 @@ struct MacRootView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(MacDetailChrome.background)
                             .transition(.opacity)
-                    } else {
+                    } else if boardMoveReopen.showsPanel(for: id) {
                         taskDetailPopout(task)
                             // Unfolds OUT OF the arrow and folds back into it the same way — the
                             // panel grows horizontally from the arrow's position, which sits at the
@@ -1228,9 +1230,7 @@ struct MacRootView: View {
             .coordinateSpace(name: "contentArea")              // rows report frames in this space
             .onPreferenceChange(MacSelectedRowMidYKey.self) { selectedRowMidY = $0 }
             .onPreferenceChange(MacSelectedCardFrameKey.self) { selectedCardFrame = $0 }
-            .onChange(of: selectedTaskIds) { _, ids in
-                if let opened = openedBoardCard, ids != [opened.taskId] { openedBoardCard = nil }
-            }
+            .onChange(of: selectedTaskIds) { MacTaskDetailPopout.selectionChanged($1, opened: &openedBoardCard, reopen: &boardMoveReopen) }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
             .animation(MacMotion.medium, value: contentMode)   // list/board/chat switch eases (4c7b9f08)
