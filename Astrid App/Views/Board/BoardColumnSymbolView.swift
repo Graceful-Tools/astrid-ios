@@ -278,7 +278,7 @@ struct BoardColumnHeaderLeading: View {
     let textInset: CGFloat
 
     var body: some View {
-        if let symbol = BoardColumnSymbol.forColumn(id: column.id, kind: column.kind) {
+        if let symbol = BoardColumnSymbol.forColumn(id: column.id, kind: column.kind, name: column.name) {
             BoardColumnSymbolView(symbol: symbol, size: size)
                 .padding(.leading, padding.leading)
                 .padding(.trailing, padding.trailing)
