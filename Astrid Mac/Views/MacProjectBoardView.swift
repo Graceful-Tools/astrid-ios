@@ -28,6 +28,9 @@ struct MacProjectBoardView: View {
     var selectedTaskId: String?
     /// Open a card's task in the detail pop-out, beside the card (its global frame, AITD-679).
     let onOpenTask: (String, CGRect?) -> Void
+    /// The open card changing column closes the pop-out and opens it beside the card again, in
+    /// whichever lane it is in (ADEV-833).
+    var cardMove = MacBoardCardMove()
 
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     @StateObject private var listService = ListService.shared
@@ -100,7 +103,7 @@ struct MacProjectBoardView: View {
                     }
                     ForEach(rowLists) { list in
                         MacProjectBoardRow(projectId: projectId, list: list, selectedTaskId: selectedTaskId,
-                                           onRemove: { remove(list) }, onOpenTask: onOpenTask)
+                                           onRemove: { remove(list) }, onOpenTask: onOpenTask, cardMove: cardMove)
                     }
                 }
             }
@@ -306,12 +309,19 @@ struct MacProjectBoardView: View {
 }
 
 /// One list's row: its header, then the list's own board under the project's columns (ADEV-59).
-private struct MacProjectBoardRow: View {
+struct MacProjectBoardRow: View {
     let projectId: String
     let list: TaskList
     let selectedTaskId: String?
     let onRemove: () -> Void
     let onOpenTask: (String, CGRect?) -> Void
+    var cardMove = MacBoardCardMove()
+
+    /// The list's own board, under the project's columns, told about the open card's moves (ADEV-833).
+    var board: MacBoardView {
+        MacBoardView(listId: list.id, selectedTaskId: selectedTaskId, onOpenCard: onOpenTask, cardMove: cardMove,
+                     rowOfProjectId: projectId, columnHeight: MacLayout.projectBoardRowHeight)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -328,8 +338,7 @@ private struct MacProjectBoardRow: View {
             }
             .padding(.horizontal, MacLayout.boardPadding)
             .padding(.top, MacLayout.boardPadding)
-            MacBoardView(listId: list.id, selectedTaskId: selectedTaskId, onOpenCard: onOpenTask,
-                         rowOfProjectId: projectId, columnHeight: MacLayout.projectBoardRowHeight)
+            board
         }
         .accessibilityIdentifier("projectBoard.row.\(list.id)")
     }

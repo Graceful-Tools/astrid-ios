@@ -6,6 +6,17 @@
 #if os(macOS)
 import SwiftUI
 
+/// What a board tells the pop-out when its open card changes column: close while the card moves,
+/// open again beside it once it has settled (ADEV-833). One value for every board that draws
+/// `MacBoardView` — a list's own board and each lane of a project's board — because the project
+/// board was left without it, and there the pop-out stayed where the card used to be.
+struct MacBoardCardMove {
+    /// Where the open card was when it was clicked (global): the side its new column scrolls to.
+    var openedCardFrame: CGRect?
+    var willMove: (BoardCardCallout.Spot) -> Void = { _ in }
+    var moved: (String) -> Void = { _ in }
+}
+
 struct MacTaskDetailPopout: View {
     let task: Task
     /// Beside a board card: the core's box, the arrow's tip touching the card (AITD-679). nil
@@ -58,6 +69,17 @@ struct MacTaskDetailPopout: View {
                                  reopen: inout BoardCardCallout.MoveReopen) {
         if let card = opened, ids != [card.taskId] { opened = nil }
         reopen.selectionChanged(to: ids.count == 1 ? ids.first : nil)
+    }
+
+    /// The move every board gets (ADEV-833). The selection and the card's frame are read when the
+    /// move happens, not when the board was drawn: the frame that matters is the settled one.
+    static func cardMove(opened: Binding<(taskId: String, frame: CGRect)?>, reopen: Binding<BoardCardCallout.MoveReopen>,
+                         selectedTaskIds: @escaping () -> Set<String>, cardFrame: @escaping () -> CGRect?) -> MacBoardCardMove {
+        MacBoardCardMove(
+            openedCardFrame: opened.wrappedValue?.frame,
+            willMove: { cardWillMove($0, reopen: &reopen.wrappedValue, selectedTaskIds: selectedTaskIds()) },
+            moved: { cardMoved($0, opened: &opened.wrappedValue, reopen: &reopen.wrappedValue,
+                               selectedTaskIds: selectedTaskIds(), cardFrame: cardFrame()) })
     }
 
     /// The open card has settled in its new column: dock the pop-out beside it there (ADEV-175)
