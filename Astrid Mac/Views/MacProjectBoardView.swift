@@ -39,6 +39,8 @@ struct MacProjectBoardView: View {
     @State private var creatingList = false
     /// The flat board's Done window, kept per project as iOS keeps it (ADEV-788).
     @State private var doneSince: DoneSince = .default
+    /// A list picked in the add bar's menu, for this visit; nil follows the core's choice (ADEV-828).
+    @State private var addListId: String?
     private var doneSinceKey: String { "project:\(projectId)" }
 
     private var listsById: [String: TaskList] {
@@ -58,11 +60,13 @@ struct MacProjectBoardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             toolbar
+            if plan.showsAddBar, MacProjectViewPlan.addBarPlacement == .top { addBar }
             switch plan {
             case .lanes: lanes
             case .list(let sortBy): listView(sortBy: sortBy)
             case .board(let sortBy): flatBoard(sortBy: sortBy)
             }
+            if plan.showsAddBar, MacProjectViewPlan.addBarPlacement == .bottom { addBar }
         }
         .background(isDropTarget ? Theme.bgTertiary : Theme.bgPrimary)
         // A list dragged from the sidebar becomes a row (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
@@ -72,7 +76,10 @@ struct MacProjectBoardView: View {
             for listId in listIds { add(listId) }
             return true
         } isTargeted: { isDropTarget = $0 }
-        .task(id: projectId) { await rows.load(projectId: projectId) }
+        .task(id: projectId) {
+            addListId = nil
+            await rows.load(projectId: projectId)
+        }
         .task(id: projectId) { await goalsService.load(projectId: projectId) }
         .task(id: projectId) { doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId) }
         .onChange(of: doneSince) { _, since in since.save(listId: doneSinceKey, userId: AuthManager.shared.userId) }
@@ -131,6 +138,45 @@ struct MacProjectBoardView: View {
         .macScrollBars(showScrollBars)
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("projectView.list")
+    }
+
+    /// The list a task typed into the add bar joins (ADEV-828, spec rule 7).
+    private var newTaskList: TaskList? {
+        MacProjectViewPlan.newTaskList(projectId: projectId, picked: addListId,
+                                       rowIds: rows.rowIds(projectId: projectId),
+                                       savedListIds: rows.answers[projectId]?.savedListIds,
+                                       lists: listService.lists,
+                                       filterInLists: rows.filterInLists(projectId: projectId),
+                                       defaultListId: rows.defaultListId(projectId: projectId))
+    }
+
+    /// List view's add bar (ADEV-828): the list column's own bar, adding into the list the core
+    /// picks, with iPhone's "Adding to" menu to send it to another of the project's lists.
+    @ViewBuilder private var addBar: some View {
+        if let target = newTaskList {
+            VStack(alignment: .leading, spacing: .zero) {
+                Menu {
+                    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: Binding(
+                        get: { target.id }, set: { addListId = $0 })) {
+                        ForEach(rowLists) { list in
+                            Text(verbatim: list.name).tag(list.id)
+                        }
+                    }
+                } label: {
+                    Text(String(format: NSLocalizedString("project_view.adding_to", comment: ""), target.name))
+                        .macFont(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .padding(.horizontal, MacLayout.boardPadding)
+                .padding(.top, AstridTokens.Space.s8)
+                .accessibilityIdentifier("projectView.addToList")
+                MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
+                               placement: MacProjectViewPlan.addBarPlacement,
+                               focusKey: "\(projectId)|\(target.id)",
+                               onOpen: { onOpenTask($0.id, nil) })
+            }
+        }
     }
 
     /// Board view in a sort other than List (ADEV-788): one board on the project's columns.
