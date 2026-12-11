@@ -23,14 +23,11 @@ struct MacBoardView: View {
     /// side of the card with more room (AITD-679). The frame is the card's, in the global space;
     /// nil when there is no card to stand beside (a card just added).
     var onOpenCard: (String, CGRect?) -> Void = { _, _ in }
-    /// Where the open card was when it was clicked (global), for which edge a column it moves
-    /// into scrolls to (ADEV-175). Nil scrolls to the leading edge.
-    var openedCardFrame: CGRect? = nil
-    /// The open card is leaving its column: close the pop-out while it moves (ADEV-833).
-    var onCardWillMove: (BoardCardCallout.Spot) -> Void = { _ in }
-    /// The open card moved column and the board has scrolled it into view: dock the pop-out
-    /// beside it there (ADEV-175), opening it again (ADEV-833).
-    var onCardMoved: (String) -> Void = { _ in }
+    /// The open card changing column (ADEV-175, ADEV-833). `openedCardFrame` is where it was when
+    /// clicked, for which edge its new column scrolls to (nil: the leading edge). `willMove` closes
+    /// the pop-out as the card leaves; `moved` docks it beside the card and opens it again once
+    /// the board and the column have scrolled the card into view.
+    var cardMove = MacBoardCardMove()
     /// Draw this list as its row of a project's board: the project's columns, the list's cards
     /// (core `projectBoardRow`, D67). Nil is the list's own board (ADEV-59).
     var rowOfProjectId: String? = nil
@@ -156,8 +153,8 @@ struct MacBoardView: View {
             // opens again beside the card once both scrolls are done (ADEV-833).
             .onChange(of: selectedSpot) { old, new in
                 guard let moved = BoardCardCallout.moved(from: old, to: new) else { return }
-                onCardWillMove(moved)
-                let edge = BoardCardCallout.scrollEdge(openedCard: openedCardFrame, board: boardFrame)
+                cardMove.willMove(moved)
+                let edge = BoardCardCallout.scrollEdge(openedCard: cardMove.openedCardFrame, board: boardFrame)
                 withAnimation(MacMotion.medium, completionCriteria: .logicallyComplete) {
                     proxy.scrollTo(moved.columnId, anchor: edge == .leading ? .leading : .trailing)
                 } completion: {
@@ -255,7 +252,7 @@ struct MacBoardView: View {
                     cardsProxy.scrollTo(spot.taskId, anchor: .center)
                 } completion: {
                     settlingSpot = nil
-                    onCardMoved(spot.taskId)
+                    cardMove.moved(spot.taskId)
                 }
             }
             } // ScrollViewReader

@@ -45,8 +45,7 @@ struct MacRootView: View {
     @State private var myTasksCount = 0            // memoized sidebar badge (was O(n) per body eval)
     @State private var listCounts: [String: Int] = [:]   // memoized per-list badges — see MacListCount
     @State private var selectedRowMidY: CGFloat?   // pop-out arrow tracks the selected row (a1cb6083)
-    /// The open board card's frame (global), so the pop-out's arrow follows it (AITD-679).
-    @State private var selectedCardFrame: CGRect?
+    @State private var selectedCardFrame: CGRect?  // the open card's frame (global): the arrow follows it (AITD-679)
     /// The board card a click opened the pop-out from, and where it was then. The side is decided
     /// from this once: a pop-out that hopped sides as the board scrolled would chase the card.
     @State private var openedBoardCard: (taskId: String, frame: CGRect)?
@@ -522,10 +521,11 @@ struct MacRootView: View {
         MacBoardView(listId: listId,
                      selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
                      selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
-                     onOpenCard: { openBoardCard($0, frame: $1) }, openedCardFrame: openedBoardCard?.frame,
-                     onCardWillMove: { MacTaskDetailPopout.cardWillMove($0, reopen: &boardMoveReopen, selectedTaskIds: selectedTaskIds) },
-                     onCardMoved: { MacTaskDetailPopout.cardMoved($0, opened: &openedBoardCard, reopen: &boardMoveReopen,
-                                                                  selectedTaskIds: selectedTaskIds, cardFrame: selectedCardFrame) })
+                     onOpenCard: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
+    }
+    private var boardCardMove: MacBoardCardMove {  // list board and project lanes alike (ADEV-833)
+        MacTaskDetailPopout.cardMove(opened: $openedBoardCard, reopen: $boardMoveReopen,
+                                     selectedTaskIds: { selectedTaskIds }, cardFrame: { selectedCardFrame })
     }
 
     /// A virtual/saved-filter list can't take a quick-add or a New Task (it owns no real tasks).
@@ -1172,7 +1172,7 @@ struct MacRootView: View {
                     if let projectId = MacProjectSelection.projectId(from: listId) {
                         MacProjectBoardView(projectId: projectId,
                                             selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
-                                            onOpenTask: { openBoardCard($0, frame: $1) })
+                                            onOpenTask: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
                     } else if listId == Self.searchId {
                         searchView
                     } else if chatColumnVisible, let chatSource {
