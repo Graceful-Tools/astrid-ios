@@ -122,6 +122,9 @@ struct MacTaskDetailPopout: View {
         // FULL height, not centred-and-intrinsic: a shorter card cannot reach rows outside its own
         // vertical extent, so the arrow clamped to the card's edge and pointed at the wrong row.
         .frame(maxHeight: .infinity)
+        // Where the pop-out is, for the UI test that moves its card (ADEV-833).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("taskDetail.popout")
     }
 }
 #endif
