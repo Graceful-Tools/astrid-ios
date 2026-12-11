@@ -254,6 +254,29 @@ final class MacE2EJourneyUITests: XCTestCase {
                                  "the edit appeared after \(seconds)s: the live stream did not carry it, the timer did")
     }
 
+    // MARK: - 9. Click outside the pop-out
+
+    /// A click on the list's blank space closes the task detail pop-out (ADEV-829). It used to
+    /// close only on ✕, Escape, a scroll or a list switch.
+    @MainActor
+    func test09_ADEV829_ClickOutsideThePopoutClosesIt() throws {
+        let fixture = try named("dueToday")
+        let app = try launchSignedIn(selecting: fixture.id)
+        try openMyTasks(app)
+        let titleField = try element(app, "taskDetail.title", timeout: 30)
+        let sidebar = try element(app, "sidebar.myTasks").frame
+        let window = app.windows.firstMatch.frame
+        // Between the sidebar and the pop-out, low in the window: below the rows, above the add bar.
+        let blank = CGPoint(x: (sidebar.maxX + titleField.frame.minX) / 2, y: window.minY + window.height * 0.75)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: blank.x - window.minX, dy: blank.y - window.minY)).click()
+
+        let gone = NSPredicate(format: "exists == false")
+        let closed = XCTWaiter().wait(for: [expectation(for: gone, evaluatedWith: titleField)], timeout: 5)
+        if closed != .completed { attachScreenshot(app, "pop-out still open after an outside click") }
+        XCTAssertEqual(closed, .completed, "a click outside the pop-out closes it")
+    }
+
     // MARK: - Helpers
 
     /// Launch with this run's session and wait for the shell. Signed out WITH a session is the
