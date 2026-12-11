@@ -76,11 +76,13 @@ enum BoardColumnGeometry {
 /// The symbol in a board column's header (ADEV-483): one per state, monochrome line art in the
 /// asset catalog (`board-state-*`), drawn in the theme's ink. A custom column has none.
 enum BoardColumnSymbol: String, CaseIterable, Equatable {
-    case ideas, ready, doing, waiting, results, done
+    case ideas, ready, doing, waiting, testing, results, done
 
     /// Inbox is Ideas (a light bulb), Ready a green light, Doing a turning gear, Waiting an
-    /// hourglass, Pending results A|B, Done a check mark.
-    static func forColumn(id: String, kind: ProjectBoardColumnKind) -> BoardColumnSymbol? {
+    /// hourglass, Pending results A|B, Done a check mark. A testing or experimenting column
+    /// someone added is an arrow forking two ways (ADEV-817), by the same loose name rule (or,
+    /// without a name, its role) that gives it the deciding art when empty (ADEV-604).
+    static func forColumn(id: String, kind: ProjectBoardColumnKind, name: String? = nil) -> BoardColumnSymbol? {
         switch kind {
         case .inbox: return .ideas
         case .done: return .done
@@ -90,7 +92,8 @@ enum BoardColumnSymbol: String, CaseIterable, Equatable {
             case "doing": return .doing
             case "waiting": return .waiting
             case GoalSignalsWording.resultsColumnRole: return .results
-            default: return nil
+            default:
+                return EmpathyArt.isDecidingColumnName(name) || EmpathyArt.isDecidingColumnName(id) ? .testing : nil
             }
         }
     }
@@ -109,7 +112,7 @@ enum BoardColumnSymbol: String, CaseIterable, Equatable {
         case .ready: return .greenLamp
         case .ideas: return .glowingBulb
         case .waiting: return .fallingSand
-        case .doing, .results, .done: return nil
+        case .doing, .testing, .results, .done: return nil
         }
     }
 
