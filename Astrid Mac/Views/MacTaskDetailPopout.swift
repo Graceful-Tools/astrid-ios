@@ -69,6 +69,10 @@ struct MacTaskDetailPopout: View {
             .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.detailPanelRadius)
                 .stroke(MacSelectionStyle.borderColor(isSelected: true),
                         lineWidth: MacSelectionStyle.selectedWidth))
+            // The card's own box, without the margins around it: what "outside" means (ADEV-829).
+            .background(GeometryReader { g in
+                Color.clear.preference(key: MacPopoutCardFrameKey.self, value: g.frame(in: .global))
+            })
             .shadow(color: .black.opacity(0.18), radius: 16, x: side == .trailing ? -2 : 2, y: 4)
             // The arrow is drawn ON TOP of the card, overlapping its edge by a point, so its base
             // MERGES into the card surface. Previously it sat in its own column beside the card:
