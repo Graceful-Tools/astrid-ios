@@ -44,6 +44,30 @@ struct MacTaskDetailPopout: View {
         return (movedTaskId, cardFrame)
     }
 
+    /// The board saw a card change column: the open card's pop-out closes with its own
+    /// transition while the card moves (ADEV-833).
+    static func cardWillMove(_ spot: BoardCardCallout.Spot, reopen: inout BoardCardCallout.MoveReopen,
+                             selectedTaskIds: Set<String>) {
+        let open = selectedTaskIds.count == 1 ? selectedTaskIds.first : nil
+        withAnimation(MacMotion.medium) { reopen.began(spot, openTaskId: open) }
+    }
+
+    /// The selection changed: a dock for another card is dropped, and a move in progress no longer
+    /// holds the pop-out back unless its task is still the open one (ADEV-833).
+    static func selectionChanged(_ ids: Set<String>, opened: inout (taskId: String, frame: CGRect)?,
+                                 reopen: inout BoardCardCallout.MoveReopen) {
+        if let card = opened, ids != [card.taskId] { opened = nil }
+        reopen.selectionChanged(to: ids.count == 1 ? ids.first : nil)
+    }
+
+    /// The open card has settled in its new column: dock the pop-out beside it there (ADEV-175)
+    /// and open it again, the way a click on the card opens it (ADEV-833).
+    static func cardMoved(_ taskId: String, opened: inout (taskId: String, frame: CGRect)?,
+                          reopen: inout BoardCardCallout.MoveReopen, selectedTaskIds: Set<String>, cardFrame: CGRect?) {
+        opened = reanchored(opened, movedTaskId: taskId, selectedTaskIds: selectedTaskIds, cardFrame: cardFrame)
+        withAnimation(MacMotion.medium) { _ = reopen.settled(taskId: taskId) }
+    }
+
     var body: some View {
         if let placed {
             popout
