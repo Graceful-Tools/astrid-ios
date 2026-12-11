@@ -1225,6 +1225,7 @@ struct MacRootView: View {
                     }
                 }
             }
+            .macPopoutClosesOnOutsideClick(isActive: detailStyle == .popout, selection: $selectedTaskIds)
             .coordinateSpace(name: "contentArea")              // rows report frames in this space
             .onPreferenceChange(MacSelectedRowMidYKey.self) { selectedRowMidY = $0 }
             .onPreferenceChange(MacSelectedCardFrameKey.self) { selectedCardFrame = $0 }
