@@ -36,12 +36,21 @@ enum MacProjectViewPlan: Equatable {
 
     // MARK: Adding a task (ADEV-828)
 
-    /// List view adds with the list column's bar (`MacQuickAddBar`). The lanes add under each
-    /// column already, and the flat board's cards come from its lists, so neither draws one.
+    /// List view adds with the list column's bar (`MacQuickAddBar`). The boards add under each
+    /// column instead (`addsUnderColumns`), so neither draws one.
     var showsAddBar: Bool {
         if case .list = self { return true }
         return false
     }
+
+    /// Both boards add a task from the foot of a column, as a list's board does: the lanes through
+    /// each row's own board, the flat board into the list the core picks (ADEV-828, reopened —
+    /// it had no add at all).
+    var addsUnderColumns: Bool { !showsAddBar }
+
+    /// Which columns get the field: all but Done, as on a list's board (ADEV-60): a card is not
+    /// born finished.
+    static func columnAdds(_ column: ProjectBoardColumn) -> Bool { column.kind != .done }
 
     /// The bottom, as Jon asked and as iPhone's project composer (ADEV-765). The list column keeps
     /// its own placement (`MacAddTaskBar.placement`, AITD-300).
