@@ -67,6 +67,22 @@ final class BoardColumnGeometryTests: XCTestCase {
         XCTAssertFalse(BoardColumnSymbol.waiting.turns)
     }
 
+    /// ADEV-817: a testing or experimenting column someone added has the deciding art when empty
+    /// (ADEV-604), so its header carries a symbol too, picked by the same loose name rule.
+    func testADEV_817TestingColumnsHaveAHeaderSymbol() {
+        for name in ["Testing", "Experimenting", "QA", "A/B tests", "User testing", "Trial run"] {
+            XCTAssertEqual(BoardColumnSymbol.forColumn(id: "custom-1", kind: .status, name: name), .testing, name)
+        }
+        XCTAssertEqual(BoardColumnSymbol.forColumn(id: "testing", kind: .status), .testing, "no name: the role")
+        XCTAssertNil(BoardColumnSymbol.forColumn(id: "custom-review", kind: .status, name: "Review"))
+        XCTAssertEqual(BoardColumnSymbol.forColumn(id: "ready", kind: .status, name: "Testing"), .ready,
+                       "a renamed built-in keeps its own symbol")
+        XCTAssertEqual(BoardColumnSymbol.forColumn(id: GoalSignalsWording.resultsColumnRole, kind: .status, name: "A/B results"),
+                       .results, "Pending results keeps its A|B")
+        XCTAssertNil(BoardColumnSymbol.testing.accent)
+        XCTAssertFalse(BoardColumnSymbol.testing.animates)
+    }
+
     /// 2. Every symbol is in the asset catalog, as a template so the theme colours it.
     func testADEV_483EverySymbolIsATemplateAsset() throws {
         for symbol in BoardColumnSymbol.allCases {
