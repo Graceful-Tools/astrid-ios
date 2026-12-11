@@ -69,6 +69,44 @@ final class MacProjectViewPlanTests: XCTestCase {
         XCTAssertEqual(MacProjectViewPlan.drop(task, onto: other, in: view), .status(columnId: other.id))
     }
 
+    // MARK: Adding a task (ADEV-828)
+
+    /// ADEV-828: list view adds a task with the list column's bar; the boards add from each
+    /// column instead, so they draw no project-wide bar.
+    func testOnlyListViewHasTheAddBar_ADEV828() {
+        XCTAssertTrue(MacProjectViewPlan.list(sortBy: "auto").showsAddBar)
+        XCTAssertTrue(MacProjectViewPlan.list(sortBy: ProjectViewRule.listSort).showsAddBar)
+        XCTAssertFalse(MacProjectViewPlan.lanes.showsAddBar)
+        XCTAssertFalse(MacProjectViewPlan.board(sortBy: "priority").showsAddBar)
+    }
+
+    /// ADEV-828: the project's bar sits at the bottom of the view, as Jon asked and as iPhone's
+    /// project composer does (ADEV-765).
+    func testTheProjectAddBarSitsAtTheBottom_ADEV828() {
+        XCTAssertEqual(MacProjectViewPlan.addBarPlacement, .bottom)
+    }
+
+    /// ADEV-828: with no list picked in the menu, the task goes where the core says (spec rule 7):
+    /// the person's default list while it is one of the project's, else the first.
+    func testANewTaskGoesToTheCoresList_ADEV828() throws {
+        var web = TaskList(id: "web", name: "Web")
+        web.projectId = "p1"
+        var ios = TaskList(id: "ios", name: "iOS")
+        ios.projectId = "p1"
+        let lists = [web, ios]
+        XCTAssertEqual(MacProjectViewPlan.newTaskList(projectId: "p1", picked: nil, rowIds: ["web", "ios"],
+                                                      savedListIds: nil, lists: lists,
+                                                      filterInLists: nil, defaultListId: "ios")?.id, "ios")
+        XCTAssertEqual(MacProjectViewPlan.newTaskList(projectId: "p1", picked: "web", rowIds: ["web", "ios"],
+                                                      savedListIds: nil, lists: lists,
+                                                      filterInLists: nil, defaultListId: "ios")?.id, "web",
+                       "a list picked in the menu wins while it is still one of the project's")
+        XCTAssertEqual(MacProjectViewPlan.newTaskList(projectId: "p1", picked: "gone", rowIds: ["web", "ios"],
+                                                      savedListIds: nil, lists: lists,
+                                                      filterInLists: nil, defaultListId: "ios")?.id, "ios",
+                       "a pick that is no longer the project's falls back to the core")
+    }
+
     /// ADEV-764: the sort the menu shows is the saved one, or List when none is saved.
     func testTheMenuShowsTheSavedSortOrList_ADEV764() {
         XCTAssertEqual(MacProjectViewPlan.menuSort(savedSort: nil), ProjectViewRule.listSort)

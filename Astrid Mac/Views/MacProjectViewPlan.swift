@@ -34,6 +34,36 @@ enum MacProjectViewPlan: Equatable {
         return ProjectViewMode.board
     }
 
+    // MARK: Adding a task (ADEV-828)
+
+    /// List view adds with the list column's bar (`MacQuickAddBar`). The lanes add under each
+    /// column already, and the flat board's cards come from its lists, so neither draws one.
+    var showsAddBar: Bool {
+        if case .list = self { return true }
+        return false
+    }
+
+    /// The bottom, as Jon asked and as iPhone's project composer (ADEV-765). The list column keeps
+    /// its own placement (`MacAddTaskBar.placement`, AITD-300).
+    static let addBarPlacement: MacAddTaskBar.Placement = .bottom
+
+    /// The list a new task joins: the one picked in the bar's menu while it is still one of the
+    /// project's rows, else the core's choice (spec rule 7, `projectViewNewTask`). Nil for a
+    /// project with no lists, or when the core cannot answer.
+    static func newTaskList(projectId: String, picked: String?, rowIds: [String], savedListIds: [String]?,
+                            lists: [TaskList], filterInLists: String?, defaultListId: String?) -> TaskList? {
+        if let picked, rowIds.contains(picked), let list = lists.first(where: { $0.id == picked }) { return list }
+        do {
+            let id = try ProjectViewRule.newTaskListId(projectId: projectId, savedListIds: savedListIds,
+                                                       lists: lists, filterInLists: filterInLists,
+                                                       defaultListId: defaultListId)
+            return lists.first { $0.id == id }
+        } catch {
+            AppLog.debug("❌ [MacProjectViewPlan] projectViewNewTask failed: \(error)")
+            return nil
+        }
+    }
+
     /// What a drop on the flat board writes (spec rule 6, `ProjectBoardDrop`). The Mac's drop has
     /// no slot, so it lands at the column's end; a flat column has one section and no list, so
     /// that is a status change onto another column and nothing in the card's own (ADEV-788).
