@@ -19,6 +19,9 @@ struct MacProjectFlatBoardView: View {
     var selectedTaskId: String?
     let onOpenTask: (String, CGRect?) -> Void
     let onToggle: (Task) -> Void
+    /// The list a card typed under a column joins (`MacProjectViewPlan.newTaskList`); nil draws
+    /// no field (a project with no lists).
+    var newTaskList: TaskList? = nil
 
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     @State private var boardWidth: CGFloat = 0
@@ -89,6 +92,12 @@ struct MacProjectFlatBoardView: View {
             .macScrollBars(showScrollBars)
             .scrollContentBackground(.hidden)
             .frame(maxHeight: .infinity)
+            // Add a task at the column's foot, the list board's own field (ADEV-828).
+            if let list = newTaskList, MacProjectViewPlan.columnAdds(col) {
+                MacQuickAddBar(selectedListId: list.id, selectionIsVirtual: false, list: list,
+                               column: col, style: .boardColumn,
+                               onOpen: { created in onOpenTask(created.id, nil) })
+            }
         }
         .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)
         .frame(width: columnWidth, alignment: .leading)

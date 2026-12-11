@@ -155,6 +155,17 @@ struct MacProjectBoardView: View {
     @ViewBuilder private var addBar: some View {
         if let target = newTaskList {
             VStack(alignment: .leading, spacing: .zero) {
+                addToListMenu(target)
+                MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
+                               placement: MacProjectViewPlan.addBarPlacement,
+                               focusKey: "\(projectId)|\(target.id)",
+                               onOpen: { onOpenTask($0.id, nil) })
+            }
+        }
+    }
+
+    /// iPhone's "Adding to *List*" menu: which of the project's lists a new task joins.
+    private func addToListMenu(_ target: TaskList) -> some View {
                 Menu {
                     Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: Binding(
                         get: { target.id }, set: { addListId = $0 })) {
@@ -171,19 +182,16 @@ struct MacProjectBoardView: View {
                 .padding(.horizontal, MacLayout.boardPadding)
                 .padding(.top, AstridTokens.Space.s8)
                 .accessibilityIdentifier("projectView.addToList")
-                MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
-                               placement: MacProjectViewPlan.addBarPlacement,
-                               focusKey: "\(projectId)|\(target.id)",
-                               onOpen: { onOpenTask($0.id, nil) })
-            }
-        }
     }
 
-    /// Board view in a sort other than List (ADEV-788): one board on the project's columns.
+    /// Board view in a sort other than List (ADEV-788): one board on the project's columns, with
+    /// Add a task under each column into the list the "Adding to" menu names (ADEV-828).
     @ViewBuilder private func flatBoard(sortBy: String) -> some View {
         if let view = arranged(sortBy: sortBy, viewMode: ProjectViewMode.board) {
+            let target = newTaskList
+            if let target { addToListMenu(target) }
             MacProjectFlatBoardView(view: view, doneSince: $doneSince, selectedTaskId: selectedTaskId,
-                                    onOpenTask: onOpenTask, onToggle: toggle)
+                                    onOpenTask: onOpenTask, onToggle: toggle, newTaskList: target)
         } else {
             Spacer()
         }
