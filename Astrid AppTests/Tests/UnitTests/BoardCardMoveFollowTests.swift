@@ -124,4 +124,89 @@ final class BoardCardMoveFollowTests: XCTestCase {
         reopen.selectionChanged(to: nil)
         XCTAssertFalse(reopen.showsPanel(for: nil), "nothing open, nothing shown")
     }
+
+    // MARK: - Open again only once the board has stopped — ADEV-846
+    //
+    // "if changing a tasks state causes the board to shift left or right, the popover doesn't open
+    // in the right location. make sure you open the popover AFTER the board shifts left or right."
+
+    func testACardStillSlidingIsNotSettled_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        // The board is still shifting: each sample finds the card somewhere else.
+        for x in stride(from: 900, through: 300, by: -100) {
+            XCTAssertFalse(watch.sample(CGRect(x: CGFloat(x), y: 120, width: 280, height: 72)),
+                           "the card at x=\(x) is still moving")
+        }
+    }
+
+    func testACardThatHoldsStillIsSettled_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        let moving = CGRect(x: 500, y: 120, width: 280, height: 72)
+        let resting = CGRect(x: 16, y: 120, width: 280, height: 72)
+        XCTAssertFalse(watch.sample(moving))
+        var settledAfter = 0
+        for n in 1...BoardCardCallout.StillWatch.stillSamples + 1 {
+            if watch.sample(resting) { settledAfter = n; break }
+        }
+        XCTAssertEqual(settledAfter, BoardCardCallout.StillWatch.stillSamples + 1,
+                       "settled once the card has held its place for every sample the rule asks for")
+    }
+
+    func testAHalfPointOfDriftStillCountsAsStill_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        var settled = false
+        for n in 0...BoardCardCallout.StillWatch.stillSamples {
+            settled = watch.sample(CGRect(x: 16 + CGFloat(n) * 0.2, y: 120, width: 280, height: 72))
+        }
+        XCTAssertTrue(settled, "sub-point drift at the end of an ease-out is not a moving board")
+    }
+
+    func testNoCardOnScreenIsNotSettled_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        for _ in 0...BoardCardCallout.StillWatch.stillSamples {
+            XCTAssertFalse(watch.sample(nil), "a card not drawn yet has no place to open beside")
+        }
+    }
+
+    func testTheWatchGivesUpSoTheDetailsAlwaysComeBack_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        var x: CGFloat = 0
+        var samples = 0
+        while !watch.expired {
+            x += 50
+            _ = watch.sample(CGRect(x: x, y: 0, width: 10, height: 10))
+            samples += 1
+            XCTAssertLessThanOrEqual(samples, BoardCardCallout.StillWatch.maxSamples, "bounded")
+        }
+        XCTAssertEqual(samples, BoardCardCallout.StillWatch.maxSamples)
+    }
+
+    // MARK: - iPad: re-dock only once the board has stopped — ADEV-848
+    //
+    // "When changing a task's state on the iPad board moves its card to another column and the
+    // board scrolls left or right, the details panel must open (or re-dock) beside the card only
+    // AFTER the board has finished shifting."
+
+    func testThePanelDocksWhereTheMovedCardStopsNotMidSlide_ADEV848() async {
+        let reporter = SelectedRowReporter()
+        reporter.openCard(taskId: "t", frame: CGRect(x: 16, y: 200, width: 280, height: 72), source: "doing")
+        // The scroll has called itself done, but the board is still sliding the card into place.
+        var slide = [900, 640, 380, 160, 40, 16].map { CGRect(x: CGFloat($0), y: 120, width: 280, height: 72) }
+        reporter.reportCard(taskId: "t", frame: slide.removeFirst(), source: "done")
+        var pauses = 0
+        await reporter.reanchorOpenedCardOnceStill(taskId: "t") {
+            pauses += 1
+            if !slide.isEmpty { reporter.reportCard(taskId: "t", frame: slide.removeFirst(), source: "done") }
+        }
+        XCTAssertEqual(reporter.openedCard?.frame.minX, 16, "docked beside the card where it came to rest")
+        XCTAssertLessThan(pauses, BoardCardCallout.StillWatch.maxSamples, "settled, not timed out")
+    }
+
+    func testARedockForAnotherTaskLeavesThePanelWhereItWas_ADEV848() async {
+        let reporter = SelectedRowReporter()
+        let opened = CGRect(x: 16, y: 200, width: 280, height: 72)
+        reporter.openCard(taskId: "t", frame: opened, source: "a")
+        await reporter.reanchorOpenedCardOnceStill(taskId: "other") {}
+        XCTAssertEqual(reporter.openedCard, .init(taskId: "t", frame: opened))
+    }
 }

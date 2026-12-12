@@ -140,6 +140,15 @@ final class SelectedRowReporter: ObservableObject {
         openedCard = OpenedCard(taskId: taskId, frame: cardFrame)
     }
 
+    /// Re-dock beside the moved card only once it has stopped (ADEV-848, iPad's half of ADEV-846).
+    /// The board's scroll reports itself complete while the spring and the column's own scroll to
+    /// the card are still moving it; docking then leaves the panel where the card was mid-slide.
+    func reanchorOpenedCardOnceStill(taskId: String,
+                                     pause: () async -> Void = BoardCardCallout.StillWatch.nextFrame) async {
+        await BoardCardCallout.StillWatch.untilStill({ cardFrame }, pause: pause)
+        reanchorOpenedCard(taskId: taskId)
+    }
+
     /// The panel closed: the next task it opens may come from somewhere other than a card.
     func forgetOpenedCard() {
         if openedCard != nil { openedCard = nil }
