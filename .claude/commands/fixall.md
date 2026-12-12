@@ -377,6 +377,27 @@ and the like). Each auto-allow is logged with its time and command in
 `~/Library/Application Support/Astrid/fixall-approvals-used-auto` (`FIXALL_APPROVALS_AUTO`).
 Widening the list is a change to that function and its test, not to the allowlist.
 
+**Routine writes are on the allowlist** (`.claude/settings.json`, pinned by
+`scripts/test-loop-allowlist.mjs`; Jon, 2026-12-12: "require less permissions for tasks"). 25 cards
+between 2026-12-09 and 12-12 waited 47 hours in total for answers, and almost all were routine.
+Without a card, a run may now:
+- Use local git: `cherry-pick`, `revert`, `restore`, `stash`, `rebase`, `switch`, `rm`, `mv`,
+  `reset --keep` and `--soft`, and `git -C` into the core, web and iOS worktrees.
+- Run the repo's own scripts (`./scripts/…`, `scripts/…`) and `node --test` / `node scripts/…`.
+- Use `cp`, `mkdir`, `unzip` and `sed`.
+- Use the board tools that move tasks: `add_blocker`, `remove_blocker`, `handoff_task`, `claim_task`.
+- Fetch task attachments from Astrid's blob store.
+
+Phrase commands so they match:
+- **Narrow a Mac UI run with an argument:** `npm run test:mac:ui -- --only "<Class>/<test>"`, not a
+  `MAC_UI_ONLY=…` prefix, which matches no rule.
+- **Drop commits with `git reset --keep <sha>`.** `--hard` still asks.
+- **Reply on a PR thread with `scripts/reply-pr-comment.sh <repo> <pr> <comment id> "<body>"`.**
+  `gh api` stays off the list because it can merge and delete.
+
+These still ask: `git reset --hard`, `git clean`, `rm`, `curl` and anything else outside the list.
+A force push (`git push --force`, `-f`, `+ref`) is denied outright.
+
 Notes:
 
 - With no task claimed yet, there is nowhere to ask, so the request is denied.

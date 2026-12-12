@@ -37,6 +37,12 @@ mkdir -p "$PROJECT_DIR/test-results"
 # non-monkey Mac UI tests were launched by nothing, and they could not have been signed in if
 # they were. The monkey keeps its own script (`monkey-test.sh mac`) and is skipped here.
 if [[ "${1:-}" == "--ui" ]]; then
+    # --only <Class or Class/test> narrows the run, as MAC_UI_ONLY does. An argument and not an
+    # environment prefix, so `npm run test:mac:ui -- --only …` matches the scheduled runs' allowlist
+    # (four cards asked for `MAC_UI_ONLY=… npm run test:mac:ui`, 2026-12-11 and 12-12).
+    if [[ "${2:-}" == "--only" && -n "${3:-}" ]]; then
+        case "$3" in "Astrid MacUITests/"*) MAC_UI_ONLY="$3" ;; *) MAC_UI_ONLY="Astrid MacUITests/$3" ;; esac
+    fi
     # Developer mode off: every runner attach needs an interactive admin authentication, which
     # a non-interactive run cannot answer — it surfaces as LocalAuthentication Code=-4.
     if ! DevToolsSecurity -status 2>/dev/null | grep -q enabled; then
