@@ -307,6 +307,27 @@ authorship, human assignee, Inbox state, due date and exact reply/watermark atom
 Never resume another board or another agent's question. Re-check the queue after responding,
 and use the usual strategy/progress/completion comments for the resumed work.
 
+**Before touching code on a resumed task, check that nobody finished it meanwhile** (ADEV-856).
+This applies to any task that comes back after a hand-back: a `resume` claim, and a Ready task
+whose comments end in an answered `AGENT-HANDBACK` card. Pass the hand-back comment's
+`createdAt`:
+
+```bash
+npm run check:landed -- <TASK-ID> --since <hand-back comment createdAt>
+```
+
+- **Exit 0, `NOT-LANDED`:** no commit on `origin/main` names the task since the question. Work it.
+- **Exit 3, `LANDED`:** it lists the commits. Read them. If they already did the work, do not
+  redo it: say so on the task with the shas, and close or move it as the landed work implies
+  (Testing, with an `**Awaiting build:**` marker naming the landed sha). If they did only part
+  of it, work the rest from there.
+- **Exit 1:** the check itself failed. Say so on the task and work it with care.
+
+On 2026-12-10 an interactive session finished ADEV-806 by hand while Jon's answer on its card
+resumed it in a loop run, which made the same pin bump again and needed a card to throw it
+away. The interactive session held neither the tree lock nor the claim, so the board did not
+show the work as taken. Jon chose this check over making interactive sessions claim or lock.
+
 ### A command outside the allowlist is asked, not refused (ADEV-249)
 
 In the scheduled run, a tool call that `.claude/settings.json` does not allow is no longer
