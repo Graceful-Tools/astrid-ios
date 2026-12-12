@@ -24,6 +24,12 @@ enum DetailPanelChrome {
     static let arrowFollowDuration: Double = AstridTokens.Motion.fastDuration
 
     static var panelAnimation: Animation { .easeOut(duration: panelDuration) }
+
+    /// How far the iPad panel slides as it opens, toward its row or card. None (ADEV-862, Jon:
+    /// "task details open then shifts distance of the arrow … could open in the right location
+    /// including the arrow without the shift"). AITD-607 slid it twice the arrow's width, so it
+    /// appeared beside the row and then moved into place; it now only fades in where it belongs.
+    static func panelOpenSlide(side: BoardCardCallout.Side) -> CGFloat { 0 }
     static var arrowFollowAnimation: Animation { .easeOut(duration: arrowFollowDuration) }
 
     /// The arrow's notch, as the Mac draws it.
