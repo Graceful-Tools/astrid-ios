@@ -91,10 +91,7 @@ struct MacTaskDetailPopout: View {
     /// scroll view was still sliding, and the pop-out docked where the card was mid-slide.
     static func afterCardStops(_ cardFrame: @escaping () -> CGRect?, then: @escaping () -> Void) {
         _Concurrency.Task { @MainActor in
-            var watch = BoardCardCallout.StillWatch()
-            while !watch.expired, !watch.sample(cardFrame()) {
-                try? await _Concurrency.Task.sleep(for: .milliseconds(16))
-            }
+            await BoardCardCallout.StillWatch.untilStill(cardFrame)
             then()
         }
     }

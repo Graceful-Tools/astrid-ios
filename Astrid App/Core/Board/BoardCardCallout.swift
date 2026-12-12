@@ -186,6 +186,22 @@ enum BoardCardCallout {
             return stillCount >= Self.stillSamples
         }
 
+        /// One display frame at 60fps: the pause between samples.
+        static func nextFrame() async {
+            try? await _Concurrency.Task.sleep(for: .milliseconds(16))
+        }
+
+        /// Returns once the card read by `frame` has held still, or the watch's bound has run out.
+        /// The Mac pop-out and the iPad panel both wait on it before docking beside a moved card
+        /// (ADEV-846, ADEV-848). `pause` sits between samples; a test steps the slide in it.
+        @MainActor
+        static func untilStill(_ frame: () -> CGRect?, pause: () async -> Void = nextFrame) async {
+            var watch = StillWatch()
+            while !watch.expired, !watch.sample(frame()) {
+                await pause()
+            }
+        }
+
         private static func same(_ a: CGRect, _ b: CGRect) -> Bool {
             abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
                 && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance

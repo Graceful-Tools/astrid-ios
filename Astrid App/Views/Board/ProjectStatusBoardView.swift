@@ -238,10 +238,15 @@ struct ProjectStatusBoardView: View {
                 guard let moved = BoardCardCallout.moved(from: old, to: new) else { return }
                 let edge = BoardCardCallout.scrollEdge(openedCard: selectedRowReporter?.openedCard?.frame,
                                                        board: geo.frame(in: .global))
+                let reporter = selectedRowReporter
                 withAnimation(ReducedMotion.standardSpring(), completionCriteria: .logicallyComplete) {
                     proxy.scrollTo(moved.columnId, anchor: edge == .leading ? .leading : .trailing)
                 } completion: {
-                    selectedRowReporter?.reanchorOpenedCard(taskId: moved.taskId)
+                    // Only once the card holds still: the spring and the column's scroll to the
+                    // card are still moving it when the scroll calls itself done (ADEV-848).
+                    _Concurrency.Task { @MainActor in
+                        await reporter?.reanchorOpenedCardOnceStill(taskId: moved.taskId)
+                    }
                 }
             }
             // At the left-most column a left-to-right swipe can't scroll further,
