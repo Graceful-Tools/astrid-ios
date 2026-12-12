@@ -15,7 +15,13 @@ import SwiftUI
 struct ProjectTasksView: View {
     let projectId: String
     var onMenuTap: (() -> Void)?
+    /// iPad's side panel, as a list's (ADEV-861): a row or card opens here, a second tap closes it.
+    var selectedTaskForPanel: Binding<Task?> = .constant(nil)
+    /// Tells the iPad container whether a list or a board is showing, so the panel docks beside
+    /// the list or opens beside the card as it does for a list.
+    var onViewModeChange: ((HeaderToggleSegment) -> Void)?
 
+    @Environment(\.usesSplitLayout) private var usesSplitLayout
     @StateObject private var projectService = ProjectService.shared
     @StateObject private var listService = ListService.shared
     @StateObject private var taskService = TaskService.shared
@@ -30,6 +36,7 @@ struct ProjectTasksView: View {
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
     private var viewMode: String { boardRows.viewMode(projectId: projectId) }
     private var sortBy: String? { boardRows.sortBy(projectId: projectId) }
+    private var viewSegment: HeaderToggleSegment { viewMode == ProjectViewMode.board ? .board : .list }
 
     var body: some View {
         NavigationStack {
@@ -53,7 +60,9 @@ struct ProjectTasksView: View {
         }
         .onAppear {
             doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId)
+            onViewModeChange?(viewSegment)
         }
+        .onChange(of: viewMode) { _, _ in onViewModeChange?(viewSegment) }
         .onChange(of: doneSince) { _, since in
             since.save(listId: doneSinceKey, userId: AuthManager.shared.userId)
         }
@@ -84,7 +93,7 @@ struct ProjectTasksView: View {
             Spacer(minLength: 0)
             // The list/board switch a list has, without messages: a project has no chat of its own.
             ViewModeRotatorButton(mode: Binding(
-                get: { viewMode == ProjectViewMode.board ? .board : .list },
+                get: { viewSegment },
                 set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
                 hasBoard: true, includesMessages: false)
             sortMenu
@@ -124,12 +133,9 @@ struct ProjectTasksView: View {
                 ForEach(view.sections) { section in
                     Section {
                         ForEach(section.tasks) { task in
-                            NavigationLink(value: task.id) {
-                                TaskRowView(task: task, onToggle: { toggle(task) },
-                                            viewingProjectId: projectId)
-                            }
-                            .listRowBackground(palette.bgPrimary)
-                            .listRowSeparator(.hidden)
+                            row(task)
+                                .listRowBackground(palette.bgPrimary)
+                                .listRowSeparator(.hidden)
                         }
                     } header: {
                         if let title = section.title { Text(verbatim: title) }
@@ -140,6 +146,40 @@ struct ProjectTasksView: View {
             .scrollContentBackground(.hidden)
         } else {
             Spacer()
+        }
+    }
+
+    /// A list-view row. On iPad it opens the side panel as a list's row does, outlined while its
+    /// task is open; on iPhone it pushes the detail.
+    @ViewBuilder
+    private func row(_ task: Task) -> some View {
+        if usesSplitLayout {
+            TaskRowView(task: task, onToggle: { toggle(task) },
+                        isSelected: DetailPanelChrome.rowIsOutlined(
+                            taskId: task.id, panelSelectionId: selectedTaskForPanel.wrappedValue?.id,
+                            returningTaskId: nil),
+                        compactMode: true,
+                        viewingProjectId: projectId)
+                .contentShape(Rectangle())
+                .onTapGesture { open(task) }
+        } else {
+            NavigationLink(value: task.id) {
+                TaskRowView(task: task, onToggle: { toggle(task) }, viewingProjectId: projectId)
+            }
+        }
+    }
+
+    /// What a row or card tap does: the one rule a list's rows and cards use (ADEV-861).
+    private func open(_ task: Task) {
+        let outcome = DetailPanelTap.outcome(current: selectedTaskForPanel.wrappedValue?.id,
+                                             tapped: task.id, splitLayout: usesSplitLayout,
+                                             forcePush: false)
+        if outcome == .push {
+            TaskPresenter.shared.showTask(task)
+        } else {
+            // The cached task, not the chip-carrying copy the arrangement drew.
+            let held = taskService.tasksById[task.id] ?? task
+            selectedTaskForPanel.wrappedValue = DetailPanelTap.selection(after: outcome, tapped: held)
         }
     }
 
@@ -159,7 +199,8 @@ struct ProjectTasksView: View {
                             selectedList: newTaskList,
                             conveysSelectedList: false,
                             onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
-                            onOpenCard: { task in TaskPresenter.shared.showTask(task) },
+                            onOpenCard: { task in open(task) },
+                            selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
                             doneSince: $doneSince,
                             // Sorted by List, a section per list inside the column (ADEV-763).
                             sections: BoardColumnSections.sections(of: column))

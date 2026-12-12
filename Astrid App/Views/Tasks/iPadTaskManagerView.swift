@@ -15,7 +15,10 @@ private struct iPadTaskListView: View {
     var body: some View {
         if let projectId = ProjectViewRule.projectId(fromSelection: selectedListId) {
             // A project opened from the sidebar (ADEV-711).
-            ProjectTasksView(projectId: projectId, onMenuTap: onMenuTap)
+            // Its rows and cards open the same side panel a list's do (ADEV-861).
+            ProjectTasksView(projectId: projectId, onMenuTap: onMenuTap,
+                             selectedTaskForPanel: $selectedTask,
+                             onViewModeChange: onViewModeChange)
         } else {
             taskList
         }
@@ -381,7 +384,8 @@ struct iPadTaskManagerView: View {
     /// Full screen only means anything while a board is on screen — the flag persists, so a
     /// board you expanded stays expanded, but a list view must never lose its picker to it.
     private var isBoardFullScreen: Bool {
-        boardFullScreen && listViewMode == .board
+        iPadPaneLayout.isBoardFullScreen(flag: boardFullScreen, viewMode: listViewMode,
+                                         selectionId: selectedListId)
     }
 
     /// List messages, styled to sit beside the list rather than float over it.
