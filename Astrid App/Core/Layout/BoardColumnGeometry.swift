@@ -20,7 +20,9 @@ enum BoardColumnGeometry {
     static let bodyPaddingX: CGFloat = AstridTokens.Layout.Comfortable.boardColumnBodyPaddingX
 
     /// How far a card's edge sits in from the column's edge, on either side: the wall plus the
-    /// body padding. A thinner wall widens the card on both sides (ADEV-806).
+    /// body padding. A thinner wall widens the card on both sides (ADEV-806); since ADEV-864 there
+    /// is no wall and the body padding is `row-padding-x − row-gap`, so the card's leading padding
+    /// equals the gap after the checkbox.
     static var cardEdgeInset: CGFloat { wall + bodyPaddingX }
 
     /// A card's leading padding: the control lands at `row-padding-x` from the column edge.

@@ -41,16 +41,20 @@ final class BoardColumnGeometryTests: XCTestCase {
                        BoardColumnGeometry.cardControlCentre, accuracy: 0.001)
     }
 
-    // MARK: ADEV-806 — a 1pt thinner column wall, the card 1pt wider on both sides
+    // MARK: ADEV-864 — no side walls ("rails"); wider cards, the same space either side of the checkbox
 
-    /// The column's side wall is 5pt (it was 6pt). The card edge moves 1pt out on each side and
-    /// its leading padding grows by that 1pt, so the checkbox and title stay put and the assignee
-    /// box at the trailing edge has 1pt more room.
-    func testADEV_806ThinnerWallWidensTheCardWithoutMovingTheCheckbox() {
-        XCTAssertEqual(BoardColumnGeometry.wall, 5, accuracy: 0.001)
-        XCTAssertEqual(BoardColumnGeometry.cardEdgeInset, 11, accuracy: 0.001, "6pt wall + 6pt body was 12")
-        XCTAssertEqual(BoardColumnGeometry.cardLeadingPadding, 5, accuracy: 0.001)
-        XCTAssertEqual(BoardColumnGeometry.cardControlCentre, 33, accuracy: 0.001)
+    /// The column has no side walls any more (5pt since ADEV-806, 6pt before), and the well's side
+    /// padding is 4pt (it was 6pt), so each card is 7pt wider on both sides. The card's leading
+    /// padding is then the checkbox-to-title gap, 12pt either side of the checkbox, and the
+    /// checkbox is still centred under the list header's hamburger at the same size.
+    func testADEV_864NoWallsAndTheCheckboxHasEqualSpaceEitherSide() {
+        XCTAssertEqual(BoardColumnGeometry.wall, 0, accuracy: 0.001, "no rails")
+        XCTAssertEqual(BoardColumnGeometry.cardEdgeInset, 4, accuracy: 0.001, "5pt wall + 6pt body was 11")
+        XCTAssertEqual(BoardColumnGeometry.cardLeadingPadding, RowTextColumn.gap, accuracy: 0.001,
+                       "the card's padding before the checkbox equals the gap after it")
+        XCTAssertEqual(BoardColumnGeometry.cardLeadingPadding, 12, accuracy: 0.001)
+        XCTAssertEqual(BoardColumnGeometry.cardControlCentre, listGlyphCentre, accuracy: 0.001)
+        XCTAssertEqual(RowTextColumn.control, AstridTokens.Size.Comfortable.leadingControl)
         XCTAssertEqual(BoardColumnGeometry.cardTextStart, RowTextColumn.textInset, accuracy: 0.001)
     }
 
