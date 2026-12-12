@@ -35,6 +35,7 @@
     "monkey:ios": "./scripts/monkey-test.sh ios",
     "monkey:mac": "./scripts/monkey-test.sh mac",
     "monkey:weekly": "./scripts/monkey-weekly.sh",
+    "fixall:clock": "./scripts/fixall-clock.sh",
     "fixall:loop": "./scripts/fixall-loop.sh",
     "fixall:status": "./scripts/fixall-status.sh",
     "land": "./scripts/land-main.sh",

@@ -598,6 +598,22 @@ task.
   fails loudly (`RESULT: FAILED — run left the tree dirty`, a message on the board, and a
   strike against the wake keys) rather than being inferred from the next tick's skip.
 
+- **Check the clock before starting anything new: `npm run fixall:clock`** (ADEV-855). A
+  scheduled run has two deadlines. After the soft one (90 minutes, `FIXALL_SOFT_MINUTES`) it
+  takes no new work. The 120-minute watchdog is the hard one and kills the run. On 2026-12-10
+  the watchdog stopped a run partway through its own predeploy, and the next run had to start
+  the gate again. Run the clock before each claim, attention item, Inbox idea or spilled task,
+  and before starting a gate (`predeploy`, the Mac suite, a core `gate`).
+  - **Exit 0:** go ahead. The line says how many minutes are left to each deadline. Outside a
+    scheduled run it says `no deadline`.
+  - **Exit 3, past the soft deadline:** start nothing new.
+    - If a gate is already running, wait for it, then land as usual.
+    - If the next gate has not started, do not start it. Commit the work on its branch, say on
+      the task where it stopped, and end the run. The next run gets a full window and picks it
+      up from the branch.
+  - Never start a gate that will not fit before the watchdog: a full `predeploy` can take over
+    an hour.
+
 - **No `CURRENT_PROJECT_VERSION` bump per fix.** It does not name the TestFlight build:
   measured 2026-08-18, TestFlight's numbers are the Xcode Cloud RUN numbers (877, 878, 882…)
   while the repo said 254. Tell Jon the build number or the commit, not the bump.

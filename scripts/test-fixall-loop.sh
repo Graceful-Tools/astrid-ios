@@ -134,7 +134,8 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE="${TEST_WEB_UPDATE:-}" \
   CLAUDE_BIN="${TEST_CLAUDE_BIN:-$TMP/bin/claude}" \
-  FIXALL_MAX_MINUTES=1 \
+  FIXALL_MAX_MINUTES="${TEST_MAX_MINUTES:-1}" \
+  FIXALL_SOFT_MINUTES="${TEST_SOFT_MINUTES:-}" \
   FIXALL_MAX_USD= \
   STUB_CLAUDE_EXIT="$1" \
   STUB_QUEUE_EXIT="$2" \
@@ -229,6 +230,44 @@ else bad "ADEV-469: …and the session is not told to spill" "$(cat "$CALLS")"; 
 run 0 0
 called "ADEV-489: the session may edit in the web worktrees folder, made before it starts" \
        "claude -p" "--add-dir" "/astrid-web-worktrees"
+
+# --- A soft deadline before the watchdog (ADEV-855) ----------------------------------
+# On 2026-12-10 the 120m watchdog killed a run partway through its own predeploy. The run is
+# told its clock, so past the soft deadline it takes no new work and finishes the gate it is in.
+cat > "$TMP/bin/claude-clock" <<'STUB'
+#!/bin/bash
+echo "claude CLOCK ${ASTRID_FIXALL_STARTED_AT:-none} ${ASTRID_FIXALL_SOFT_DEADLINE:-none} ${ASTRID_FIXALL_HARD_DEADLINE:-none}" >> "$CALLS"
+exit 0
+STUB
+chmod +x "$TMP/bin/claude-clock"
+clock_line() { grep '^claude CLOCK ' "$CALLS" | head -1; }
+TEST_CLAUDE_BIN="$TMP/bin/claude-clock" run 0 0   # FIXALL_MAX_MINUTES=1 in run()
+read -r _ _ C_START C_SOFT C_HARD <<< "$(clock_line)"
+if [[ "${C_START:-}" =~ ^[0-9]+$ && "${C_SOFT:-}" =~ ^[0-9]+$ && "${C_HARD:-}" =~ ^[0-9]+$ ]] \
+   && [ $((C_HARD - C_START)) = 60 ] && [ "$C_SOFT" -gt "$C_START" ] && [ "$C_SOFT" -lt "$C_HARD" ]; then ok
+else bad "ADEV-855: the run is told its start, a soft deadline before the watchdog, and the watchdog" "$(clock_line)"; fi
+TEST_CLAUDE_BIN="$TMP/bin/claude-clock" TEST_MAX_MINUTES=120 run 0 0
+read -r _ _ C_START C_SOFT C_HARD <<< "$(clock_line)"
+if [ $((${C_SOFT:-0} - ${C_START:-0})) = 5400 ] && [ $((${C_HARD:-0} - ${C_START:-0})) = 7200 ]; then ok
+else bad "ADEV-855: by default the soft deadline is 90m and the watchdog 120m" "$(clock_line)"; fi
+TEST_CLAUDE_BIN="$TMP/bin/claude-clock" TEST_MAX_MINUTES=120 TEST_SOFT_MINUTES=30 run 0 0
+read -r _ _ C_START C_SOFT C_HARD <<< "$(clock_line)"
+if [ $((${C_SOFT:-0} - ${C_START:-0})) = 1800 ]; then ok
+else bad "ADEV-855: FIXALL_SOFT_MINUTES sets the soft deadline" "$(clock_line)"; fi
+
+CLOCK="$PWD/scripts/fixall-clock.sh"
+NOW=$(date +%s)
+C_OUT=$(ASTRID_FIXALL_STARTED_AT=$((NOW - 600)) ASTRID_FIXALL_SOFT_DEADLINE=$((NOW + 4800)) \
+        ASTRID_FIXALL_HARD_DEADLINE=$((NOW + 6600)) "$CLOCK" 2>&1); C_STATUS=$?
+if [ "$C_STATUS" = 0 ] && [[ "$C_OUT" == "CLOCK: "*"80m to the soft deadline"*"110m to the watchdog"* ]]; then ok
+else bad "ADEV-855: before the soft deadline the clock says how long is left and exits 0 (got $C_STATUS)" "$C_OUT"; fi
+C_OUT=$(ASTRID_FIXALL_STARTED_AT=$((NOW - 5700)) ASTRID_FIXALL_SOFT_DEADLINE=$((NOW - 300)) \
+        ASTRID_FIXALL_HARD_DEADLINE=$((NOW + 1500)) "$CLOCK" 2>&1); C_STATUS=$?
+if [ "$C_STATUS" = 3 ] && [[ "$C_OUT" == "CLOCK: past the soft deadline"*"take no new work"*"25m to the watchdog"* ]]; then ok
+else bad "ADEV-855: past the soft deadline the clock says to take no new work and exits 3 (got $C_STATUS)" "$C_OUT"; fi
+C_OUT=$("$CLOCK" 2>&1); C_STATUS=$?
+if [ "$C_STATUS" = 0 ] && [[ "$C_OUT" == "CLOCK: no deadline"* ]]; then ok
+else bad "ADEV-855: outside a scheduled run the clock has no deadline and exits 0 (got $C_STATUS)" "$C_OUT"; fi
 
 # --- One unattended run per machine (ADEV-471) --------------------------------------
 called "ADEV-471: the loop takes the machine lock" "fixall-session.ts" "acquire" "--machine"
