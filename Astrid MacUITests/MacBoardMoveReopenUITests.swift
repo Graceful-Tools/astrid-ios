@@ -53,6 +53,14 @@ final class MacBoardMoveReopenUITests: XCTestCase {
         try waitUntil("the details open again beside the moved card", timeout: 15) {
             popout.exists && Self.beside(popout.frame, card.frame)
         }
+        // ADEV-846: the details open only once the board has stopped shifting, so the board does
+        // not slide on from under them. A moment later both are where they were, still together.
+        let reopenedAt = (panel: popout.frame, card: card.frame)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        XCTAssertEqual(card.frame.minX, reopenedAt.card.minX, accuracy: 1,
+                       "the board had stopped shifting before the details reopened (ADEV-846)")
+        XCTAssertTrue(Self.beside(popout.frame, card.frame), "still beside the card once all is still")
+        XCTAssertEqual(popout.frame.minX, reopenedAt.panel.minX, accuracy: 1, "the details did not move")
         attachWindow(app, "details beside the card in Done")
     }
 
