@@ -23,6 +23,8 @@
 # Environment:
 #   FIXALL_MODEL        model for the unattended run (default: opus)
 #   FIXALL_MAX_MINUTES  watchdog, kills a wedged run (default: 120)
+#   FIXALL_SOFT_MINUTES after this the run takes no new work, only finishes its gate and lands
+#                       (default: 90; kept before the watchdog). `npm run fixall:clock` reads it
 #   FIXALL_MAX_USD      hard spend cap for one run (default: 10; empty = no cap)
 #   CLAUDE_BIN          path to the claude CLI (default: ~/.local/bin/claude)
 #   FIXALL_FORCE=1      skip the dirty-tree/branch guard (testing only)
@@ -116,6 +118,8 @@ MODEL="${FIXALL_MODEL:-opus}"
 # (build, partner-brand audit, ~2,400 unit tests), which alone can take over an hour,
 # and the second kill handed the finished task back to the Inbox.
 MAX_MINUTES="${FIXALL_MAX_MINUTES:-120}"
+# ADEV-855: after this many minutes the run takes no new work; it finishes its gate and lands.
+SOFT_MINUTES="${FIXALL_SOFT_MINUTES:-90}"
 MAX_USD="${FIXALL_MAX_USD-10}"
 IOS_LIST_ID="aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36"
 # Home board first, then the web board's work when this Mac is idle (ADEV-469, web ADEV-452/481).
@@ -140,8 +144,9 @@ WEB_UPDATE="${FIXALL_WEB_UPDATE-$REPO/scripts/update-web-tooling.sh}"
 RUN_STATE="${FIXALL_RUN_STATE:-$HOME/Library/Application Support/Astrid/fixall-ios/$(printf '%s' "$REPO" | cksum | awk '{print $1}')}"
 ACTIVE_RUN="$RUN_STATE/active"
 KILL_GRACE="${FIXALL_KILL_GRACE_SECONDS:-5}"
-if [[ "$MAX_MINUTES" != <-> ]] || [ "$MAX_MINUTES" -eq 0 ] || [[ "$KILL_GRACE" != <-> ]]; then
-  echo "RESULT: FAILED — watchdog minutes must be positive and kill grace must be nonnegative integers"
+if [[ "$MAX_MINUTES" != <-> ]] || [ "$MAX_MINUTES" -eq 0 ] || [[ "$KILL_GRACE" != <-> ]] \
+   || [[ "$SOFT_MINUTES" != <-> ]]; then
+  echo "RESULT: FAILED — watchdog and soft-deadline minutes must be positive and kill grace must be nonnegative integers"
   exit 1
 fi
 
@@ -685,7 +690,19 @@ if [ "${#SPILL_ARGS[@]}" -gt 0 ]; then
   HEARTBEAT_PID="$HEARTBEAT_PID $!"
 fi
 
-echo "→ /fixall ($MODEL, watchdog ${MAX_MINUTES}m${MAX_USD:+, cap \$$MAX_USD})"
+# ADEV-855: tell the run its clock. On 2026-12-10 the watchdog killed a run partway through its
+# own predeploy; it had no way to know it was near the end. Past the soft deadline the run takes
+# no new work and only finishes the gate it is in and lands (`npm run fixall:clock`). The soft
+# deadline is always before the watchdog: when FIXALL_SOFT_MINUTES does not fit, it is 3/4 of it.
+RUN_STARTED_AT=$(date +%s)
+HARD_SECONDS=$((MAX_MINUTES * 60))
+SOFT_SECONDS=$((SOFT_MINUTES * 60))
+if [ "$SOFT_SECONDS" -ge "$HARD_SECONDS" ]; then SOFT_SECONDS=$((HARD_SECONDS * 3 / 4)); fi
+export ASTRID_FIXALL_STARTED_AT="$RUN_STARTED_AT"
+export ASTRID_FIXALL_SOFT_DEADLINE=$((RUN_STARTED_AT + SOFT_SECONDS))
+export ASTRID_FIXALL_HARD_DEADLINE=$((RUN_STARTED_AT + HARD_SECONDS))
+
+echo "→ /fixall ($MODEL, watchdog ${MAX_MINUTES}m, new work until $((SOFT_SECONDS / 60))m${MAX_USD:+, cap \$$MAX_USD})"
 trap interrupt_run INT TERM
 "$CLAUDE" -p "/fixall" \
   --model "$MODEL" \
