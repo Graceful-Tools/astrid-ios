@@ -42,7 +42,7 @@ struct ProjectTasksView: View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .top) { header.background(palette.bgPrimary) }
+                .safeAreaInset(edge: .top) { header }
                 // List view's composer (ADEV-765); the board adds from each column's footer.
                 .safeAreaInset(edge: .bottom) {
                     if viewMode != ProjectViewMode.board { composer }
@@ -79,27 +79,40 @@ struct ProjectTasksView: View {
         .accessibilityIdentifier("projectView.\(projectId)")
     }
 
+    /// A list's floating header (ADEV-869): the same bar, the hamburger over the checkboxes, and on
+    /// iPad the same full-screen button beside the list/board switch.
     private var header: some View {
-        HStack(spacing: Theme.spacing8) {
+        HStack(spacing: 0) {
+            let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
             if let onMenuTap {
                 Button(action: onMenuTap) { HamburgerMenuIcon() }
                     .buttonStyle(.plain)
+                    .padding(.leading, menuPadding.leading)
+                    .padding(.trailing, menuPadding.trailing)
                     .accessibilityLabel(NSLocalizedString("navigation.lists", comment: ""))
+                    .accessibilityIdentifier("taskList.menu")
             }
             Text(verbatim: project?.name ?? "")
                 .font(Theme.Typography.headline())
                 .foregroundColor(palette.textPrimary)
                 .lineLimit(1)
+                .padding(.leading, onMenuTap == nil ? Theme.spacing16 : 0)
             Spacer(minLength: 0)
-            // The list/board switch a list has, without messages: a project has no chat of its own.
-            ViewModeRotatorButton(mode: Binding(
-                get: { viewSegment },
-                set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
-                hasBoard: true, includesMessages: false)
-            sortMenu
+            HStack(spacing: Theme.spacing16) {
+                // The list/board switch a list has, without messages: a project has no chat of its own.
+                ViewModeRotatorButton(mode: Binding(
+                    get: { viewSegment },
+                    set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
+                    hasBoard: true, includesMessages: false)
+                if usesSplitLayout, iPadPaneLayout.offersFullScreen(viewMode: viewSegment) {
+                    BoardFullScreenButton()
+                }
+                sortMenu
+            }
         }
-        .padding(.horizontal, Theme.spacing16)
+        .padding(.trailing, Theme.spacing16)
         .padding(.vertical, Theme.spacing12)
+        .floatingHeaderChrome()
     }
 
     private var sortMenu: some View {
@@ -112,8 +125,10 @@ struct ProjectTasksView: View {
                 }
             }
         } label: {
+            // Drawn like the list header's buttons (ADEV-869).
             Image(systemName: "arrow.up.arrow.down")
-                .foregroundColor(palette.textSecondary)
+                .font(Theme.Typography.headline())
+                .foregroundColor(palette.textPrimary)
         }
         .accessibilityLabel(NSLocalizedString("lists.sort_by", comment: ""))
         .accessibilityIdentifier("projectView.sort")
