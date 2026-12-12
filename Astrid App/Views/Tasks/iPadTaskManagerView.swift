@@ -118,6 +118,9 @@ struct iPadTaskManagerView: View {
     /// The content area's frame in the global space: the viewport the panel docks inside.
     @State private var contentFrame: CGRect = .zero
 
+    /// The open panel's card in the global space: what "outside" means for a tap (ADEV-860).
+    @State private var detailPanelFrame: CGRect?
+
     /// Where a board card's panel goes: beside the card, on whichever side has more room, its
     /// arrow's tip touching the card — astrid-core's callout rule (AITD-679). nil for a list's
     /// panel, which stays docked trailing beside the list, and for full screen.
@@ -216,6 +219,14 @@ struct iPadTaskManagerView: View {
             }
         }
         .environment(\.selectedRowReporter, selectedRowReporter)
+        // A tap on the list, the board or the messages beside the open task closes it, as a
+        // click does on the Mac's pop-out (ADEV-860, ADEV-829).
+        .detailPanelClosesOnOutsideTap(
+            isActive: DetailPanelOutsideTap.isActive(hasOpenTask: selectedTask != nil,
+                                                     isFullScreen: detailFullScreen),
+            panel: detailPanelFrame,
+            selection: $selectedTask
+        )
         .withReminderPresentation()
         // Route presenter-driven task opens (subtask rows, parent-task links,
         // deep links) into the side detail panel instead of the list column's
@@ -231,7 +242,10 @@ struct iPadTaskManagerView: View {
         .onChange(of: selectedTask?.id) { _, newId in
             detailFullScreen = DetailPanelChrome.fullScreen(detailFullScreen,
                                                             afterSelectionChangeTo: newId)
-            if newId == nil { selectedRowReporter.forgetOpenedCard() }
+            if newId == nil {
+                selectedRowReporter.forgetOpenedCard()
+                detailPanelFrame = nil
+            }
         }
         .onDisappear {
             TaskPresenter.shared.panelHandler = nil
@@ -670,6 +684,11 @@ struct iPadTaskManagerView: View {
             // unfolds out of that row, as on the Mac and web (AITD-607, register DS7).
             .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.detailPanelRadius)
                 .stroke(DetailPanelChrome.selectionOutlineColor, lineWidth: DetailPanelChrome.selectionOutlineWidth))
+            // The card itself, without the arrow's room or the margins: a tap anywhere else is
+            // outside it (ADEV-860). Only the open task's panel reports, not one sliding out.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                if selectedTask?.id == task.id { detailPanelFrame = frame }
+            }
             // compositingGroup so the shadow is cached and translated during the
             // slide, not re-rasterized from the clipped alpha every frame.
             .compositingGroup()
