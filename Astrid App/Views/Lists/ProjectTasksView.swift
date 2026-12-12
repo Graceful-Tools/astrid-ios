@@ -82,7 +82,7 @@ struct ProjectTasksView: View {
     /// A list's floating header (ADEV-869): the same bar, the hamburger over the checkboxes, and on
     /// iPad the same full-screen button beside the list/board switch.
     private var header: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: .zero) {
             let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
             if let onMenuTap {
                 Button(action: onMenuTap) { HamburgerMenuIcon() }
