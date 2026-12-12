@@ -1035,6 +1035,26 @@ export const rules = [
     },
   },
   {
+    id: 'stacks-present-tasks',
+    why: 'ADEV-851: a board card in the sidebar\'s project view did nothing on iPhone. `TaskPresenter.shared.showTask` only sets `isShowingTask`; a push happens only in a NavigationStack that applies `.withTaskPresentation()`, and `ProjectTasksView` owned its own stack without it. A view that owns a NavigationStack and opens tasks through the presenter applies the modifier in the same file.',
+    dirs: ['Astrid App/Views'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        const lines = ctx.lines(file)
+        const preview = lines.findIndex((l) => /^\s*#Preview\b/.test(l))
+        const code = (preview < 0 ? lines : lines.slice(0, preview)).filter((l) => !isComment(l)).map((l) => l.replace(/\/\/.*$/, ''))
+        if (!code.some((l) => /\bNavigationStack\s*[({]/.test(l))) continue
+        if (code.some((l) => l.includes('.withTaskPresentation()'))) continue
+        const index = lines.findIndex((l) => !isComment(l) && l.includes('TaskPresenter.shared.showTask('))
+        if (index < 0 || (preview >= 0 && index > preview)) continue
+        violations.push({ file, line: index + 1,
+          message: 'opens a task through TaskPresenter inside its own NavigationStack, which never applies .withTaskPresentation() — nothing will push; apply it to the stack\'s content' })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {
