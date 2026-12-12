@@ -604,14 +604,9 @@ struct TaskListView: View {
                                         // A card opens its details as a row does (AITD-679): on
                                         // iPad the panel beside the card — tapping the open card
                                         // closes it — elsewhere the full-screen push (AITD-642).
-                                        switch BoardCardCallout.route(splitLayout: usesSplitLayout,
-                                                                      forcePush: forcePushNavigation) {
-                                        case .panel:
-                                            let next = BoardCardCallout.toggle(current: selectedTaskForPanel?.id,
-                                                                               tapped: task.id)
-                                            selectedTaskForPanel = next == nil ? nil : task
-                                        case .push:
-                                            TaskPresenter.shared.showTask(task)
+                                        let outcome = panelTapOutcome(task)
+                                        if outcome == .push { TaskPresenter.shared.showTask(task) } else {
+                                            selectedTaskForPanel = DetailPanelTap.selection(after: outcome, tapped: task)
                                         }
                                     },
                                     selectedTaskId: selectedTaskForPanel?.id,
@@ -889,8 +884,9 @@ struct TaskListView: View {
                     // Set instantly so the row's selected state changes immediately;
                     // the panel's slide is animated by the container. iPhone /
                     // forced-push: push to navigation.
-                    if usesSplitLayout && !forcePushNavigation {
-                        selectedTaskForPanel = (selectedTaskForPanel?.id == task.id) ? nil : task
+                    let outcome = panelTapOutcome(task)
+                    if outcome != .push {
+                        selectedTaskForPanel = DetailPanelTap.selection(after: outcome, tapped: task)
                     } else {
                         zoomSourceTaskId = DetailPanelChrome.zoomsFromRow(
                             usesSplitLayout: usesSplitLayout, forcePushNavigation: forcePushNavigation
@@ -919,6 +915,10 @@ struct TaskListView: View {
         // detail panel's slide.
         .animation(nil, value: selectedTaskForPanel?.id)
         .modifier(TouchSelectionDeleteAlert(selection: $touchSelection, displayed: rows.map(\.id)))
+    }
+
+    private func panelTapOutcome(_ task: Task) -> DetailPanelTap.Outcome {  // rows and cards alike (ADEV-861)
+        DetailPanelTap.outcome(current: selectedTaskForPanel?.id, tapped: task.id, splitLayout: usesSplitLayout, forcePush: forcePushNavigation)
     }
 
     /// Rows to render, in order, subtasks spliced under their parents — astrid-core's answer
