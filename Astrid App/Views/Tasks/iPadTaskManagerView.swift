@@ -110,11 +110,10 @@ struct iPadTaskManagerView: View {
     /// close button, list switch) feels identical: `motion.panel`, as on the Mac and web (AITD-607).
     private static var panelAnimation: Animation { DetailPanelChrome.panelAnimation }
 
-    /// The panel opens OUT OF the selected row or card — from its side, fading in — and closes
-    /// back into it, like web's `slideInFromLeft` (AITD-607). A panel docked on the leading edge,
-    /// beside a card in a right-hand column, unfolds the other way (AITD-679).
+    /// The panel fades in where it belongs, arrow and all, and fades out there (ADEV-862: it used
+    /// to slide in from beside the row, AITD-607). `panelOpenSlide` owns the distance.
     private func panelTransition(side: BoardCardCallout.Side) -> AnyTransition {
-        .offset(x: (side == .trailing ? -1 : 1) * DetailPanelChrome.arrowWidth * 2)
+        .offset(x: (side == .trailing ? -1 : 1) * DetailPanelChrome.panelOpenSlide(side: side))
             .combined(with: .opacity)
     }
 
