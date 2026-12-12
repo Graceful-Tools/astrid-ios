@@ -19,22 +19,21 @@
 import AppKit
 import SwiftUI
 
+/// The Mac's names for the rule the iPad panel shares (`DetailPanelOutsideTap`, ADEV-860).
 enum MacPopoutOutsideClick {
 
     /// How far the pointer may travel between down and up and still be a click, not a drag.
-    static let clickSlop: CGFloat = 4
+    static let clickSlop: CGFloat = DetailPanelOutsideTap.pointerSlop
 
     /// Whether a press from `down` to `up` is a click outside `card`. All three in one space.
     static func isOutsideClick(down: CGPoint, up: CGPoint, card: CGRect?) -> Bool {
-        guard let card, card.width > 0, card.height > 0 else { return false }
-        guard hypot(up.x - down.x, up.y - down.y) <= clickSlop else { return false }
-        return !card.contains(down) && !card.contains(up)
+        DetailPanelOutsideTap.isOutsideTap(down: down, up: up, panel: card, slop: clickSlop)
     }
 
     /// Whether that click should close the pop-out, given the selection before it and after the
     /// click was handled. A pop-out shows exactly one task.
     static func closes(before: Set<String>, after: Set<String>) -> Bool {
-        before.count == 1 && before == after
+        DetailPanelOutsideTap.closes(before: before, after: after)
     }
 }
 
