@@ -72,14 +72,31 @@ struct MacTaskDetailPopout: View {
     }
 
     /// The move every board gets (ADEV-833). The selection and the card's frame are read when the
-    /// move happens, not when the board was drawn: the frame that matters is the settled one.
+    /// card has stopped, not when the board was drawn: the frame that matters is the settled one.
     static func cardMove(opened: Binding<(taskId: String, frame: CGRect)?>, reopen: Binding<BoardCardCallout.MoveReopen>,
                          selectedTaskIds: @escaping () -> Set<String>, cardFrame: @escaping () -> CGRect?) -> MacBoardCardMove {
         MacBoardCardMove(
             openedCardFrame: opened.wrappedValue?.frame,
             willMove: { cardWillMove($0, reopen: &reopen.wrappedValue, selectedTaskIds: selectedTaskIds()) },
-            moved: { cardMoved($0, opened: &opened.wrappedValue, reopen: &reopen.wrappedValue,
-                               selectedTaskIds: selectedTaskIds(), cardFrame: cardFrame()) })
+            moved: { taskId in
+                afterCardStops(cardFrame) {
+                    cardMoved(taskId, opened: &opened.wrappedValue, reopen: &reopen.wrappedValue,
+                              selectedTaskIds: selectedTaskIds(), cardFrame: cardFrame())
+                }
+            })
+    }
+
+    /// Runs `then` once the card has held its place — the board done shifting left or right — or
+    /// after the watch's bound (ADEV-846). The scrolls' completions alone fired while the board's
+    /// scroll view was still sliding, and the pop-out docked where the card was mid-slide.
+    static func afterCardStops(_ cardFrame: @escaping () -> CGRect?, then: @escaping () -> Void) {
+        _Concurrency.Task { @MainActor in
+            var watch = BoardCardCallout.StillWatch()
+            while !watch.expired, !watch.sample(cardFrame()) {
+                try? await _Concurrency.Task.sleep(for: .milliseconds(16))
+            }
+            then()
+        }
     }
 
     /// The open card has settled in its new column: dock the pop-out beside it there (ADEV-175)

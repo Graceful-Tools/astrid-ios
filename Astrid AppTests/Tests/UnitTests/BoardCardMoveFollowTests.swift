@@ -124,4 +124,60 @@ final class BoardCardMoveFollowTests: XCTestCase {
         reopen.selectionChanged(to: nil)
         XCTAssertFalse(reopen.showsPanel(for: nil), "nothing open, nothing shown")
     }
+
+    // MARK: - Open again only once the board has stopped — ADEV-846
+    //
+    // "if changing a tasks state causes the board to shift left or right, the popover doesn't open
+    // in the right location. make sure you open the popover AFTER the board shifts left or right."
+
+    func testACardStillSlidingIsNotSettled_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        // The board is still shifting: each sample finds the card somewhere else.
+        for x in stride(from: 900, through: 300, by: -100) {
+            XCTAssertFalse(watch.sample(CGRect(x: CGFloat(x), y: 120, width: 280, height: 72)),
+                           "the card at x=\(x) is still moving")
+        }
+    }
+
+    func testACardThatHoldsStillIsSettled_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        let moving = CGRect(x: 500, y: 120, width: 280, height: 72)
+        let resting = CGRect(x: 16, y: 120, width: 280, height: 72)
+        XCTAssertFalse(watch.sample(moving))
+        var settledAfter = 0
+        for n in 1...BoardCardCallout.StillWatch.stillSamples + 1 {
+            if watch.sample(resting) { settledAfter = n; break }
+        }
+        XCTAssertEqual(settledAfter, BoardCardCallout.StillWatch.stillSamples + 1,
+                       "settled once the card has held its place for every sample the rule asks for")
+    }
+
+    func testAHalfPointOfDriftStillCountsAsStill_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        var settled = false
+        for n in 0...BoardCardCallout.StillWatch.stillSamples {
+            settled = watch.sample(CGRect(x: 16 + CGFloat(n) * 0.2, y: 120, width: 280, height: 72))
+        }
+        XCTAssertTrue(settled, "sub-point drift at the end of an ease-out is not a moving board")
+    }
+
+    func testNoCardOnScreenIsNotSettled_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        for _ in 0...BoardCardCallout.StillWatch.stillSamples {
+            XCTAssertFalse(watch.sample(nil), "a card not drawn yet has no place to open beside")
+        }
+    }
+
+    func testTheWatchGivesUpSoTheDetailsAlwaysComeBack_ADEV846() {
+        var watch = BoardCardCallout.StillWatch()
+        var x: CGFloat = 0
+        var samples = 0
+        while !watch.expired {
+            x += 50
+            _ = watch.sample(CGRect(x: x, y: 0, width: 10, height: 10))
+            samples += 1
+            XCTAssertLessThanOrEqual(samples, BoardCardCallout.StillWatch.maxSamples, "bounded")
+        }
+        XCTAssertEqual(samples, BoardCardCallout.StillWatch.maxSamples)
+    }
 }
