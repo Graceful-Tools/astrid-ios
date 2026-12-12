@@ -116,12 +116,8 @@ struct MacProjectFlatBoardView: View {
     /// The row a list draws, on a card: the checkbox completes through the one door, a click opens
     /// the pop-out beside it, and the core's chips name the task's lists.
     private func card(_ task: Task) -> some View {
-        MacTaskRow(task: task, isEditing: false, editingTitle: .constant(""),
-                   isSelected: task.id == selectedTaskId,
-                   onToggle: { onToggle(task) }, onCommitEdit: {}, onCancelEdit: {},
-                   onSelect: { onOpenTask(task.id, nil) })
-            .background(Theme.bgPrimary)
-            .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius))
+        MacProjectFlatBoardCard(task: task, isSelected: task.id == selectedTaskId,
+                                onOpen: { onOpenTask(task.id, $0) }, onToggle: { onToggle(task) })
             .draggable(task.id)
     }
 
@@ -139,6 +135,34 @@ struct MacProjectFlatBoardView: View {
             }
         }
         return true
+    }
+}
+
+/// One card on the flat board. It knows where it is on screen, as a list board's card does
+/// (`MacBoardCardAnchor`, AITD-679): a click hands that frame to the pop-out, which docks beside
+/// the card, and while it is the open card it reports it, so the arrow points at it (ADEV-868).
+/// The row takes its own clicks (its checkbox must keep them), so the frame rides its `onSelect`
+/// rather than a tap gesture of the anchor's.
+///
+/// No surface of its own behind the row: the row is already a card, and a second fill showed as
+/// a dark box around each one (ADEV-868).
+private struct MacProjectFlatBoardCard: View {
+    let task: Task
+    let isSelected: Bool
+    let onOpen: (CGRect?) -> Void
+    let onToggle: () -> Void
+    @State private var frame: CGRect?
+
+    var body: some View {
+        MacTaskRow(task: task, isEditing: false, editingTitle: .constant(""),
+                   isSelected: isSelected,
+                   onToggle: onToggle, onCommitEdit: {}, onCancelEdit: {},
+                   onSelect: { onOpen(frame) })
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .background(GeometryReader { g in
+                Color.clear.preference(key: MacSelectedCardFrameKey.self,
+                                       value: isSelected ? g.frame(in: .global) : nil)
+            })
     }
 }
 #endif

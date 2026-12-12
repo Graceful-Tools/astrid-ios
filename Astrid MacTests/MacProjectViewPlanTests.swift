@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import Astrid_Mac
 
 /// ADEV-764 (follow-up to ADEV-751; spec astrid-web `docs/specs/PROJECT_VIEW.md`): on the Mac a
@@ -124,5 +125,32 @@ final class MacProjectViewPlanTests: XCTestCase {
     func testTheMenuShowsTheSavedSortOrList_ADEV764() {
         XCTAssertEqual(MacProjectViewPlan.menuSort(savedSort: nil), ProjectViewRule.listSort)
         XCTAssertEqual(MacProjectViewPlan.menuSort(savedSort: "when"), "when")
+    }
+
+    // MARK: The details beside a flat board card (ADEV-868)
+
+    /// ADEV-868: "task details on project board view doesn't have the arrow pointing at the card
+    /// like task details on list board view." The open card on the flat board reports where it is,
+    /// as a list board's card does, so the pop-out docks beside it with its arrow on the card.
+    /// Before, the card reported nothing: the pop-out docked at the window's edge with no arrow.
+    @MainActor
+    func testTheOpenFlatBoardCardReportsItsFrame_ADEV868() throws {
+        let view = try flatBoard()
+        final class Box { var frame: CGRect? }
+        let box = Box()
+        let board = MacProjectFlatBoardView(view: view, doneSince: .constant(.all), selectedTaskId: "a",
+                                            onOpenTask: { _, _ in }, onToggle: { _ in })
+            .onPreferenceChange(MacSelectedCardFrameKey.self) { box.frame = $0 }
+            .frame(width: 1200, height: 700)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1200, height: 700),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: board)
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        let frame = try XCTUnwrap(box.frame, "the open card reports its frame to the pop-out")
+        XCTAssertGreaterThan(frame.width, 0)
+        XCTAssertGreaterThan(frame.height, 0)
+        window.close()
     }
 }
