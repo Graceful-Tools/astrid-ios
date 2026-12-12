@@ -47,6 +47,9 @@ struct ProjectTasksView: View {
                     TaskDetailViewNew(task: task, isReadOnly: false)
                 }
             }
+            // A board card, a subtask row and a parent link open through TaskPresenter; on iPhone
+            // only a stack that presents it pushes anything (ADEV-851: a tapped card did nothing).
+            .withTaskPresentation()
         }
         .onAppear {
             doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId)

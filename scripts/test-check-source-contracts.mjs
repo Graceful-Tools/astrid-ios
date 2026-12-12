@@ -264,6 +264,11 @@ const trips = {
       '            .modifier(BoardCardCalloutAnchor(taskId: task.id))',
     ].join('\n') + '\n',
   }),
+  'stacks-present-tasks': () => fixture({
+    'Astrid App/Views/Lists/Project.swift': 'NavigationStack {\n    Board(onOpenCard: { task in TaskPresenter.shared.showTask(task) })\n}\n',
+    'Astrid App/Views/Tasks/List.swift': 'NavigationStack {\n    Board(onOpenCard: { task in TaskPresenter.shared.showTask(task) })\n        .withTaskPresentation()\n}\n',
+    'Astrid App/Views/Tasks/Detail.swift': 'Button { TaskPresenter.shared.showTask(parent) }\n#Preview {\n    NavigationStack { Detail() }\n}\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -283,6 +288,11 @@ test('ADEV-752 nothing-below-board-cards flags the stack and what is in it, neve
     + '        BoardTaskCardView(task: task, showsResults: column.id == GoalSignalsWording.resultsColumnRole)\n'
     + '            .modifier(BoardCardCalloutAnchor(taskId: task.id))\n' })
   assert.deepEqual(violations(onlyTheCard, 'nothing-below-board-cards'), [])
+})
+
+test('ADEV-851 stacks-present-tasks flags a stack that opens tasks through the presenter without presenting them, never one that does or a preview', () => {
+  const found = violations(trips['stacks-present-tasks'](), 'stacks-present-tasks')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
 })
 
 test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {
