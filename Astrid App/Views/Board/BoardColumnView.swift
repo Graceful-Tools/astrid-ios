@@ -184,9 +184,8 @@ struct BoardColumnView: View {
     }
 
     /// The column's "frame" surface — the rounded outer rectangle. The
-    /// header strip, the side borders and the add-task footer are all
-    /// just this one colour showing through, so the frame reads as a
-    /// single continuous surface.
+    /// header strip and the add-task footer are this one colour showing
+    /// through; there are no side walls since ADEV-864.
     ///
     /// This is the *elevated* tier — it matches the card surface, and
     /// contrasts with the recessed `interiorColor` well. (Ocean already
@@ -201,8 +200,8 @@ struct BoardColumnView: View {
         }
     }
 
-    /// The recessed interior "well" behind the cards, inset from the
-    /// frame by `columnBorderWidth` on the left and right. A distinct
+    /// The recessed interior "well" behind the cards, the column's full
+    /// width (ADEV-864). A distinct
     /// tier from the frame/card surface so cards and borders are
     /// clearly visible against it.
     private var interiorColor: Color {
@@ -212,11 +211,6 @@ struct BoardColumnView: View {
         default:      return Theme.bgTertiary
         }
     }
-
-    /// Width of the white side border between the column edge and the
-    /// cyan interior: 5pt, 1pt thinner than it was so each card gains that 1pt on both sides
-    /// (ADEV-806).
-    private let columnBorderWidth: CGFloat = AstridTokens.Layout.Comfortable.boardColumnWall
 
     /// The column's own coordinate space. Card frames and the drag location are
     /// both measured in it, so they can be compared directly — and because it
@@ -306,14 +300,11 @@ struct BoardColumnView: View {
             // carousel cannot bounce on a refresh control while swiping columns (AITD-670).
             .modifier(ConditionalRefreshable(action: onRefresh))
             .frame(minHeight: 160)
-            // Cyan interior, inset from the column edges by the border
-            // width — the frame colour shows through as the side walls.
+            // The interior runs edge to edge, between the frame-coloured header and footer: no
+            // side walls ("rails"), so the cards are wider (ADEV-864).
             .background(interiorColor)
-            .padding(.horizontal, columnBorderWidth)
-            // When there's no footer (e.g. the Done column) the interior would
-            // otherwise run to the very bottom and hide the frame's bottom wall.
-            // Inset it so the bottom border closes the column.
-            .padding(.bottom, shouldShowFooter ? 0 : columnBorderWidth)
+            // The token is 0; kept so the drawing and `BoardColumnGeometry`'s sums agree.
+            .padding(.horizontal, BoardColumnGeometry.wall)
 
             if shouldShowFooter {
                 // Flush footer: full column width, transparent — the
