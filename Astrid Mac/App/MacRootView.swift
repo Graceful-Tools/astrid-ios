@@ -637,8 +637,9 @@ struct MacRootView: View {
             showsModePicker: MacViewMode.showsModePicker(modes: availableContentModes,
                                                          isSwitchable: contentModeIsSwitchable),
             hasSelection: selectedListId != nil, isRealList: currentRealList != nil,
-            isMyTasks: selectedListId == Self.myTasksId, isListMode: contentMode == .list)
+            isMyTasks: selectedListId == Self.myTasksId, isListMode: contentMode == .list, isProject: selectedProjectId != nil)
     }
+    private var selectedProjectId: String? { MacProjectSelection.projectId(from: selectedListId) }
 
     @ViewBuilder
     private func titleBarControl(_ control: MacListChrome.TitleBarControl) -> some View {
@@ -650,21 +651,19 @@ struct MacRootView: View {
                 }
             }
             .pickerStyle(.segmented)
-        case .sort:
-            sortMenu
-        case .myTasksFilter:
-            myTasksFilterButton
+        case .sort: sortMenu
+        case .myTasksFilter: myTasksFilterButton
         case .listSettings:
             if let list = currentRealList {
                 MacListSettingsButton(list: list, isPresented: $settingsOpen, onBoard: contentMode == .board, onDelete: deleteList)
             }
+        case .projectView:  // a project's List/Board and sort (ADEV-876)
+            if let projectId = selectedProjectId { MacProjectViewControls(projectId: projectId) }
         }
     }
 
     private func titleBarGroup(_ controls: [MacListChrome.TitleBarControl]) -> some View {
-        HStack(spacing: 8) {
-            ForEach(controls, id: \.self) { titleBarControl($0) }
-        }
+        HStack(spacing: 8) { ForEach(controls, id: \.self) { titleBarControl($0) } }
         .labelStyle(.iconOnly)
     }
 

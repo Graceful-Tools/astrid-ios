@@ -144,6 +144,8 @@ enum MacListChrome {
     /// One control in the title bar's centre.
     enum TitleBarControl: Hashable {
         case modePicker, sort, myTasksFilter, listSettings
+        /// A project's List/Board switch and sort (`MacProjectViewControls`, ADEV-876).
+        case projectView
     }
 
     /// A real list has no filter button of its own (AITD-553: "remove the separate filter menu on
@@ -187,8 +189,13 @@ enum MacListChrome {
     /// separate from the sort/settings/filter button bar"). The list/board picker switches what
     /// the column SHOWS; the rest configure it — so they are two groups, not one capsule.
     /// Empty groups are dropped, so nothing draws a capsule around nothing.
+    ///
+    /// A project draws its own view controls there and nothing of a list's (ADEV-876): a list's
+    /// sort would sort no rows of the project's.
     static func titleBarGroups(showsModePicker: Bool, hasSelection: Bool, isRealList: Bool,
-                               isMyTasks: Bool, isListMode: Bool) -> [[TitleBarControl]] {
+                               isMyTasks: Bool, isListMode: Bool,
+                               isProject: Bool = false) -> [[TitleBarControl]] {
+        if isProject { return MacProjectViewPlan.viewControlsInTitleBar ? [[.projectView]] : [] }
         var controls: [TitleBarControl] = []
         if titleBarShowsSort(hasSelection: hasSelection, isRealList: isRealList,
                              isMyTasks: isMyTasks, isListMode: isListMode) { controls.append(.sort) }

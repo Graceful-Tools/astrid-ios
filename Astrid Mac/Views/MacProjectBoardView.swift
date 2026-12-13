@@ -42,8 +42,6 @@ struct MacProjectBoardView: View {
     @State private var creatingList = false
     /// The flat board's Done window, kept per project as iOS keeps it (ADEV-788).
     @State private var doneSince: DoneSince = .default
-    /// A list picked in the add bar's menu, for this visit; nil follows the core's choice (ADEV-828).
-    @State private var addListId: String?
     private var doneSinceKey: String { "project:\(projectId)" }
 
     private var listsById: [String: TaskList] {
@@ -79,10 +77,7 @@ struct MacProjectBoardView: View {
             for listId in listIds { add(listId) }
             return true
         } isTargeted: { isDropTarget = $0 }
-        .task(id: projectId) {
-            addListId = nil
-            await rows.load(projectId: projectId)
-        }
+        .task(id: projectId) { await rows.load(projectId: projectId) }
         .task(id: projectId) { await goalsService.load(projectId: projectId) }
         .task(id: projectId) { doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId) }
         .onChange(of: doneSince) { _, since in since.save(listId: doneSinceKey, userId: AuthManager.shared.userId) }
@@ -145,7 +140,7 @@ struct MacProjectBoardView: View {
 
     /// The list a task typed into the add bar joins (ADEV-828, spec rule 7).
     private var newTaskList: TaskList? {
-        MacProjectViewPlan.newTaskList(projectId: projectId, picked: addListId,
+        MacProjectViewPlan.newTaskList(projectId: projectId, picked: nil,
                                        rowIds: rows.rowIds(projectId: projectId),
                                        savedListIds: rows.answers[projectId]?.savedListIds,
                                        lists: listService.lists,
@@ -154,47 +149,24 @@ struct MacProjectBoardView: View {
     }
 
     /// List view's add bar (ADEV-828): the list column's own bar, adding into the list the core
-    /// picks, with iPhone's "Adding to" menu to send it to another of the project's lists.
+    /// picks. No "Adding to" menu over it (ADEV-876, `MacProjectViewPlan.offersAddToListMenu`): the
+    /// project's default list is where a new task goes, as a list's own views have no such menu.
     @ViewBuilder private var addBar: some View {
         if let target = newTaskList {
-            VStack(alignment: .leading, spacing: .zero) {
-                addToListMenu(target)
-                MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
-                               placement: MacProjectViewPlan.addBarPlacement,
-                               focusKey: "\(projectId)|\(target.id)",
-                               onOpen: { onOpenTask($0.id, nil) })
-            }
+            MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
+                           placement: MacProjectViewPlan.addBarPlacement,
+                           focusKey: "\(projectId)|\(target.id)",
+                           onOpen: { onOpenTask($0.id, nil) })
         }
     }
 
-    /// iPhone's "Adding to *List*" menu: which of the project's lists a new task joins.
-    private func addToListMenu(_ target: TaskList) -> some View {
-                Menu {
-                    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: Binding(
-                        get: { target.id }, set: { addListId = $0 })) {
-                        ForEach(rowLists) { list in
-                            Text(verbatim: list.name).tag(list.id)
-                        }
-                    }
-                } label: {
-                    Text(String(format: NSLocalizedString("project_view.adding_to", comment: ""), target.name))
-                        .macFont(.caption).foregroundStyle(Theme.textSecondary)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .padding(.horizontal, MacLayout.boardPadding)
-                .padding(.top, AstridTokens.Space.s8)
-                .accessibilityIdentifier("projectView.addToList")
-    }
-
     /// Board view in a sort other than List (ADEV-788): one board on the project's columns, with
-    /// Add a task under each column into the list the "Adding to" menu names (ADEV-828).
+    /// Add a task under each column into the list the core picks (ADEV-828).
     @ViewBuilder private func flatBoard(sortBy: String) -> some View {
         if let view = arranged(sortBy: sortBy, viewMode: ProjectViewMode.board) {
-            let target = newTaskList
-            if let target { addToListMenu(target) }
             MacProjectFlatBoardView(view: view, doneSince: $doneSince, selectedTaskId: selectedTaskId,
-                                    onOpenTask: onOpenTask, onToggle: toggle, newTaskList: target)
+                                    onOpenTask: onOpenTask, newTaskList: newTaskList,
+                                    artKey: "project:\(projectId)")
         } else {
             Spacer()
         }
@@ -226,44 +198,22 @@ struct MacProjectBoardView: View {
         }
     }
 
-    /// The List View / Board View switch a list has, and in list view its sort (ADEV-764).
-    private var viewControls: some View {
-        HStack(spacing: AstridTokens.Space.s8) {
-            Picker("", selection: Binding(
-                get: { plan.viewMode },
-                set: { mode in _Concurrency.Task { await rows.saveViewMode(mode, projectId: projectId) } })) {
-                Label(NSLocalizedString("mac.view_list", comment: ""), systemImage: "list.bullet").tag(ProjectViewMode.list)
-                Label(NSLocalizedString("mac.view_board", comment: ""), systemImage: "rectangle.split.3x1").tag(ProjectViewMode.board)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityIdentifier("projectView.mode")
-            // In both views (ADEV-788): in board view a sort other than List is the flat board.
-            Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
-                get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
-                set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
-                ForEach(ProjectViewSort.options, id: \.value) { option in
-                    Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
+    /// What is left over the board once the view controls moved to the title bar (ADEV-876): a
+    /// failed save, and Add list on the lanes, the one view whose rows are lists.
+    @ViewBuilder private var toolbar: some View {
+        let failed = rows.saveFailed == projectId
+        if failed || plan == .lanes {
+            HStack(spacing: AstridTokens.Space.s12) {
+                Spacer()
+                if failed {
+                    Text(NSLocalizedString("project_mode.board_save_failed", comment: ""))
+                        .macFont(.caption).foregroundStyle(Theme.errorInk)
                 }
+                if plan == .lanes { addListMenu }
             }
-            .fixedSize()
-            .accessibilityIdentifier("projectView.sort")
+            .padding(.horizontal, MacLayout.boardPadding)
+            .padding(.top, AstridTokens.Space.s8)
         }
-    }
-
-    private var toolbar: some View {
-        HStack(spacing: AstridTokens.Space.s12) {
-            viewControls
-            Spacer()
-            if rows.saveFailed == projectId {
-                Text(NSLocalizedString("project_mode.board_save_failed", comment: ""))
-                    .macFont(.caption).foregroundStyle(Theme.errorInk)
-            }
-            addListMenu
-        }
-        .padding(.horizontal, MacLayout.boardPadding)
-        .padding(.top, AstridTokens.Space.s8)
     }
 
     private var addListMenu: some View {
@@ -305,6 +255,49 @@ struct MacProjectBoardView: View {
 
     private func remove(_ list: TaskList) {
         _Concurrency.Task { await rows.removeRow(projectId: projectId, listId: list.id) }
+    }
+}
+
+/// A project's List/Board switch and sort, in the window title bar where a list has its picker and
+/// sort (ADEV-876): the same icon-only segmented picker, with the list's glyphs. They were a strip
+/// over the board, with words, so a project's board did not look like a list's (ADEV-764, ADEV-788).
+struct MacProjectViewControls: View {
+    let projectId: String
+    @StateObject private var rows = ProjectBoardRowsService.shared
+
+    private var plan: MacProjectViewPlan {
+        MacProjectViewPlan.plan(savedMode: rows.views[projectId]?.viewMode, savedSort: rows.views[projectId]?.sortBy)
+    }
+
+    var body: some View {
+        HStack(spacing: AstridTokens.Space.s8) {
+            Picker(NSLocalizedString("mac.view", comment: ""), selection: Binding(
+                get: { plan.viewMode },
+                set: { mode in _Concurrency.Task { await rows.saveViewMode(mode, projectId: projectId) } })) {
+                Label(NSLocalizedString("mac.view_list", comment: ""),
+                      systemImage: MacViewMode.symbol(for: .list)).tag(ProjectViewMode.list)
+                Label(NSLocalizedString("mac.view_board", comment: ""),
+                      systemImage: MacViewMode.symbol(for: .board)).tag(ProjectViewMode.board)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("projectView.mode")
+            // In both views (ADEV-788): in board view a sort other than List is the flat board.
+            Menu {
+                Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
+                    get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
+                    set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
+                    ForEach(ProjectViewSort.options, id: \.value) { option in
+                        Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label(NSLocalizedString("actions.sort", comment: ""), systemImage: "arrow.up.arrow.down")
+            }
+            .help(NSLocalizedString("mac.sort_tasks", comment: ""))
+            .accessibilityIdentifier("projectView.sort")
+        }
+        .labelStyle(.iconOnly)
     }
 }
 
