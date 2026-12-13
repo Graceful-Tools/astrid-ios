@@ -81,6 +81,7 @@ struct ListSidebarView: View {
                 featuredSuggestedSection
             }
             .listStyle(.sidebar)
+            .sidebarRowHeights()  // Shorter rows, more lists on screen (ADEV-870)
             .scrollContentBackground(.hidden)
             .background(themeBackgroundColor)  // Apply theme background color directly
             .listRowBackground(Color.clear)  // Make rows transparent to show themed background
@@ -459,8 +460,10 @@ struct ListSidebarView: View {
                 Text(NSLocalizedString("navigation.add_list", comment: ""))
                     .foregroundColor(Theme.accent)
             }
+            .padding(.vertical, SidebarRowMetrics.contentPadding)
         }
         .accessibilityIdentifier("sidebar.addList")
+        .sidebarRowInsets()
     }
 
     private var toolbarContent: some ToolbarContent {
@@ -518,12 +521,13 @@ struct ListSidebarView: View {
                             .fill(palette.bgTertiary)
                     )
             }
-            .padding(.vertical, Theme.spacing8)
+            .padding(.vertical, SidebarRowMetrics.contentPadding)
             .padding(.trailing, Theme.spacing4)
             .contentShape(Rectangle())  // Make entire row area tappable
         }
         .buttonStyle(ListRowButtonStyle(isSelected: selectedListId == "my-tasks", palette: palette))
         .accessibilityIdentifier("sidebar.myTasks")
+        .sidebarRowInsets()  // As short as the list rows (ADEV-870)
     }
 
     // MARK: - Computed Properties

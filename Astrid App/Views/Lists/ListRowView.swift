@@ -23,6 +23,42 @@ struct ListRowButtonStyle: ButtonStyle {
     }
 }
 
+/// How tall a row in the iOS sidebar is (ADEV-870): the list rows, My Tasks and "Add list".
+///
+/// Jon: *"Decrease row height in left side menus. Maybe 30% less height. Should look good but
+/// allow more lists on iPad and iPhone."* The rows were the List's own default cell, about 11pt
+/// above and below an 8pt-padded label. The label keeps its padding, so the selected row's pill
+/// and the tap target look as they did; the cell around it is what shrinks.
+enum SidebarRowMetrics {
+    /// Inside the row, above and below its name; the selected row's pill spans it.
+    static let contentPadding = Theme.spacing8
+    /// The List cell's inset above and below the row, in place of the default.
+    /// Measured on iOS 27.2: 66pt from row to row before, 44pt with this (a third less).
+    static let cellInset = Theme.spacing4
+    /// The List's floor under a row, in place of its 44pt default, so the inset decides.
+    static let minRowHeight = Theme.spacing32
+}
+
+extension View {
+    /// The sidebar row's cell inset (ADEV-870), on the row itself; the horizontal insets stay the
+    /// List's. The label pads itself by `SidebarRowMetrics.contentPadding`. Before iOS 26 there is
+    /// no vertical-only inset, and replacing all four would move the rows off the header's column
+    /// (AITD-502), so the rows keep the default cell there.
+    @ViewBuilder
+    func sidebarRowInsets() -> some View {
+        if #available(iOS 26.0, *) {
+            listRowInsets(.vertical, SidebarRowMetrics.cellInset)
+        } else {
+            self
+        }
+    }
+
+    /// On the sidebar's List: the row floor that lets `sidebarRowInsets()` decide the height.
+    func sidebarRowHeights() -> some View {
+        environment(\.defaultMinListRowHeight, SidebarRowMetrics.minRowHeight)
+    }
+}
+
 struct ListRowView: View {
     @Environment(\.colorScheme) var colorScheme
     @ThemedPalette private var palette
@@ -110,12 +146,13 @@ struct ListRowView: View {
                         )
                 }
             }
-            .padding(.vertical, Theme.spacing8)
+            .padding(.vertical, SidebarRowMetrics.contentPadding)
             .padding(.trailing, Theme.spacing4)  // The count sits near the edge (AITD-502)
             .contentShape(Rectangle())  // Make entire row area tappable
         }
         .buttonStyle(ListRowButtonStyle(isSelected: isSelected, palette: palette))
         .accessibilityIdentifier(Self.accessibilityIdentifier(for: list.id))
+        .sidebarRowInsets()
     }
 
     private func toggleFavorite() {
