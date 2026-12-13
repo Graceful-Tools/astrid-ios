@@ -40,6 +40,41 @@ struct SidebarProjectHeaderTitle: View {
     }
 }
 
+/// A public section's heading (ADEV-890, core D79): the whole row is the hide/show button, the
+/// project chevron its indicator, pointing down while the rows show.
+struct SidebarSectionHeaderToggle: View {
+    let section: SidebarSectionCollapse.Section
+    @ObservedObject var collapse: SidebarSectionCollapse
+    @ThemedPalette private var palette
+
+    var body: some View {
+        let expanded = !collapse.isHidden(section)
+        Button {
+            withAnimation { collapse.toggle(section) }
+        } label: {
+            HStack(spacing: Theme.spacing4) {
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .accessibilityHidden(true)
+                Text(verbatim: section.title).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(palette.textSecondary)
+            .contentShape(Rectangle())
+        }
+        #if os(macOS)
+        .buttonStyle(.plain)
+        .help(collapse.toggleLabel(for: section))
+        #else
+        .buttonStyle(.borderless)
+        #endif
+        .accessibilityLabel(collapse.toggleLabel(for: section))
+        .accessibilityValue(collapse.toggleValue(for: section))
+        .accessibilityIdentifier("sidebar.section.toggle.\(section.rawValue)")
+    }
+}
+
 /// Hide or show a project's lists (ADEV-57): the chevron, pointing down while expanded.
 struct SidebarProjectCollapseToggle: View {
     let projectId: String

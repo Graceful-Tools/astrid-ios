@@ -9,6 +9,9 @@ enum AstridFeature: String, Codable, CaseIterable {
     /// ServerCapabilities.product.projectMode, which says whether the
     /// deployment ships it at all.
     case projectMode = "project_mode"
+    /// Public lists for every user (web ADEV-884). Off hides both public sidebar sections and the
+    /// public browser (ADEV-890). The server reads a missing row as on, and so does the app.
+    case publicLists = "public_lists"
 }
 
 struct FeatureFlagSnapshot: Codable, Equatable {
@@ -23,6 +26,9 @@ struct FeatureFlagSnapshot: Codable, Equatable {
         // user by an admin, so defaulting to true would show Projects to
         // someone who has not been granted them and then 403 on every write.
         case .projectMode: false
+        // On unless the server says off: a missing key is on there too (ADEV-884), so an older
+        // server or a pre-flag cache never takes public lists away.
+        case .publicLists: true
         }
     }
 

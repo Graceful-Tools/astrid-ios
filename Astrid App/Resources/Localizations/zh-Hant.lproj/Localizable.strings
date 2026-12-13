@@ -1706,6 +1706,10 @@
 "projects.project_name" = "專案名稱";
 "projects.show_lists" = "顯示 %@ 中的清單";
 "projects.hide_lists" = "隱藏 %@ 中的清單";
+"sidebar.section.show" = "顯示%@";
+"sidebar.section.hide" = "隱藏%@";
+"sidebar.section.expanded" = "已展開";
+"sidebar.section.collapsed" = "已收合";
 "projects.rename_project" = "重新命名專案…";
 "projects.rename_title" = "重新命名「%@」";
 "projects.edit_project" = "編輯專案…";

@@ -1704,6 +1704,10 @@
 "projects.project_name" = "项目名称";
 "projects.show_lists" = "显示 %@ 中的列表";
 "projects.hide_lists" = "隐藏 %@ 中的列表";
+"sidebar.section.show" = "显示%@";
+"sidebar.section.hide" = "隐藏%@";
+"sidebar.section.expanded" = "已展开";
+"sidebar.section.collapsed" = "已折叠";
 "projects.rename_project" = "重命名项目…";
 "projects.rename_title" = "重命名“%@”";
 "projects.edit_project" = "编辑项目…";

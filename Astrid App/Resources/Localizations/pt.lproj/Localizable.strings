@@ -1704,6 +1704,10 @@
 "projects.project_name" = "Nome do projeto";
 "projects.show_lists" = "Mostrar listas de %@";
 "projects.hide_lists" = "Ocultar listas de %@";
+"sidebar.section.show" = "Mostrar %@";
+"sidebar.section.hide" = "Ocultar %@";
+"sidebar.section.expanded" = "expandido";
+"sidebar.section.collapsed" = "recolhido";
 "projects.rename_project" = "Renomear projeto…";
 "projects.rename_title" = "Renomear %@";
 "projects.edit_project" = "Editar projeto…";
