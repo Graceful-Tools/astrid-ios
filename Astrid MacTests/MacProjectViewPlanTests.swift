@@ -139,7 +139,7 @@ final class MacProjectViewPlanTests: XCTestCase {
         final class Box { var frame: CGRect? }
         let box = Box()
         let board = MacProjectFlatBoardView(view: view, doneSince: .constant(.all), selectedTaskId: "a",
-                                            onOpenTask: { _, _ in }, onToggle: { _ in })
+                                            onOpenTask: { _, _ in })
             .onPreferenceChange(MacSelectedCardFrameKey.self) { box.frame = $0 }
             .frame(width: 1200, height: 700)
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1200, height: 700),

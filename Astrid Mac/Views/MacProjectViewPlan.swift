@@ -56,6 +56,19 @@ enum MacProjectViewPlan: Equatable {
     /// its own placement (`MacAddTaskBar.placement`, AITD-300).
     static let addBarPlacement: MacAddTaskBar.Placement = .bottom
 
+    /// No "Adding to *List*" menu over the project (ADEV-876, Jon: "It doesn't have extra adde to
+    /// which should just be a project settings default"). A new task joins the list the core picks,
+    /// the project's default list, as a list's own views draw no such menu.
+    static let offersAddToListMenu = false
+
+    /// The project's List/Board switch and its sort sit in the window title bar, where a list has
+    /// its picker and sort (ADEV-876), not in a strip over the board.
+    static let viewControlsInTitleBar = true
+
+    /// The list a flat board card acts for (its menu's current list, full screen, the assignee
+    /// picker's members): the task's first list. A project's task is in at least one of them.
+    nonisolated static func cardListId(_ task: Task) -> String { task.listIds?.first ?? "" }
+
     /// The list a new task joins: the one picked in the bar's menu while it is still one of the
     /// project's rows, else the core's choice (spec rule 7, `projectViewNewTask`). Nil for a
     /// project with no lists, or when the core cannot answer.

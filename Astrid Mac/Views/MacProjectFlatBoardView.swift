@@ -2,7 +2,8 @@
 //  Astrid for Mac — a project's board in a sort other than List (ADEV-788; spec astrid-web
 //  `docs/specs/PROJECT_VIEW.md`), as on iPhone and iPad (ADEV-751): one board on the project's
 //  columns, every task in the project's lists once, in the chosen sort. The columns and their cards
-//  are the core's `projectView` (`ProjectViewRule.View.columns`).
+//  are the core's `projectView` (`ProjectViewRule.View.columns`). Each card is the list board's own
+//  (`MacBoardCard`, ADEV-876), so the two boards look and behave alike.
 //
 //  A project keeps no order of its own (spec rule 6): a card dropped on another column changes only
 //  its status, through the task's own board (`TaskService.moveToBoardColumn`), and one dropped in
@@ -18,12 +19,17 @@ struct MacProjectFlatBoardView: View {
     @Binding var doneSince: DoneSince
     var selectedTaskId: String?
     let onOpenTask: (String, CGRect?) -> Void
-    let onToggle: (Task) -> Void
     /// The list a card typed under a column joins (`MacProjectViewPlan.newTaskList`); nil draws
     /// no field (a project with no lists).
     var newTaskList: TaskList? = nil
+    /// What picks the empty columns' art for the day, as a list's id does on its board; nil draws none.
+    var artKey: String? = nil
+    /// The cached hi-fi empathy frame for an empty column (ADEV-127).
+    @ObservedObject private var empathyArt = EmpathyArtService.shared
 
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
+    /// Each card's list members, for its assignee picker, as the list board has them.
+    @StateObject private var memberService = ListMemberService.shared
     @State private var boardWidth: CGFloat = 0
     @State private var dropTargetColumnId: String?
 
@@ -46,6 +52,17 @@ struct MacProjectFlatBoardView: View {
         .macScrollBars(showScrollBars)
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("projectView.board")
+        // The assignee picker lists the people it knows about, as the list board fetches its own.
+        .task(id: cardListIds) {
+            for listId in cardListIds { try? await memberService.fetchMembers(listId: listId) }
+        }
+    }
+
+    /// Every list a card here acts for, once.
+    private var cardListIds: [String] {
+        var seen = Set<String>()
+        return view.columns.flatMap(\.tasks).map(MacProjectViewPlan.cardListId)
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     private func columnView(_ column: ProjectViewRule.BoardColumn) -> some View {
@@ -80,12 +97,15 @@ struct MacProjectFlatBoardView: View {
             // The cards scroll inside the column, so the header stays put (task e508ae5b).
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardCardGap) {
-                    ForEach(cards) { task in card(task) }
+                    ForEach(cards) { task in card(task, in: col) }
                 }
                 if cards.isEmpty {
-                    AstridSpeechBubble(message: BoardColumnEmptyMessage.decide(col).text, character: nil,
-                                       density: .textOnly, marker: nil,
+                    // The list board's empty column: the day's hi-fi art beside the message (ADEV-876).
+                    let art = empathyArt.art(listId: artKey, column: col)
+                    AstridSpeechBubble(message: BoardColumnEmptyMessage.decide(col).text, character: art?.image,
+                                       density: .compact, marker: art?.marker,
                                        messageIdentifier: "board.column.empty.\(col.id)")
+                        .padding(.leading, Theme.spacing16)
                         .padding(.vertical, Theme.spacing8)
                 }
             }
@@ -113,12 +133,15 @@ struct MacProjectFlatBoardView: View {
         .accessibilityIdentifier("projectView.board.column.\(col.id)")
     }
 
-    /// The row a list draws, on a card: the checkbox completes through the one door, a click opens
-    /// the pop-out beside it, and the core's chips name the task's lists.
-    private func card(_ task: Task) -> some View {
-        MacProjectFlatBoardCard(task: task, isSelected: task.id == selectedTaskId,
-                                onOpen: { onOpenTask(task.id, $0) }, onToggle: { onToggle(task) })
-            .draggable(task.id)
+    /// The list board's own card (`MacBoardCard`, ADEV-876): its surface and border, the leading
+    /// control, hover, the right-click menu and drag. It drew a list row, which is a card of its own,
+    /// so each card sat in a second tile and had none of the board card's interactions.
+    private func card(_ task: Task, in col: ProjectBoardColumn) -> some View {
+        let listId = MacProjectViewPlan.cardListId(task)
+        return MacBoardCard(task: task, column: col, listId: listId,
+                            members: memberService.membersByList[listId] ?? [],
+                            isSelected: task.id == selectedTaskId, isOpen: task.id == selectedTaskId,
+                            onOpen: onOpenTask, onClick: { onOpenTask(task.id, $0) })
     }
 
     /// What a drop writes (spec rule 6). Into Waiting the core may ask what the task waits for; the
@@ -135,34 +158,6 @@ struct MacProjectFlatBoardView: View {
             }
         }
         return true
-    }
-}
-
-/// One card on the flat board. It knows where it is on screen, as a list board's card does
-/// (`MacBoardCardAnchor`, AITD-679): a click hands that frame to the pop-out, which docks beside
-/// the card, and while it is the open card it reports it, so the arrow points at it (ADEV-868).
-/// The row takes its own clicks (its checkbox must keep them), so the frame rides its `onSelect`
-/// rather than a tap gesture of the anchor's.
-///
-/// No surface of its own behind the row: the row is already a card, and a second fill showed as
-/// a dark box around each one (ADEV-868).
-private struct MacProjectFlatBoardCard: View {
-    let task: Task
-    let isSelected: Bool
-    let onOpen: (CGRect?) -> Void
-    let onToggle: () -> Void
-    @State private var frame: CGRect?
-
-    var body: some View {
-        MacTaskRow(task: task, isEditing: false, editingTitle: .constant(""),
-                   isSelected: isSelected,
-                   onToggle: onToggle, onCommitEdit: {}, onCancelEdit: {},
-                   onSelect: { onOpen(frame) })
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .background(GeometryReader { g in
-                Color.clear.preference(key: MacSelectedCardFrameKey.self,
-                                       value: isSelected ? g.frame(in: .global) : nil)
-            })
     }
 }
 #endif

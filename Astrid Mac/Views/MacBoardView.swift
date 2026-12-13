@@ -41,22 +41,9 @@ struct MacBoardView: View {
     @StateObject private var board = BoardModel()
     @StateObject private var appModel = MacAppModel.shared
     @State private var dropTargetColumnId: String?
-    /// Shared with the detail panel and its header toggle, so "full screen" means one
-    /// thing app-wide (7017c3c1).
-    @AppStorage("macDetailFullScreen") private var detailFullScreen = false
-    @State private var hoveredCardId: String?    // Mac hover affordance (77225941)
     @StateObject private var memberService = ListMemberService.shared
     /// The cached hi-fi empathy frame for an empty column (ADEV-127).
     @ObservedObject private var empathyArt = EmpathyArtService.shared
-    /// Priority being picked on a card, before the save lands (task 9be8cb1b).
-    ///
-    /// `MacPriorityPicker` WRITES its binding as well as calling `onSelect`, so a read-only
-    /// binding would leave the swatch showing the old value for the instant the popover is still
-    /// up. Cleared on save, after which the task itself is the truth again.
-    @State private var priorityDraft: [String: Task.Priority] = [:]
-    /// The last priority this board WROTE per task, as opposed to the one a card was rendered
-    /// with. Only a repeat of this is worth suppressing.
-    @State private var lastWrittenPriority: [String: Task.Priority] = [:]
 
     /// The board's own width, measured — the columns divide it (AITD-330).
     @State private var boardWidth: CGFloat = 0
@@ -72,9 +59,6 @@ struct MacBoardView: View {
         guard let selectedTaskId, let columnId = board.columnId(of: selectedTaskId) else { return nil }
         return .init(taskId: selectedTaskId, columnId: columnId)
     }
-
-    /// For the card menu's "Open in new window" — the same action the list row offers (AITD-372).
-    @Environment(\.openWindow) private var openWindow
 
     /// What each column gets: an equal share of the room, never below the floor.
     private var columnWidth: CGFloat {
@@ -288,10 +272,124 @@ struct MacBoardView: View {
                        onOpen: { created in onOpenCard(created.id, nil) })
     }
 
+    /// The board's card (`MacBoardCard`), the one a project's flat board draws too (ADEV-876).
     private func card(_ t: Task, in col: ProjectBoardColumn, columnIds: [String],
                       boardIds: [String]) -> some View {
-        let selected = MacBoardSelection.isSelected(t.id, selection: selection)
         let targets = MacBoardSelection.targets(of: t.id, selection: selection, board: boardIds)
+        return MacBoardCard(
+            task: t, column: col, listId: listId, members: members,
+            isSelected: MacBoardSelection.isSelected(t.id, selection: selection),
+            isOpen: selectedTaskId == t.id,
+            selectionActions: targets.count > 1 ? { selectionActions($0, targets) } : nil,
+            onOpen: onOpenCard,
+            onClick: { frame in
+                // Shift+click extends within this column and ⌘-click toggles across the board, through
+                // the core's selection rule, as a list row does (ADEV-749).
+                let flags = NSEvent.modifierFlags
+                guard let onSelectionChange else { return onOpenCard(t.id, frame) }
+                switch MacBoardSelection.click(current: selection, ends: selectionEnds, tapped: t.id,
+                                               shift: flags.contains(.shift), command: flags.contains(.command),
+                                               column: columnIds, board: boardIds) {
+                case .open: onOpenCard(t.id, frame)
+                case .select(let next): onSelectionChange(next)
+                }
+            })
+    }
+
+    // MARK: moves
+
+    private func move(taskId: String, to col: ProjectBoardColumn) {
+        // The core's move against this board's columns (CONTRACTS D45): nothing when the card is
+        // already there, un-complete before leaving Done, Done through the completion service.
+        // Into Waiting, the core may ask what the task waits for (AITD-631): the prompt moves it
+        // again with the answer, and Cancel leaves it where it was.
+        guard let task = taskService.tasksById[taskId] else { return }
+        let listId = self.listId
+        AppActions.perform("Move task") {
+            try await WaitingPromptPresenter.shared.move(task) { wait in
+                try await TaskService.shared.moveToBoardColumn(taskId: taskId, columnId: col.id,
+                                                               listId: listId, wait: wait)
+            }
+        }
+    }
+
+    /// Several selected cards dropped on a column (ADEV-749): the core's plan says which it reaches
+    /// (`moveToColumn`), the banner names what it skipped, and each moves as a single drop would.
+    private func move(taskIds: [String], to col: ProjectBoardColumn) {
+        let tasks = taskIds.compactMap { taskService.tasksById[$0] }
+        let listId = self.listId
+        for t in MacAppModel.reachable(tasks, MacBoardSelection.moveAction(columnId: col.id)) {
+            AppActions.perform("Move task") {
+                try await TaskService.shared.moveToBoardColumn(taskId: t.id, columnId: col.id, listId: listId)
+            }
+        }
+    }
+
+    /// The card menu on a card inside a multi-selection acts on all of it (ADEV-749) — the same
+    /// selection actions a list row's menu uses (ADEV-706), skips and banner included.
+    private func selectionActions(_ single: MacTaskRowMenuActions, _ ids: [String]) -> MacTaskRowMenuActions {
+        let tasks = { ids.compactMap { taskService.tasksById[$0] } }
+        var actions = single
+        actions.toggleComplete = {
+            MacAppModel.complete(tasks())
+            onSelectionChange?(TaskSelection())
+        }
+        actions.setPriority = { MacAppModel.setPriority($0.rawValue, on: tasks()) }
+        actions.move = { target in for task in MacAppModel.reachable(tasks(), .addToList) { MacBoardCard.moveToList(task, target) } }
+        actions.delete = { if MacAppModel.delete(tasks()) { onSelectionChange?(TaskSelection()) } }
+        return actions
+    }
+
+    /// Members of the list this board belongs to, for the assignee picker. Empty until the fetch
+    /// lands, and an empty picker is honest about that — it offers only Unassigned rather than
+    /// pretending nobody exists.
+    private var members: [ListMember] { memberService.membersByList[listId] ?? [] }
+}
+
+/// A board card (ADEV-876): what the list's board draws, and what a project's flat board draws, so
+/// the two cannot look or behave differently. The project board drew a list row on its cards, which
+/// is a card of its own inside the column's card, without the leading control, hover or menu.
+struct MacBoardCard: View {
+    let task: Task
+    let column: ProjectBoardColumn
+    /// The board's list: the menu's current list and where full screen opens it.
+    let listId: String
+    /// The list's members, for the leading control's assignee picker.
+    let members: [ListMember]
+    /// Draws the selection outline.
+    let isSelected: Bool
+    /// The card whose details are open: it reports its frame for the pop-out's arrow.
+    let isOpen: Bool
+    /// In a multi-selection the menu acts on all of it (ADEV-749); nil acts on this card.
+    var selectionActions: ((MacTaskRowMenuActions) -> MacTaskRowMenuActions)? = nil
+    /// Open a task's details beside its card (rename opens them, AITD-471).
+    let onOpen: (String, CGRect?) -> Void
+    /// A click anywhere but the leading control, with the card's global frame.
+    let onClick: (CGRect?) -> Void
+
+    @StateObject private var taskService = TaskService.shared
+    @StateObject private var listService = ListService.shared
+    @State private var hovering = false
+    /// Shared with the detail panel and its header toggle, so "full screen" means one
+    /// thing app-wide (7017c3c1).
+    @AppStorage("macDetailFullScreen") private var detailFullScreen = false
+    /// For the card menu's "Open in new window" — the same action the list row offers (AITD-372).
+    @Environment(\.openWindow) private var openWindow
+    /// Priority being picked on a card, before the save lands (task 9be8cb1b).
+    ///
+    /// `MacPriorityPicker` WRITES its binding as well as calling `onSelect`, so a read-only
+    /// binding would leave the swatch showing the old value for the instant the popover is still
+    /// up. Cleared on save, after which the task itself is the truth again.
+    @State private var priorityDraft: Task.Priority?
+    /// The last priority this card WROTE, as opposed to the one it was rendered with. Only a
+    /// repeat of this is worth suppressing.
+    @State private var lastWrittenPriority: Task.Priority?
+
+    /// The cached task, not a chip-carrying copy (a project's view): writes go through the one door.
+    private var t: Task { taskService.tasksById[task.id] ?? task }
+
+    var body: some View {
+        let t = self.t
         return HStack(alignment: .top, spacing: BoardColumnGeometry.Compact.gap) {
             // The SAME control the detail panel uses (task 9be8cb1b). This was a button whose
             // only action was complete, which made the most prominent thing on a card a
@@ -304,12 +402,12 @@ struct MacBoardView: View {
             VStack(spacing: 0) {
                 MacLeadingControlButton(
                     task: t,
-                    priority: priorityBinding(t),
+                    priority: priorityBinding,
                     members: members,
                     surface: .boardCard,
-                    onPriority: { setPriority(t, $0) },
-                    onAssignee: { setAssignee(t, $0) },
-                    onToggleComplete: { toggleComplete(t) }
+                    onPriority: { setPriority($0) },
+                    onAssignee: { setAssignee($0) },
+                    onToggleComplete: { toggleComplete() }
                 )
                 Spacer(minLength: 0)
             }
@@ -350,7 +448,7 @@ struct MacBoardView: View {
                     .macFont(.caption2).foregroundStyle(Theme.textMuted)
                 }
                 // The Pending results column draws each card's experiment results (ADEV-323).
-                if col.id == GoalSignalsWording.resultsColumnRole {
+                if column.id == GoalSignalsWording.resultsColumnRole {
                     MacPendingResultsCardLines(taskId: t.id)
                 }
             }
@@ -358,34 +456,23 @@ struct MacBoardView: View {
         }
         .padding(BoardColumnGeometry.Compact.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacSelectionStyle.fill(isSelected: false, hovering: hoveredCardId == t.id))
+        .background(MacSelectionStyle.fill(isSelected: false, hovering: hovering))
         .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius))
         // The selection outline the pop-out wears too (b8d1ec16, AITD-302), hover-hairline otherwise.
         .overlay(RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardCardRadius)
-            .stroke(MacSelectionStyle.borderColor(isSelected: selected, hovering: hoveredCardId == t.id),
-                    lineWidth: MacSelectionStyle.borderWidth(isSelected: selected)))
+            .stroke(MacSelectionStyle.borderColor(isSelected: isSelected, hovering: hovering),
+                    lineWidth: MacSelectionStyle.borderWidth(isSelected: isSelected)))
         // The card as one element that says whether it is selected — VoiceOver, and the UI test
         // that Shift/⌘-clicks cards (ADEV-749).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("board.card.\(t.id)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         // A click anywhere but the leading control opens the details the way a list row does —
         // the pop-out beside the card — never inline in the column (AITD-679). The control
         // takes its own clicks first.
-        // Shift+click extends within this column and ⌘-click toggles across the board, through the
-        // core's selection rule, as a list row does (ADEV-749). The pop-out frame is reported only
-        // for the one open card.
-        .modifier(MacBoardCardAnchor(isSelected: selectedTaskId == t.id) { frame in
-            let flags = NSEvent.modifierFlags
-            guard let onSelectionChange else { return onOpenCard(t.id, frame) }
-            switch MacBoardSelection.click(current: selection, ends: selectionEnds, tapped: t.id,
-                                           shift: flags.contains(.shift), command: flags.contains(.command),
-                                           column: columnIds, board: boardIds) {
-            case .open: onOpenCard(t.id, frame)
-            case .select(let next): onSelectionChange(next)
-            }
-        })
-        .onHover { h in withAnimation(ReducedMotion.hover) { hoveredCardId = h ? t.id : (hoveredCardId == t.id ? nil : hoveredCardId) } }
+        // The pop-out frame is reported only for the one open card.
+        .modifier(MacBoardCardAnchor(isSelected: isOpen, onOpen: onClick))
+        .onHover { h in withAnimation(ReducedMotion.hover) { hovering = h } }
         // Right-click gets the SAME actions as a list row (AITD-372). Rendered from the shared
         // model rather than restated here, so the board cannot fall behind the row: a card had no
         // context menu at all while the row had nine actions.
@@ -398,83 +485,56 @@ struct MacBoardView: View {
                 surface: .boardCard,
                 lists: listService.lists,
                 currentListId: listId,
-                actions: targets.count > 1 ? selectionActions(t, targets) : cardActions(t)
+                actions: selectionActions?(cardActions) ?? cardActions
             )
         }
         .draggable(t.id)
     }
 
-    // MARK: moves
-
-    private func move(taskId: String, to col: ProjectBoardColumn) {
-        // The core's move against this board's columns (CONTRACTS D45): nothing when the card is
-        // already there, un-complete before leaving Done, Done through the completion service.
-        // Into Waiting, the core may ask what the task waits for (AITD-631): the prompt moves it
-        // again with the answer, and Cancel leaves it where it was.
-        guard let task = taskService.tasksById[taskId] else { return }
-        let listId = self.listId
-        AppActions.perform("Move task") {
-            try await WaitingPromptPresenter.shared.move(task) { wait in
-                try await TaskService.shared.moveToBoardColumn(taskId: taskId, columnId: col.id,
-                                                               listId: listId, wait: wait)
-            }
-        }
-    }
-
-    /// Several selected cards dropped on a column (ADEV-749): the core's plan says which it reaches
-    /// (`moveToColumn`), the banner names what it skipped, and each moves as a single drop would.
-    private func move(taskIds: [String], to col: ProjectBoardColumn) {
-        let tasks = taskIds.compactMap { taskService.tasksById[$0] }
-        let listId = self.listId
-        for t in MacAppModel.reachable(tasks, MacBoardSelection.moveAction(columnId: col.id)) {
-            AppActions.perform("Move task") {
-                try await TaskService.shared.moveToBoardColumn(taskId: t.id, columnId: col.id, listId: listId)
-            }
-        }
-    }
-
-    /// The card menu on a card inside a multi-selection acts on all of it (ADEV-749) — the same
-    /// selection actions a list row's menu uses (ADEV-706), skips and banner included.
-    private func selectionActions(_ t: Task, _ ids: [String]) -> MacTaskRowMenuActions {
-        let tasks = { ids.compactMap { taskService.tasksById[$0] } }
-        var actions = cardActions(t)
-        actions.toggleComplete = {
-            MacAppModel.complete(tasks())
-            onSelectionChange?(TaskSelection())
-        }
-        actions.setPriority = { MacAppModel.setPriority($0.rawValue, on: tasks()) }
-        actions.move = { target in for task in MacAppModel.reachable(tasks(), .addToList) { moveToList(task, target) } }
-        actions.delete = { if MacAppModel.delete(tasks()) { onSelectionChange?(TaskSelection()) } }
-        return actions
-    }
-
     /// One set of card actions for both the right-click menu and the open card's ⋮ (AITD-470).
-    private func cardActions(_ t: Task) -> MacTaskRowMenuActions {
-        MacTaskRowMenuActions(
-            toggleComplete: { toggleComplete(t) },
+    private var cardActions: MacTaskRowMenuActions {
+        let t = self.t
+        return MacTaskRowMenuActions(
+            toggleComplete: { toggleComplete() },
             // Opens the details, whose title is a field (AITD-471, AITD-679).
-            rename: { if selectedTaskId != t.id { onOpenCard(t.id, nil) } },
-            setPriority: { setPriority(t, $0) },
-            move: { moveToList(t, $0) },
-            copyToList: { copyTask(t, to: $0) },
-            share: { shareTask(t) },
+            rename: { if !isOpen { onOpen(t.id, nil) } },
+            setPriority: { setPriority($0) },
+            move: { Self.moveToList(t, $0) },
+            copyToList: { target in
+                AppActions.perform("Copy task") {
+                    _ = try await TaskService.shared.copyTask(id: t.id, targetListId: target, includeComments: true)
+                }
+            },
+            share: {
+                AppActions.perform("Share task") {
+                    if let url = try await MacTaskActions.makeShareURL(taskId: t.id) {
+                        MacTaskActions.presentShareSheet(url: url, relativeTo: nil)
+                    }
+                }
+            },
             copyToPasteboard: {
                 MacTaskActions.copyToPasteboard(
                     MacTaskActions.clipboardText(title: t.title, shareURL: nil))
             },
             openInNewWindow: { openWindow(id: "task", value: t.id) },
-            delete: { deleteTask(t) },
-            fullScreen: { openFullScreen(t) }
+            delete: { deleteTask() },
+            // Open this task filling the content area (AITD-377): set the app-wide full-screen flag
+            // and select the task, so `MacDetailPresentation` renders the pane over the board.
+            fullScreen: {
+                withAnimation(MacMotion.fast) { detailFullScreen = true }
+                MacAppModel.shared.openTask(listId: listId, taskId: t.id)
+            }
         )
     }
 
-    private func toggleComplete(_ t: Task) {
+    private func toggleComplete() {
+        let t = self.t
         // Recorded for ⌘Z, as the list row has always done. A card that completes a task without
         // an undo step is the same click with less of a way back (AITD-372).
         MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: [t.id: t.completed],
                                                              to: !t.completed))
         AppActions.perform("Complete task") {
-            _ = try await taskService.completeTask(id: t.id, completed: !t.completed, task: t)
+            _ = try await TaskService.shared.completeTask(id: t.id, completed: !t.completed, task: t)
         }
     }
 
@@ -483,86 +543,60 @@ struct MacBoardView: View {
     // Each is the SAME service call the list row's menu makes, undo step included, so the two
     // menus cannot mean different things by the same word.
 
-    /// Move to another LIST — distinct from `move(taskId:to:)` above, which moves between the
-    /// board's own columns.
-    private func moveToList(_ t: Task, _ targetListId: String) {
+    /// Move to another LIST, as opposed to moving between the board's own columns.
+    static func moveToList(_ t: Task, _ targetListId: String) {
         MacUndoCoordinator.shared.record(
             MacUndo.moveStep(previous: [t.id: t.listIds ?? []], to: targetListId))
         AppActions.perform("Move task") {
-            _ = try await taskService.updateTask(taskId: t.id, listIds: [targetListId], task: t)
+            _ = try await TaskService.shared.updateTask(taskId: t.id, listIds: [targetListId], task: t)
         }
     }
 
-    private func copyTask(_ t: Task, to targetListId: String?) {
-        AppActions.perform("Copy task") {
-            _ = try await taskService.copyTask(id: t.id, targetListId: targetListId,
-                                               includeComments: true)
-        }
-    }
-
-    /// Open this task filling the content area — the action that used to be the second button in
-    /// the card's gutter (AITD-377). Unchanged in what it does: set the app-wide full-screen flag
-    /// and select the task, so `MacDetailPresentation` renders the pane over the board.
-    private func openFullScreen(_ t: Task) {
-        withAnimation(MacMotion.fast) { detailFullScreen = true }
-        MacAppModel.shared.openTask(listId: listId, taskId: t.id)
-    }
-
-    private func shareTask(_ t: Task) {
-        AppActions.perform("Share task") {
-            if let url = try await MacTaskActions.makeShareURL(taskId: t.id) {
-                MacTaskActions.presentShareSheet(url: url, relativeTo: nil)
-            }
-        }
-    }
-
-    private func deleteTask(_ t: Task) {
+    private func deleteTask() {
+        let t = self.t
         MacUndoCoordinator.shared.record(MacUndo.deleteStep(
             snapshots: MacUndoCoordinator.shared.deletionSnapshots(for: [t],
                                                                    allTasks: taskService.tasks)))
         AppActions.perform("Delete task") {
-            try await taskService.deleteTask(id: t.id, task: t)
+            try await TaskService.shared.deleteTask(id: t.id, task: t)
         }
     }
 
     // MARK: - The leading control's three actions (task 9be8cb1b)
 
-    /// Members of the list this board belongs to, for the assignee picker. Empty until the fetch
-    /// below lands, and an empty picker is honest about that — it offers only Unassigned rather
-    /// than pretending nobody exists.
-    private var members: [ListMember] { memberService.membersByList[listId] ?? [] }
-
-    private func priorityBinding(_ t: Task) -> Binding<Task.Priority> {
-        Binding(get: { priorityDraft[t.id] ?? t.priority },
-                set: { priorityDraft[t.id] = $0 })
+    private var priorityBinding: Binding<Task.Priority> {
+        let current = t.priority
+        return Binding(get: { priorityDraft ?? current }, set: { priorityDraft = $0 })
     }
 
-    private func setPriority(_ t: Task, _ priority: Task.Priority) {
+    private func setPriority(_ priority: Task.Priority) {
+        let t = self.t
         // Asked of the shared rule, which does NOT consult `t.priority`. Comparing the tap
         // against the card's snapshot is what stalled this: whichever priority the card was
         // rendered with became a dead button, and the draft was wiped so it snapped back.
-        let outcome = MacBoardPriorityTap.tap(priority, lastWritten: lastWrittenPriority[t.id])
+        let outcome = MacBoardPriorityTap.tap(priority, lastWritten: lastWrittenPriority)
 
         // The card shows what was pressed, always — even when there is nothing to write.
-        priorityDraft[t.id] = outcome.draft
+        priorityDraft = outcome.draft
 
         guard let write = outcome.write else { return }
-        lastWrittenPriority[t.id] = write
+        lastWrittenPriority = write
         AppActions.perform("Set priority") {
-            _ = try await taskService.updateTask(taskId: t.id, priority: write.rawValue, task: t)
+            _ = try await TaskService.shared.updateTask(taskId: t.id, priority: write.rawValue, task: t)
             // Only if this write is still the newest thing the user asked for: clearing
             // unconditionally discarded a tap made while this one was in flight.
-            priorityDraft[t.id] = MacBoardPriorityTap.draftAfterWriting(
-                write, currentDraft: priorityDraft[t.id])
+            priorityDraft = MacBoardPriorityTap.draftAfterWriting(write, currentDraft: priorityDraft)
         }
     }
 
-    private func setAssignee(_ t: Task, _ assigneeId: String?) {
+    private func setAssignee(_ assigneeId: String?) {
+        let t = self.t
         AppActions.perform("Set assignee") {
-            _ = try await taskService.updateTask(taskId: t.id, assigneeId: assigneeId ?? "", task: t)
+            _ = try await TaskService.shared.updateTask(taskId: t.id, assigneeId: assigneeId ?? "", task: t)
         }
     }
 }
+
 /// Where a board card is on screen (AITD-679). A click hands its frame to the pop-out, which docks
 /// on the side with more room; while it is the open card it keeps reporting the frame, so the
 /// arrow follows it as the column scrolls. Shared by the list board and the project board.
