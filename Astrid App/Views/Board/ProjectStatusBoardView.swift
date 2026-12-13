@@ -249,29 +249,11 @@ struct ProjectStatusBoardView: View {
                     }
                 }
             }
-            // At the left-most column a left-to-right swipe can't scroll further,
-            // so let it open the sidebar (the carousel still owns pans elsewhere).
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 20)
-                    .onEnded { value in
-                        let atLeftmost = visibleColumnId == columns.first?.id
-                            || (visibleColumnId == nil)  // no columns yet, so nothing to its left
-                        let decision = BoardSidebarSwipeState(
-                            // Fire whenever there's a sidebar this swipe can open
-                            // (a drawer): iPhone, and iPad portrait / 2-column. In
-                            // iPad 3-column landscape onOpenSidebar is nil (sidebar
-                            // is permanent), so the swipe stays inert there.
-                            isMobile: onOpenSidebar != nil,
-                            isAtLeftmostColumn: atLeftmost,
-                            translationWidth: value.translation.width,
-                            translationHeight: value.translation.height,
-                            predictedEndTranslationWidth: value.predictedEndTranslation.width
-                        )
-                        if shouldBoardSwipeOpenSidebar(decision) {
-                            onOpenSidebar?()
-                        }
-                    }
-            )
+            // At the first column a left-to-right swipe opens the sidebar; the carousel keeps
+            // pans elsewhere. In iPad 3-column landscape onOpenSidebar is nil, so it stays inert.
+            .boardSidebarSwipe(atFirstColumn: boardIsAtFirstColumn(visible: visibleColumnId,
+                                                                   firstColumnId: columns.first?.id),
+                               onOpenSidebar: onOpenSidebar)
             } // ScrollViewReader
         }
         }

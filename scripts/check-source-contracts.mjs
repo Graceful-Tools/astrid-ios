@@ -1055,6 +1055,31 @@ export const rules = [
     },
   },
   {
+    id: 'shell-gestures-are-shared',
+    why: 'ADEV-872: on iPad a project\'s hamburger was hard to hit and a left-to-right swipe on its board did not open the sidebar, though a list did both. The project view drew its own hamburger button (the 24pt glyph only) and its own paged board (no swipe at the first column). A header that opens the sidebar from a HamburgerMenuIcon applies `.hamburgerTapTarget(`, and a paged board (BoardScrollSnapModifier) applies `.boardSidebarSwipe(`, so the two can never drift apart again.',
+    dirs: ['Astrid App/Views'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        const lines = ctx.lines(file)
+        const code = lines.map((l) => (isComment(l) ? '' : l.replace(/\/\/.*$/, '')))
+        const at = (re) => code.findIndex((l) => re.test(l))
+        const has = (needle) => code.some((l) => l.includes(needle))
+        const icon = at(/\bHamburgerMenuIcon\(\)/)
+        if (icon >= 0 && has('onMenuTap') && !has('.hamburgerTapTarget(')) {
+          violations.push({ file, line: icon + 1,
+            message: 'draws the hamburger for onMenuTap without .hamburgerTapTarget( — use the shared tap area, as a list\'s header does' })
+        }
+        const board = at(/\bBoardScrollSnapModifier\(/)
+        if (board >= 0 && !has('.boardSidebarSwipe(')) {
+          violations.push({ file, line: board + 1,
+            message: 'pages a board without .boardSidebarSwipe( — a swipe right at the first column must open the sidebar, as on a list\'s board' })
+        }
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {

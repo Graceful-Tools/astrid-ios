@@ -408,23 +408,7 @@ struct TaskListView: View {
         )
         .padding(.horizontal, 8)
         .padding(.top, Theme.spacing8)
-        .overlay(alignment: .topLeading) {
-            Button(action: {
-                onMenuTap?()
-            }) {
-                Color.clear
-                    .frame(width: 120, height: 60)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("taskList.menu")
-            .offset(x: 8, y: 8)
-            .allowsHitTesting(true)
-            .transaction { transaction in
-                transaction.animation = nil
-            }
-            .zIndex(999)
-        }
+        .hamburgerTapTarget(onMenuTap)
         .onAppear {
             // Auto-focus the search field when entering search mode
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -528,24 +512,7 @@ struct TaskListView: View {
         .padding(.trailing, Theme.spacing16)
         .padding(.vertical, Theme.spacing12)
         .floatingHeaderChrome()  // Shared with a project's header (ADEV-869)
-        .overlay(alignment: .topLeading) {
-            // Large tap target overlay - doesn't affect layout or animations
-            Button(action: {
-                onMenuTap?()
-            }) {
-                Color.clear
-                    .frame(width: 120, height: 60)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("taskList.menu")
-            .offset(x: 8, y: 8)  // Align with header padding
-            .allowsHitTesting(true)
-            .transaction { transaction in
-                transaction.animation = nil  // Don't animate overlay changes
-            }
-            .zIndex(999)  // Keep overlay on top without affecting layout
-        }
+        .hamburgerTapTarget(onMenuTap)  // The shared tap area (ADEV-872)
     }
 
 

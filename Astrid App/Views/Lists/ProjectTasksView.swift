@@ -31,6 +31,8 @@ struct ProjectTasksView: View {
     @State private var dropError: String?
     /// A list picked in the composer's menu, for this visit; nil follows the core's choice.
     @State private var composerListId: String?
+    /// The board's leading column, so a swipe right at the first one opens the sidebar (ADEV-872).
+    @State private var visibleColumnId: String?
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -84,13 +86,11 @@ struct ProjectTasksView: View {
     private var header: some View {
         HStack(spacing: .zero) {
             let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
-            if let onMenuTap {
-                Button(action: onMenuTap) { HamburgerMenuIcon() }
-                    .buttonStyle(.plain)
+            if onMenuTap != nil {
+                // The glyph only; the tap area over the header's corner is the list's (ADEV-872).
+                HamburgerMenuIcon()
                     .padding(.leading, menuPadding.leading)
                     .padding(.trailing, menuPadding.trailing)
-                    .accessibilityLabel(NSLocalizedString("navigation.lists", comment: ""))
-                    .accessibilityIdentifier("taskList.menu")
             }
             Text(verbatim: project?.name ?? "")
                 .font(Theme.Typography.headline())
@@ -113,6 +113,7 @@ struct ProjectTasksView: View {
         .padding(.trailing, Theme.spacing16)
         .padding(.vertical, Theme.spacing12)
         .floatingHeaderChrome()
+        .hamburgerTapTarget(onMenuTap)
     }
 
     private var sortMenu: some View {
@@ -228,6 +229,11 @@ struct ProjectTasksView: View {
                 .padding(.top, Theme.spacing8)
             }
             .modifier(BoardScrollSnapModifier(multiColumn: columnsVisible > 1))
+            .scrollPosition(id: $visibleColumnId)
+            // A list's board swipe: right at the first column opens the sidebar (ADEV-872).
+            .boardSidebarSwipe(atFirstColumn: boardIsAtFirstColumn(visible: visibleColumnId,
+                                                                   firstColumnId: view.columns.first?.id),
+                               onOpenSidebar: onMenuTap)
         }
         .accessibilityIdentifier("projectView.board")
     }
