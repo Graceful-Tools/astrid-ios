@@ -2083,3 +2083,9 @@
 "comment_attach.camera" = "Met camera";
 "comment_attach.documents" = "Uit Bestanden";
 "comment_attach.photos" = "Uit Foto's";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "Weergave";
+"view_mode.list" = "Lijst";
+"view_mode.board" = "Bord";
+"view_mode.messages" = "Berichten";

@@ -2083,3 +2083,9 @@
 "comment_attach.camera" = "С камеры";
 "comment_attach.documents" = "Из «Файлов»";
 "comment_attach.photos" = "Из «Фото»";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "Вид";
+"view_mode.list" = "Список";
+"view_mode.board" = "Доска";
+"view_mode.messages" = "Сообщения";

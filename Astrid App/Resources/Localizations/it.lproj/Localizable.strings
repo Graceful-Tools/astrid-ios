@@ -2083,3 +2083,9 @@
 "comment_attach.camera" = "Dalla fotocamera";
 "comment_attach.documents" = "Da File";
 "comment_attach.photos" = "Da Foto";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "Vista";
+"view_mode.list" = "Elenco";
+"view_mode.board" = "Bacheca";
+"view_mode.messages" = "Messaggi";

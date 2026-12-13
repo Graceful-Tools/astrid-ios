@@ -56,6 +56,30 @@ func nextRotatorSegment(after current: HeaderToggleSegment,
     }
 }
 
+/// The views the header's view-mode dropdown offers, in its order: List, Board, Messages
+/// (ADEV-901). Board only where the list has one; Messages only where they replace the list
+/// rather than sit beside it as a pane (the same `includesMessages` the rotator took).
+func viewModeOptions(hasBoard: Bool, includesMessages: Bool) -> [HeaderToggleSegment] {
+    var options: [HeaderToggleSegment] = [.list]
+    if hasBoard { options.append(.board) }
+    if includesMessages { options.append(.messages) }
+    return options
+}
+
+extension HeaderToggleSegment {
+    /// The view's SF Symbol, in the dropdown and on the header button showing it (ADEV-901).
+    var symbolName: String {
+        switch self {
+        case .list:     return "list.bullet"
+        case .board:    return "rectangle.split.3x1"
+        case .messages: return "bubble.left.and.bubble.right"
+        }
+    }
+
+    /// The view's name's string key.
+    var titleKey: String { "view_mode.\(rawValue)" }
+}
+
 /// Decide which segments the header's view-toggle should render and how.
 /// See `lib/header-view-toggle.ts` in astrid-web for the canonical spec.
 func getHeaderViewToggle(_ state: HeaderViewToggleState) -> HeaderViewToggleConfig {

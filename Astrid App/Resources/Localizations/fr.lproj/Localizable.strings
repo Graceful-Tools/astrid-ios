@@ -2099,3 +2099,9 @@
 "comment_attach.camera" = "Depuis l'appareil photo";
 "comment_attach.documents" = "Depuis Fichiers";
 "comment_attach.photos" = "Depuis Photos";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "Affichage";
+"view_mode.list" = "Liste";
+"view_mode.board" = "Tableau";
+"view_mode.messages" = "Messages";
