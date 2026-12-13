@@ -269,6 +269,11 @@ const trips = {
     'Astrid App/Views/Tasks/List.swift': 'NavigationStack {\n    Board(onOpenCard: { task in TaskPresenter.shared.showTask(task) })\n        .withTaskPresentation()\n}\n',
     'Astrid App/Views/Tasks/Detail.swift': 'Button { TaskPresenter.shared.showTask(parent) }\n#Preview {\n    NavigationStack { Detail() }\n}\n',
   }),
+  'shell-gestures-are-shared': () => fixture({
+    'Astrid App/Views/Lists/Project.swift': 'var onMenuTap: (() -> Void)?\nButton(action: onMenuTap) { HamburgerMenuIcon() }\nScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n',
+    'Astrid App/Views/Tasks/List.swift': 'var onMenuTap: (() -> Void)?\nHamburgerMenuIcon()\n    .hamburgerTapTarget(onMenuTap)\nScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n    .boardSidebarSwipe(atFirstColumn: true, onOpenSidebar: onMenuTap)\n',
+    'Astrid App/Views/Components/SplashView.swift': 'HamburgerMenuIcon()\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -293,6 +298,11 @@ test('ADEV-752 nothing-below-board-cards flags the stack and what is in it, neve
 test('ADEV-851 stacks-present-tasks flags a stack that opens tasks through the presenter without presenting them, never one that does or a preview', () => {
   const found = violations(trips['stacks-present-tasks'](), 'stacks-present-tasks')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
+})
+
+test('ADEV-872 shell-gestures-are-shared flags a hand-made hamburger and an unswiped paged board, never the shared ones or a decorative icon', () => {
+  const found = violations(trips['shell-gestures-are-shared'](), 'shell-gestures-are-shared')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2', 'Astrid App/Views/Lists/Project.swift:4'])
 })
 
 test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {
