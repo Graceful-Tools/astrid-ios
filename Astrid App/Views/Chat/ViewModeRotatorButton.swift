@@ -1,57 +1,48 @@
 import SwiftUI
 
-/// Single header button that rotates the task view-mode through the
-/// available segments: list → messages → board → list. When the current
-/// list has no project board attached, the rotation collapses to
-/// list ↔ messages (skipping board).
+/// The header's view-mode dropdown (ADEV-901): List, Board, Messages, each with its icon, and the
+/// header button shows the view you are in. It used to be a button rotating through the three,
+/// its icon naming the NEXT view, so it never said where you were.
 ///
-/// Icon shows the *next* view the tap will switch to (a "play next"
-/// affordance) so the button telegraphs what it does instead of what
-/// you're already looking at.
-///
-/// Replaces the old 2-way ChatToggleButton with a 3-way rotator that
-/// respects the unified-toggle logic from HeaderViewToggle.swift.
+/// Which views it offers is `viewModeOptions` (HeaderViewToggle.swift): Board only where the list
+/// has a board, Messages only where they replace the list rather than sit beside it as a pane.
+/// With only one view to offer the caller hides it, as it hid the rotator.
 struct ViewModeRotatorButton: View {
     @ThemedPalette private var palette
     @Binding var mode: HeaderToggleSegment
     let hasBoard: Bool
     /// False where list messages are a pane beside the list instead of a view that replaces it
-    /// (iPad 2- and 3-column) — rotating there would hide the list to show what is already up.
+    /// (iPad 2- and 3-column) — choosing them there would hide the list to show what is already up.
     var includesMessages: Bool = true
 
     var body: some View {
-        Button {
-            withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) {
-                mode = next(after: mode)
+        Menu {
+            Picker(selection: Binding(
+                get: { mode },
+                set: { picked in
+                    withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) { mode = picked }
+                })) {
+                ForEach(viewModeOptions(hasBoard: hasBoard, includesMessages: includesMessages),
+                        id: \.self) { option in
+                    Label(NSLocalizedString(option.titleKey, comment: ""), systemImage: option.symbolName)
+                        .tag(option)
+                }
+            } label: {
+                Text(NSLocalizedString("view_mode.title", comment: ""))
             }
+            .pickerStyle(.inline)
         } label: {
-            Image(systemName: nextIcon)
-                .font(Theme.Typography.headline())
-                .foregroundColor(palette.textPrimary)
-                .accessibilityLabel(Text(accessibilityLabel))
+            HStack(spacing: Theme.spacing4) {
+                Image(systemName: mode.symbolName)
+                Text(NSLocalizedString(mode.titleKey, comment: ""))
+                Image(systemName: "chevron.down")
+                    .font(Theme.Typography.caption2())
+            }
+            .font(Theme.Typography.headline())
+            .foregroundColor(palette.textPrimary)
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(Text(NSLocalizedString("view_mode.title", comment: "")))
+        .accessibilityValue(Text(NSLocalizedString(mode.titleKey, comment: "")))
         .accessibilityIdentifier("taskList.viewModeRotator")
-    }
-
-    private func next(after current: HeaderToggleSegment) -> HeaderToggleSegment {
-        nextRotatorSegment(after: current, hasBoard: hasBoard, includesMessages: includesMessages)
-    }
-
-    /// Icon for the segment the button will move to on tap.
-    private var nextIcon: String {
-        switch next(after: mode) {
-        case .list:     return "list.bullet"
-        case .messages: return "bubble.left.and.bubble.right"
-        case .board:    return "rectangle.split.3x1"
-        }
-    }
-
-    private var accessibilityLabel: String {
-        switch next(after: mode) {
-        case .list:     return "Switch to list view"
-        case .messages: return "Switch to messages"
-        case .board:    return "Switch to board view"
-        }
     }
 }

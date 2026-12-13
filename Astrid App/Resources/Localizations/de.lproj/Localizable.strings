@@ -2083,3 +2083,9 @@
 "comment_attach.camera" = "Mit Kamera";
 "comment_attach.documents" = "Aus Dateien";
 "comment_attach.photos" = "Aus Fotos";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "Ansicht";
+"view_mode.list" = "Liste";
+"view_mode.board" = "Board";
+"view_mode.messages" = "Nachrichten";

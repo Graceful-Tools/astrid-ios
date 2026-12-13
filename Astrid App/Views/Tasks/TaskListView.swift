@@ -817,14 +817,7 @@ struct TaskListView: View {
                 // the indent creates. As a `listRowInsets` leading value it did not, and that
                 // gutter is exactly where you drag a subtask to pull it out of its parent.
                 .padding(.leading, rowIndent(for: task))
-                .listRowBackground(getPrimaryBackground())
-                .listRowSeparator(.hidden)  // Hide separator for card effect
-                .listRowInsets(EdgeInsets(
-                    top: index == 0 ? 8 : 4,  // First task has 2x top margin
-                    leading: 8,
-                    bottom: 4,
-                    trailing: 8  // Horizontal margin
-                ))
+                .taskListRowChrome(isFirst: index == 0, background: getPrimaryBackground())  // ADEV-900
                 .onTapGesture {
                     if touchSelection.tap(task.id, displayed: rows.map(\.id)) == .toggled { return }
                     // iPad: toggle the side panel (tap the same task to close).

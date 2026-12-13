@@ -337,3 +337,38 @@ final class SplitLayoutEligibilityTests: XCTestCase {
     }
 
 }
+
+// MARK: - 2 columns line up with a foldable's fold (ADEV-877)
+
+/// Jon chose option 1 on ADEV-877: in 2 columns the task list runs to the fold (the middle of
+/// the window), the details card fills the right half, and the list drawer opens wider.
+final class ADEV877FoldAlignedTwoColumnTests: XCTestCase {
+
+    private let width: CGFloat = 1_766  // an unfolded Duo-sized window; any width splits the same
+
+    func testADEV_877TaskListEndsAtTheFoldBesideMessages() {
+        let panes = iPadPaneLayout.widths(total: width, columns: 2, showsMessages: true, boardFullScreen: false)
+        XCTAssertEqual(panes.list, width / 2, accuracy: 0.5)
+        XCTAssertEqual(panes.messages, width / 2, accuracy: 0.5)
+    }
+
+    func testADEV_877DetailsFillTheRightHalfInTwoColumns() {
+        for messages in [true, false] {
+            for hidden in [true, false] {
+                XCTAssertEqual(iPadPaneLayout.detailWidth(total: width, columns: 2, showsMessages: messages,
+                                                          messagesHidden: hidden),
+                               width / 2, accuracy: 0.5, "messages=\(messages) hidden=\(hidden)")
+            }
+        }
+    }
+
+    func testADEV_877TheDrawerOpensToTheFold() {
+        XCTAssertEqual(iPadPaneLayout.pickerWidth(total: width, columns: 2), width / 2, accuracy: 0.001)
+    }
+
+    /// The card runs nearer the screen edge in 2 columns; 3 columns keep their margin.
+    func testADEV_877TwoColumnDetailsSitNearerTheScreenEdge() {
+        XCTAssertLessThan(iPadPaneLayout.detailEdgeMargin(columns: 2), iPadPaneLayout.detailEdgeMargin(columns: 3))
+        XCTAssertEqual(iPadPaneLayout.detailEdgeMargin(columns: 3), 8)
+    }
+}

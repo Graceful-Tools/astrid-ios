@@ -2083,3 +2083,9 @@
 "comment_attach.camera" = "カメラで撮影";
 "comment_attach.documents" = "ファイルから";
 "comment_attach.photos" = "写真から";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "表示";
+"view_mode.list" = "リスト";
+"view_mode.board" = "ボード";
+"view_mode.messages" = "メッセージ";

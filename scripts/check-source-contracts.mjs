@@ -1100,6 +1100,41 @@ export const rules = [
     },
   },
   {
+    id: 'my-tasks-count-stands-alone',
+    why: 'ADEV-878: the sidebar\'s My Tasks row carried a filter glyph left of its count, which no list row has. The row\'s count stands alone, as every list\'s does.',
+    file: 'Astrid App/Views/Lists/ListSidebarView.swift',
+    run(ctx) {
+      const text = ctx.read(this.file)
+      const start = text.indexOf('private var myTasksRow: some View')
+      if (start < 0) return [{ file: this.file, line: 0, message: 'has no myTasksRow — point this rule at the My Tasks row\'s new name' }]
+      const end = text.indexOf('.accessibilityIdentifier("sidebar.myTasks")', start)
+      const body = text.slice(start, end < 0 ? undefined : end)
+      const at = body.search(/Image\(systemName:/)
+      return at < 0 ? [] : [{ file: this.file, line: lineOf(text, start + at),
+        message: 'draws an icon in the My Tasks row beside its count — the count stands alone, as on a list row' }]
+    },
+  },
+  {
+    id: 'task-rows-share-list-chrome',
+    why: 'ADEV-900: a project\'s list view drew its task rows with List\'s default insets, its own background and no swipe to delete, so it looked and worked unlike a list\'s list view. A view that lists TaskRowViews in a List applies `.taskListRowChrome(`, the one place a list row\'s insets, background and separator are decided.',
+    dirs: ['Astrid App/Views'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (file.endsWith('/TaskRowView.swift')) continue
+        const lines = ctx.lines(file)
+        const preview = lines.findIndex((l) => /^\s*#Preview\b/.test(l))
+        const code = (preview < 0 ? lines : lines.slice(0, preview)).map((l) => (isComment(l) ? '' : l.replace(/\/\/.*$/, '')))
+        const row = code.findIndex((l) => /\bTaskRowView\(/.test(l))
+        if (row < 0 || !code.some((l) => /\bList\s*\{/.test(l))) continue
+        if (code.some((l) => l.includes('.taskListRowChrome('))) continue
+        violations.push({ file, line: row + 1,
+          message: 'lists TaskRowViews without .taskListRowChrome( — use the list view\'s row insets, background and separator' })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {

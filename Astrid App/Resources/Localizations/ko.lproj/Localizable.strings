@@ -2085,3 +2085,9 @@
 "comment_attach.camera" = "카메라로 촬영";
 "comment_attach.documents" = "파일에서";
 "comment_attach.photos" = "사진에서";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "보기";
+"view_mode.list" = "목록";
+"view_mode.board" = "보드";
+"view_mode.messages" = "메시지";

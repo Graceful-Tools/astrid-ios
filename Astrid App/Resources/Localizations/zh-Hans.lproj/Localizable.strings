@@ -2083,3 +2083,9 @@
 "comment_attach.camera" = "用相机拍摄";
 "comment_attach.documents" = "从文件选取";
 "comment_attach.photos" = "从照片选取";
+
+// View-mode dropdown in the list header (ADEV-901)
+"view_mode.title" = "视图";
+"view_mode.list" = "列表";
+"view_mode.board" = "看板";
+"view_mode.messages" = "消息";

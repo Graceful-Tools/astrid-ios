@@ -279,6 +279,14 @@ const trips = {
     'Astrid App/Views/Board/BoardScrollSnap.swift': 'struct BoardScrollSnapModifier: ViewModifier {}\n',
     'Astrid App/Views/Lists/Project.swift': '// BoardScrollSnapModifier(multiColumn:) is PagedBoard\'s\nScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n',
   }),
+  'my-tasks-count-stands-alone': () => fixture({
+    'Astrid App/Views/Lists/ListSidebarView.swift': '    private var myTasksRow: some View {\n        HStack {\n            Image(systemName: "line.3.horizontal.decrease.circle")\n            Text("3")\n        }\n        .accessibilityIdentifier("sidebar.myTasks")\n    }\n',
+  }),
+  'task-rows-share-list-chrome': () => fixture({
+    'Astrid App/Views/Lists/Project.swift': 'List {\n    TaskRowView(task: task)\n}\n',
+    'Astrid App/Views/Tasks/List.swift': 'List {\n    TaskRowView(task: task)\n        .taskListRowChrome(isFirst: true)\n}\n',
+    'Astrid App/Views/Tasks/TaskRowView.swift': 'struct TaskRowView {}\n#Preview {\n    List { TaskRowView(task: t) }\n}\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -313,6 +321,11 @@ test('ADEV-872 shell-gestures-are-shared flags a hand-made hamburger and an unsw
 test('ADEV-874 one-paged-board flags a board paged outside PagedBoard, never PagedBoard, the modifier itself or a comment', () => {
   const found = violations(trips['one-paged-board'](), 'one-paged-board')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:3'])
+})
+
+test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never the shared chrome or the row\'s own preview', () => {
+  const found = violations(trips['task-rows-share-list-chrome'](), 'task-rows-share-list-chrome')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
 })
 
 test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {

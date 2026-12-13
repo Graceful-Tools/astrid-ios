@@ -146,11 +146,12 @@ struct ProjectTasksView: View {
             List {
                 ForEach(view.sections) { section in
                     Section {
-                        ForEach(section.tasks) { task in
+                        ForEach(Array(section.tasks.enumerated()), id: \.element.id) { index, task in
                             row(task)
-                                .listRowBackground(palette.bgPrimary)
-                                .listRowSeparator(.hidden)
+                                // A list view's row, inset and backed as a list's (ADEV-900).
+                                .taskListRowChrome(isFirst: index == 0, background: palette.bgPrimary)
                         }
+                        .onDelete { offsets in delete(offsets.map { section.tasks[$0] }) }
                     } header: {
                         if let title = section.title { Text(verbatim: title) }
                     }
@@ -163,23 +164,25 @@ struct ProjectTasksView: View {
         }
     }
 
-    /// A list-view row. On iPad it opens the side panel as a list's row does, outlined while its
-    /// task is open; on iPhone it pushes the detail.
-    @ViewBuilder
+    /// A list-view row, as a list's (ADEV-900): on iPad it opens the side panel, outlined while its
+    /// task is open; on iPhone the same tap pushes the detail. No NavigationLink, whose disclosure
+    /// chevron a list's rows never have.
     private func row(_ task: Task) -> some View {
-        if usesSplitLayout {
-            TaskRowView(task: task, onToggle: { toggle(task) },
-                        isSelected: DetailPanelChrome.rowIsOutlined(
-                            taskId: task.id, panelSelectionId: selectedTaskForPanel.wrappedValue?.id,
-                            returningTaskId: nil),
-                        compactMode: true,
-                        viewingProjectId: projectId)
-                .contentShape(Rectangle())
-                .onTapGesture { open(task) }
-        } else {
-            NavigationLink(value: task.id) {
-                TaskRowView(task: task, onToggle: { toggle(task) }, viewingProjectId: projectId)
-            }
+        TaskRowView(task: task, onToggle: { toggle(task) },
+                    isSelected: DetailPanelChrome.rowIsOutlined(
+                        taskId: task.id, panelSelectionId: selectedTaskForPanel.wrappedValue?.id,
+                        returningTaskId: nil),
+                    compactMode: usesSplitLayout,  // Truncate in the split layout, as a list does
+                    viewingProjectId: projectId)
+            .contentShape(Rectangle())
+            .onTapGesture { open(task) }
+    }
+
+    /// Swipe to delete, as on a list's rows: through the service's one door.
+    private func delete(_ tasks: [Task]) {
+        for task in tasks {
+            let held = taskService.tasksById[task.id] ?? task
+            _Concurrency.Task { try? await taskService.deleteTask(id: held.id, task: held) }
         }
     }
 
