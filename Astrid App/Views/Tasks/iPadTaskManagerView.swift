@@ -135,16 +135,16 @@ struct iPadTaskManagerView: View {
 
     /// The panel: beside the card it came from on a board, docked trailing beside a list.
     @ViewBuilder
-    private func placedDetailPanel(width: CGFloat, detailWidth: CGFloat) -> some View {
+    private func placedDetailPanel(width: CGFloat, detailWidth: CGFloat, columns: Int) -> some View {
         if let task = selectedTask {
             if let placed = boardPlacement(for: task, detailWidth: detailWidth) {
-                taskDetailPanel(for: task, side: placed.side, besideCard: true)
+                taskDetailPanel(for: task, side: placed.side, besideCard: true, columns: columns)
                     .frame(width: placed.frame.width, height: placed.frame.height)
                     .offset(x: placed.frame.minX - contentFrame.minX, y: placed.frame.minY - contentFrame.minY)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .transition(panelTransition(side: placed.side))
             } else {
-                taskDetailPanel(for: task, side: .trailing, besideCard: false)
+                taskDetailPanel(for: task, side: .trailing, besideCard: false, columns: columns)
                     .frame(width: detailWidth)
                     .transition(panelTransition(side: .trailing))
             }
@@ -157,9 +157,9 @@ struct iPadTaskManagerView: View {
     /// One canonical curve for the picker drawer, shared by every open and close path.
     private static var drawerAnimation: Animation? { ReducedMotion.drawerSpring() }
 
-    /// The picker drawer's share of the window. It is the same drawer wherever it appears —
-    /// 2-column, and a full-screen board in 3-column (AITD-388).
-    private static let drawerShare: CGFloat = 0.40
+    /// The picker drawer's share of the window: one rule, `iPadPaneLayout.drawerShare`, for
+    /// every place it appears (AITD-388, ADEV-877).
+    private static let drawerShare = iPadPaneLayout.drawerShare
 
     // Calculate animation progress for sidebar slide (portrait mode)
     private var sidebarProgress: CGFloat {
@@ -347,7 +347,7 @@ struct iPadTaskManagerView: View {
                     }
                     .frame(width: panes.list + panes.messages)
 
-                    placedDetailPanel(width: panes.list + panes.messages, detailWidth: detailWidth)
+                    placedDetailPanel(width: panes.list + panes.messages, detailWidth: detailWidth, columns: 3)
                 }
                 .frame(width: panes.list + panes.messages)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
@@ -432,7 +432,7 @@ struct iPadTaskManagerView: View {
 
     @ViewBuilder
     private func threeColumnPortraitLayout(width: CGFloat, isLandscape: Bool) -> some View {
-        let sidebarWidth = width * 0.40  // 40% drawer width for iPad
+        let sidebarWidth = width * Self.drawerShare
         let showsMessages = showsMessagesPane(columns: 2)
         let panes = iPadPaneLayout.widths(total: width, columns: 2,
                                           showsMessages: showsMessages,
@@ -508,7 +508,7 @@ struct iPadTaskManagerView: View {
                 // messages and the task list stays visible. With no messages pane it keeps
                 // the half-width it has always had. The panel self-styles (rounded card,
                 // shadow, clear corners).
-                placedDetailPanel(width: width, detailWidth: detailWidth)
+                placedDetailPanel(width: width, detailWidth: detailWidth, columns: 2)
             }
             .frame(width: width)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
@@ -665,7 +665,8 @@ struct iPadTaskManagerView: View {
     // panel closes, SwiftUI keeps rendering this content through the slide-out
     // transition instead of it vanishing the instant selectedTask goes nil.
     @ViewBuilder
-    private func taskDetailPanel(for task: Task, side: BoardCardCallout.Side, besideCard: Bool) -> some View {
+    private func taskDetailPanel(for task: Task, side: BoardCardCallout.Side, besideCard: Bool,
+                                 columns: Int) -> some View {
             // Wrap with theme background and padding to align with task list
             NavigationStack {
                 TaskDetailViewNew(
@@ -737,7 +738,7 @@ struct iPadTaskManagerView: View {
                                 : DetailPanelChrome.arrowWidth)
             .padding(.top, besideCard ? 0 : 8)      // Top margin (aligns with floating header)
             .padding(.bottom, besideCard ? 0 : 4)   // Bottom margin (aligns with quick add input)
-            .padding(.trailing, besideCard ? 0 : 8) // Screen-edge margin
+            .padding(.trailing, besideCard ? 0 : iPadPaneLayout.detailEdgeMargin(columns: columns)) // Screen edge
             // Swipe left-to-right on the open task closes it (matches iPhone
             // swipe-back). The detail panel is a side panel on iPad, not a pushed
             // view, so this gesture is what dismisses it. Not from a decision

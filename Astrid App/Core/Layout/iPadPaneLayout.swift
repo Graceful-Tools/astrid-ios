@@ -35,6 +35,20 @@ enum iPadPaneLayout {
     /// The messages pane's share of what is left after the picker. Under a half, so the task
     /// list — the thing you came for — always stays the wider of the two.
     private static let messagesShare: CGFloat = 0.45
+    /// In 2-column the list and messages split the window evenly, so the list ends at the
+    /// middle: the fold on an unfolded foldable, with the details covering the other half
+    /// (ADEV-877, Jon's option 1).
+    private static let twoColumnMessagesShare: CGFloat = 0.5
+
+    /// The list picker drawer's share of the window, wherever it slides in: 2-column, and a
+    /// full-screen board in 3-column (AITD-388). Half, so it opens to the fold (ADEV-877).
+    static let drawerShare: CGFloat = 0.5
+
+    /// The gap between a docked details card and the screen edge. Smaller in 2-column, where
+    /// the card fills the right half (ADEV-877).
+    static func detailEdgeMargin(columns: Int) -> CGFloat {
+        columns >= 3 ? 8 : 4
+    }
 
     /// Selections that are not a list with a chat channel. `my-tasks` is deliberately absent:
     /// it is virtual but DOES have a channel, which `ChatPanelView` resolves from a virtual key,
@@ -117,7 +131,7 @@ enum iPadPaneLayout {
         guard showsMessages else {
             return Panes(sidebar: sidebar, list: remaining, messages: 0)
         }
-        let share = remaining * messagesShare
+        let share = remaining * (columns >= 3 ? messagesShare : twoColumnMessagesShare)
         // In a window narrower than the rail, the rail takes it all and the list gets nothing,
         // rather than a negative width.
         let messages = min(remaining, messagesHidden ? messagesRailWidth
