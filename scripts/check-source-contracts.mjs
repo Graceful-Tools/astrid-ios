@@ -1115,6 +1115,26 @@ export const rules = [
     },
   },
   {
+    id: 'task-rows-share-list-chrome',
+    why: 'ADEV-900: a project\'s list view drew its task rows with List\'s default insets, its own background and no swipe to delete, so it looked and worked unlike a list\'s list view. A view that lists TaskRowViews in a List applies `.taskListRowChrome(`, the one place a list row\'s insets, background and separator are decided.',
+    dirs: ['Astrid App/Views'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (file.endsWith('/TaskRowView.swift')) continue
+        const lines = ctx.lines(file)
+        const preview = lines.findIndex((l) => /^\s*#Preview\b/.test(l))
+        const code = (preview < 0 ? lines : lines.slice(0, preview)).map((l) => (isComment(l) ? '' : l.replace(/\/\/.*$/, '')))
+        const row = code.findIndex((l) => /\bTaskRowView\(/.test(l))
+        if (row < 0 || !code.some((l) => /\bList\s*\{/.test(l))) continue
+        if (code.some((l) => l.includes('.taskListRowChrome('))) continue
+        violations.push({ file, line: row + 1,
+          message: 'lists TaskRowViews without .taskListRowChrome( — use the list view\'s row insets, background and separator' })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {
