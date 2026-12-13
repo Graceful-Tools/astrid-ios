@@ -31,8 +31,6 @@ struct ProjectTasksView: View {
     @State private var dropError: String?
     /// A list picked in the composer's menu, for this visit; nil follows the core's choice.
     @State private var composerListId: String?
-    /// The board's leading column, so a swipe right at the first one opens the sidebar (ADEV-872).
-    @State private var visibleColumnId: String?
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -201,39 +199,31 @@ struct ProjectTasksView: View {
 
     /// The board view (ADEV-751): the project's columns, one page per column on a phone and side by
     /// side on a wide iPad, as a list's board. Each column's "+ Add task" adds to `newTaskList`.
+    ///
+    /// The list board's own scroller (ADEV-874): the haptic on each column snap, opening on Inbox,
+    /// the scroll to the open task's column, the room beside the iPad panel, the drag auto-advance
+    /// and the sidebar swipe at the first column (ADEV-872).
     private func boardContent(_ view: ProjectViewRule.View) -> some View {
-        GeometryReader { geo in
-            let columnsVisible = boardColumnsVisible(availableWidth: geo.size.width)
-            let columnWidth = geo.size.width / CGFloat(columnsVisible)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: .zero) {
-                    ForEach(view.columns) { column in
-                        BoardColumnView(
-                            column: column.column,
-                            tasks: column.tasks,
-                            // The footer adds to where a new task goes (ADEV-765).
-                            selectedList: newTaskList,
-                            conveysSelectedList: false,
-                            onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
-                            onOpenCard: { task in open(task) },
-                            selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
-                            doneSince: $doneSince,
-                            // Sorted by List, a section per list inside the column (ADEV-763).
-                            sections: BoardColumnSections.sections(of: column))
-                        .padding(.horizontal, AstridTokens.Layout.Comfortable.boardColumnGap / 2)
-                        .frame(width: columnWidth)
-                        .id(column.id)
-                    }
-                }
-                .scrollTargetLayout()
-                .padding(.top, Theme.spacing8)
+        let byId = Dictionary(view.columns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return PagedBoard(columns: view.columns.map(\.column),
+                          selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
+                          columnOf: { taskId in view.columns.first { $0.tasks.contains { $0.id == taskId } }?.id },
+                          onOpenSidebar: onMenuTap) { boardColumn, onDragMoved in
+            if let column = byId[boardColumn.id] {
+                BoardColumnView(
+                    column: column.column,
+                    tasks: column.tasks,
+                    // The footer adds to where a new task goes (ADEV-765).
+                    selectedList: newTaskList,
+                    conveysSelectedList: false,
+                    onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
+                    onOpenCard: { task in open(task) },
+                    selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
+                    onDragMoved: onDragMoved,
+                    doneSince: $doneSince,
+                    // Sorted by List, a section per list inside the column (ADEV-763).
+                    sections: BoardColumnSections.sections(of: column))
             }
-            .modifier(BoardScrollSnapModifier(multiColumn: columnsVisible > 1))
-            .scrollPosition(id: $visibleColumnId)
-            // A list's board swipe: right at the first column opens the sidebar (ADEV-872).
-            .boardSidebarSwipe(atFirstColumn: boardIsAtFirstColumn(visible: visibleColumnId,
-                                                                   firstColumnId: view.columns.first?.id),
-                               onOpenSidebar: onMenuTap)
         }
         .accessibilityIdentifier("projectView.board")
     }

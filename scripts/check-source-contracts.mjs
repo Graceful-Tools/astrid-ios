@@ -1080,6 +1080,26 @@ export const rules = [
     },
   },
   {
+    id: 'one-paged-board',
+    why: 'ADEV-874: the project view paged its board with its own copy of the list board\'s scroller, and the copy had lost the haptic on each column snap, the opening on Inbox, the scroll to the open task\'s column, the room beside the iPad panel and the edge auto-advance while dragging. Only PagedBoard (Views/Board/PagedBoard.swift) applies BoardScrollSnapModifier, so every board scrolls by the same code.',
+    dirs: ['Astrid App/Views'],
+    run(ctx) {
+      const home = 'Astrid App/Views/Board/PagedBoard.swift'
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (file === home) continue
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          if (/\bBoardScrollSnapModifier\(/.test(l.replace(/\/\/.*$/, ''))) {
+            violations.push({ file, line: i + 1,
+              message: 'pages a board itself — draw it with PagedBoard, which the list and project boards share' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {
