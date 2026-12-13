@@ -505,11 +505,6 @@ struct ListSidebarView: View {
 
                 Spacer()
 
-                // Filter icon to indicate this is a filtered view
-                Image(systemName: "line.3.horizontal.decrease.circle")
-                    .font(Theme.Typography.footnote())
-                    .foregroundColor(palette.textMuted)
-
                 // Count of tasks assigned to current user (always show, even when 0)
                 Text("\(badges.myTasks)")
                     .font(Theme.Typography.callout())

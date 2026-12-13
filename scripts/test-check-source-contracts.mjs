@@ -279,6 +279,9 @@ const trips = {
     'Astrid App/Views/Board/BoardScrollSnap.swift': 'struct BoardScrollSnapModifier: ViewModifier {}\n',
     'Astrid App/Views/Lists/Project.swift': '// BoardScrollSnapModifier(multiColumn:) is PagedBoard\'s\nScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n',
   }),
+  'my-tasks-count-stands-alone': () => fixture({
+    'Astrid App/Views/Lists/ListSidebarView.swift': '    private var myTasksRow: some View {\n        HStack {\n            Image(systemName: "line.3.horizontal.decrease.circle")\n            Text("3")\n        }\n        .accessibilityIdentifier("sidebar.myTasks")\n    }\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
