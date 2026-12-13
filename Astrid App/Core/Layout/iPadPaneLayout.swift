@@ -67,10 +67,12 @@ enum iPadPaneLayout {
     }
 
     /// Is a board taking the whole window right now? The flag persists, so a board you expanded
-    /// stays expanded, but a list view must never lose its picker to it — and nor must a project's
-    /// board, which has no full-screen control to leave it with (ADEV-861).
+    /// stays expanded, but a list view must never lose its picker to it. A project's board goes
+    /// full screen exactly as a list's does, from the same header button (ADEV-869; ADEV-861 had
+    /// kept it out, back when it had no button). `selectionId` stays so the rule reads the same
+    /// for both.
     static func isBoardFullScreen(flag: Bool, viewMode: HeaderToggleSegment, selectionId: String?) -> Bool {
-        flag && viewMode == .board && ProjectViewRule.projectId(fromSelection: selectionId) == nil
+        flag && viewMode == .board
     }
 
     /// Full screen is a board affordance — offering it on a list view would just hide the picker.

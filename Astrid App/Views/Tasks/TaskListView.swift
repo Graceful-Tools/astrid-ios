@@ -83,10 +83,6 @@ struct TaskListView: View {
     /// renders by default while still letting the user rotate back to
     /// the list or forward to messages).
     @State private var taskViewMode: HeaderToggleSegment = .list
-    /// Board full screen on iPad (a34d0163). Shared with the pane container through AppStorage
-    /// rather than another binding down three layers, and it survives a relaunch, so a board
-    /// you expanded stays expanded.
-    @AppStorage("iPadBoardFullScreen") private var boardFullScreen: Bool = false
     @FocusState private var isSearchFieldFocused: Bool  // Keyboard focus for search header
 
     // My Tasks filter preferences (synced across devices via server)
@@ -496,19 +492,7 @@ struct TaskListView: View {
                 // so the board fills the window. Board-only — on a list it would just hide the
                 // picker for no reason.
                 if messagesArePinnedBeside, iPadPaneLayout.offersFullScreen(viewMode: taskViewMode) {
-                    Button {
-                        withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) { boardFullScreen.toggle() }
-                    } label: {
-                        Image(systemName: boardFullScreen
-                              ? "arrow.down.right.and.arrow.up.left"
-                              : "arrow.up.left.and.arrow.down.right")
-                            .font(Theme.Typography.headline())
-                            .foregroundColor(palette.textPrimary)
-                            .accessibilityLabel(Text(NSLocalizedString(
-                                boardFullScreen ? "board.exit_full_screen" : "board.full_screen",
-                                comment: "")))
-                    }
-                    .buttonStyle(.plain)
+                    BoardFullScreenButton()
                 }
 
                 // Settings/Filter button
@@ -543,11 +527,7 @@ struct TaskListView: View {
         .padding(.leading, 0)  // Align hamburger icon left edge with checkbox left edge
         .padding(.trailing, Theme.spacing16)
         .padding(.vertical, Theme.spacing12)
-        .background(headerBackground)
-        .cornerRadius(Theme.radiusLarge)
-        .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
-        .padding(.horizontal, 8)  // Match task row horizontal margins
-        .padding(.top, Theme.spacing8)
+        .floatingHeaderChrome()  // Shared with a project's header (ADEV-869)
         .overlay(alignment: .topLeading) {
             // Large tap target overlay - doesn't affect layout or animations
             Button(action: {
@@ -1302,28 +1282,6 @@ struct TaskListView: View {
     }
 
     // MARK: - Theme Helpers
-
-    /// Header background with support for all themes
-    @ViewBuilder
-    private var headerBackground: some View {
-        if effectiveTheme == "light" {
-            // Light theme: Use thin material for glass effect
-            Rectangle()
-                .fill(Theme.LiquidGlass.secondaryGlassMaterial)
-        } else if effectiveTheme == "ocean" {
-            Color.white  // Solid white header on Ocean theme
-        } else {
-            getHeaderBackground()
-        }
-    }
-
-    /// Get header background color based on current theme
-    private func getHeaderBackground() -> Color {
-        if effectiveTheme == "ocean" {
-            return Color.white  // Solid white header on Ocean theme
-        }
-        return effectiveTheme == "dark" ? Theme.Dark.headerBg : Theme.headerBg
-    }
 
     /// Get primary background color based on current theme
     private func getPrimaryBackground() -> Color {
