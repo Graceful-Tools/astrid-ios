@@ -93,6 +93,25 @@ enum iPadPaneLayout {
         columns < 3 || boardFullScreen
     }
 
+    /// What the header's hamburger does (ADEV-879). In 3-column, where the picker has a pane, it
+    /// hides and shows that pane, in list view and on a board alike. Wherever the picker has no
+    /// pane — 2-column, a full-screen board — it opens the drawer.
+    enum MenuAction: Equatable { case togglePane, openDrawer }
+
+    static func menuAction(columns: Int, boardFullScreen: Bool) -> MenuAction {
+        showsSlidingPicker(columns: columns, boardFullScreen: boardFullScreen) ? .openDrawer : .togglePane
+    }
+
+    /// The 2-column drawer's share of the window: it IS the picker there, so it gets more room.
+    private static let twoColumnDrawerShare: CGFloat = 0.40
+
+    /// How wide the picker is, as a pane or a drawer (ADEV-880). In 3-column the drawer that stands
+    /// in for the pane over a full-screen board is the pane's width, so the lists look the same
+    /// wherever they are revealed.
+    static func pickerWidth(total: CGFloat, columns: Int) -> CGFloat {
+        frameDimension(total) * (columns >= 3 ? sidebarShare : twoColumnDrawerShare)
+    }
+
     /// A width that is safe to hand `.frame(width:)`: finite and never negative (ADEV-447).
     ///
     /// While the keyboard moves or a window resizes, GeometryReader can report a zero, negative
@@ -104,15 +123,17 @@ enum iPadPaneLayout {
         return max(0, value)
     }
 
+    /// `sidebarHidden`: the person hid the 3-column picker's pane with the hamburger (ADEV-879).
     static func widths(total: CGFloat, columns: Int,
                        showsMessages: Bool, boardFullScreen: Bool,
-                       messagesHidden: Bool = false, besideBoard: Bool = false) -> Panes {
+                       messagesHidden: Bool = false, besideBoard: Bool = false,
+                       sidebarHidden: Bool = false) -> Panes {
         let total = frameDimension(total)
         if boardFullScreen {
             return Panes(sidebar: 0, list: total, messages: 0)
         }
-        // In 2-column the picker is the sliding drawer, so it costs no width.
-        let sidebar = columns >= 3 ? total * sidebarShare : 0
+        // In 2-column the picker is the sliding drawer, so it costs no width; hidden, neither.
+        let sidebar = columns >= 3 && !sidebarHidden ? pickerWidth(total: total, columns: columns) : 0
         let remaining = total - sidebar
         guard showsMessages else {
             return Panes(sidebar: sidebar, list: remaining, messages: 0)
@@ -141,14 +162,16 @@ enum iPadPaneLayout {
     /// room for a task, so both fall back to that share too (AITD-485).
     static func detailWidth(total: CGFloat, columns: Int, showsMessages: Bool,
                             isFullScreen: Bool = false,
-                            messagesHidden: Bool = false, besideBoard: Bool = false) -> CGFloat {
+                            messagesHidden: Bool = false, besideBoard: Bool = false,
+                            sidebarHidden: Bool = false) -> CGFloat {
         let total = frameDimension(total)
         if isFullScreen {
-            return total - (columns >= 3 ? total * sidebarShare : 0)
+            return total - widths(total: total, columns: columns, showsMessages: false,
+                                  boardFullScreen: false, sidebarHidden: sidebarHidden).sidebar
         }
         if showsMessages, !messagesHidden, !besideBoard {
-            return widths(total: total, columns: columns,
-                          showsMessages: true, boardFullScreen: false).messages
+            return widths(total: total, columns: columns, showsMessages: true,
+                          boardFullScreen: false, sidebarHidden: sidebarHidden).messages
         }
         return columns >= 3 ? total * 0.40 : total * 0.50
     }

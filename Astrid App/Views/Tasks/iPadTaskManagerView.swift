@@ -96,6 +96,8 @@ struct iPadTaskManagerView: View {
     @AppStorage("iPadBoardFullScreen") private var boardFullScreen: Bool = false
     /// The messages pane's hide/show, remembered on this iPad apart from the picker's (AITD-485).
     @AppStorage("iPadMessagesPaneHidden") private var messagesPaneHidden: Bool = false
+    /// The 3-column picker pane, hidden with the hamburger (ADEV-879). Remembered on this iPad.
+    @AppStorage("iPadSidebarHidden") private var sidebarHidden: Bool = false
     // Expanded task detail (task c5ba07ed). Stored so TaskListView's board can open a task
     // straight to full screen (AITD-636), but it lasts one task: closing the panel resets it,
     // and the app starts with it off (AITD-648).
@@ -157,13 +159,10 @@ struct iPadTaskManagerView: View {
     /// One canonical curve for the picker drawer, shared by every open and close path.
     private static var drawerAnimation: Animation? { ReducedMotion.drawerSpring() }
 
-    /// The picker drawer's share of the window. It is the same drawer wherever it appears —
-    /// 2-column, and a full-screen board in 3-column (AITD-388).
-    private static let drawerShare: CGFloat = 0.40
-
-    // Calculate animation progress for sidebar slide (portrait mode)
-    private var sidebarProgress: CGFloat {
-        let targetOffset = UIScreen.main.bounds.width * Self.drawerShare
+    /// How far the picker drawer is open, 0…1, for a drawer `drawerWidth` wide. Its width is
+    /// `iPadPaneLayout.pickerWidth`: 3-column's drawer is the pane's width (ADEV-880).
+    private func sidebarProgress(drawerWidth: CGFloat) -> CGFloat {
+        let targetOffset = max(1, drawerWidth)
         if showingSidebar {
             let currentOffset = targetOffset + dragOffset
             return max(0, min(1, currentOffset / targetOffset))
@@ -268,17 +267,19 @@ struct iPadTaskManagerView: View {
                                           showsMessages: showsMessages,
                                           boardFullScreen: isBoardFullScreen,
                                           messagesHidden: messagesPaneHidden,
-                                          besideBoard: listViewMode == .board)
+                                          besideBoard: listViewMode == .board,
+                                          sidebarHidden: sidebarHidden)
         let detailWidth = iPadPaneLayout.detailWidth(total: width, columns: 3,
                                                      showsMessages: showsMessages,
                                                      isFullScreen: detailFullScreen,
                                                      messagesHidden: messagesPaneHidden,
-                                                     besideBoard: listViewMode == .board)
+                                                     besideBoard: listViewMode == .board,
+                                                     sidebarHidden: sidebarHidden)
         // A full-screen board takes the picker's pane away, so the hamburger opens the picker
         // as a sliding drawer instead — exactly what it does in 2-column (AITD-388).
         let showsDrawer = iPadPaneLayout.showsSlidingPicker(columns: 3,
                                                             boardFullScreen: isBoardFullScreen)
-        let drawerWidth = width * Self.drawerShare
+        let drawerWidth = iPadPaneLayout.pickerWidth(total: width, columns: 3)
 
         ZStack(alignment: .leading) {
             // Full-screen background (fills safe areas — fixes black in dark mode)
@@ -326,15 +327,15 @@ struct iPadTaskManagerView: View {
                                         .environmentObject(authManager)
                                 }
                             } else {
-                                // The hamburger opens the drawer only when the picker has no pane of
-                                // its own; with the pane on screen there is nothing for it to open.
+                                // The hamburger hides and shows the picker's pane, or opens the
+                                // drawer where the picker has no pane (ADEV-879).
                                 iPadTaskListView(
                                     selectedListId: $selectedListId,
                                     isViewingFromFeatured: $isViewingFromFeatured,
                                     featuredList: $featuredList,
                                     searchText: $searchText,
                                     selectedTask: $selectedTask,
-                                    onMenuTap: showsDrawer ? { openSidebar() } : nil,
+                                    onMenuTap: { menuTap(columns: 3) },
                                     onViewModeChange: { listViewMode = $0 }
                                 )
                             }
@@ -356,7 +357,7 @@ struct iPadTaskManagerView: View {
             }
             .modifier(SlidingPickerChrome(isAvailable: showsDrawer, isOpen: showingSidebar,
                                           drawerWidth: drawerWidth, dragOffset: dragOffset,
-                                          progress: sidebarProgress))
+                                          progress: sidebarProgress(drawerWidth: drawerWidth)))
 
             if showsDrawer && showingSidebar {
                 sidebarDismissOverlay(total: width, drawerWidth: drawerWidth)
@@ -432,7 +433,7 @@ struct iPadTaskManagerView: View {
 
     @ViewBuilder
     private func threeColumnPortraitLayout(width: CGFloat, isLandscape: Bool) -> some View {
-        let sidebarWidth = width * 0.40  // 40% drawer width for iPad
+        let sidebarWidth = iPadPaneLayout.pickerWidth(total: width, columns: 2)
         let showsMessages = showsMessagesPane(columns: 2)
         let panes = iPadPaneLayout.widths(total: width, columns: 2,
                                           showsMessages: showsMessages,
@@ -518,7 +519,7 @@ struct iPadTaskManagerView: View {
             .animation(Self.panelAnimation, value: selectedTask?.id)
             .modifier(SlidingPickerChrome(isAvailable: true, isOpen: showingSidebar,
                                           drawerWidth: sidebarWidth, dragOffset: dragOffset,
-                                          progress: sidebarProgress))
+                                          progress: sidebarProgress(drawerWidth: sidebarWidth)))
             // Swipe left-to-right on the LIST. In PORTRAIT it reveals the sliding
             // sidebar (matches iPhone), closing any open task on the way. In
             // LANDSCAPE there's room for everything, so it only closes the open
@@ -563,6 +564,14 @@ struct iPadTaskManagerView: View {
 
     // MARK: - The sliding list picker (shared by both layouts)
 
+    /// The hamburger: hide or show the 3-column picker pane, or open the drawer (ADEV-879).
+    private func menuTap(columns: Int) {
+        switch iPadPaneLayout.menuAction(columns: columns, boardFullScreen: isBoardFullScreen) {
+        case .togglePane: withAnimation(Self.panelAnimation) { sidebarHidden.toggle() }
+        case .openDrawer: openSidebar()
+        }
+    }
+
     /// Open the picker drawer — the hamburger's action, and the reveal swipe's.
     private func openSidebar() {
         // Dismiss the keyboard first; a drawer sliding out from under one looks broken.
@@ -606,9 +615,9 @@ struct iPadTaskManagerView: View {
         }
         .frame(width: width)
         // Subtle rise animation synced with drag progress
-        .scaleEffect(0.95 + (0.05 * sidebarProgress))
-        .offset(y: 20 - (20 * sidebarProgress))
-        .opacity(0.8 + (0.2 * sidebarProgress))
+        .scaleEffect(0.95 + (0.05 * sidebarProgress(drawerWidth: width)))
+        .offset(y: 20 - (20 * sidebarProgress(drawerWidth: width)))
+        .opacity(0.8 + (0.2 * sidebarProgress(drawerWidth: width)))
     }
 
     /// While the drawer is open, taps and drags over the content close it instead of reaching
