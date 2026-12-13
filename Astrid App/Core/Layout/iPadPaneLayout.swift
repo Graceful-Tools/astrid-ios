@@ -30,11 +30,16 @@ enum iPadPaneLayout {
         let messages: CGFloat    // list messages
     }
 
-    /// The permanently-visible list picker's share of the window in 3-column.
-    private static let sidebarShare: CGFloat = 0.28
+    /// The permanently-visible list picker's share of the window in 3-column. With
+    /// `threeColumnMessagesShare` it makes near-equal thirds — about 32 / 35 / 33 (ADEV-877: on
+    /// the unfolded Duo, 28 / 40 / 32 left a narrow picker and a task list across the fold).
+    private static let sidebarShare: CGFloat = 0.32
     /// The messages pane's share of what is left after the picker. Under a half, so the task
     /// list — the thing you came for — always stays the wider of the two.
     private static let messagesShare: CGFloat = 0.45
+    /// The same in 3-column, where the picker already took a third: just under half of the rest,
+    /// so messages (and the task details that cover it) are about as wide as the picker.
+    private static let threeColumnMessagesShare: CGFloat = 0.48
 
     /// Selections that are not a list with a chat channel. `my-tasks` is deliberately absent:
     /// it is virtual but DOES have a channel, which `ChatPanelView` resolves from a virtual key,
@@ -138,7 +143,7 @@ enum iPadPaneLayout {
         guard showsMessages else {
             return Panes(sidebar: sidebar, list: remaining, messages: 0)
         }
-        let share = remaining * messagesShare
+        let share = remaining * (columns >= 3 ? threeColumnMessagesShare : messagesShare)
         // In a window narrower than the rail, the rail takes it all and the list gets nothing,
         // rather than a negative width.
         let messages = min(remaining, messagesHidden ? messagesRailWidth
