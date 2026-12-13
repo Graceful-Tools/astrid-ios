@@ -105,6 +105,41 @@ final class ListTaskCountTests: XCTestCase {
                                             virtualCounts: [:])["bugs"], 3)
     }
 
+    /// ADEV-888 — "Astrid Onboarding" showed 3 in the left menu with 6 open. Jon had been an admin
+    /// of that public list, so the app synced it and some of its tasks; then he stopped being one.
+    /// `/api/v1/lists` stopped returning it, but a delta pass never says so and a full pass keeps
+    /// it (`GET /lists/:id` answers 200 for any public list), so the cache still holds the list
+    /// with Jon as admin and only the tasks it had synced. The fresh public listing, which leaves
+    /// out every list you own or administer, is the proof that copy is stale: its number wins.
+    func testADEV888AStaleSyncedCopyOfAPublicListYouNoLongerManageTakesTheServerCount() {
+        var cached = list("onboarding")
+        cached.privacy = .PUBLIC
+        cached.ownerId = "astrid"
+        cached.listMembers = [ListMember(id: "m1", listId: "onboarding", userId: "jon", role: "admin")]
+        var listed = list("onboarding")
+        listed.privacy = .PUBLIC
+        listed.ownerId = "astrid"
+        listed.taskCount = 6
+        let synced = [task("a", listIds: ["onboarding"]), task("b", listIds: ["onboarding"]),
+                      task("c", listIds: ["onboarding"])]
+
+        XCTAssertEqual(ListTaskCount.counts(synced, lists: [cached], browsedPublicLists: [listed],
+                                            virtualCounts: [:], userId: "jon")["onboarding"], 6,
+                       "the cached copy still names you admin, so its 3 synced tasks are not the list")
+        // A plain member is in the public listing too, and the synced count is theirs and live.
+        var member = cached
+        member.listMembers = [ListMember(id: "m1", listId: "onboarding", userId: "jon", role: "member")]
+        XCTAssertEqual(ListTaskCount.counts(synced, lists: [member], browsedPublicLists: [listed],
+                                            virtualCounts: [:], userId: "jon")["onboarding"], 3)
+        // Jon's private copy is its own list: neither count takes the other's tasks.
+        let copy = list("onboarding-copy")
+        let both = synced + [task("d", listIds: ["onboarding-copy"])]
+        let counts = ListTaskCount.counts(both, lists: [cached, copy], browsedPublicLists: [listed],
+                                          virtualCounts: [:], userId: "jon")
+        XCTAssertEqual(counts["onboarding"], 6)
+        XCTAssertEqual(counts["onboarding-copy"], 1)
+    }
+
     /// A saved filter on a public list of yours is still a saved filter: its number comes from
     /// the core, not from a `taskCount` snapshot (AITD-671).
     func testAITD671ASyncedPublicSavedFilterIsAskedOfTheCore() {

@@ -576,9 +576,10 @@ struct ListSidebarView: View {
             let tasks = key.tasks
             // Public lists badge too, from the server's number — but only the ones you browse.
             // Your own lists, public or not, count their synced tasks and win when a list is in
-            // both (AITD-671: a public list's `taskCount` is a stale snapshot).
+            // both (AITD-671: a public list's `taskCount` is a stale snapshot) — unless your copy
+            // is one you no longer manage (ADEV-888).
             let counts = ListTaskCount.counts(tasks, lists: key.lists, browsedPublicLists: key.publicLists,
-                                              virtualCounts: virtualCounts)
+                                              virtualCounts: virtualCounts, userId: userId)
             // Count only tasks assigned to current user
             let myTasks = userId.map { id in tasks.filter { !$0.completed && $0.assigneeId == id }.count } ?? 0
             return Badges(lists: counts, myTasks: myTasks)
