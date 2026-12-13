@@ -274,6 +274,11 @@ const trips = {
     'Astrid App/Views/Tasks/List.swift': 'var onMenuTap: (() -> Void)?\nHamburgerMenuIcon()\n    .hamburgerTapTarget(onMenuTap)\nScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n    .boardSidebarSwipe(atFirstColumn: true, onOpenSidebar: onMenuTap)\n',
     'Astrid App/Views/Components/SplashView.swift': 'HamburgerMenuIcon()\n',
   }),
+  'one-paged-board': () => fixture({
+    'Astrid App/Views/Board/PagedBoard.swift': 'ScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n',
+    'Astrid App/Views/Board/BoardScrollSnap.swift': 'struct BoardScrollSnapModifier: ViewModifier {}\n',
+    'Astrid App/Views/Lists/Project.swift': '// BoardScrollSnapModifier(multiColumn:) is PagedBoard\'s\nScrollView {}\n    .modifier(BoardScrollSnapModifier(multiColumn: true))\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -303,6 +308,11 @@ test('ADEV-851 stacks-present-tasks flags a stack that opens tasks through the p
 test('ADEV-872 shell-gestures-are-shared flags a hand-made hamburger and an unswiped paged board, never the shared ones or a decorative icon', () => {
   const found = violations(trips['shell-gestures-are-shared'](), 'shell-gestures-are-shared')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2', 'Astrid App/Views/Lists/Project.swift:4'])
+})
+
+test('ADEV-874 one-paged-board flags a board paged outside PagedBoard, never PagedBoard, the modifier itself or a comment', () => {
+  const found = violations(trips['one-paged-board'](), 'one-paged-board')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:3'])
 })
 
 test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {
