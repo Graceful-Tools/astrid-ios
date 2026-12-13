@@ -38,7 +38,7 @@ enum ListTaskCount {
     /// `virtualCounts` is the core's answer for the saved filters (`virtualCounts(lists:…)`);
     /// a saved filter it has not answered for yet is left out rather than shown as 0.
     static func counts(_ tasks: [Task], lists: [TaskList], browsedPublicLists: [TaskList] = [],
-                       virtualCounts: [String: Int]) -> [String: Int] {
+                       virtualCounts: [String: Int], userId: String? = nil) -> [String: Int] {
         // One membership pass for the real lists…
         var incompleteByList: [String: Int] = [:]
         for task in tasks where !task.completed {
@@ -58,15 +58,32 @@ enum ListTaskCount {
                 result[list.id] = incompleteByList[list.id] ?? 0
             }
         }
-        // …then your own, last, so they win.
+        // …then your own, last, so they win — unless the public listing proves the copy is stale.
+        let listedPublic = Dictionary(browsedPublicLists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for list in lists {
-            if list.isVirtual == true {
+            if let listed = listedPublic[list.id], isStaleManagedCopy(list, listed: listed, userId: userId),
+               let apiCount = listed.taskCount {
+                result[list.id] = apiCount
+            } else if list.isVirtual == true {
                 result[list.id] = virtualCounts[list.id]
             } else {
                 result[list.id] = incompleteByList[list.id] ?? 0
             }
         }
         return result
+    }
+
+    /// ADEV-888: is this synced copy of a public list one you have stopped owning or administering?
+    ///
+    /// `/api/v1/public/lists` leaves out every list you own or administer, so a list it returns is
+    /// one you do not manage, now. A cached copy that still says you do is left over from before:
+    /// a delta pass never reports losing a list, and a full pass keeps it because `GET /lists/:id`
+    /// answers 200 for any public list. Its tasks are only the ones synced back then ("Astrid
+    /// Onboarding" badged 3 with 6 open), so the server's number is the right one. A plain member
+    /// is in the listing too, and keeps the live local count.
+    static func isStaleManagedCopy(_ synced: TaskList, listed: TaskList, userId: String?) -> Bool {
+        guard let userId, listed.privacy == .PUBLIC, synced.isVirtual != true else { return false }
+        return ListPermissions.canEditSettings(synced, userId: userId)
     }
 
     /// One list's badge. `synced: false` is a public list being browsed — see `counts`.
