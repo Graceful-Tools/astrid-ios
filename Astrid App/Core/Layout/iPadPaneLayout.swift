@@ -34,12 +34,20 @@ enum iPadPaneLayout {
     /// `threeColumnMessagesShare` it makes near-equal thirds — about 32 / 35 / 33 (ADEV-877: on
     /// the unfolded Duo, 28 / 40 / 32 left a narrow picker and a task list across the fold).
     private static let sidebarShare: CGFloat = 0.32
-    /// The messages pane's share of what is left after the picker. Under a half, so the task
-    /// list — the thing you came for — always stays the wider of the two.
-    private static let messagesShare: CGFloat = 0.45
-    /// The same in 3-column, where the picker already took a third: just under half of the rest,
-    /// so messages (and the task details that cover it) are about as wide as the picker.
+    /// The messages pane's share of what is left after the picker in 3-column: just under half,
+    /// so messages (and the task details that cover it) are about as wide as the picker, and the
+    /// task list — the thing you came for — stays the widest by a hair.
     private static let threeColumnMessagesShare: CGFloat = 0.48
+    /// In 2-column the list and messages split the window evenly, so the list ends at the
+    /// middle: the fold on an unfolded foldable, with the details covering the other half
+    /// (ADEV-877, Jon's option 1).
+    private static let twoColumnMessagesShare: CGFloat = 0.5
+
+    /// The gap between a docked details card and the screen edge. Smaller in 2-column, where
+    /// the card fills the right half (ADEV-877).
+    static func detailEdgeMargin(columns: Int) -> CGFloat {
+        columns >= 3 ? 8 : 4
+    }
 
     /// Selections that are not a list with a chat channel. `my-tasks` is deliberately absent:
     /// it is virtual but DOES have a channel, which `ChatPanelView` resolves from a virtual key,
@@ -107,8 +115,9 @@ enum iPadPaneLayout {
         showsSlidingPicker(columns: columns, boardFullScreen: boardFullScreen) ? .openDrawer : .togglePane
     }
 
-    /// The 2-column drawer's share of the window: it IS the picker there, so it gets more room.
-    private static let twoColumnDrawerShare: CGFloat = 0.40
+    /// The 2-column drawer's share of the window: it IS the picker there, so it opens to the
+    /// middle — the fold on an unfolded foldable (ADEV-877).
+    static let twoColumnDrawerShare: CGFloat = 0.5
 
     /// How wide the picker is, as a pane or a drawer (ADEV-880). In 3-column the drawer that stands
     /// in for the pane over a full-screen board is the pane's width, so the lists look the same
@@ -143,7 +152,7 @@ enum iPadPaneLayout {
         guard showsMessages else {
             return Panes(sidebar: sidebar, list: remaining, messages: 0)
         }
-        let share = remaining * (columns >= 3 ? threeColumnMessagesShare : messagesShare)
+        let share = remaining * (columns >= 3 ? threeColumnMessagesShare : twoColumnMessagesShare)
         // In a window narrower than the rail, the rail takes it all and the list gets nothing,
         // rather than a negative width.
         let messages = min(remaining, messagesHidden ? messagesRailWidth
