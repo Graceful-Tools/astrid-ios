@@ -1043,45 +1043,6 @@ struct MacRootView: View {
         publicListTasks[id] = tasks
     }
 
-    /// One public-list section: capped rows, then a "see all" into the browser when the cap hides
-    /// something. Absent entirely when there is nothing to show — an empty section header is noise.
-    /// Its heading hides and shows the rows and the "see all" (ADEV-890, core D79).
-    @ViewBuilder private func publicSection(_ section: SidebarSectionCollapse.Section, seeAllKey: String,
-                                            lists: [TaskList]) -> some View {
-        if !lists.isEmpty {
-            Section {
-                ForEach(sectionCollapse.visibleRows(PublicListSections.sidebarRows(lists), in: section)) { listRow($0) }
-                if PublicListSections.hasMore(lists), !sectionCollapse.isHidden(section) {
-                    Button(NSLocalizedString(seeAllKey, comment: "")) { showPublicLists = true }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.accent)
-                }
-            } header: {
-                SidebarSectionHeaderToggle(section: section, collapse: sectionCollapse)
-            }
-        }
-    }
-
-    /// The copy-only section, closed by the Public Lists entry (AITD-569). The entry stands in for
-    /// "see all" — both opened the same browser — and still shows, unheaded, when no copy-only
-    /// list came back, so the browser is always one click away.
-    @ViewBuilder private func browsablePublicSection(_ lists: [TaskList]) -> some View {
-        let rows = ForEach(MacSidebarActions.afterPublicLists, id: \.id) { sidebarActionRow($0) }
-        if !featureFlags.isEnabled(.publicLists) {
-            // Off on the server (ADEV-890): no section and no way into the browser.
-            EmptyView()
-        } else if lists.isEmpty {
-            Section { rows }
-        } else {
-            Section {
-                ForEach(sectionCollapse.visibleRows(PublicListSections.sidebarRows(lists), in: .publicLists)) { listRow($0) }
-                if !sectionCollapse.isHidden(.publicLists) { rows }
-            } header: {
-                SidebarSectionHeaderToggle(section: .publicLists, collapse: sectionCollapse)
-            }
-        }
-    }
-
     private func sidebarActionRow(_ action: MacSidebarActions.Action) -> some View {
         Button {
             if action == MacSidebarActions.addList { showNewList = true } else { showPublicLists = true }
@@ -1128,16 +1089,13 @@ struct MacRootView: View {
                     ForEach(MacSidebarActions.aboveLists, id: \.id) { sidebarActionRow($0) }
                     ForEach(regularLists) { listRow($0) }
                 }
-                // Public lists sit BELOW your own (dfb037c7), matching iOS and web. Two sections,
-                // because the split decides what is offered: collaborative lists you can
-                // contribute to, copy-only lists you can read and copy. The rule is shared with
-                // iOS rather than re-derived here.
-                let offeredPublic = PublicListSections.offered(publicLists,
-                                                               enabled: featureFlags.isEnabled(.publicLists))
-                publicSection(.publicSharedLists,
-                              seeAllKey: "navigation.see_all_collaborative",
-                              lists: PublicListSections.collaborative(offeredPublic))
-                browsablePublicSection(PublicListSections.browsable(offeredPublic))
+                // Public lists sit BELOW your own (dfb037c7), matching iOS and web.
+                MacPublicListsSidebarSections(publicLists: publicLists,
+                                              enabled: featureFlags.isEnabled(.publicLists),
+                                              collapse: sectionCollapse,
+                                              onSeeAll: { showPublicLists = true },
+                                              listRow: { listRow($0) },
+                                              actionRow: { sidebarActionRow($0) })
             }
             .macScrollBars(showScrollBars)               // hidden by default (task 01d8cfa1)
             .macSidebarNativeHighlightOff().scrollContentBackground(.hidden)   // rows outline (ADEV-612); pervasive theme background (Ocean cyan) in the sidebar
