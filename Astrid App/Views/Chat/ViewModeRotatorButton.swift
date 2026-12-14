@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The header's view-mode dropdown (ADEV-901): List, Board, Messages, each with its icon, and the
-/// header button shows the view you are in. It used to be a button rotating through the three,
+/// header button shows the icon of the view you are in, and only the icon. It used to be a button rotating through the three,
 /// its icon naming the NEXT view, so it never said where you were.
 ///
 /// Which views it offers is `viewModeOptions` (HeaderViewToggle.swift): Board only where the list
@@ -32,11 +32,9 @@ struct ViewModeRotatorButton: View {
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: Theme.spacing4) {
-                Image(systemName: mode.symbolName)
-                Text(NSLocalizedString(mode.titleKey, comment: ""))
-                Image(systemName: "chevron.down")
-                    .font(Theme.Typography.caption2())
+            // Icon only (Jon, 2026-12-14): the name stays in the dropdown and the a11y value.
+            ForEach(mode.headerLabelSymbols, id: \.self) { symbol in
+                Image(systemName: symbol)
             }
             .font(Theme.Typography.headline())
             .foregroundColor(palette.textPrimary)
