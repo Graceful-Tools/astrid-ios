@@ -109,6 +109,11 @@ struct ListSidebarView: View {
                     session: AppCore.shared.session)
                 if counts != virtualCounts { virtualCounts = counts }
             }
+            // A public list badges the server's open count, so ask again when an open task on
+            // one of them is completed or added (ADEV-888). Not on the first value: loadData has it.
+            .onChange(of: ListTaskCount.publicRefreshSignature(taskService.tasks, listed: publicLists)) { _, _ in
+                _Concurrency.Task { await fetchPublicLists() }
+            }
             .task {
                 // Only load data once on initial appearance to prevent infinite loop
                 guard !hasLoadedInitialData else { return }

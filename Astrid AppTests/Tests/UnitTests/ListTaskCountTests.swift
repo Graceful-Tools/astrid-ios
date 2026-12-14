@@ -94,15 +94,16 @@ final class ListTaskCountTests: XCTestCase {
     func testAITD671ASyncedPublicListCountsItsOpenTasksNotTheStaleServerCount() {
         var bugs = list("bugs")
         bugs.privacy = .PUBLIC
+        bugs.ownerId = "jon"
         bugs.taskCount = 18
         let tasks = [task("a", listIds: ["bugs"]), task("b", listIds: ["bugs"]),
                      task("c", listIds: ["bugs"]), task("d", listIds: ["bugs"], completed: true)]
 
         XCTAssertEqual(ListTaskCount.count(tasks, list: bugs), 3)
         XCTAssertEqual(ListTaskCount.counts(tasks, lists: [bugs], virtualCounts: [:])["bugs"], 3)
-        // The same list also listed in the public browser: your synced copy still wins.
+        // The same list also listed in the public browser: a list you OWN keeps its live count.
         XCTAssertEqual(ListTaskCount.counts(tasks, lists: [bugs], browsedPublicLists: [bugs],
-                                            virtualCounts: [:])["bugs"], 3)
+                                            virtualCounts: [:], userId: "jon")["bugs"], 3)
     }
 
     /// ADEV-888 — "Astrid Onboarding" showed 3 in the left menu with 6 open. Jon had been an admin
@@ -126,11 +127,17 @@ final class ListTaskCountTests: XCTestCase {
         XCTAssertEqual(ListTaskCount.counts(synced, lists: [cached], browsedPublicLists: [listed],
                                             virtualCounts: [:], userId: "jon")["onboarding"], 6,
                        "the cached copy still names you admin, so its 3 synced tasks are not the list")
-        // A plain member is in the public listing too, and the synced count is theirs and live.
+        // A plain member is in the public listing too, and a public list counts ALL its open
+        // tasks (Jon, reopening ADEV-888) — not the part of it this member happens to sync.
         var member = cached
         member.listMembers = [ListMember(id: "m1", listId: "onboarding", userId: "jon", role: "member")]
         XCTAssertEqual(ListTaskCount.counts(synced, lists: [member], browsedPublicLists: [listed],
-                                            virtualCounts: [:], userId: "jon")["onboarding"], 3)
+                                            virtualCounts: [:], userId: "jon")["onboarding"], 6)
+        // No roster at all on the cached copy: still the listing's number.
+        var bare = cached
+        bare.listMembers = nil
+        XCTAssertEqual(ListTaskCount.counts(synced, lists: [bare], browsedPublicLists: [listed],
+                                            virtualCounts: [:], userId: "jon")["onboarding"], 6)
         // Jon's private copy is its own list: neither count takes the other's tasks.
         let copy = list("onboarding-copy")
         let both = synced + [task("d", listIds: ["onboarding-copy"])]
@@ -138,6 +145,45 @@ final class ListTaskCountTests: XCTestCase {
                                           virtualCounts: [:], userId: "jon")
         XCTAssertEqual(counts["onboarding"], 6)
         XCTAssertEqual(counts["onboarding-copy"], 1)
+    }
+
+    /// ADEV-888, reopened — PR #642 changed nothing on the device: the badge still said 3. The
+    /// sidebar's public lists come through `TaskList(publicList:)`, and that mapper dropped the
+    /// row's `taskCount`, so every "the server's number wins" branch saw nil and fell back to the
+    /// 3 synced tasks. This goes through the mapper, as the sidebar does.
+    func testADEV888ThePublicListingsCountSurvivesTheMapperAndWins() {
+        let row = PublicListData(id: "onboarding", name: "Astrid Onboarding", description: nil,
+                                 color: nil, privacy: nil, publicListType: "collaborative",
+                                 imageUrl: nil, createdAt: nil, updatedAt: nil,
+                                 owner: UserData(id: "astrid", name: "Astrid", email: nil, image: nil),
+                                 admins: nil, taskCount: 6, memberCount: 2)
+        let listed = TaskList(publicList: row)
+        XCTAssertEqual(listed.taskCount, 6, "the mapper dropped the server's count")
+
+        var cached = list("onboarding")
+        cached.privacy = .PUBLIC
+        cached.ownerId = "astrid"
+        cached.listMembers = [ListMember(id: "m1", listId: "onboarding", userId: "jon", role: "member")]
+        let synced = [task("a", listIds: ["onboarding"]), task("b", listIds: ["onboarding"]),
+                      task("c", listIds: ["onboarding"])]
+        XCTAssertEqual(ListTaskCount.counts(synced, lists: [cached], browsedPublicLists: [listed],
+                                            virtualCounts: [:], userId: "jon")["onboarding"], 6)
+    }
+
+    /// The sidebar asks the public listing again when an open task on one of its lists comes or
+    /// goes, so the server's number follows a completion (ADEV-888). The signature it keys on
+    /// changes then, and only then.
+    func testADEV888TheRefreshSignatureFollowsOpenTasksOnListedPublicLists() {
+        var listed = list("onboarding")
+        listed.privacy = .PUBLIC
+        let open = [task("a", listIds: ["onboarding"]), task("b", listIds: ["mine"])]
+        let before = ListTaskCount.publicRefreshSignature(open, listed: [listed])
+        XCTAssertEqual(before, ListTaskCount.publicRefreshSignature(open + [task("c", listIds: ["mine"])],
+                                                                    listed: [listed]),
+                       "a task on a list of yours does not refetch the public listing")
+        var done = open
+        done[0].completed = true
+        XCTAssertNotEqual(before, ListTaskCount.publicRefreshSignature(done, listed: [listed]))
     }
 
     /// A saved filter on a public list of yours is still a saved filter: its number comes from
