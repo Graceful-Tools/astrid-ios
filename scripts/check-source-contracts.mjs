@@ -1135,6 +1135,24 @@ export const rules = [
     },
   },
   {
+    id: 'project-composer-has-no-list-picker',
+    why: 'ADEV-900: a project\'s list view drew an "Adding to <list> ▾" menu over its quick-add bar, which a list\'s list view never has. Where a project\'s new task goes is its default list, chosen in the project\'s settings (BoardRowsEditor); the composer is the list\'s QuickAddTaskView alone.',
+    dirs: ['Astrid App/Views'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          if (/"project_view\.(add_to_list|adding_to)"/.test(l)) {
+            violations.push({ file, line: i + 1,
+              message: 'puts a list picker on the project composer — the default list is set in the project\'s settings' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {
