@@ -58,11 +58,10 @@ enum ListTaskCount {
                 result[list.id] = incompleteByList[list.id] ?? 0
             }
         }
-        // …then your own, last, so they win — unless the public listing proves the copy is stale.
+        // …then your own, last, so they win — unless the public listing has the list.
         let listedPublic = Dictionary(browsedPublicLists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for list in lists {
-            if let listed = listedPublic[list.id], isStaleManagedCopy(list, listed: listed, userId: userId),
-               let apiCount = listed.taskCount {
+            if let listed = listedPublic[list.id], let apiCount = serverCount(list, listed: listed, userId: userId) {
                 result[list.id] = apiCount
             } else if list.isVirtual == true {
                 result[list.id] = virtualCounts[list.id]
@@ -73,17 +72,29 @@ enum ListTaskCount {
         return result
     }
 
-    /// ADEV-888: is this synced copy of a public list one you have stopped owning or administering?
+    /// ADEV-888: the badge for a synced list that the public listing also returns.
     ///
-    /// `/api/v1/public/lists` leaves out every list you own or administer, so a list it returns is
-    /// one you do not manage, now. A cached copy that still says you do is left over from before:
-    /// a delta pass never reports losing a list, and a full pass keeps it because `GET /lists/:id`
-    /// answers 200 for any public list. Its tasks are only the ones synced back then ("Astrid
-    /// Onboarding" badged 3 with 6 open), so the server's number is the right one. A plain member
-    /// is in the listing too, and keeps the live local count.
-    static func isStaleManagedCopy(_ synced: TaskList, listed: TaskList, userId: String?) -> Bool {
-        guard let userId, listed.privacy == .PUBLIC, synced.isVirtual != true else { return false }
-        return ListPermissions.canEditSettings(synced, userId: userId)
+    /// A public list counts ALL its open tasks (Jon). `/api/v1/public/lists` is fetched fresh and
+    /// leaves out every list you own or administer, so a list it returns is one whose tasks you
+    /// may hold only part of: a stale copy from when you were its admin (a delta pass never
+    /// reports losing a list, and a full pass keeps it because `GET /lists/:id` answers 200 for
+    /// any public list), or a list you are a plain member of. "Astrid Onboarding" badged 3 with 6
+    /// open. Your own public lists are not in the listing and count locally (AITD-671).
+    static func serverCount(_ synced: TaskList, listed: TaskList, userId: String?) -> Int? {
+        guard listed.privacy == .PUBLIC, synced.isVirtual != true else { return nil }
+        // A list you own syncs every task, and its local count is live (AITD-671).
+        if let userId, synced.ownerId == userId { return nil }
+        return listed.taskCount
+    }
+
+    /// What the sidebar watches to fetch the public listing again: the open tasks on the lists it
+    /// returned. A completion or a new task there changes it; work on your own lists does not, so
+    /// the listing is not asked for on every edit (ADEV-888).
+    static func publicRefreshSignature(_ tasks: [Task], listed: [TaskList]) -> [String] {
+        let ids = Set(listed.filter { $0.privacy == .PUBLIC }.map(\.id))
+        guard !ids.isEmpty else { return [] }
+        return tasks.filter { task in !task.completed && ids.contains { belongs(task, to: $0) } }
+            .map(\.id).sorted()
     }
 
     /// One list's badge. `synced: false` is a public list being browsed — see `counts`.

@@ -490,6 +490,9 @@ extension TaskList {
             updatedAt: data.updatedAt,
             description: data.description
         )
+        // The server's open-task count is the badge for a public list (ADEV-888). Dropping it
+        // here sent every public badge back to the few tasks synced locally.
+        self.taskCount = data.taskCount
     }
 }
 
