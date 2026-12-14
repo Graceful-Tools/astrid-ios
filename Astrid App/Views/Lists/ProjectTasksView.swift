@@ -29,8 +29,6 @@ struct ProjectTasksView: View {
     @ThemedPalette private var palette
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
-    /// A list picked in the composer's menu, for this visit; nil follows the core's choice.
-    @State private var composerListId: String?
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -73,7 +71,6 @@ struct ProjectTasksView: View {
             Text(verbatim: dropError ?? "")
         }
         .task(id: projectId) {
-            composerListId = nil
             await boardRows.load(projectId: projectId)
         }
         .accessibilityIdentifier("projectView.\(projectId)")
@@ -261,17 +258,8 @@ struct ProjectTasksView: View {
 
     // MARK: - Where a new task goes (ADEV-765, spec rule 7)
 
-    /// The project's lists, in board order: what the composer's list menu offers.
-    private var projectLists: [TaskList] {
-        let byId = Dictionary(listService.lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return boardRows.rowIds(projectId: projectId).compactMap { byId[$0] }
-    }
-
-    /// The list a new task joins: the one picked in the composer while it is still the project's,
-    /// else the core's choice from the saved filter and default list.
+    /// The list a new task joins: the core's choice from the saved filter and default list.
     private var newTaskList: TaskList? {
-        let lists = projectLists
-        if let picked = composerListId, let list = lists.first(where: { $0.id == picked }) { return list }
         do {
             let id = try ProjectViewRule.newTaskListId(
                 projectId: projectId, savedListIds: boardRows.answers[projectId]?.savedListIds,
@@ -284,31 +272,12 @@ struct ProjectTasksView: View {
         }
     }
 
-    /// The quick-add bar, with where the task goes and the list menu to send it elsewhere.
+    /// A list's quick-add bar, nothing more (ADEV-900). The task goes to the project's default
+    /// list, which is chosen in the project's settings (BoardRowsEditor), never over the composer.
     @ViewBuilder
     private var composer: some View {
         if let target = newTaskList {
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
-                Menu {
-                    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: Binding(
-                        get: { target.id }, set: { composerListId = $0 })) {
-                        ForEach(projectLists) { list in
-                            Text(verbatim: list.name).tag(list.id)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: Theme.spacing4) {
-                        Text(String(format: NSLocalizedString("project_view.adding_to", comment: ""), target.name))
-                        Image(systemName: "chevron.down")
-                    }
-                    .font(Theme.Typography.caption1())
-                    .foregroundColor(palette.textSecondary)
-                }
-                .padding(.horizontal, Theme.spacing16)
-                .accessibilityIdentifier("projectView.composerList")
-                QuickAddTaskView(selectedList: target)
-            }
-            .padding(.bottom, Theme.spacing8)
+            QuickAddTaskView(selectedList: target)
         }
     }
 
