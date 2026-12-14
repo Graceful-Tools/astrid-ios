@@ -1725,6 +1725,10 @@
 "project_view.default_list" = "%@，默认列表";
 "project_view.make_default_list" = "将 %@ 设为默认列表";
 "project_view.default_badge" = "默认";
+"project_mode.settings_title" = "项目设置";
+"project_mode.default_list" = "默认列表";
+"project_mode.default_list_footer" = "在项目视图中添加的任务会放入此列表。";
+"project_mode.settings_section_lists" = "列表";
 "projects.open_project" = "打开%@";
 
 /* Bring your own server (ADEV-118) */

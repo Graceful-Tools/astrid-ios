@@ -1733,6 +1733,10 @@
 "project_view.default_list" = "%@, default list";
 "project_view.make_default_list" = "Make %@ the default list";
 "project_view.default_badge" = "Default";
+"project_mode.settings_title" = "Project settings";
+"project_mode.default_list" = "Default list";
+"project_mode.default_list_footer" = "Tasks added in the project view go to this list.";
+"project_mode.settings_section_lists" = "Lists";
 "projects.open_project" = "Open %@";
 
 /* Bring your own server (ADEV-118) */

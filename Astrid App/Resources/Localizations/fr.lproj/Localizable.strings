@@ -1741,6 +1741,10 @@
 "project_view.default_list" = "%@, liste par défaut";
 "project_view.make_default_list" = "Faire de %@ la liste par défaut";
 "project_view.default_badge" = "Par défaut";
+"project_mode.settings_title" = "Réglages du projet";
+"project_mode.default_list" = "Liste par défaut";
+"project_mode.default_list_footer" = "Les tâches ajoutées dans la vue du projet vont dans cette liste.";
+"project_mode.settings_section_lists" = "Listes";
 "projects.open_project" = "Ouvrir %@";
 
 /* Bring your own server (ADEV-118) */

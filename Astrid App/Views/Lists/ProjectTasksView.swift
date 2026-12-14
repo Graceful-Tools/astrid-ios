@@ -29,6 +29,7 @@ struct ProjectTasksView: View {
     @ThemedPalette private var palette
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
+    @State private var showingSettings = false
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -73,6 +74,9 @@ struct ProjectTasksView: View {
         .task(id: projectId) {
             await boardRows.load(projectId: projectId)
         }
+        .sheet(isPresented: $showingSettings) {
+            if let project { ProjectSettingsSheet(project: project) }
+        }
         .accessibilityIdentifier("projectView.\(projectId)")
     }
 
@@ -103,6 +107,19 @@ struct ProjectTasksView: View {
                     BoardFullScreenButton()
                 }
                 sortMenu
+                // Project settings, where a list's header has List Settings (ADEV-915).
+                if ProjectSettings.showsGear(project: project, offered: ListProjectControl.isOffered) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(Theme.Typography.headline())
+                            .foregroundColor(palette.textPrimary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(NSLocalizedString("project_mode.settings_title", comment: ""))
+                    .accessibilityIdentifier("projectView.settings")
+                }
             }
         }
         .padding(.trailing, Theme.spacing16)
