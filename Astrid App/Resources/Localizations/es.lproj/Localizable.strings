@@ -1720,6 +1720,10 @@
 "projects.project_name" = "Nombre del proyecto";
 "projects.show_lists" = "Mostrar listas de %@";
 "projects.hide_lists" = "Ocultar listas de %@";
+"sidebar.section.show" = "Mostrar %@";
+"sidebar.section.hide" = "Ocultar %@";
+"sidebar.section.expanded" = "expandido";
+"sidebar.section.collapsed" = "contraído";
 "projects.rename_project" = "Renombrar proyecto…";
 "projects.rename_title" = "Renombrar %@";
 "projects.edit_project" = "Editar proyecto…";

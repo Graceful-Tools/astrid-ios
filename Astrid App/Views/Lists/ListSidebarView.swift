@@ -8,6 +8,8 @@ struct ListSidebarView: View {
     @StateObject private var listService = ListService.shared
     @StateObject private var taskService = TaskService.shared
     @StateObject private var syncManager = SyncManager.shared
+    @StateObject private var featureFlags = FeatureFlagService.shared
+    @StateObject private var sectionCollapse = SidebarSectionCollapse.shared
     private let profileCache = ProfileCache.shared
     private let apiClient = RemoteResourceService.shared
     @Binding var selectedListId: String?
@@ -63,8 +65,10 @@ struct ListSidebarView: View {
     private func updateCachedPublicLists() {
         // The split is the SHARED rule (dfb037c7) — Mac shows the same two sections, and two
         // copies of "what counts as collaborative" is how they come to disagree.
-        _cachedCollaborativeLists = PublicListSections.collaborative(publicLists)
-        _cachedSuggestedLists = PublicListSections.browsable(publicLists)
+        // Nothing public while the server's `public_lists` flag is off (ADEV-890).
+        let offered = PublicListSections.offered(publicLists, enabled: featureFlags.isEnabled(.publicLists))
+        _cachedCollaborativeLists = PublicListSections.collaborative(offered)
+        _cachedSuggestedLists = PublicListSections.browsable(offered)
     }
 
 
@@ -114,6 +118,15 @@ struct ListSidebarView: View {
                 // Prefetch current user's profile in background for instant loading
                 if let userId = authManager.currentUser?.id {
                     await profileCache.prefetchProfile(userId: userId)
+                }
+            }
+            .onChange(of: featureFlags.isEnabled(.publicLists)) { _, enabled in
+                // The flag can flip while the sidebar is up (ADEV-890).
+                if enabled {
+                    _Concurrency.Task { await fetchPublicLists() }
+                } else {
+                    publicLists = []
+                    updateCachedPublicLists()
                 }
             }
             .onChange(of: selectedListId) { _, _ in
@@ -371,15 +384,14 @@ struct ListSidebarView: View {
     private var featuredCollaborativeSection: some View {
         if !collaborativePublicLists.isEmpty {
             Section {
-                // Header
-                Text(NSLocalizedString("navigation.public_shared_lists", comment: ""))
+                // Header: hides and shows the rows and See-all below it (ADEV-890, core D79)
+                SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: sectionCollapse)
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(palette.textSecondary)
                     .textCase(.uppercase)
                     .listRowInsets(EdgeInsets(top: 0, leading: Theme.spacing12, bottom: Theme.spacing4, trailing: Theme.spacing12))
 
                 // Show max 2 collaborative lists
-                ForEach(collaborativePublicLists.prefix(2)) { list in
+                ForEach(sectionCollapse.visibleRows(Array(collaborativePublicLists.prefix(2)), in: .publicSharedLists)) { list in
                     ListRowView(
                         list: list,
                         taskCount: badges.lists[list.id] ?? 0,
@@ -397,7 +409,7 @@ struct ListSidebarView: View {
                 }
 
                 // See all link if more than 2
-                if collaborativePublicLists.count > 2 {
+                if collaborativePublicLists.count > 2, !sectionCollapse.isHidden(.publicSharedLists) {
                     NavigationLink(NSLocalizedString("navigation.see_all_collaborative", comment: "")) {
                         PublicListBrowserView()
                     }
@@ -412,15 +424,14 @@ struct ListSidebarView: View {
     private var featuredSuggestedSection: some View {
         if !suggestedPublicLists.isEmpty {
             Section {
-                // Header
-                Text(NSLocalizedString("navigation.public_lists", comment: ""))
+                // Header: hides and shows the rows and See-all below it (ADEV-890, core D79)
+                SidebarSectionHeaderToggle(section: .publicLists, collapse: sectionCollapse)
                     .font(Theme.Typography.caption1())
-                    .foregroundColor(palette.textSecondary)
                     .textCase(.uppercase)
                     .listRowInsets(EdgeInsets(top: 0, leading: Theme.spacing12, bottom: Theme.spacing4, trailing: Theme.spacing12))
 
                 // Show max 2 suggested lists
-                ForEach(suggestedPublicLists.prefix(2)) { list in
+                ForEach(sectionCollapse.visibleRows(Array(suggestedPublicLists.prefix(2)), in: .publicLists)) { list in
                     ListRowView(
                         list: list,
                         taskCount: badges.lists[list.id] ?? 0,
@@ -438,7 +449,7 @@ struct ListSidebarView: View {
                 }
 
                 // See all link if more than 2
-                if suggestedPublicLists.count > 2 {
+                if suggestedPublicLists.count > 2, !sectionCollapse.isHidden(.publicLists) {
                     NavigationLink(NSLocalizedString("navigation.see_all_suggested", comment: "")) {
                         PublicListBrowserView()
                     }
@@ -599,6 +610,12 @@ struct ListSidebarView: View {
     }
 
     private func fetchPublicLists() async {
+        // Off for everyone on the server (ADEV-884/890): ask for nothing and offer nothing.
+        guard featureFlags.isEnabled(.publicLists) else {
+            publicLists = []
+            updateCachedPublicLists()
+            return
+        }
         do {
             AppLog.debug("📡 [ListSidebarView] Fetching public lists...")
             let response = try await apiClient.getPublicLists(limit: 10) // Fetch more to show 2 of each type

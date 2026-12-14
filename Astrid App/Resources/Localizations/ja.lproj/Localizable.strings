@@ -1704,6 +1704,10 @@
 "projects.project_name" = "プロジェクト名";
 "projects.show_lists" = "%@ のリストを表示";
 "projects.hide_lists" = "%@ のリストを隠す";
+"sidebar.section.show" = "%@ を表示";
+"sidebar.section.hide" = "%@ を隠す";
+"sidebar.section.expanded" = "展開";
+"sidebar.section.collapsed" = "折りたたみ";
 "projects.rename_project" = "プロジェクト名を変更…";
 "projects.rename_title" = "%@の名前を変更";
 "projects.edit_project" = "プロジェクトを編集…";

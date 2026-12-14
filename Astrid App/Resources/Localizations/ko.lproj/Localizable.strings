@@ -1706,6 +1706,10 @@
 "projects.project_name" = "프로젝트 이름";
 "projects.show_lists" = "%@의 목록 표시";
 "projects.hide_lists" = "%@의 목록 숨기기";
+"sidebar.section.show" = "%@ 표시";
+"sidebar.section.hide" = "%@ 숨기기";
+"sidebar.section.expanded" = "펼침";
+"sidebar.section.collapsed" = "접힘";
 "projects.rename_project" = "프로젝트 이름 변경…";
 "projects.rename_title" = "%@ 이름 변경";
 "projects.edit_project" = "프로젝트 편집…";

@@ -1704,6 +1704,10 @@
 "projects.project_name" = "Название проекта";
 "projects.show_lists" = "Показать списки в %@";
 "projects.hide_lists" = "Скрыть списки в %@";
+"sidebar.section.show" = "Показать «%@»";
+"sidebar.section.hide" = "Скрыть «%@»";
+"sidebar.section.expanded" = "развёрнуто";
+"sidebar.section.collapsed" = "свёрнуто";
 "projects.rename_project" = "Переименовать проект…";
 "projects.rename_title" = "Переименовать «%@»";
 "projects.edit_project" = "Изменить проект…";

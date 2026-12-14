@@ -1704,6 +1704,10 @@
 "projects.project_name" = "Projectnaam";
 "projects.show_lists" = "Lijsten in %@ tonen";
 "projects.hide_lists" = "Lijsten in %@ verbergen";
+"sidebar.section.show" = "%@ tonen";
+"sidebar.section.hide" = "%@ verbergen";
+"sidebar.section.expanded" = "uitgevouwen";
+"sidebar.section.collapsed" = "samengevouwen";
 "projects.rename_project" = "Project hernoemen…";
 "projects.rename_title" = "%@ hernoemen";
 "projects.edit_project" = "Project bewerken…";

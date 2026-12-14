@@ -20,6 +20,12 @@ enum PublicListSections {
     /// YOUR lists; without a cap, other people's swamp it.
     static let sidebarLimit = 2
 
+    /// The public lists a sidebar may offer at all: none while the server's `public_lists` flag is
+    /// off (ADEV-890, web ADEV-884).
+    static func offered(_ lists: [TaskList], enabled: Bool) -> [TaskList] {
+        enabled ? lists : []
+    }
+
     static func collaborative(_ lists: [TaskList]) -> [TaskList] {
         lists.filter { $0.publicListType == collaborativeType }
     }

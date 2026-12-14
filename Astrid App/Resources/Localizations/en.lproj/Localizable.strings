@@ -1712,6 +1712,10 @@
 "projects.project_name" = "Project name";
 "projects.show_lists" = "Show lists in %@";
 "projects.hide_lists" = "Hide lists in %@";
+"sidebar.section.show" = "Show %@";
+"sidebar.section.hide" = "Hide %@";
+"sidebar.section.expanded" = "expanded";
+"sidebar.section.collapsed" = "collapsed";
 "projects.rename_project" = "Rename Project…";
 "projects.rename_title" = "Rename %@";
 "projects.edit_project" = "Edit Project…";
