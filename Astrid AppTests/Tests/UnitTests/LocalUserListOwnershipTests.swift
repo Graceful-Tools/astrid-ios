@@ -36,4 +36,26 @@ final class LocalUserListOwnershipTests: XCTestCase {
                       "the person who made the list may add tasks to it, so quick-add shows")
         XCTAssertTrue(ListPermissions.canEditSettings(list, userId: me.id))
     }
+
+    /// ADEV-903: a list made with no account before the core stamped its maker is cached with no
+    /// owner under its `temp_` id. Restoring no-account mode records the person, and the core then
+    /// makes the list theirs, which is what the Swift fill-in used to pretend.
+    @MainActor func testAnOlderOwnerlessListBecomesTheLocalUsers_ADEV903() async throws {
+        let session = try CoreSession(cachePath: ":memory:", baseURL: CoreSearchFixture.server,
+                                      credentials: CoreSearchFixture.NoCredentials(), background: false)
+        var old = TaskList(id: "temp_ADEV903", name: "Made before", privacy: .PRIVATE)
+        old.ownerId = nil
+        var filled = CoreCommand(kind: "seedCache")
+        filled.set("tasks", [Task(id: "t1", title: "Already here")])
+        filled.set("lists", [old])
+        try await session.run(filled)
+
+        try await session.run(ConnectionModeManager.recordLocalUserCommand(me))
+        let lists = try await session.run(CoreCommand(kind: "lists"), as: [TaskList].self)
+
+        let adopted = try XCTUnwrap(lists.first { $0.id == old.id })
+        XCTAssertEqual(adopted.ownerId, me.id)
+        XCTAssertTrue(ListPermissions.canAddTasks(adopted, userId: me.id),
+                      "quick-add shows on a list made before the core named its maker")
+    }
 }

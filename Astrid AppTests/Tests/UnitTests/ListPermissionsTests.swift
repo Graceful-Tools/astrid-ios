@@ -124,22 +124,15 @@ final class ListPermissionsTests: XCTestCase {
         XCTAssertTrue(ListPermissions.isTaskReadOnly(theirs, in: shared, userId: nil))
     }
 
-    // MARK: - ADEV-881: a list the device made and the server has not answered for
+    // MARK: - ADEV-903: who owns a list is the core's answer, never filled in here
 
-    /// ADEV-881 "[ios] on duo add a task input missing on lists". The core caches a new list with
-    /// no owner (the server fills it in when the create lands). Signed out, it never lands, so the
-    /// person who made the list could not add a task to it: no quick-add bar.
-    func testADEV881ADeviceMadeListIsItsMakersBeforeTheServerAnswers() {
+    /// ADEV-903: the Swift `temp_` owner fill-in (ADEV-881) is gone. The core names a new list's
+    /// maker as owner, and adopts older ownerless ones (`LocalUserListOwnershipTests`), so a list
+    /// with no owner is the core's "no" whatever its id.
+    func testADEV903AnOwnerlessListIsNotFilledInHere() {
         var pending = TaskList(id: "temp_abc", name: "Groceries", privacy: .PRIVATE)
         pending.ownerId = nil
-        XCTAssertTrue(ListPermissions.canAddTasks(pending, userId: "local_me"))
-        XCTAssertTrue(ListPermissions.canEditSettings(pending, userId: "local_me"))
-        XCTAssertFalse(ListPermissions.canAddTasks(pending, userId: nil),
-                       "nobody signed in or local is still nobody")
-    }
-
-    /// Only a list still under its `temp_` id: a synced list with no owner stays the core's "no".
-    func testADEV881AnOwnerlessSyncedListIsNotFilledIn() {
+        XCTAssertFalse(ListPermissions.canAddTasks(pending, userId: "local_me"))
         var synced = TaskList(id: "l-real", name: "L", privacy: .PRIVATE)
         synced.ownerId = nil
         XCTAssertFalse(ListPermissions.canAddTasks(synced, userId: "u1"))

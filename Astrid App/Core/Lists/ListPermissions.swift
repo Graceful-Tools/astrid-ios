@@ -13,13 +13,9 @@ enum ListPermissions {
 
     /// Everything `userId` may do with `list`, and with `task` in it when one is given.
     static func access(_ list: TaskList, userId: String?, task: Task? = nil) -> ListAccess {
-        CoreRules.listAccess(of: AccessFields(list, userId: userId), userId: userId,
+        CoreRules.listAccess(of: AccessFields(list), userId: userId,
                              taskCreatorId: task?.effectiveCreatorId)
     }
-
-    /// The id a list carries from the moment this device makes it until the server answers the
-    /// create with the real one.
-    private static let pendingCreateIdPrefix = "temp_"
 
     /// The part of a list that decides access, in its wire shape — all the core reads. A list can
     /// carry its whole task array, and a row asks this once per task.
@@ -36,14 +32,10 @@ enum ListPermissions {
         let publicListType: String?
         let listMembers: [Member]
 
-        /// ADEV-881: the core caches a list this device made with no owner, and the server names
-        /// the maker as owner when the create lands. Signed out (local-only) it never lands, so the
-        /// maker could not add a task to their own list. Until the server answers, the owner is
-        /// what it will record: the person on this device. A list with a real id is the server's
-        /// answer and is left alone.
-        init(_ list: TaskList, userId: String?) {
-            let pendingCreate = list.id.hasPrefix(ListPermissions.pendingCreateIdPrefix)
-            ownerId = list.ownerId ?? (pendingCreate ? userId : nil)
+        /// A list this device made names its maker as owner in the core's cache before the server
+        /// answers (ADEV-881, ADEV-903), so nothing is filled in here.
+        init(_ list: TaskList) {
+            ownerId = list.ownerId
             owner = list.owner.map { Ref(id: $0.id) }
             privacy = list.privacy?.rawValue
             publicListType = list.publicListType
