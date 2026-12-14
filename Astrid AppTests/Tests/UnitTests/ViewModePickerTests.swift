@@ -26,4 +26,12 @@ final class ViewModePickerTests: XCTestCase {
         XCTAssertEqual(Set(icons).count, 3)
         XCTAssertEqual(HeaderToggleSegment.board.symbolName, "rectangle.split.3x1")
     }
+
+    /// Jon, 2026-12-14: "Remove text from all states. Show icon only." The header button draws the
+    /// current view's icon alone — no name, no chevron — in every state (ADEV-901).
+    func testHeaderShowsTheCurrentViewsIconOnlyADEV901() {
+        for mode in [HeaderToggleSegment.list, .board, .messages] {
+            XCTAssertEqual(mode.headerLabelSymbols, [mode.symbolName], "\(mode)")
+        }
+    }
 }

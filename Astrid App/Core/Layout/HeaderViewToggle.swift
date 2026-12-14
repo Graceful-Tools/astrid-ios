@@ -78,6 +78,12 @@ extension HeaderToggleSegment {
 
     /// The view's name's string key.
     var titleKey: String { "view_mode.\(rawValue)" }
+
+    /// What the header button draws for this view: its icon and nothing else (Jon, ADEV-901,
+    /// 2026-12-14: "Remove text from all states. Show icon only."). The name and a chevron sat
+    /// beside it and crowded the header; the name is still the button's accessibility value and
+    /// each option's label inside the dropdown.
+    var headerLabelSymbols: [String] { [symbolName] }
 }
 
 /// Decide which segments the header's view-toggle should render and how.
