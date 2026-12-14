@@ -1725,6 +1725,10 @@
 "project_view.default_list" = "%@（デフォルトのリスト）";
 "project_view.make_default_list" = "%@ をデフォルトのリストにする";
 "project_view.default_badge" = "デフォルト";
+"project_mode.settings_title" = "プロジェクト設定";
+"project_mode.default_list" = "デフォルトのリスト";
+"project_mode.default_list_footer" = "プロジェクトビューで追加したタスクはこのリストに入ります。";
+"project_mode.settings_section_lists" = "リスト";
 "projects.open_project" = "%@を開く";
 
 /* Bring your own server (ADEV-118) */

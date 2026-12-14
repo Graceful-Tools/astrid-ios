@@ -1727,6 +1727,10 @@
 "project_view.default_list" = "%@, 기본 목록";
 "project_view.make_default_list" = "%@을(를) 기본 목록으로 설정";
 "project_view.default_badge" = "기본";
+"project_mode.settings_title" = "프로젝트 설정";
+"project_mode.default_list" = "기본 목록";
+"project_mode.default_list_footer" = "프로젝트 보기에서 추가한 작업은 이 목록에 들어갑니다.";
+"project_mode.settings_section_lists" = "목록";
 "projects.open_project" = "%@ 열기";
 
 /* Bring your own server (ADEV-118) */
