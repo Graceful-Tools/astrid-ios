@@ -18,6 +18,9 @@ struct TwoColumnRow<Content: View>: View {
     /// rather than a flag, which only said "some field about importance" (task c8a1ff51).
     /// Takes precedence over `icon` when both are set.
     var glyph: String? = nil
+    /// `.top` for content taller than one line (the quick-add sheet's Who list, ADEV-927), so
+    /// the mark stays beside the first choice instead of floating to the middle.
+    var alignment: VerticalAlignment = .center
     @ViewBuilder let content: () -> Content
 
     // The icon column is exactly as wide as the title row's CHECKBOX (34pt), and this row uses
@@ -30,7 +33,7 @@ struct TwoColumnRow<Content: View>: View {
     private var labelWidth: CGFloat { hasMark ? Self.iconColumnWidth : 80 }
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.spacing12) {
+        HStack(alignment: alignment, spacing: Theme.spacing12) {
             Group {
                 if let glyph {
                     // Semibold and a touch smaller: "!!!" at symbol weight reads as three

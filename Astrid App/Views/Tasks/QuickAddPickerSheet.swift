@@ -60,89 +60,25 @@ struct QuickAddPickerSheet: View {
         }
     }
 
+    /// The rows drawn, in order (ADEV-927): List, Who, Priority, as the task details mark them.
+    private var rows: [QuickAddSheetRows.Row] {
+        QuickAddSheetRows.rows(
+            offersList: ProjectQuickAddList.offersPicker(listChoices) && onChooseList != nil,
+            offersWho: authManager.isAuthenticated,
+            offersPriority: offersPriority)
+    }
+
     var body: some View {
-        // Use VStack instead of ScrollView to allow swipe-down-to-dismiss gesture
-        // Content fits within .medium detent for typical team sizes
-        VStack(alignment: .leading, spacing: Theme.spacing24) {
-            // List Section — a project's composer can add to any of its lists (ADEV-927)
-            if ProjectQuickAddList.offersPicker(listChoices), let onChooseList {
-                listSection(onChooseList)
-                Divider()
+        // Use VStack instead of ScrollView to allow swipe-down-to-dismiss gesture; the Who list
+        // scrolls inside its own row.
+        VStack(alignment: .leading, spacing: Theme.spacing8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider() }
+                rowView(row)
             }
-
-            // Priority Section - using same design as task details
-            if offersPriority {
-                VStack(alignment: .leading, spacing: Theme.spacing12) {
-                    Text(NSLocalizedString("tasks.priority", comment: ""))
-                        .font(Theme.Typography.headline())
-                        .foregroundColor(palette.textPrimary)
-
-                    HStack(spacing: Theme.spacing12) {
-                        ForEach(priorities, id: \.self) { priority in
-                            QuickAddPriorityButton(
-                                priority: priority,
-                                isSelected: selectedPriority == priority,
-                                colorScheme: colorScheme
-                            ) {
-                                let impact = UIImpactFeedbackGenerator(style: .light)
-                                impact.impactOccurred()
-                                selectedPriority = priority
-                                dismiss()
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Only show assignee section for logged-in users
-            if authManager.isAuthenticated {
-                if offersPriority { Divider() }
-
-                // Assignee Section - scrollable for large teams
-                VStack(alignment: .leading, spacing: Theme.spacing12) {
-                    Text(NSLocalizedString("tasks.assignee", comment: ""))
-                        .font(Theme.Typography.headline())
-                        .foregroundColor(palette.textPrimary)
-
-                    ScrollView {
-                        VStack(spacing: Theme.spacing8) {
-                            // Unassigned option
-                            AssigneeOptionButton(
-                                user: nil,
-                                isSelected: selectedAssigneeId == nil,
-                                isCurrentUser: false,
-                                colorScheme: colorScheme
-                            ) {
-                                let impact = UIImpactFeedbackGenerator(style: .light)
-                                impact.impactOccurred()
-                                selectedAssigneeId = nil
-                                dismiss()
-                            }
-
-                            // Member options (including AI agents)
-                            ForEach(allMembers) { member in
-                                AssigneeOptionButton(
-                                    user: member,
-                                    isSelected: selectedAssigneeId == member.id,
-                                    isCurrentUser: member.id == authManager.currentUser?.id,
-                                    isAIAgent: member.isAIAgent == true,
-                                    colorScheme: colorScheme
-                                ) {
-                                    let impact = UIImpactFeedbackGenerator(style: .light)
-                                    impact.impactOccurred()
-                                    selectedAssigneeId = member.id
-                                    dismiss()
-                                }
-                            }
-                        }
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                }
-            }
-
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .padding(Theme.spacing16)
+        .padding(.vertical, Theme.spacing16)
         .padding(.top, Theme.spacing8)
         .task {
             // Fetch AI agents when sheet appears
@@ -150,14 +86,84 @@ struct QuickAddPickerSheet: View {
         }
     }
 
-    /// The List row: the project's lists in a menu, on the one the task is going to. Choosing one
+    /// One row the way the task details draw it: the field's mark on the left, its choices to the
+    /// right (`TwoColumnRow`, the details' own component).
+    @ViewBuilder
+    private func rowView(_ row: QuickAddSheetRows.Row) -> some View {
+        switch row {
+        case .list:
+            if let onChooseList {
+                TwoColumnRow(label: NSLocalizedString("lists.list", comment: ""),
+                             icon: row.mark.symbolName, glyph: row.mark.glyphText) {
+                    listPicker(onChooseList)
+                }
+            }
+        case .who:
+            TwoColumnRow(label: NSLocalizedString("tasks.assignee", comment: ""),
+                         icon: row.mark.symbolName, glyph: row.mark.glyphText, alignment: .top) {
+                assigneeList
+            }
+        case .priority:
+            TwoColumnRow(label: NSLocalizedString("tasks.priority", comment: ""),
+                         icon: row.mark.symbolName, glyph: row.mark.glyphText) {
+                HStack(spacing: Theme.spacing12) {
+                    ForEach(priorities, id: \.self) { priority in
+                        QuickAddPriorityButton(
+                            priority: priority,
+                            isSelected: selectedPriority == priority,
+                            colorScheme: colorScheme
+                        ) {
+                            let impact = UIImpactFeedbackGenerator(style: .light)
+                            impact.impactOccurred()
+                            selectedPriority = priority
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Who: unassigned, then the members and agents. Scrolls for a large team.
+    private var assigneeList: some View {
+        ScrollView {
+            VStack(spacing: Theme.spacing8) {
+                // Unassigned option
+                AssigneeOptionButton(
+                    user: nil,
+                    isSelected: selectedAssigneeId == nil,
+                    isCurrentUser: false,
+                    colorScheme: colorScheme
+                ) {
+                    let impact = UIImpactFeedbackGenerator(style: .light)
+                    impact.impactOccurred()
+                    selectedAssigneeId = nil
+                    dismiss()
+                }
+
+                // Member options (including AI agents)
+                ForEach(allMembers) { member in
+                    AssigneeOptionButton(
+                        user: member,
+                        isSelected: selectedAssigneeId == member.id,
+                        isCurrentUser: member.id == authManager.currentUser?.id,
+                        isAIAgent: member.isAIAgent == true,
+                        colorScheme: colorScheme
+                    ) {
+                        let impact = UIImpactFeedbackGenerator(style: .light)
+                        impact.impactOccurred()
+                        selectedAssigneeId = member.id
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// The List row's menu: the project's lists, on the one the task is going to. Choosing one
     /// keeps the sheet open — that list's own priority and assignee defaults come in below it.
-    private func listSection(_ onChoose: @escaping (String) -> Void) -> some View {
-        HStack(spacing: Theme.spacing12) {
-            Text(NSLocalizedString("lists.list", comment: ""))
-                .font(Theme.Typography.headline())
-                .foregroundColor(palette.textPrimary)
-            Spacer()
+    private func listPicker(_ onChoose: @escaping (String) -> Void) -> some View {
             Picker(selection: Binding(
                 get: { chosenListId ?? listChoices.first?.id ?? "" },
                 set: { id in
@@ -174,7 +180,6 @@ struct QuickAddPickerSheet: View {
             .pickerStyle(.menu)
             .tint(Theme.accent)
             .accessibilityIdentifier("quickAdd.listPicker")
-        }
     }
 
     private func fetchAIAgents() async {

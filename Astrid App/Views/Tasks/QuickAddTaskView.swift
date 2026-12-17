@@ -237,7 +237,9 @@ struct QuickAddTaskView: View {
                 chosenListId: selectedList?.id,
                 onChooseList: onChooseList
             )
-            .presentationDetents([.medium])
+            // Taller than half the screen (ADEV-927): List, Who and Priority all fit with room
+            // for the team, and it pulls up to full height for a large one.
+            .presentationDetents([.fraction(QuickAddSheetRows.openHeightFraction), .large])
             .presentationDragIndicator(.visible)
         }
         .onAppear {

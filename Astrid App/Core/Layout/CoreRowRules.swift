@@ -88,6 +88,23 @@ enum PriorityGlyph {
     }
 }
 
+/// The mark that identifies a task field's row in the task details, and in every sheet that fills
+/// the same fields in (ADEV-927: the quick-add sheet). One definition, so the details and quick add
+/// cannot drift to different icons for Who, Priority or Lists.
+enum TaskFieldMark: Equatable {
+    case symbol(String)
+    case glyph(String)
+
+    static let who = TaskFieldMark.symbol("person.crop.circle")
+    static let priority = TaskFieldMark.glyph(PriorityGlyph.rowIcon)
+    static let lists = TaskFieldMark.symbol("list.bullet")
+
+    /// The SF Symbol name, when the mark is one.
+    var symbolName: String? { if case .symbol(let name) = self { return name } else { return nil } }
+    /// The text mark, when the mark is one.
+    var glyphText: String? { if case .glyph(let text) = self { return text } else { return nil } }
+}
+
 /// The lists worth surfacing as chips on a task row: board columns (status lists) removed, and
 /// `hiddenListIds` — the lists the surrounding view already conveys — removed too. In the LIST
 /// view that is the list being viewed; on a BOARD, the project's domain list and the current
