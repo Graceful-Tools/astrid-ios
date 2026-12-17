@@ -30,6 +30,8 @@ struct ProjectTasksView: View {
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
     @State private var showingSettings = false
+    /// The list picked in the quick-add sheet (ADEV-927); nil follows the project's default list.
+    @State private var pickedListId: String?
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -289,12 +291,20 @@ struct ProjectTasksView: View {
         }
     }
 
-    /// A list's quick-add bar, nothing more (ADEV-900). The task goes to the project's default
-    /// list, which is chosen in the project's settings (BoardRowsEditor), never over the composer.
+    /// The project's lists the quick-add sheet offers (ADEV-927).
+    private var quickAddChoices: [TaskList] {
+        ProjectQuickAddList.choices(rowIds: boardRows.rowIds(projectId: projectId), lists: listService.lists)
+    }
+
+    /// A list's quick-add bar, nothing more over it (ADEV-900). The task goes to the project's
+    /// default list, chosen in the project's settings (BoardRowsEditor), unless another of the
+    /// project's lists is picked in the bar's Priority / Who sheet (ADEV-927).
     @ViewBuilder
     private var composer: some View {
-        if let target = newTaskList {
-            QuickAddTaskView(selectedList: target)
+        let choices = quickAddChoices
+        if let target = ProjectQuickAddList.target(picked: pickedListId, choices: choices, fallback: newTaskList) {
+            QuickAddTaskView(selectedList: target, listChoices: choices,
+                             onChooseList: { pickedListId = $0 })
         }
     }
 

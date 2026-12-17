@@ -38,6 +38,10 @@ struct MacQuickAddBar: View {
     var focusKey: String = ""
     /// ⊕ adds the task AND opens it (iOS / web parity); Return just adds.
     var onOpen: ((Task) -> Void)? = nil
+    /// A project's lists, offered in the defaults popover (ADEV-927); empty outside a project.
+    /// The caller owns the choice and passes the chosen list back in as `list`.
+    var listChoices: [TaskList] = []
+    var onChooseList: ((String) -> Void)? = nil
 
     @ObservedObject private var auth = AuthManager.shared
     @ObservedObject private var memberService = ListMemberService.shared
@@ -334,7 +338,8 @@ struct MacQuickAddBar: View {
             assigneeChoices: MacDraftDefaults.assigneeChoices(
                 members: listMemberChoices, currentUserId: auth.userId, hasList: true),
             offersPriority: TaskCapabilities.allows(.priority, listIds: list.map { [$0.id] } ?? [],
-                                                    lists: ListService.shared.lists))
+                                                    lists: ListService.shared.lists),
+            listChoices: listChoices, chosenListId: list?.id, onChooseList: onChooseList)
     }
 
     /// The list's members, as picker choices.

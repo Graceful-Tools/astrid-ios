@@ -55,6 +55,10 @@ struct QuickAddTaskView: View {
     /// Board state when creating a task in a board column (task a2c58f53).
     /// When set, new tasks will be created with this statusRole.
     var statusRole: String? = nil
+    /// A project's lists, offered in the picker sheet (ADEV-927); empty outside a project. The
+    /// caller owns the choice: it passes the chosen list back in as `selectedList`.
+    var listChoices: [TaskList] = []
+    var onChooseList: ((String) -> Void)? = nil
 
     @State private var taskTitle = ""
     @FocusState private var isFocused: Bool
@@ -228,7 +232,10 @@ struct QuickAddTaskView: View {
                 selectedAssigneeId: $selectedAssigneeId,
                 availableMembers: availableMembers,
                 colorScheme: colorScheme,
-                listIds: selectedList?.id != nil ? [selectedList!.id] : nil
+                listIds: selectedList?.id != nil ? [selectedList!.id] : nil,
+                listChoices: listChoices,
+                chosenListId: selectedList?.id,
+                onChooseList: onChooseList
             )
             .presentationDetents([.medium])
             .presentationDragIndicator(.visible)
