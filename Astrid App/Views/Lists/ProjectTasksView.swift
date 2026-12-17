@@ -224,6 +224,9 @@ struct ProjectTasksView: View {
     /// and the sidebar swipe at the first column (ADEV-872).
     private func boardContent(_ view: ProjectViewRule.View) -> some View {
         let byId = Dictionary(view.columns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // The same choice the list composer makes (ADEV-927): one pick holds across both views.
+        let choices = quickAddChoices
+        let target = ProjectQuickAddList.target(picked: pickedListId, choices: choices, fallback: newTaskList)
         return PagedBoard(columns: view.columns.map(\.column),
                           selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
                           columnOf: { taskId in view.columns.first { $0.tasks.contains { $0.id == taskId } }?.id },
@@ -232,8 +235,8 @@ struct ProjectTasksView: View {
                 BoardColumnView(
                     column: column.column,
                     tasks: column.tasks,
-                    // The footer adds to where a new task goes (ADEV-765).
-                    selectedList: newTaskList,
+                    // The footer adds to where a new task goes (ADEV-765), or the picked list.
+                    selectedList: target,
                     conveysSelectedList: false,
                     onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
                     onOpenCard: { task in open(task) },
@@ -241,7 +244,9 @@ struct ProjectTasksView: View {
                     onDragMoved: onDragMoved,
                     doneSince: $doneSince,
                     // Sorted by List, a section per list inside the column (ADEV-763).
-                    sections: BoardColumnSections.sections(of: column))
+                    sections: BoardColumnSections.sections(of: column),
+                    listChoices: choices,
+                    onChooseList: { pickedListId = $0 })
             }
         }
         .accessibilityIdentifier("projectView.board")

@@ -164,6 +164,11 @@ struct BoardColumnView: View {
     /// sections' in order, and a card in two lists appears in both.
     var sections: [BoardColumnSections.Section]? = nil
 
+    /// A project's lists for the footer's quick-add sheet, and where a pick goes (ADEV-927): the
+    /// board's "+ Add task" is the list view's composer, List row included. Empty on a list board.
+    var listChoices: [TaskList] = []
+    var onChooseList: ((String) -> Void)? = nil
+
     /// Done keeps only what finished since `doneSince`.
     private func keepForColumn(_ tasks: [Task]) -> [Task] {
         column.kind == .done ? doneSince.filter(tasks) : tasks
@@ -316,7 +321,9 @@ struct BoardColumnView: View {
                 QuickAddTaskView(
                     selectedList: selectedList,
                     boardFooterStyle: true,
-                    statusRole: column.id
+                    statusRole: column.id,
+                    listChoices: listChoices,
+                    onChooseList: onChooseList
                 )
             }
         }

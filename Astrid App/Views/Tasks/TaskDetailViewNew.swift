@@ -321,7 +321,7 @@ struct TaskDetailViewNew: View {
                 // here; it now sits below the When row.
                 if !isReadOnly {
                     TwoColumnRow(label: NSLocalizedString("tasks.assignee", comment: ""),
-                                 icon: "person.crop.circle") {
+                                 icon: TaskFieldMark.who.symbolName) {
                         InlineAssigneePicker(
                             label: NSLocalizedString("tasks.assignee", comment: ""),
                             assigneeId: $editedAssigneeId,
@@ -411,7 +411,7 @@ struct TaskDetailViewNew: View {
                 // only ever said "some field about importance".
                 if !isReadOnly && TaskCapabilities.allows(.priority, listIds: editedListIds, lists: listService.lists) {
                     TwoColumnRow(label: NSLocalizedString("tasks.priority", comment: ""),
-                                 glyph: PriorityGlyph.rowIcon) {
+                                 glyph: TaskFieldMark.priority.glyphText) {
                         // The SAME picker the popover uses, so the two layouts cannot drift
                         // into offering different priorities for the same field.
                         PriorityButtonPicker(priority: $editedPriority, onSave: { newPriority in
@@ -424,7 +424,7 @@ struct TaskDetailViewNew: View {
 
                 // 7. Lists
                 TwoColumnRow(label: NSLocalizedString("navigation.lists", comment: "Lists"),
-                             icon: "list.bullet") {
+                             icon: TaskFieldMark.lists.symbolName) {
                     if isReadOnly {
                         if let lists = task.lists, !lists.isEmpty {
                             VStack(alignment: .leading, spacing: Theme.spacing4) {

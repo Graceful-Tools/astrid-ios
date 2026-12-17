@@ -171,6 +171,9 @@ struct MacProjectBoardView: View {
         if let view = arranged(sortBy: sortBy, viewMode: ProjectViewMode.board) {
             MacProjectFlatBoardView(view: view, doneSince: $doneSince, selectedTaskId: selectedTaskId,
                                     onOpenTask: onOpenTask, newTaskList: newTaskList,
+                                    listChoices: ProjectQuickAddList.choices(rowIds: rows.rowIds(projectId: projectId),
+                                                                             lists: listService.lists),
+                                    onChooseList: { pickedListId = $0 },
                                     artKey: "project:\(projectId)")
         } else {
             Spacer()
