@@ -42,6 +42,8 @@ struct MacProjectBoardView: View {
     @State private var creatingList = false
     /// The flat board's Done window, kept per project as iOS keeps it (ADEV-788).
     @State private var doneSince: DoneSince = .default
+    /// The list picked in the add bar's defaults popover (ADEV-927); nil follows the default list.
+    @State private var pickedListId: String?
     private var doneSinceKey: String { "project:\(projectId)" }
 
     private var listsById: [String: TaskList] {
@@ -140,7 +142,7 @@ struct MacProjectBoardView: View {
 
     /// The list a task typed into the add bar joins (ADEV-828, spec rule 7).
     private var newTaskList: TaskList? {
-        MacProjectViewPlan.newTaskList(projectId: projectId, picked: nil,
+        MacProjectViewPlan.newTaskList(projectId: projectId, picked: pickedListId,
                                        rowIds: rows.rowIds(projectId: projectId),
                                        savedListIds: rows.answers[projectId]?.savedListIds,
                                        lists: listService.lists,
@@ -156,7 +158,10 @@ struct MacProjectBoardView: View {
             MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
                            placement: MacProjectViewPlan.addBarPlacement,
                            focusKey: "\(projectId)|\(target.id)",
-                           onOpen: { onOpenTask($0.id, nil) })
+                           onOpen: { onOpenTask($0.id, nil) },
+                           listChoices: ProjectQuickAddList.choices(rowIds: rows.rowIds(projectId: projectId),
+                                                                    lists: listService.lists),
+                           onChooseList: { pickedListId = $0 })
         }
     }
 

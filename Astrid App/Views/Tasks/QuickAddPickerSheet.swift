@@ -17,6 +17,11 @@ struct QuickAddPickerSheet: View {
     let colorScheme: ColorScheme
     @ThemedPalette private var palette
     var listIds: [String]? = nil
+    /// A project's lists, for the List picker (ADEV-927); empty outside a project.
+    var listChoices: [TaskList] = []
+    /// The list the task is going to, which the picker shows.
+    var chosenListId: String? = nil
+    var onChooseList: ((String) -> Void)? = nil
 
     @State private var aiAgents: [User] = []
     @State private var isLoadingAgents = false
@@ -59,6 +64,12 @@ struct QuickAddPickerSheet: View {
         // Use VStack instead of ScrollView to allow swipe-down-to-dismiss gesture
         // Content fits within .medium detent for typical team sizes
         VStack(alignment: .leading, spacing: Theme.spacing24) {
+            // List Section — a project's composer can add to any of its lists (ADEV-927)
+            if ProjectQuickAddList.offersPicker(listChoices), let onChooseList {
+                listSection(onChooseList)
+                Divider()
+            }
+
             // Priority Section - using same design as task details
             if offersPriority {
                 VStack(alignment: .leading, spacing: Theme.spacing12) {
@@ -136,6 +147,33 @@ struct QuickAddPickerSheet: View {
         .task {
             // Fetch AI agents when sheet appears
             await fetchAIAgents()
+        }
+    }
+
+    /// The List row: the project's lists in a menu, on the one the task is going to. Choosing one
+    /// keeps the sheet open — that list's own priority and assignee defaults come in below it.
+    private func listSection(_ onChoose: @escaping (String) -> Void) -> some View {
+        HStack(spacing: Theme.spacing12) {
+            Text(NSLocalizedString("lists.list", comment: ""))
+                .font(Theme.Typography.headline())
+                .foregroundColor(palette.textPrimary)
+            Spacer()
+            Picker(selection: Binding(
+                get: { chosenListId ?? listChoices.first?.id ?? "" },
+                set: { id in
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onChoose(id)
+                }
+            )) {
+                ForEach(listChoices) { list in
+                    Text(verbatim: list.name).tag(list.id)
+                }
+            } label: {
+                Text(NSLocalizedString("lists.list", comment: ""))
+            }
+            .pickerStyle(.menu)
+            .tint(Theme.accent)
+            .accessibilityIdentifier("quickAdd.listPicker")
         }
     }
 
