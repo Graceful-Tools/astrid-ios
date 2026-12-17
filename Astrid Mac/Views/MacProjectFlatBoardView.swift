@@ -22,6 +22,10 @@ struct MacProjectFlatBoardView: View {
     /// The list a card typed under a column joins (`MacProjectViewPlan.newTaskList`); nil draws
     /// no field (a project with no lists).
     var newTaskList: TaskList? = nil
+    /// The project's lists for each column's add-bar popover, and where a pick goes (ADEV-927): a
+    /// column's add is the list view's add bar, List row included.
+    var listChoices: [TaskList] = []
+    var onChooseList: ((String) -> Void)? = nil
     /// What picks the empty columns' art for the day, as a list's id does on its board; nil draws none.
     var artKey: String? = nil
     /// The cached hi-fi empathy frame for an empty column (ADEV-127).
@@ -116,7 +120,8 @@ struct MacProjectFlatBoardView: View {
             if let list = newTaskList, MacProjectViewPlan.columnAdds(col) {
                 MacQuickAddBar(selectedListId: list.id, selectionIsVirtual: false, list: list,
                                column: col, style: .boardColumn,
-                               onOpen: { created in onOpenTask(created.id, nil) })
+                               onOpen: { created in onOpenTask(created.id, nil) },
+                               listChoices: listChoices, onChooseList: onChooseList)
             }
         }
         .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)

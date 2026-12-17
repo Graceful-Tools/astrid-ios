@@ -38,4 +38,16 @@ final class ProjectQuickAddListTests: XCTestCase {
                        "a list that is no longer one of the project's falls back to the default")
         XCTAssertNil(ProjectQuickAddList.target(picked: nil, choices: [], fallback: nil))
     }
+
+    /// ADEV-927 (follow-up): the quick-add sheet's rows are List, Who, Priority, each marked with
+    /// the task details' own icon, so the sheet reads like the details it fills in.
+    func testADEV927_theSheetRowsUseTheDetailsMarksInOrder() {
+        let rows = QuickAddSheetRows.rows(offersList: true, offersWho: true, offersPriority: true)
+        XCTAssertEqual(rows, [.list, .who, .priority])
+        XCTAssertEqual(QuickAddSheetRows.Row.list.mark, TaskFieldMark.lists)
+        XCTAssertEqual(QuickAddSheetRows.Row.who.mark, TaskFieldMark.who)
+        XCTAssertEqual(QuickAddSheetRows.Row.priority.mark, TaskFieldMark.priority)
+        XCTAssertEqual(TaskFieldMark.priority, .glyph(PriorityGlyph.rowIcon))
+        XCTAssertEqual(QuickAddSheetRows.rows(offersList: false, offersWho: true, offersPriority: false), [.who])
+    }
 }
