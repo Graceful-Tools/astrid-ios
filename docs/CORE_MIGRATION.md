@@ -227,6 +227,9 @@ paths — duplicates the core's `App` end to end. It moves as follows.
    reads on every request (`CoreCredentials`). Sign-out calls the core's `signOut`, which wipes its
    cache and journal, as the Swift sign-out does.
 6. **The platform is stated** — `ios-app` / `mac-app` in `x-platform`, as the Swift client did.
+   So is the build: `CoreSession` passes `CFBundleVersion` as the start config's `appVersion`,
+   which the core sends as `x-app-version` on every request (ADEV-937, core ADEV-938 `3f543ae`,
+   pinned since ADEV-939), the same header `AnalyticsPlatformHeader` puts on URLSession requests.
 
 ## What the core had to learn from the Apple apps
 
