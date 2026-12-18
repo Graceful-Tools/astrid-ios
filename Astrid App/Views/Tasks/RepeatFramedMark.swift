@@ -26,14 +26,8 @@ struct RepeatFramedMark<Content: View>: View {
     private var innerSize: CGFloat { RepeatFrameGeometry.innerSize(control: controlSize) }
     private var corner: CGFloat { RepeatFrameGeometry.cornerRadius(control: controlSize) }
 
-    private var priorityColor: Color {
-        switch priority {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    @ThemedPalette private var palette
+    private var priorityColor: Color { palette.priorityColor(priority) }
 }
 
 /// The repeat arrows drawn round a rounded square: two brackets, each ending in an arrowhead

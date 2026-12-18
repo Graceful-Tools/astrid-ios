@@ -48,7 +48,7 @@ struct TaskRowView: View {
     }
 
     private func titleChip(verbatim label: String, identifier: String) -> some View {
-        let muted = effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted
+        let muted = palette.textMuted
         return Text(verbatim: label)
             .font(Theme.Typography.caption1())
             .foregroundColor(muted)
@@ -112,6 +112,14 @@ struct TaskRowView: View {
         ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
     }
 
+    /// The colours come from the theme's palette (ADEV-954); only Light's glass is a theme
+    /// *effect* rather than a colour, so it alone is still asked of the theme by name.
+    @ThemedPalette private var palette
+    private var resolvedTheme: ThemeMode {
+        (ThemeMode(rawValue: themeMode) ?? .ocean).resolved(for: colorScheme)
+    }
+    private var isLightGlass: Bool { resolvedTheme == .light }
+
     // Check if task belongs to any PUBLIC list
     private var isPublicListTask: Bool {
         task.lists?.contains(where: { $0.privacy == .PUBLIC }) ?? false
@@ -163,8 +171,8 @@ struct TaskRowView: View {
                         .strikethrough(task.completed)
                         .foregroundColor(
                             task.completed
-                                ? (effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
-                                : (effectiveTheme == "dark" ? Theme.Dark.textPrimary : Theme.textPrimary)
+                                ? palette.textMuted
+                                : palette.textPrimary
                         )
                     // Closed as won't-do reads differently from done (AITD-496, web's
                     // `tasks.wontDoChip`). Nothing draws for a task that was simply completed.
@@ -220,7 +228,7 @@ struct TaskRowView: View {
                         if let boardIdentifier {
                             Text(boardIdentifier)
                                 .font(Theme.Typography.subheadline())
-                                .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
+                                .foregroundColor(palette.textMuted)
                                 .lineLimit(1)
                         }
                         if let boardCompletedOn {
@@ -245,13 +253,13 @@ struct TaskRowView: View {
                                     // All-day task - show relative date (Today/Tomorrow/etc) using UTC calendar
                                     Text(DueDateLabel.rowMediumText(for: dueDateTime, isAllDay: true))
                                         .font(Theme.Typography.subheadline()) // 15pt
-                                        .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
+                                        .foregroundColor(palette.textMuted)
                                         .lineLimit(1)
                                 } else {
                                     // Timed task - show date + time (local timezone)
                                     Text(formatDateTimeShort(dueDateTime))
                                         .font(Theme.Typography.subheadline()) // 15pt
-                                        .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
+                                        .foregroundColor(palette.textMuted)
                                         .lineLimit(1)
                                 }
                             }
@@ -294,7 +302,7 @@ struct TaskRowView: View {
                                             .font(Theme.Typography.subheadline()) // 15pt (was 12pt)
                                             .lineLimit(1)
                                     }
-                                    .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textSecondary : Theme.textSecondary)
+                                    .foregroundColor(palette.textSecondary)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 4)
                                     .background(getBadgeBackground())
@@ -307,7 +315,7 @@ struct TaskRowView: View {
                                 if chipLists.count > 2 {
                                     Text("+\(chipLists.count - 2)")
                                         .font(Theme.Typography.subheadline())
-                                        .foregroundColor(effectiveTheme == "dark" ? Theme.Dark.textMuted : Theme.textMuted)
+                                        .foregroundColor(palette.textMuted)
                                 }
                         }
                     }
@@ -406,7 +414,7 @@ struct TaskRowView: View {
     /// Card background with support for Liquid Glass theme
     @ViewBuilder
     private var cardBackground: some View {
-        if effectiveTheme == "light" {
+        if isLightGlass {
             // Light theme: Use material blur for glass effect
             if isSelected {
                 // Selected state: thicker glass with accent tint
@@ -552,38 +560,20 @@ struct TaskRowView: View {
 
     /// Get border color based on current theme
     private func getBorderColor() -> Color {
-        if effectiveTheme == "ocean" {
-            return Theme.Ocean.border  // Cyan border on Ocean
-        }
-        if effectiveTheme == "light" {
-            return Theme.LiquidGlass.border  // Subtle glass edge on Light
-        }
-        return effectiveTheme == "dark" ? Theme.Dark.border : Theme.border
+        // Light's cards are glass, so their edge is the glass's; every other theme's is its own.
+        isLightGlass ? Theme.LiquidGlass.border : palette.border
     }
 
     /// Get background color for list badges
     private func getBadgeBackground() -> Color {
-        if effectiveTheme == "light" {
+        if isLightGlass {
             return Color.white.opacity(0.3)  // Translucent badge on glass
         }
-        if effectiveTheme == "ocean" {
-            return Theme.Ocean.bgTertiary  // Subtle gray for badges on white cards
-        }
-        return effectiveTheme == "dark" ? Theme.Dark.bgSecondary : Theme.bgSecondary
+        // Ocean's badge sits on a white card, so it takes the tertiary grey (ADEV-954: the palette's).
+        return resolvedTheme == .ocean ? palette.bgTertiary : palette.bgSecondary
     }
-    
-    private var priorityColor: Color {
-        switch task.priority {
-        case .none:
-            return Theme.priorityNone
-        case .low:
-            return Theme.priorityLow
-        case .medium:
-            return Theme.priorityMedium
-        case .high:
-            return Theme.priorityHigh
-        }
-    }
+
+    private var priorityColor: Color { palette.priorityColor(task.priority) }
 
     /// The shared checkbox art (ADEV-148), drawn from astrid-core's layers (ADEV-164).
     private var checkboxImage: some View {

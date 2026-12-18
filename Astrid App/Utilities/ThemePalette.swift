@@ -28,6 +28,21 @@ extension AstridTokens {
     }
 }
 
+extension AstridTokens.Palette {
+    /// A priority's colour in this theme (ADEV-954): the ring round a face, the U, the repeat
+    /// arrows, the picker's buttons. One answer for both apps; it used to be a switch per view,
+    /// each reading Light's static `Theme.priority*`. The checkbox alone draws "no priority" in
+    /// muted text instead (`TaskCheckboxAsset.tint`, as on web).
+    func priorityColor(_ priority: Task.Priority) -> Color {
+        switch priority {
+        case .none: return priorityNone
+        case .low: return priorityLow
+        case .medium: return priorityMedium
+        case .high: return priorityHigh
+        }
+    }
+}
+
 /// The current theme's palette, read from the same `themeMode` setting and system appearance
 /// the rest of the app uses. A dynamic property, so a theme change re-renders the view.
 @propertyWrapper

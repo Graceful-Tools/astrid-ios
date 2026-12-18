@@ -227,7 +227,7 @@ struct MacQuickAddBar: View {
                 case .preparing:
                     ProgressView().controlSize(.small)
                 case .listening:
-                    Image(systemName: "stop.circle.fill").foregroundStyle(Theme.priorityHigh)
+                    Image(systemName: "stop.circle.fill").foregroundStyle(Theme.palette.priorityHigh)
                 case .idle:
                     // Filled like the ⊕ it swaps with, so the slot keeps its shape (ADEV-808).
                     Image(systemName: "mic.circle.fill").foregroundStyle(Theme.accent)

@@ -206,14 +206,7 @@ private struct QuickAddPriorityButton: View {
     @ThemedPalette private var palette
     let action: () -> Void
 
-    private var priorityColor: Color {
-        switch priority {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    private var priorityColor: Color { palette.priorityColor(priority) }
 
     /// Symbol matching mobile web design
     private var symbol: String {

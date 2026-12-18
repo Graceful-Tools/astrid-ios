@@ -222,6 +222,14 @@ export const METRICS = [
     targets: ['ios'],
   },
   {
+    // ADEV-954 (register DS1). `Theme.priority*` is Light's on both apps, so a view reading it
+    // drew Light's low priority on Dark. The palette's `priorityColor(_:)` is the one answer.
+    id: 'staticThemePriority',
+    what: 'static Theme.priority* reads (fixed to the light palette on both apps)',
+    instead: 'palette.priorityColor(_:) for the current theme',
+    pattern: /\bTheme\.priority[A-Z]\w*/g,
+  },
+  {
     id: 'hardcodedCopy',
     what: 'sentences typed into UI calls instead of a Localizable.strings key',
     instead: 'a Localizable.strings key in every language',
