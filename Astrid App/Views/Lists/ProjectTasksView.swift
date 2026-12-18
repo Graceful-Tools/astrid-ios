@@ -49,6 +49,8 @@ struct ProjectTasksView: View {
                     if viewMode != ProjectViewMode.board { composer }
                 }
                 .background(palette.bgPrimary)
+                // A list's swipe to open the sidebar (ADEV-931); the board has its own.
+                .listSidebarSwipe(isBoardMode: viewMode == ProjectViewMode.board, onOpenSidebar: onMenuTap)
             .navigationBarHidden(true)
             .navigationDestination(for: String.self) { taskId in
                 if let task = taskService.tasksById[taskId] {
