@@ -161,4 +161,22 @@ final class CoreChangeTests: XCTestCase {
         let keys = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         XCTAssertEqual(keys["baseUrl"] as? String, "https://tasks.example.com")
     }
+
+    /// ADEV-937 (core ADEV-938): the shell names its build as `appVersion`, and the core sends it as
+    /// `x-app-version`. Absent is omitted, never sent empty; a core that predates the key ignores it.
+    func testTheStartConfigCarriesTheBuildOnlyWhenGiven_ADEV937() throws {
+        func keys(_ json: String) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        }
+        let named = try keys(CoreSession.configJSON(cachePath: ":memory:", baseURL: CoreSessionTests.server, platform: .ios,
+                                                    urlScheme: nil, handoffClientId: nil, appVersion: "263"))
+        XCTAssertEqual(named["appVersion"] as? String, "263")
+        let plain = try keys(CoreSession.configJSON(cachePath: ":memory:", baseURL: CoreSessionTests.server, platform: .ios,
+                                                    urlScheme: nil, handoffClientId: nil, appVersion: nil))
+        XCTAssertNil(plain["appVersion"])
+
+        // And the core accepts it.
+        _ = try CoreSession(cachePath: ":memory:", baseURL: CoreSessionTests.server, appVersion: "263",
+                            credentials: CoreSessionTests.Credentials(), background: false)
+    }
 }

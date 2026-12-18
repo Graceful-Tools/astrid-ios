@@ -34,4 +34,35 @@ final class AnalyticsPlatformHeaderTests: XCTestCase {
         XCTAssertEqual(AnalyticsPlatformHeader.current, AnalyticsPlatformHeader.iOS)
         #endif
     }
+
+    // MARK: - ADEV-937: the build on every request (`x-app-version`)
+
+    /// The header name the server reads (astrid-web ADEV-936, `lib/analytics-events.ts`).
+    func testTheAppVersionHeaderNameMatchesTheServer_ADEV937() {
+        XCTAssertEqual(AnalyticsPlatformHeader.appVersionHeaderName, "x-app-version")
+    }
+
+    /// The value is the BUILD number (`CFBundleVersion`), not the marketing version: old builds
+    /// report their build through the user-agent fallback, and the server groups by exact string.
+    func testTheAppVersionIsTheBuildNumber_ADEV937() {
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        XCTAssertNotNil(build)
+        XCTAssertEqual(AnalyticsPlatformHeader.appVersion, build)
+    }
+
+    /// `apply` stamps both headers, so every Astrid-bound call site that states its platform also
+    /// states its build.
+    func testApplyStampsTheBuildBesideThePlatform_ADEV937() {
+        var request = URLRequest(url: URL(string: "https://www.astrid.cc/api/v1/tasks")!)
+        AnalyticsPlatformHeader.apply(to: &request)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-app-version"), AnalyticsPlatformHeader.appVersion)
+        XCTAssertNotNil(request.value(forHTTPHeaderField: "x-app-version"))
+    }
+
+    /// A blank or missing build is left out, never sent empty.
+    func testABlankBuildIsLeftOut_ADEV937() {
+        XCTAssertNil(AnalyticsPlatformHeader.appVersion(from: nil))
+        XCTAssertNil(AnalyticsPlatformHeader.appVersion(from: ["CFBundleVersion": "  "]))
+        XCTAssertEqual(AnalyticsPlatformHeader.appVersion(from: ["CFBundleVersion": "263"]), "263")
+    }
 }
