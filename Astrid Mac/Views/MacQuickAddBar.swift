@@ -45,6 +45,9 @@ struct MacQuickAddBar: View {
 
     @ObservedObject private var auth = AuthManager.shared
     @ObservedObject private var memberService = ListMemberService.shared
+    /// Who the popover offers is astrid-core's `assigneeOptions` (ADEV-953), as task details'.
+    @ObservedObject private var assigneePicks = AssigneePicks.shared
+    @State private var agents: [User] = AIAgentCache.shared.load() ?? []
     /// The add row's control grows with the text, in step with the rows above it (ADEV-406).
     @Environment(\.macTextScale) private var textScale
     @State private var draftTitle = ""
@@ -101,6 +104,7 @@ struct MacQuickAddBar: View {
             .help(NSLocalizedString("tasks.priority", comment: ""))
             .popover(isPresented: $showDraftDefaults, arrowEdge: .top) {
                 draftDefaultsPicker
+                    .task(id: assigneeQuestion) { await AssigneePicks.ask(assigneeQuestion) }
             }
 
             // Wraps + expands vertically for long titles (a02a6819); Return still commits.
@@ -342,10 +346,21 @@ struct MacQuickAddBar: View {
             listChoices: listChoices, chosenListId: list?.id, onChooseList: onChooseList)
     }
 
-    /// The list's members, as picker choices.
+    /// What the Who row asks the core: the destination list, the agents the app keeps and who is
+    /// signed in — the question the task details' picker asks.
+    private var assigneeQuestion: AssigneeQuestion {
+        AssigneeQuestion(listIds: list.map { [$0.id] } ?? [], agents: agents,
+                         currentUser: auth.currentUser)
+    }
+
+    /// Who the task can go to, in the core's order (CONTRACTS D47); the list's members only for the
+    /// moment before the core has answered.
     private var listMemberChoices: [MacAssigneeChoice] {
-        listMembers.map { MacAssigneeChoice(id: $0.userId,
-                                            label: $0.user?.displayName ?? $0.userId) }
+        if let people = AssigneePicks.answer(assigneeQuestion)?.people {
+            return people.map { MacAssigneeChoice(id: $0.id, label: $0.displayName) }
+        }
+        return listMembers.map { MacAssigneeChoice(id: $0.userId,
+                                                   label: $0.user?.displayName ?? $0.userId) }
     }
 
     /// Whether a task added right now would repeat — i.e. the list carries a default repeat.
