@@ -51,4 +51,24 @@ final class ThemePaletteTests: XCTestCase {
         XCTAssertEqual(ThemeMode.resolvedName("ocean", colorScheme: .dark), "ocean")
         XCTAssertEqual(ThemeMode.resolvedName("something-else", colorScheme: .dark), "something-else")
     }
+
+    // MARK: - One priority colour (ADEV-954)
+
+    /// ADEV-954 — the priority colour was a switch written about ten times, each reading the static
+    /// `Theme.priority*`, which is Light's. So Dark drew Light's low priority (the accent) where its
+    /// palette has the darker ink. One `priorityColor(_:)` on the palette answers for every theme.
+    func testADEV954PriorityColourComesFromTheThemesPalette() {
+        let dark = AstridTokens.palette(for: .dark, colorScheme: .light)
+        XCTAssertEqual(dark.priorityColor(.low), AstridTokens.dark.priorityLow)
+        XCTAssertEqual(dark.priorityColor(.medium), AstridTokens.dark.priorityMedium)
+        XCTAssertEqual(dark.priorityColor(.high), AstridTokens.dark.priorityHigh)
+        XCTAssertEqual(dark.priorityColor(.none), AstridTokens.dark.priorityNone)
+        XCTAssertEqual(AstridTokens.ocean.priorityColor(.low), AstridTokens.ocean.priorityLow)
+        XCTAssertEqual(AstridTokens.light.priorityColor(.high), AstridTokens.light.priorityHigh)
+    }
+
+    /// Without this, the test above could pass with every theme reading Light's low priority.
+    func testADEV954DarksLowPriorityIsNotLights() {
+        XCTAssertNotEqual(AstridTokens.dark.priorityColor(.low), AstridTokens.light.priorityLow)
+    }
 }

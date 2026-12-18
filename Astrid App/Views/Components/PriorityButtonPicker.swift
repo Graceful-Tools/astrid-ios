@@ -4,6 +4,7 @@ import SwiftUI
 /// Displays: ○ (none), ! (low), !! (medium), !!! (high)
 struct PriorityButtonPicker: View {
     @Environment(\.colorScheme) var colorScheme
+    @ThemedPalette private var palette
     @Binding var priority: Task.Priority
     let onSave: ((Task.Priority) async throws -> Void)?
     /// Shows ONLY the selected priority; tap to change (Task 42013da7). Four 40pt buttons ate a
@@ -24,14 +25,14 @@ struct PriorityButtonPicker: View {
                 Text(priority.symbol)
                     .font(.system(size: 14, weight: .semibold))
                     .frame(minWidth: 30, minHeight: 28)
-                    .foregroundColor(priority == .none ? priority.themeColor : .white)
+                    .foregroundColor(priority == .none ? palette.priorityColor(priority) : .white)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                            .fill(priority == .none ? Color.clear : priority.themeColor)
+                            .fill(priority == .none ? Color.clear : palette.priorityColor(priority))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                            .stroke(priority.themeColor, lineWidth: 1.5)
+                            .stroke(palette.priorityColor(priority), lineWidth: 1.5)
                     )
             }
             .buttonStyle(.plain)
@@ -108,6 +109,7 @@ struct PriorityButton: View {
     let isSelected: Bool
     let colorScheme: ColorScheme
     let action: () async -> Void
+    @ThemedPalette private var palette
 
     var body: some View {
         Button {
@@ -131,14 +133,7 @@ struct PriorityButton: View {
         .buttonStyle(.plain)
     }
 
-    private var themeColor: Color {
-        switch priority {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    private var themeColor: Color { palette.priorityColor(priority) }
 }
 
 // MARK: - Extension for Priority Symbols
@@ -163,16 +158,7 @@ extension Task.Priority {
         case .high:   return NSLocalizedString("priority.high", comment: "")
         }
     }
-
-    /// Theme color for the priority
-    var themeColor: Color {
-        switch self {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    // Its colour is the theme's: `palette.priorityColor(_:)` (ADEV-954).
 }
 
 // MARK: - Preview

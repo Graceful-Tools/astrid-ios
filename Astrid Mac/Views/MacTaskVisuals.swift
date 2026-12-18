@@ -31,15 +31,9 @@ enum MacTaskVisuals {
         }
     }
 
-    /// Theme priority colors (none gray, low blue, medium amber, high red).
-    static func priorityColor(_ p: Task.Priority) -> Color {
-        switch p {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    /// The selected theme's priority colour: the palette's one answer, shared with iOS (ADEV-954).
+    /// It read Light's static `Theme.priority*`, so Dark drew Light's low priority.
+    static func priorityColor(_ p: Task.Priority) -> Color { Theme.palette.priorityColor(p) }
 
     static let allPriorities: [Task.Priority] = [.none, .low, .medium, .high]
 }

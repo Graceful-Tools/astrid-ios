@@ -213,12 +213,6 @@ struct TaskDetailLeadingControl: View {
                                  agents: AIAgentCache.shared.load() ?? [])
     }
 
-    private var priorityColor: Color {
-        switch priority {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    @ThemedPalette private var palette
+    private var priorityColor: Color { palette.priorityColor(priority) }
 }

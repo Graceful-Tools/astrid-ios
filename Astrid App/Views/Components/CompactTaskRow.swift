@@ -113,18 +113,7 @@ struct CompactTaskRow: View {
 
     // MARK: - Checkbox
 
-    private var priorityColor: Color {
-        switch task.priority {
-        case .none:
-            return Theme.priorityNone
-        case .low:
-            return Theme.priorityLow
-        case .medium:
-            return Theme.priorityMedium
-        case .high:
-            return Theme.priorityHigh
-        }
-    }
+    private var priorityColor: Color { palette.priorityColor(task.priority) }
 
     private var checkboxImage: some View {
         ZStack {

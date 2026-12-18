@@ -33,6 +33,7 @@ struct QuickAddTaskView: View {
 
     @Environment(\.colorScheme) var colorScheme
     @AppStorage("themeMode") private var themeMode: ThemeMode = .ocean
+    @ThemedPalette private var palette
     @EnvironmentObject var authManager: AuthManager
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
@@ -290,7 +291,7 @@ struct QuickAddTaskView: View {
                     ProgressView()
                 case .listening:
                     Image(systemName: "stop.circle.fill")
-                        .foregroundColor(Theme.priorityHigh)
+                        .foregroundColor(palette.priorityHigh)
                 case .idle:
                     // Filled like the plus it swaps with, so the slot keeps its shape (ADEV-808).
                     Image(systemName: "mic.circle.fill")
@@ -444,14 +445,7 @@ struct QuickAddTaskView: View {
     }
 
     /// Priority color for checkbox border
-    private var priorityColor: Color {
-        switch selectedPriority {
-        case .none: return Theme.priorityNone
-        case .low: return Theme.priorityLow
-        case .medium: return Theme.priorityMedium
-        case .high: return Theme.priorityHigh
-        }
-    }
+    private var priorityColor: Color { palette.priorityColor(selectedPriority) }
 
     // MARK: - Theme-aware colors
 
@@ -459,25 +453,15 @@ struct QuickAddTaskView: View {
         effectiveTheme == .ocean
     }
 
-    private var textColor: Color {
-        if isOceanTheme {
-            return Theme.Ocean.textPrimary
-        }
-        return effectiveTheme == .dark ? Theme.Dark.textPrimary : Theme.textPrimary
-    }
+    private var textColor: Color { palette.textPrimary }
 
-    private var mutedTextColor: Color {
-        if isOceanTheme {
-            return Theme.Ocean.textMuted
-        }
-        return effectiveTheme == .dark ? Theme.Dark.textMuted : Theme.textMuted
-    }
+    private var mutedTextColor: Color { palette.textMuted }
 
     private var placeholderColor: Color {
         if isOceanTheme {
             return Color(UIColor.darkGray)
         }
-        return effectiveTheme == .dark ? Theme.Dark.textMuted : Theme.textMuted
+        return palette.textMuted
     }
 
     private var inputBackgroundColor: Color {

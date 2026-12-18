@@ -12,6 +12,7 @@ struct CommentVoiceSlot<Send: View>: View {
     /// Called when dictation stops, to put the cursor back in the field.
     let onDictationEnded: () -> Void
     @ViewBuilder let send: () -> Send
+    @ThemedPalette private var palette
 
     @AppStorage(VoiceAdd.enabledKey) private var voiceAddEnabled = true
     @StateObject private var recorder = VoiceAddRecorder()
@@ -59,7 +60,7 @@ struct CommentVoiceSlot<Send: View>: View {
                 ProgressView()
             case .listening:
                 Image(systemName: "stop.circle.fill")
-                    .foregroundColor(Theme.priorityHigh)
+                    .foregroundColor(palette.priorityHigh)
             case .idle:
                 Image(systemName: "mic.fill")
                     .foregroundColor(Theme.accent)

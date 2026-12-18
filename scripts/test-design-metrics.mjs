@@ -45,6 +45,7 @@ test('every metric has a fixture that trips it', () => {
     frameLiterals: '.frame(width: 24, height: 24); .frame(maxWidth: .infinity, minHeight: 44)',
     tokenEqualLiterals: 'RoundedRectangle(cornerRadius: 14); .scaleEffect(1.28)',
     staticThemeText: '.foregroundColor(Theme.textSecondary)',
+    staticThemePriority: '.stroke(Theme.priorityHigh); case .low: return Theme.priorityLow',
     cornerRadii: 'RoundedRectangle(cornerRadius: 8); view.cornerRadius(12)',
     paddingLiterals: '.padding(8).padding(.horizontal, 12).padding([.top, .leading], 4)',
     shadowLiterals: '.shadow(color: .black.opacity(0.1), radius: 4, y: 2)',
@@ -96,6 +97,16 @@ test('ADEV-167: staticThemeText is an iOS count; the Mac reads a themed Theme.te
   assert.equal(counts.ios.staticThemeText, 1)
   assert.equal('staticThemeText' in counts.mac, false)
   assert.equal(counts.ios.tokenEqualLiterals, 0, 'no AstridTokens.swift in the fixture')
+})
+
+test('ADEV-954: staticThemePriority counts Theme.priority* on both apps, not the palette', () => {
+  const root = fixture({
+    'Astrid App/Views/A.swift': '.stroke(Theme.priorityLow); .stroke(palette.priorityColor(p))',
+    'Astrid Mac/Views/B.swift': '.foregroundStyle(Theme.priorityHigh); .foregroundStyle(Theme.palette.priorityHigh)',
+  })
+  const counts = measure(root)
+  assert.equal(counts.ios.staticThemePriority, 1)
+  assert.equal(counts.mac.staticThemePriority, 1)
 })
 
 test('ADEV-167 done-when: one more .foregroundColor(.green) or Mac .macFont(.system(size: fails the check', () => {

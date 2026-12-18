@@ -219,18 +219,7 @@ struct TaskDetailViewOnly: View {
         }
     }
 
-    private func priorityColor(_ priority: Task.Priority) -> Color {
-        switch priority {
-        case .none:
-            return .gray
-        case .low:
-            return .blue
-        case .medium:
-            return .orange
-        case .high:
-            return .red
-        }
-    }
+    private func priorityColor(_ priority: Task.Priority) -> Color { palette.priorityColor(priority) }
 
     private func prioritySymbol(_ priority: Task.Priority) -> String {
         switch priority {
