@@ -40,8 +40,10 @@ struct SidebarProjectHeaderTitle: View {
     }
 }
 
-/// A public section's heading (ADEV-890, core D79): the whole row is the hide/show button, the
-/// project chevron its indicator, pointing down while the rows show.
+/// A public section's heading (ADEV-890, core D79): the whole header is the hide/show button. It
+/// sits in the Section's `header:` slot and so takes the header font Favorites and projects get,
+/// and, like a project's (ADEV-940), its name comes first and the chevron after it, pointing down
+/// while the rows show.
 struct SidebarSectionHeaderToggle: View {
     let section: SidebarSectionCollapse.Section
     @ObservedObject var collapse: SidebarSectionCollapse
@@ -52,15 +54,14 @@ struct SidebarSectionHeaderToggle: View {
         Button {
             withAnimation { collapse.toggle(section) }
         } label: {
-            HStack(spacing: Theme.spacing4) {
+            HStack {
+                SidebarProjectHeaderTitle(name: section.title)
                 Image(systemName: "chevron.right")
                     .imageScale(.small)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityHidden(true)
-                Text(verbatim: section.title).lineLimit(1)
-                Spacer(minLength: 0)
             }
-            .foregroundStyle(palette.textSecondary)
             .contentShape(Rectangle())
         }
         #if os(macOS)

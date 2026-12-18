@@ -291,6 +291,13 @@ const trips = {
     'Astrid App/Views/Lists/Project.swift': 'Menu {\n    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: s) {}\n}\n',
     'Astrid App/Views/Lists/Other.swift': '// "project_view.adding_to" was the old menu\nQuickAddTaskView(selectedList: target)\n',
   }),
+  'public-section-headers-match-projects': () => fixture({
+    'Astrid App/Views/Lists/Sidebar.swift': 'Section {\n    // Header: hides the rows\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n}\n'
+      + 'Section {\n    rows\n} header: {\n    // the heading\n    SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: c)\n}\n',
+    'Astrid App/Views/Components/SidebarProjectSections.swift': 'struct SidebarSectionHeaderToggle: View {\n'
+      + '    var body: some View {\n        Image(systemName: "chevron.right")\n        Text(verbatim: section.title)\n    }\n}\n',
+    'Astrid Mac/Views/MacSidebar.swift': '} header: {\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n',
+  }),
   'quick-add-asks-core': () => fixture({
     'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
       + '.onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }\n'
@@ -342,6 +349,12 @@ test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never 
 test('ADEV-900 project-composer-has-no-list-picker flags the composer list menu, never a comment', () => {
   const found = violations(trips['project-composer-has-no-list-picker'](), 'project-composer-has-no-list-picker')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
+})
+
+test('ADEV-940 public-section-headers-match-projects flags a heading drawn as a row and a leading chevron, never a header-slot heading', () => {
+  const found = violations(trips['public-section-headers-match-projects'](), 'public-section-headers-match-projects')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid App/Views/Components/SidebarProjectSections.swift:3', 'Astrid App/Views/Lists/Sidebar.swift:3'])
 })
 
 test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {
