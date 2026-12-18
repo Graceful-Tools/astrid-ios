@@ -157,9 +157,15 @@ struct ProjectTasksView: View {
         if let view, view.viewMode == ProjectViewMode.board {
             boardContent(view)
         } else if let view, view.sections.allSatisfy({ $0.tasks.isEmpty }) {
-            Text(NSLocalizedString("projects.view_empty", comment: ""))
-                .foregroundColor(palette.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A scroll so the empty project can still be pulled, as a list's empty state (ADEV-935).
+            GeometryReader { proxy in
+                ScrollView {
+                    Text(NSLocalizedString("projects.view_empty", comment: ""))
+                        .foregroundColor(palette.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .modifier(ConditionalRefreshable(action: pageRefresh))
+            }
         } else if let view {
             List {
                 ForEach(view.sections) { section in
@@ -177,6 +183,7 @@ struct ProjectTasksView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .modifier(ConditionalRefreshable(action: pageRefresh))
         } else {
             Spacer()
         }
@@ -244,6 +251,8 @@ struct ProjectTasksView: View {
                     onOpenCard: { task in open(task) },
                     selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
                     onDragMoved: onDragMoved,
+                    // Each column's card scroll owns the pull, as on a list's board (ADEV-935).
+                    onRefresh: columnRefresh,
                     doneSince: $doneSince,
                     // Sorted by List, a section per list inside the column (ADEV-763).
                     sections: BoardColumnSections.sections(of: column),
@@ -330,6 +339,23 @@ struct ProjectTasksView: View {
             AppLog.debug("❌ [ProjectTasksView] projectView failed: \(error)")
             return nil
         }
+    }
+
+    // MARK: - Pull to refresh (ADEV-935)
+
+    /// Where the pull lives: the page in list view, each column on the board, as on a list.
+    private var pullToRefreshHost: PullToRefreshHost { .forProject(viewMode: viewMode) }
+    private var pageRefresh: (() async -> Void)? {
+        pullToRefreshHost.pageIsRefreshable ? { await refreshFromPull() } : nil
+    }
+    private var columnRefresh: (() async -> Void)? {
+        pullToRefreshHost.columnsAreRefreshable ? { await refreshFromPull() } : nil
+    }
+
+    /// A list's pull, then the project's own rows and saved view, which the sync pass does not bring.
+    private func refreshFromPull() async {
+        await PullToRefresh.run()
+        await boardRows.load(projectId: projectId)
     }
 
     private func chooseMode(_ mode: String) {

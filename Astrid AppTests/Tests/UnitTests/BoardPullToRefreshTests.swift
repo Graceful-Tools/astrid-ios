@@ -24,4 +24,17 @@ final class BoardPullToRefreshTests: XCTestCase {
         XCTAssertTrue(host.pageIsRefreshable)
         XCTAssertFalse(host.columnsAreRefreshable)
     }
+
+    // ADEV-935 "Add pull to refresh to iOS project list and board view": a project opened from the
+    // sidebar had no pull-to-refresh in either view. It now asks the same host a list does.
+
+    func testADEV935_aProjectBoardRefreshesFromItsColumns() {
+        let host = PullToRefreshHost.forProject(viewMode: ProjectViewMode.board)
+        XCTAssertEqual(host, .boardColumns)
+        XCTAssertFalse(host.pageIsRefreshable, "the project board pages columns like a list's board")
+    }
+
+    func testADEV935_aProjectListRefreshesFromThePage() {
+        XCTAssertEqual(PullToRefreshHost.forProject(viewMode: ProjectViewMode.list), .page)
+    }
 }

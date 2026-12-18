@@ -997,11 +997,7 @@ struct TaskListView: View {
             )
             .frame(minHeight: UIScreen.main.bounds.height - 200) // Ensure scrollable for pull-to-refresh
         }
-        .refreshable {
-            try? await loadData()
-            GitHubSyncService.shared.scheduleSync()
-            GoogleTasksSyncService.shared.scheduleSync()
-        }
+        .refreshable { await refreshFromPull() }
     }
 
     /// Get contextual empty state message based on list type
@@ -1073,10 +1069,7 @@ struct TaskListView: View {
         } catch {
             // Errors on refresh are less critical, don't show to user
         }
-        // Pull-to-refresh also nudges the external sync providers
-        // (debounced no-ops when not connected / nothing linked).
-        GitHubSyncService.shared.scheduleSync()
-        GoogleTasksSyncService.shared.scheduleSync()
+        PullToRefresh.nudgeSyncProviders()
     }
 
     private func loadData() async throws {
