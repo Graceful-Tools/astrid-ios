@@ -168,15 +168,15 @@ final class CoreChangeTests: XCTestCase {
         func keys(_ json: String) throws -> [String: Any] {
             try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         }
-        let named = try keys(CoreSession.configJSON(cachePath: ":memory:", baseURL: Self.server, platform: .ios,
+        let named = try keys(CoreSession.configJSON(cachePath: ":memory:", baseURL: CoreSessionTests.server, platform: .ios,
                                                     urlScheme: nil, handoffClientId: nil, appVersion: "263"))
         XCTAssertEqual(named["appVersion"] as? String, "263")
-        let plain = try keys(CoreSession.configJSON(cachePath: ":memory:", baseURL: Self.server, platform: .ios,
+        let plain = try keys(CoreSession.configJSON(cachePath: ":memory:", baseURL: CoreSessionTests.server, platform: .ios,
                                                     urlScheme: nil, handoffClientId: nil, appVersion: nil))
         XCTAssertNil(plain["appVersion"])
 
         // And the core accepts it.
-        _ = try CoreSession(cachePath: ":memory:", baseURL: Self.server, appVersion: "263",
-                            credentials: Self.Credentials(), background: false)
+        _ = try CoreSession(cachePath: ":memory:", baseURL: CoreSessionTests.server, appVersion: "263",
+                            credentials: CoreSessionTests.Credentials(), background: false)
     }
 }
