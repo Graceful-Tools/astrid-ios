@@ -163,9 +163,16 @@ struct QuickAddPickerSheet: View {
 
     /// The List row's menu: the project's lists, on the one the task is going to. Choosing one
     /// keeps the sheet open — that list's own priority and assignee defaults come in below it.
+    ///
+    /// A `Menu` with its own label rather than a `.menu` Picker: the system picker sizes itself to
+    /// the name and wrapped "Astrid iOS To-do" onto two lines (ADEV-927). This label fills the row,
+    /// keeps the name on one line, and puts the chevron at the row's right edge.
     private func listPicker(_ onChoose: @escaping (String) -> Void) -> some View {
+        let selectedId = chosenListId ?? listChoices.first?.id ?? ""
+        let selected = listChoices.first { $0.id == selectedId }
+        return Menu {
             Picker(selection: Binding(
-                get: { chosenListId ?? listChoices.first?.id ?? "" },
+                get: { selectedId },
                 set: { id in
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     onChoose(id)
@@ -177,9 +184,27 @@ struct QuickAddPickerSheet: View {
             } label: {
                 Text(NSLocalizedString("lists.list", comment: ""))
             }
-            .pickerStyle(.menu)
-            .tint(Theme.accent)
-            .accessibilityIdentifier("quickAdd.listPicker")
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: Theme.spacing8) {
+                if let selected {
+                    ListImageView(list: selected)
+                }
+                Text(verbatim: selected?.name ?? "")
+                    .font(Theme.Typography.body())
+                    .foregroundColor(palette.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: Theme.spacing8)
+                Image(systemName: "chevron.up.chevron.down")
+                    .foregroundColor(Theme.accent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(NSLocalizedString("lists.list", comment: "")))
+        .accessibilityValue(Text(verbatim: selected?.name ?? ""))
+        .accessibilityIdentifier("quickAdd.listPicker")
     }
 
     private func fetchAIAgents() async {
