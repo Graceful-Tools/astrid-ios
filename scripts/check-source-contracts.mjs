@@ -1153,6 +1153,26 @@ export const rules = [
     },
   },
   {
+    id: 'one-surface-header',
+    why: 'ADEV-955: iOS drew three floating headers — a list\'s, search\'s (its own shadow, background and a literal 22 pt inset) and a project\'s ("the same bar", copied) — and each fix to one had to be repeated on the others. A header over a list, search or project is a SurfaceHeader; only it applies the floating chrome and the hamburger\'s tap area.',
+    dirs: ['Astrid App/Views'],
+    home: 'Astrid App/Views/Components/FloatingHeaderChrome.swift',
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (file === this.home || file.endsWith('/HamburgerMenuIcon.swift')) continue
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          if (/\.(floatingHeaderChrome|hamburgerTapTarget)\(/.test(l.replace(/\/\/.*$/, ''))) {
+            violations.push({ file, line: i + 1,
+              message: 'builds a header from the floating chrome by hand — use SurfaceHeader' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'public-section-headers-match-projects',
     why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],

@@ -364,14 +364,10 @@ struct TaskListView: View {
         }
     }
 
-    /// Search mode header with editable text field
+    /// Search mode header with editable text field — the list's header with a field for a title
+    /// (ADEV-955: it had its own background, shadow and a literal 22 pt inset).
     private var searchHeader: some View {
-        HStack(spacing: 0) {
-            // Leading: Hamburger menu icon
-            HamburgerMenuIcon()
-                .padding(.leading, 22)
-                .padding(.trailing, 10)
-
+        SurfaceHeader(onMenuTap: onMenuTap) {
             // Editable search field styled like the header title
             HStack(spacing: Theme.spacing8) {
                 Image(systemName: "magnifyingglass")
@@ -396,19 +392,7 @@ struct TaskListView: View {
                     .buttonStyle(.plain)
                 }
             }
-
-            Spacer()
         }
-        .padding(.vertical, Theme.spacing12)
-        .padding(.horizontal, Theme.spacing4)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.radiusLarge)
-                .fill(palette.bgSecondary)
-                .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
-        )
-        .padding(.horizontal, 8)
-        .padding(.top, Theme.spacing8)
-        .hamburgerTapTarget(onMenuTap)
         .onAppear {
             // Auto-focus the search field when entering search mode
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -419,100 +403,83 @@ struct TaskListView: View {
 
     /// Standard (non-search) floating header
     private var standardHeader: some View {
-        HStack(spacing: 0) {
-            // Leading: Hamburger menu icon (visual only, tap target is overlay). Centred over the
-            // rows' checkboxes, with the title starting where the task titles start (ADEV-454).
-            let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
-            HamburgerMenuIcon()
-                .padding(.leading, menuPadding.leading)
-                .padding(.trailing, menuPadding.trailing)
-
+        SurfaceHeader(onMenuTap: onMenuTap) {
             // Title (with colored priority indicators for My Tasks filters, including ○)
             navigationTitleView
                 .font(Theme.Typography.headline())
                 .accessibilityIdentifier("taskList.title")
-
-            Spacer()
-
-            // Trailing: Actions (same as toolbar)
-            HStack(spacing: Theme.spacing16) {
-                // Copy List button for featured public lists
-                if isViewingFromFeatured && selectedList != nil {
-                    Button {
-                        _Concurrency.Task {
-                            await copyList()
-                        }
-                    } label: {
-                        if isCopyingList {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle())
-                                .scaleEffect(0.8)
-                        } else {
-                            Image(systemName: "doc.on.doc")
-                                .font(Theme.Typography.headline())
-                                .foregroundColor(Theme.accent)
-                        }
+        } actions: {
+            // Copy List button for featured public lists
+            if isViewingFromFeatured && selectedList != nil {
+                Button {
+                    _Concurrency.Task {
+                        await copyList()
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isCopyingList)
-                }
-
-                // Unified view-mode rotator: list → messages → board → list.
-                // Replaces the old 2-way ChatToggleButton. The board step is
-                // skipped automatically when the current list has no project
-                // board attached, matching getHeaderViewToggle()'s rules.
-                // Hidden when it would rotate to itself: no board, and messages already pinned
-                // in their own pane beside this one (a34d0163).
-                if !isViewingFromFeatured, let _ = selectedListId,
-                   selectedList?.projectId != nil || !messagesArePinnedBeside {
-                    ViewModeRotatorButton(
-                        mode: $taskViewMode,
-                        hasBoard: selectedList?.projectId != nil,
-                        includesMessages: !messagesArePinnedBeside
-                    )
-                }
-
-                // Board full screen (a34d0163, item 4): drops the picker and the messages pane
-                // so the board fills the window. Board-only — on a list it would just hide the
-                // picker for no reason.
-                if messagesArePinnedBeside, iPadPaneLayout.offersFullScreen(viewMode: taskViewMode) {
-                    BoardFullScreenButton()
-                }
-
-                // Settings/Filter button
-                // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
-                if selectedListId == "my-tasks" {
-                    let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
-                    Button {
-                        showingMyTasksFilter = true
-                    } label: {
-                        Image(systemName: "line.3.horizontal.decrease.circle")
+                } label: {
+                    if isCopyingList {
+                        ProgressView()
+                            .progressViewStyle(CircularProgressViewStyle())
+                            .scaleEffect(0.8)
+                    } else {
+                        Image(systemName: "doc.on.doc")
                             .font(Theme.Typography.headline())
-                            .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+                            .foregroundColor(Theme.accent)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
-                } else if let list = selectedList, canShowListSettings {
-                    // "Filters are on" (ADEV-702): the same state as a list and as a board,
-                    // which follows the list's filters since core ADEV-695.
-                    let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
-                    Button {
-                        showingListSettings = true
-                    } label: {
-                        Image(systemName: filtered ? "line.3.horizontal.decrease.circle.fill" : "gearshape")
-                            .font(Theme.Typography.headline())
-                            .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("listSettingsButton")
-                    .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
                 }
+                .buttonStyle(.plain)
+                .disabled(isCopyingList)
+            }
+
+            // Unified view-mode rotator: list → messages → board → list.
+            // Replaces the old 2-way ChatToggleButton. The board step is
+            // skipped automatically when the current list has no project
+            // board attached, matching getHeaderViewToggle()'s rules.
+            // Hidden when it would rotate to itself: no board, and messages already pinned
+            // in their own pane beside this one (a34d0163).
+            if !isViewingFromFeatured, let _ = selectedListId,
+               selectedList?.projectId != nil || !messagesArePinnedBeside {
+                ViewModeRotatorButton(
+                    mode: $taskViewMode,
+                    hasBoard: selectedList?.projectId != nil,
+                    includesMessages: !messagesArePinnedBeside
+                )
+            }
+
+            // Board full screen (a34d0163, item 4): drops the picker and the messages pane
+            // so the board fills the window. Board-only — on a list it would just hide the
+            // picker for no reason.
+            if messagesArePinnedBeside, iPadPaneLayout.offersFullScreen(viewMode: taskViewMode) {
+                BoardFullScreenButton()
+            }
+
+            // Settings/Filter button
+            // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
+            if selectedListId == "my-tasks" {
+                let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
+                Button {
+                    showingMyTasksFilter = true
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(Theme.Typography.headline())
+                        .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
+            } else if let list = selectedList, canShowListSettings {
+                // "Filters are on" (ADEV-702): the same state as a list and as a board,
+                // which follows the list's filters since core ADEV-695.
+                let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
+                Button {
+                    showingListSettings = true
+                } label: {
+                    Image(systemName: filtered ? "line.3.horizontal.decrease.circle.fill" : "gearshape")
+                        .font(Theme.Typography.headline())
+                        .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("listSettingsButton")
+                .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
             }
         }
-        .padding(.leading, 0)  // Align hamburger icon left edge with checkbox left edge
-        .padding(.trailing, Theme.spacing16)
-        .padding(.vertical, Theme.spacing12)
-        .floatingHeaderChrome()  // Shared with a project's header (ADEV-869)
-        .hamburgerTapTarget(onMenuTap)  // The shared tap area (ADEV-872)
     }
 
 

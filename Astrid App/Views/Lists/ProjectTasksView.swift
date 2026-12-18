@@ -84,52 +84,38 @@ struct ProjectTasksView: View {
         .accessibilityIdentifier("projectView.\(projectId)")
     }
 
-    /// A list's floating header (ADEV-869): the same bar, the hamburger over the checkboxes, and on
-    /// iPad the same full-screen button beside the list/board switch.
+    /// A list's floating header (ADEV-869), the one `SurfaceHeader` (ADEV-955), and on iPad the
+    /// same full-screen button beside the list/board switch.
     private var header: some View {
-        HStack(spacing: .zero) {
-            let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
-            if onMenuTap != nil {
-                // The glyph only; the tap area over the header's corner is the list's (ADEV-872).
-                HamburgerMenuIcon()
-                    .padding(.leading, menuPadding.leading)
-                    .padding(.trailing, menuPadding.trailing)
-            }
+        SurfaceHeader(showsMenu: onMenuTap != nil, onMenuTap: onMenuTap) {
             Text(verbatim: project?.name ?? "")
                 .font(Theme.Typography.headline())
                 .foregroundColor(palette.textPrimary)
                 .lineLimit(1)
-                .padding(.leading, onMenuTap == nil ? Theme.spacing16 : 0)
-            Spacer(minLength: 0)
-            HStack(spacing: Theme.spacing16) {
-                // The list/board switch a list has, without messages: a project has no chat of its own.
-                ViewModeRotatorButton(mode: Binding(
-                    get: { viewSegment },
-                    set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
-                    hasBoard: true, includesMessages: false)
-                if usesSplitLayout, iPadPaneLayout.offersFullScreen(viewMode: viewSegment) {
-                    BoardFullScreenButton()
+        } actions: {
+            // The list/board switch a list has, without messages: a project has no chat of its own.
+            ViewModeRotatorButton(mode: Binding(
+                get: { viewSegment },
+                set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
+                hasBoard: true, includesMessages: false)
+            if usesSplitLayout, iPadPaneLayout.offersFullScreen(viewMode: viewSegment) {
+                BoardFullScreenButton()
+            }
+            sortMenu
+            // Project settings, where a list's header has List Settings (ADEV-915).
+            if ProjectSettings.showsGear(project: project, offered: ListProjectControl.isOffered) {
+                Button {
+                    showingSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(Theme.Typography.headline())
+                        .foregroundColor(palette.textPrimary)
                 }
-                sortMenu
-                // Project settings, where a list's header has List Settings (ADEV-915).
-                if ProjectSettings.showsGear(project: project, offered: ListProjectControl.isOffered) {
-                    Button {
-                        showingSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(Theme.Typography.headline())
-                            .foregroundColor(palette.textPrimary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(NSLocalizedString("project_mode.settings_title", comment: ""))
-                    .accessibilityIdentifier("projectView.settings")
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(NSLocalizedString("project_mode.settings_title", comment: ""))
+                .accessibilityIdentifier("projectView.settings")
             }
         }
-        .padding(.trailing, Theme.spacing16)
-        .padding(.vertical, Theme.spacing12)
-        .floatingHeaderChrome()
-        .hamburgerTapTarget(onMenuTap)
     }
 
     private var sortMenu: some View {
