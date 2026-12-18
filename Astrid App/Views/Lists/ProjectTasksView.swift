@@ -219,16 +219,16 @@ struct ProjectTasksView: View {
     }
 
     /// The board view (ADEV-751): the project's columns, one page per column on a phone and side by
-    /// side on a wide iPad, as a list's board. Each column's "+ Add task" adds to `newTaskList`.
+    /// side on a wide iPad, as a list's board. Each column's "+ Add task" adds to `quickAdd`'s list.
     ///
     /// The list board's own scroller (ADEV-874): the haptic on each column snap, opening on Inbox,
     /// the scroll to the open task's column, the room beside the iPad panel, the drag auto-advance
     /// and the sidebar swipe at the first column (ADEV-872).
     private func boardContent(_ view: ProjectViewRule.View) -> some View {
         let byId = Dictionary(view.columns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // The same choice the list composer makes (ADEV-927): one pick holds across both views.
-        let choices = quickAddChoices
-        let target = ProjectQuickAddList.target(picked: pickedListId, choices: choices, fallback: newTaskList)
+        // The same answer the list composer reads (ADEV-927, ADEV-933): one pick holds across both views.
+        let quickAdd = quickAdd
+        let lists = listService.lists
         return PagedBoard(columns: view.columns.map(\.column),
                           selectedTaskId: selectedTaskForPanel.wrappedValue?.id,
                           columnOf: { taskId in view.columns.first { $0.tasks.contains { $0.id == taskId } }?.id },
@@ -238,7 +238,7 @@ struct ProjectTasksView: View {
                     column: column.column,
                     tasks: column.tasks,
                     // The footer adds to where a new task goes (ADEV-765), or the picked list.
-                    selectedList: target,
+                    selectedList: quickAdd?.list(in: lists),
                     conveysSelectedList: false,
                     onDropAt: { payload, index in drop(payload, onto: column, at: index, in: view) },
                     onOpenCard: { task in open(task) },
@@ -247,7 +247,7 @@ struct ProjectTasksView: View {
                     doneSince: $doneSince,
                     // Sorted by List, a section per list inside the column (ADEV-763).
                     sections: BoardColumnSections.sections(of: column),
-                    listChoices: choices,
+                    listChoices: quickAdd?.listRow(lists: lists) ?? [],
                     onChooseList: { pickedListId = $0 })
             }
         }
@@ -284,33 +284,29 @@ struct ProjectTasksView: View {
 
     // MARK: - Where a new task goes (ADEV-765, spec rule 7)
 
-    /// The list a new task joins: the core's choice from the saved filter and default list.
-    private var newTaskList: TaskList? {
+    /// The core's quick-add answer (ADEV-933): the list a new task joins — the List row's pick,
+    /// else the saved filter's list, else the default — and the lists that row offers.
+    private var quickAdd: ProjectViewRule.NewTask? {
         do {
-            let id = try ProjectViewRule.newTaskListId(
+            return try ProjectViewRule.newTask(
                 projectId: projectId, savedListIds: boardRows.answers[projectId]?.savedListIds,
-                lists: listService.lists, filterInLists: boardRows.filterInLists(projectId: projectId),
+                lists: listService.lists, pickedListId: pickedListId,
+                filterInLists: boardRows.filterInLists(projectId: projectId),
                 defaultListId: boardRows.defaultListId(projectId: projectId))
-            return listService.lists.first { $0.id == id }
         } catch {
             AppLog.debug("❌ [ProjectTasksView] projectViewNewTask failed: \(error)")
             return nil
         }
     }
 
-    /// The project's lists the quick-add sheet offers (ADEV-927).
-    private var quickAddChoices: [TaskList] {
-        ProjectQuickAddList.choices(rowIds: boardRows.rowIds(projectId: projectId), lists: listService.lists)
-    }
-
     /// A list's quick-add bar, nothing more over it (ADEV-900). The task goes to the project's
     /// default list, chosen in the project's settings (BoardRowsEditor), unless another of the
-    /// project's lists is picked in the bar's Priority / Who sheet (ADEV-927).
+    /// project's lists is picked in the bar's List / Who / Priority sheet (ADEV-927).
     @ViewBuilder
     private var composer: some View {
-        let choices = quickAddChoices
-        if let target = ProjectQuickAddList.target(picked: pickedListId, choices: choices, fallback: newTaskList) {
-            QuickAddTaskView(selectedList: target, listChoices: choices,
+        let lists = listService.lists
+        if let quickAdd, let target = quickAdd.list(in: lists) {
+            QuickAddTaskView(selectedList: target, listChoices: quickAdd.listRow(lists: lists),
                              onChooseList: { pickedListId = $0 })
         }
     }

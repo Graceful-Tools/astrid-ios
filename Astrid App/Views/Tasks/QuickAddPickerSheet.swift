@@ -17,7 +17,8 @@ struct QuickAddPickerSheet: View {
     let colorScheme: ColorScheme
     @ThemedPalette private var palette
     var listIds: [String]? = nil
-    /// A project's lists, for the List picker (ADEV-927); empty outside a project.
+    /// A project's lists, for the List row (ADEV-927): the core's choices when it offers the row
+    /// (`ProjectViewRule.NewTask.listRow`, ADEV-933); empty outside a project or when not offered.
     var listChoices: [TaskList] = []
     /// The list the task is going to, which the picker shows.
     var chosenListId: String? = nil
@@ -63,7 +64,7 @@ struct QuickAddPickerSheet: View {
     /// The rows drawn, in order (ADEV-927): List, Who, Priority, as the task details mark them.
     private var rows: [QuickAddSheetRows.Row] {
         QuickAddSheetRows.rows(
-            offersList: ProjectQuickAddList.offersPicker(listChoices) && onChooseList != nil,
+            offersList: !listChoices.isEmpty && onChooseList != nil,
             offersWho: authManager.isAuthenticated,
             offersPriority: offersPriority)
     }

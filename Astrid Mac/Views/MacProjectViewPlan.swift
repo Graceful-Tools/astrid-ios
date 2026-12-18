@@ -69,17 +69,16 @@ enum MacProjectViewPlan: Equatable {
     /// picker's members): the task's first list. A project's task is in at least one of them.
     nonisolated static func cardListId(_ task: Task) -> String { task.listIds?.first ?? "" }
 
-    /// The list a new task joins: the one picked in the bar's menu while it is still one of the
-    /// project's rows, else the core's choice (spec rule 7, `projectViewNewTask`). Nil for a
-    /// project with no lists, or when the core cannot answer.
-    static func newTaskList(projectId: String, picked: String?, rowIds: [String], savedListIds: [String]?,
-                            lists: [TaskList], filterInLists: String?, defaultListId: String?) -> TaskList? {
-        if let picked, rowIds.contains(picked), let list = lists.first(where: { $0.id == picked }) { return list }
+    /// The add bar's answer (spec rule 7, `projectViewNewTask`; ADEV-933): the list a new task
+    /// joins — the one picked in the popover's List row while it is still one of the project's,
+    /// else the core's choice — and the lists that row offers. Nil when the core cannot answer.
+    static func newTask(projectId: String, picked: String?, savedListIds: [String]?,
+                        lists: [TaskList], filterInLists: String?,
+                        defaultListId: String?) -> ProjectViewRule.NewTask? {
         do {
-            let id = try ProjectViewRule.newTaskListId(projectId: projectId, savedListIds: savedListIds,
-                                                       lists: lists, filterInLists: filterInLists,
-                                                       defaultListId: defaultListId)
-            return lists.first { $0.id == id }
+            return try ProjectViewRule.newTask(projectId: projectId, savedListIds: savedListIds,
+                                               lists: lists, pickedListId: picked,
+                                               filterInLists: filterInLists, defaultListId: defaultListId)
         } catch {
             AppLog.debug("❌ [MacProjectViewPlan] projectViewNewTask failed: \(error)")
             return nil

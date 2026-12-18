@@ -19,7 +19,7 @@ struct MacProjectFlatBoardView: View {
     @Binding var doneSince: DoneSince
     var selectedTaskId: String?
     let onOpenTask: (String, CGRect?) -> Void
-    /// The list a card typed under a column joins (`MacProjectViewPlan.newTaskList`); nil draws
+    /// The list a card typed under a column joins (`MacProjectViewPlan.newTask`); nil draws
     /// no field (a project with no lists).
     var newTaskList: TaskList? = nil
     /// The project's lists for each column's add-bar popover, and where a pick goes (ADEV-927): a
