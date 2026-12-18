@@ -83,10 +83,21 @@ enum ProjectViewRule {
     static func newTaskListId(projectId: String, savedListIds: [String]?, lists: [TaskList],
                               groupListId: String? = nil, filterInLists: String? = nil,
                               defaultListId: String?) throws -> String? {
+        try newTask(projectId: projectId, savedListIds: savedListIds, lists: lists,
+                    groupListId: groupListId, filterInLists: filterInLists,
+                    defaultListId: defaultListId).listId
+    }
+
+    /// The project's quick add (ADEV-933, core ADEV-930, CONTRACTS D78): where a new task goes and
+    /// the List row its List / Who / Priority sheet offers. `pickedListId` is the row's pick; it wins
+    /// over the filter and the default while it is one of the choices, never over a group.
+    static func newTask(projectId: String, savedListIds: [String]?, lists: [TaskList],
+                        groupListId: String? = nil, pickedListId: String? = nil,
+                        filterInLists: String? = nil, defaultListId: String?) throws -> NewTask {
         let request = NewTaskRequest(projectId: projectId, savedListIds: savedListIds, lists: lists,
-                                     groupListId: groupListId, filterInLists: filterInLists,
-                                     defaultListId: defaultListId)
-        return try CoreRules.ask(request, as: NewTaskAnswer.self).listId
+                                     groupListId: groupListId, pickedListId: pickedListId,
+                                     filterInLists: filterInLists, defaultListId: defaultListId)
+        return try CoreRules.ask(request, as: NewTask.self)
     }
 
     struct NewTaskRequest: Encodable {
@@ -95,12 +106,27 @@ enum ProjectViewRule {
         let savedListIds: [String]?
         let lists: [TaskList]
         let groupListId: String?
+        let pickedListId: String?
         let filterInLists: String?
         let defaultListId: String?
     }
 
-    struct NewTaskAnswer: Decodable {
+    /// The core's answer: the list the task joins, the project's lists in row order, and whether
+    /// the List row is drawn (not in a group, not for one list).
+    struct NewTask: Decodable, Equatable {
         let listId: String?
+        let choices: [String]
+        let offersPicker: Bool
+
+        /// The list the task joins, looked up in `lists`.
+        func list(in lists: [TaskList]) -> TaskList? { lists.first { $0.id == listId } }
+
+        /// The List row's lists, in the core's order; empty when the row is not drawn.
+        func listRow(lists: [TaskList]) -> [TaskList] {
+            guard offersPicker else { return [] }
+            let byId = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return choices.compactMap { byId[$0] }
+        }
     }
 
     /// The answer as rows: each task looked up, its `lists` replaced by the core's chips.

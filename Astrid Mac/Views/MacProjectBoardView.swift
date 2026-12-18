@@ -140,15 +140,21 @@ struct MacProjectBoardView: View {
         .accessibilityIdentifier("projectView.list")
     }
 
-    /// The list a task typed into the add bar joins (ADEV-828, spec rule 7).
-    private var newTaskList: TaskList? {
-        MacProjectViewPlan.newTaskList(projectId: projectId, picked: pickedListId,
-                                       rowIds: rows.rowIds(projectId: projectId),
-                                       savedListIds: rows.answers[projectId]?.savedListIds,
-                                       lists: listService.lists,
-                                       filterInLists: rows.filterInLists(projectId: projectId),
-                                       defaultListId: rows.defaultListId(projectId: projectId))
+    /// The core's add-bar answer (ADEV-828, spec rule 7; ADEV-933): the list a typed task joins
+    /// and the popover's List row.
+    private var quickAdd: ProjectViewRule.NewTask? {
+        MacProjectViewPlan.newTask(projectId: projectId, picked: pickedListId,
+                                   savedListIds: rows.answers[projectId]?.savedListIds,
+                                   lists: listService.lists,
+                                   filterInLists: rows.filterInLists(projectId: projectId),
+                                   defaultListId: rows.defaultListId(projectId: projectId))
     }
+
+    /// The list a task typed into the add bar joins.
+    private var newTaskList: TaskList? { quickAdd?.list(in: listService.lists) }
+
+    /// The popover's List row: the core's choices, empty when it is not drawn.
+    private var listRow: [TaskList] { quickAdd?.listRow(lists: listService.lists) ?? [] }
 
     /// List view's add bar (ADEV-828): the list column's own bar, adding into the list the core
     /// picks. No "Adding to" menu over it (ADEV-876, `MacProjectViewPlan.offersAddToListMenu`): the
@@ -159,8 +165,7 @@ struct MacProjectBoardView: View {
                            placement: MacProjectViewPlan.addBarPlacement,
                            focusKey: "\(projectId)|\(target.id)",
                            onOpen: { onOpenTask($0.id, nil) },
-                           listChoices: ProjectQuickAddList.choices(rowIds: rows.rowIds(projectId: projectId),
-                                                                    lists: listService.lists),
+                           listChoices: listRow,
                            onChooseList: { pickedListId = $0 })
         }
     }
@@ -171,8 +176,7 @@ struct MacProjectBoardView: View {
         if let view = arranged(sortBy: sortBy, viewMode: ProjectViewMode.board) {
             MacProjectFlatBoardView(view: view, doneSince: $doneSince, selectedTaskId: selectedTaskId,
                                     onOpenTask: onOpenTask, newTaskList: newTaskList,
-                                    listChoices: ProjectQuickAddList.choices(rowIds: rows.rowIds(projectId: projectId),
-                                                                             lists: listService.lists),
+                                    listChoices: listRow,
                                     onChooseList: { pickedListId = $0 },
                                     artKey: "project:\(projectId)")
         } else {
