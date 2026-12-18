@@ -53,5 +53,29 @@ enum AnalyticsPlatformHeader {
     /// parties; our analytics header is not theirs to receive.
     static func apply(to request: inout URLRequest) {
         request.setValue(current, forHTTPHeaderField: headerName)
+        // The build beside the platform (ADEV-937), or nothing — never an empty value.
+        if let appVersion {
+            request.setValue(appVersion, forHTTPHeaderField: appVersionHeaderName)
+        }
+    }
+
+    // MARK: - The build (ADEV-937)
+
+    /// Which build this is, read by astrid-web (ADEV-936) into each analytics event's `appVersion`
+    /// for the dashboard's App Versions card — the upgrade rate.
+    static let appVersionHeaderName = "x-app-version"
+
+    /// The BUILD number (`CFBundleVersion`, e.g. `263`), not the marketing version. Builds that
+    /// predate this header report their build through the user-agent fallback
+    /// (`Astrid App/<build> CFNetwork/…`), and the server groups by exact string, so the two must
+    /// be the same number. Also handed to the core (`CoreSession`'s `appVersion`), whose requests
+    /// carry no URLSession agent at all.
+    static let appVersion: String? = appVersion(from: Bundle.main.infoDictionary)
+
+    /// The build in an Info.plist, or nil when it is missing or blank.
+    static func appVersion(from info: [String: Any]?) -> String? {
+        guard let build = (info?["CFBundleVersion"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !build.isEmpty else { return nil }
+        return build
     }
 }

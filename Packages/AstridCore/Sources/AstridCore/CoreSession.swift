@@ -35,14 +35,17 @@ public final class CoreSession: Sendable {
     ///     the core's `astrid` when nil. A white-label build names its own (AWTD2-95, AITD-616).
     ///   - handoffClientId: the id the server's desktop hand-off registry knows this app by; the
     ///     platform's own when nil.
+    ///   - appVersion: this build (`CFBundleVersion`), sent as `x-app-version` on every request
+    ///     (ADEV-937, core ADEV-938); left out when nil. A core that predates the key ignores it.
     public init(
         cachePath: String, baseURL: String, platform: CorePlatform? = nil,
-        urlScheme: String? = nil, handoffClientId: String? = nil,
+        urlScheme: String? = nil, handoffClientId: String? = nil, appVersion: String? = nil,
         credentials: CoreCredentialStore, background: Bool
     ) throws {
         client = try CoreClient.start(
             configJson: Self.configJSON(cachePath: cachePath, baseURL: baseURL, platform: platform,
-                                        urlScheme: urlScheme, handoffClientId: handoffClientId),
+                                        urlScheme: urlScheme, handoffClientId: handoffClientId,
+                                        appVersion: appVersion),
             credentials: credentials, background: background)
         // The rules door draws markdown too, and its relative links open on this same server.
         CoreRules.markdownOrigin = baseURL
@@ -52,16 +55,19 @@ public final class CoreSession: Sendable {
     /// is OMITTED, not sent empty: absence is how a shell asks for the core's default, and the core ignores a key it does not know, so
     /// the encoding is the only place a misspelled key would show (tested).
     static func configJSON(cachePath: String, baseURL: String, platform: CorePlatform?,
-                           urlScheme: String?, handoffClientId: String?) throws -> String {
+                           urlScheme: String?, handoffClientId: String?,
+                           appVersion: String? = nil) throws -> String {
         struct Config: Encodable {
             let cachePath: String
             let baseUrl: String
             let platform: String?
             let urlScheme: String?
             let handoffClientId: String?
+            let appVersion: String?
         }
         return try CoreJSON.encode(Config(cachePath: cachePath, baseUrl: baseURL, platform: platform?.rawValue,
-                                          urlScheme: urlScheme, handoffClientId: handoffClientId))
+                                          urlScheme: urlScheme, handoffClientId: handoffClientId,
+                                          appVersion: appVersion))
     }
 
     /// Run one command and decode its answer.
