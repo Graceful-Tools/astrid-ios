@@ -172,11 +172,13 @@ struct MacQuickAddBar: View {
         // ONE input card holding the checkbox, the field and ⊕ (iOS / web parity). The internal
         // padding matches MacTaskRow's card, so the quick-add checkbox sits in the same column as
         // the checkboxes of the rows above it.
-        .padding(.horizontal, Self.horizontalPadding(style)).padding(.vertical, style == .list ? 9 : 6)
+        .padding(.horizontal, Self.horizontalPadding(style))
+        .padding(.vertical, style == .list ? AstridTokens.Layout.Compact.rowPaddingY : 6)
         // The SAME surface a task row card uses (white on Light/Ocean) rather than the grey input
-        // fill — the add row should read as a task card you are about to fill in, like iOS.
-        .background(MacSelectionStyle.fill(isSelected: false), in: RoundedRectangle(cornerRadius: style == .list ? 10 : 6))
-        .overlay(RoundedRectangle(cornerRadius: style == .list ? 10 : 6).stroke(Theme.inputBorder, lineWidth: 0.5))
+        // fill — the add row should read as a task card you are about to fill in, like iOS. Its
+        // corners are the row's in a list and the board card's on a board (ADEV-955).
+        .background(MacSelectionStyle.fill(isSelected: false), in: RoundedRectangle(cornerRadius: Self.cornerRadius(style)))
+        .overlay(RoundedRectangle(cornerRadius: Self.cornerRadius(style)).stroke(Theme.inputBorder, lineWidth: 0.5))
 
         let card = bar
             .onChange(of: voiceRecorder.transcript) { _, transcript in
@@ -273,7 +275,13 @@ struct MacQuickAddBar: View {
 
     /// The card's inner leading/trailing inset — where the checkbox starts.
     static func horizontalPadding(_ style: Style) -> CGFloat {
-        style == .list ? 12 : BoardColumnGeometry.Compact.cardPadding
+        style == .list ? AstridTokens.Layout.Compact.rowPaddingX : BoardColumnGeometry.Compact.cardPadding
+    }
+
+    /// The card's corners: a task row's in the list, a board card's on the board (ADEV-955). It
+    /// was 10 and 6, and the 10 matched nothing the rows above it drew.
+    static func cornerRadius(_ style: Style) -> CGFloat {
+        style == .list ? AstridTokens.Layout.Compact.rowRadius : AstridTokens.Layout.Compact.boardCardRadius
     }
 
     /// The leading control's column width: the board cards' on the board (ADEV-490), the
