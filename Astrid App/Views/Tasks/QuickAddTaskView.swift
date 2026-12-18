@@ -230,7 +230,6 @@ struct QuickAddTaskView: View {
             QuickAddPickerSheet(
                 selectedPriority: $selectedPriority,
                 selectedAssigneeId: $selectedAssigneeId,
-                availableMembers: availableMembers,
                 colorScheme: colorScheme,
                 listIds: selectedList?.id != nil ? [selectedList!.id] : nil,
                 listChoices: listChoices,
@@ -243,8 +242,7 @@ struct QuickAddTaskView: View {
             .presentationDragIndicator(.visible)
         }
         .onAppear {
-            // Initialize from list defaults on first appear
-            applyListDefaults()
+            showDraftDefaults()
         }
         .onChange(of: voiceRecorder.transcript) { _, transcript in
             guard let base = dictationBase else { return }
@@ -264,61 +262,20 @@ struct QuickAddTaskView: View {
                  ? NSLocalizedString("voice_add.microphone_denied", comment: "Mic access is off")
                  : NSLocalizedString("voice_add.unavailable", comment: "Speech unavailable"))
         }
-        .onChange(of: selectedList?.id) { _, _ in
-            // Update when switching to a different list
-            applyListDefaults()
-        }
-        .onChange(of: selectedList?.defaultAssigneeId) { _, _ in
-            // Update when list default assignee changes
-            applyListDefaults()
-        }
-        .onChange(of: selectedList?.defaultPriority) { _, _ in
-            // Update when list default priority changes
-            applyListDefaults()
-        }
+        // Another list, or the list's own defaults changed: the checkbox shows the new start.
+        .onChange(of: selectedList?.id) { _, _ in showDraftDefaults() }
+        .onChange(of: selectedList?.defaultAssigneeId) { _, _ in showDraftDefaults() }
+        .onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }
     }
 
-    /// Apply list default priority and assignee to the quick add checkbox
-    /// Virtual lists (like "Today") may have their own defaults which should be respected
-    /// Only fall back to My Tasks preferences if no list selected or list has no defaults
-    private func applyListDefaults() {
-        let myTasksPrefs = MyTasksPreferencesService.shared.preferences
-
-        // Check if list has a default priority set (works for both regular and virtual lists)
-        if let defaultPriority = selectedList?.defaultPriority, defaultPriority > 0 {
-            // List has a default priority - use it
-            selectedPriority = Task.Priority(rawValue: defaultPriority) ?? .none
-        } else if selectedList == nil {
-            // No list selected (generic My Tasks view) - use filter if exactly one priority selected
-            if let priorityFilter = myTasksPrefs.filterPriority, priorityFilter.count == 1 {
-                selectedPriority = Task.Priority(rawValue: priorityFilter[0]) ?? .none
-            } else {
-                selectedPriority = .none
-            }
-        } else {
-            // List exists but has no default priority - use none
-            selectedPriority = .none
-        }
-
-        // Check if list has a default assignee set (works for both regular and virtual lists)
-        if let defaultAssignee = selectedList?.defaultAssigneeId {
-            if defaultAssignee == "unassigned" {
-                // Explicitly unassigned
-                selectedAssigneeId = nil
-            } else if !defaultAssignee.isEmpty {
-                // Specific user ID
-                selectedAssigneeId = defaultAssignee
-            } else {
-                // Empty string - default to current user
-                selectedAssigneeId = authManager.currentUser?.id
-            }
-        } else if selectedList == nil {
-            // No list selected (generic My Tasks view) - default to current user
-            selectedAssigneeId = authManager.currentUser?.id
-        } else {
-            // List exists but has no default assignee (nil) - means "task_creator" (current user)
-            selectedAssigneeId = authManager.currentUser?.id
-        }
+    /// Reset the checkbox to what a task added here starts as — astrid-core's answer
+    /// (`ListQuickAddDefaults.quickAddFields`, ADEV-953), the same rule the Mac's add bar asks.
+    private func showDraftDefaults() {
+        let draft = ListQuickAddDefaults.quickAddFields(
+            list: selectedList, myTasks: MyTasksPreferencesService.shared.preferences,
+            currentUserId: authManager.currentUser?.id)
+        selectedPriority = Task.Priority(rawValue: draft.priority) ?? .none
+        selectedAssigneeId = draft.assigneeId
     }
 
     // MARK: - Voice add (ADEV-745)
@@ -451,7 +408,8 @@ struct QuickAddTaskView: View {
         }
     }
 
-    /// Get available members from selected list
+    /// The people the checkbox can draw a face for. A lookup, not the Who options — those are the
+    /// core's (`QuickAddPickerSheet`, ADEV-953) — so it is not ordered.
     private var availableMembers: [User] {
         var membersMap: [String: User] = [:]
 
@@ -482,14 +440,7 @@ struct QuickAddTaskView: View {
             membersMap[currentUser.id] = currentUser
         }
 
-        return Array(membersMap.values).sorted { u1, u2 in
-            // Sort by: current user first, then alphabetically
-            if let currentUser = authManager.currentUser {
-                if u1.id == currentUser.id { return true }
-                if u2.id == currentUser.id { return false }
-            }
-            return (u1.name ?? u1.email ?? "") < (u2.name ?? u2.email ?? "")
-        }
+        return Array(membersMap.values)
     }
 
     /// Priority color for checkbox border
@@ -632,95 +583,22 @@ struct QuickAddTaskView: View {
                     currentList = selectedList
                 }
 
-                // Use selected priority/assignee from checkbox picker (overrides list defaults)
-                AppLog.debug("📝 [QuickAdd] Selected list: \(currentList?.name ?? "nil")")
-                AppLog.debug("  Selected priority: \(taskPriority.rawValue)")
-                AppLog.debug("  Selected assigneeId: \(taskAssigneeId ?? "nil (unassigned)")")
-                AppLog.debug("  defaultDueDate: \(currentList?.defaultDueDate ?? "nil")")
-                AppLog.debug("  defaultDueTime: \(currentList?.defaultDueTime ?? "nil")")
-
-                // Use parsed priority if available, otherwise picker-selected priority
-                let priority = parsedPriority ?? taskPriority.rawValue
-
-                // Use the picker-selected assignee (nil means unassigned - respect user's choice)
-                var assigneeId = taskAssigneeId
-
-                // CRITICAL: Convert "unassigned" string to nil for database
-                if assigneeId == "unassigned" {
-                    assigneeId = nil
-                }
-
-                // Calculate due date/time based on list defaults or My Tasks filter
-                // Virtual lists (like "Today") may have their own defaultDueDate which should be respected
-                // Only fall back to My Tasks preferences if no list or no defaultDueDate set
-                let myTasksPrefs = MyTasksPreferencesService.shared.preferences
-
-                let effectiveDueDate: String?
-                let effectiveDueTime: String?
-
-                if let listDefaultDueDate = currentList?.defaultDueDate,
-                   listDefaultDueDate != "none" && !listDefaultDueDate.isEmpty {
-                    // List has a defaultDueDate set - use it (works for both regular and virtual lists)
-                    effectiveDueDate = listDefaultDueDate
-                    effectiveDueTime = currentList?.defaultDueTime
-                } else if currentList == nil {
-                    // No list selected (generic My Tasks view) - use filter date if active
-                    effectiveDueDate = myTasksPrefs.filterDueDate
-                    effectiveDueTime = nil // My Tasks filter dates are all-day by default
-                } else {
-                    // List exists but has no defaultDueDate - no default due date
-                    effectiveDueDate = nil
-                    effectiveDueTime = nil
-                }
-
-                // For all-day tasks (defaultDueTime=nil): only set 'when', keep 'whenTime' nil
-                // For timed tasks (defaultDueTime set): set both 'when' and 'whenTime'
-                let calculatedDate = calculateDateTime(
-                    from: effectiveDueDate,
-                    time: effectiveDueTime
-                )
-
-                // Determine if this is an all-day task (has date but no time)
-                let hasDefaultDueTime = currentList?.defaultDueTime != nil
-
-                // Use parsed due date if available (from smart parsing), otherwise use calculated date
-                // Smart-parsed dates are always all-day
-                let whenDate: Date?
-                let whenTime: Date?
-
-                if let parsedDate = parsedDueDateTime {
-                    // Smart parsing detected a date - use it as all-day
-                    whenDate = parsedDate
-                    whenTime = nil // Smart-parsed dates are all-day
-                    AppLog.debug("📝 [SmartParsing] Using parsed due date: \(parsedDate)")
-                } else if let date = calculatedDate {
-                    // We have a date from list defaults - check if it's all-day or timed
-                    whenDate = date
-                    if hasDefaultDueTime {
-                        // Timed task - set whenTime to the date+time
-                        whenTime = date
-                    } else {
-                        // All-day task - no time specified
-                        whenTime = nil
-                    }
-                } else {
-                    // No date at all
-                    whenDate = nil
-                    whenTime = nil
-                }
-
-                let isPrivate = currentList?.defaultIsPrivate
-                // Use parsed repeating if available, otherwise use list default
-                let repeating = parsedRepeating?.rawValue ?? currentList?.defaultRepeating
-
-                AppLog.debug("📝 [QuickAdd] Creating task with selected values:")
-                AppLog.debug("  Priority: \(priority)")
-                AppLog.debug("  AssigneeId: \(assigneeId ?? "nil (unassigned)")")
-                AppLog.debug("  WhenDate: \(whenDate?.description ?? "none")")
-                AppLog.debug("  WhenTime: \(whenTime?.description ?? "none (all-day)")")
-                AppLog.debug("  All-day: \(calculatedDate != nil && !hasDefaultDueTime)")
-                AppLog.debug("  IsPrivate: \(isPrivate ?? false)")
-                AppLog.debug("  Repeating: \(repeating ?? "never")")
+                // Every default is astrid-core's (ADEV-953): what was typed beats the checkbox's
+                // pick, which beats the list's default (My Tasks' filter when there is no list).
+                let fields = ListQuickAddDefaults.quickAddFields(
+                    list: currentList, myTasks: MyTasksPreferencesService.shared.preferences,
+                    currentUserId: authManager.currentUser?.id,
+                    chosenPriority: taskPriority.rawValue,
+                    chosenAssigneeId: taskAssigneeId ?? "unassigned",
+                    parsedPriority: parsedPriority, parsedDue: parsedDueDateTime,
+                    parsedRepeating: parsedRepeating?.rawValue)
+                let priority = fields.priority
+                let assigneeId = fields.assigneeId
+                let whenDate = fields.whenDate
+                let whenTime = fields.whenTime
+                let isPrivate: Bool? = fields.isPrivate
+                let repeating = fields.repeating
+                AppLog.debug("📝 [QuickAdd] Creating in \(currentList?.name ?? "My Tasks"): \(fields)")
 
                 // CRITICAL: Only add list ID if it's NOT a virtual list
                 // Virtual lists (saved filters) should NOT be added to tasks
@@ -795,92 +673,6 @@ struct QuickAddTaskView: View {
                 }
             }
         }
-    }
-
-    /// Calculate due date/time from list defaults or My Tasks filter
-    /// Matches web behavior: defaultDueTime=nil means "all day" (midnight), not no date
-    private func calculateDateTime(from defaultDueDate: String?, time defaultDueTime: String?) -> Date? {
-        AppLog.debug("🗓️ [calculateDateTime] Input: defaultDueDate=\(defaultDueDate ?? "nil"), defaultDueTime=\(defaultDueTime ?? "nil")")
-
-        let calendar = Calendar.current
-
-        // First, determine the base date
-        var whenDate: Date?
-
-        if let dueDateValue = defaultDueDate, dueDateValue != "none" && dueDateValue != "all" && dueDateValue != "no_date" && dueDateValue != "overdue" {
-            // We have a default due date - calculate it
-            var components = calendar.dateComponents([.year, .month, .day], from: Date())
-
-            switch dueDateValue {
-            case "today":
-                break // Use today's date
-            case "tomorrow":
-                components.day? += 1
-            case "next_week":
-                components.day? += 7
-            case "next_month":
-                components.month? += 1
-            case "this_week":
-                // Set to Friday of this week (end of work week)
-                let daysUntilFriday = (5 - calendar.component(.weekday, from: Date()) + 8) % 7
-                components.day? += (daysUntilFriday == 0 ? 7 : daysUntilFriday)
-            case "this_month", "this_calendar_month":
-                // Set to last day of current month
-                let lastDay = calendar.range(of: .day, in: .month, for: Date())?.count ?? 1
-                components.day = lastDay
-            case "this_calendar_week":
-                // Set to Sunday of this week
-                let daysUntilSunday = (7 - calendar.component(.weekday, from: Date())) % 7
-                components.day? += (daysUntilSunday == 0 ? 7 : daysUntilSunday)
-            default:
-                // Try to parse as ISO date string
-                if let parsedDate = WireDate.date(from: dueDateValue) {
-                    components = calendar.dateComponents([.year, .month, .day], from: parsedDate)
-                } else {
-                    return nil // Invalid date format
-                }
-            }
-
-            // Set initial time to midnight (all-day default)
-            components.hour = 0
-            components.minute = 0
-            components.second = 0
-            whenDate = calendar.date(from: components)
-        } else if defaultDueTime != nil {
-            // No date set, but we have a time - create today's date at that time
-            var components = calendar.dateComponents([.year, .month, .day], from: Date())
-            components.hour = 0
-            components.minute = 0
-            components.second = 0
-            whenDate = calendar.date(from: components)
-        } else {
-            // No date and no time
-            return nil
-        }
-
-        // Now apply the time if we have a date
-        guard var dateToModify = whenDate else {
-            return nil
-        }
-
-        if let timeString = defaultDueTime {
-            // Specific time (HH:MM format) - override midnight with this time
-            var components = calendar.dateComponents([.year, .month, .day], from: dateToModify)
-            let timeParts = timeString.split(separator: ":")
-
-            if timeParts.count == 2,
-               let hour = Int(timeParts[0]),
-               let minute = Int(timeParts[1]) {
-                components.hour = hour
-                components.minute = minute
-                components.second = 0
-                dateToModify = calendar.date(from: components) ?? dateToModify
-            }
-        }
-        // else: defaultDueTime is nil (All Day) - keep time at midnight (already set)
-
-        AppLog.debug("🗓️ [calculateDateTime] Result: \(dateToModify)")
-        return dateToModify
     }
 }
 

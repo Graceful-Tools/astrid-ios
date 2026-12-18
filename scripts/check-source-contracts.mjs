@@ -1153,6 +1153,32 @@ export const rules = [
     },
   },
   {
+    id: 'quick-add-asks-core',
+    why: 'ADEV-953: iOS quick add worked a new task\'s defaults out in Swift (applyListDefaults, calculateDateTime, the My Tasks filter fallback) and built its Who options with its own sort and agent fetch, after the Mac had moved onto the core. Defaults come from ListQuickAddDefaults (core quickAddDefaults) and Who from AssigneePicks (core assigneeOptions); a quick-add view reads no list default or filter itself.',
+    files: ['Astrid App/Views/Tasks/QuickAddTaskView.swift', 'Astrid App/Views/Tasks/QuickAddPickerSheet.swift',
+      'Astrid Mac/Views/MacQuickAddBar.swift'],
+    run(ctx) {
+      const violations = []
+      for (const file of this.files) {
+        if (!ctx.exists(file)) {
+          violations.push({ file, line: 0, message: 'is gone — point quick-add-asks-core at the quick-add view\'s new name' })
+          continue
+        }
+        ctx.lines(file).forEach((raw, i) => {
+          if (isComment(raw)) return
+          const l = raw.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/, '')
+          const readsDefault = /\.default(DueDate|DueTime|IsPrivate|Repeating|Priority)\b/.test(l) && !l.includes('.onChange(of:')
+          if (readsDefault || /\bfilter(Priority|DueDate)\b/.test(l)
+            || /\b(calculateDateTime|applyListDefaults|searchUsersWithAIAgents)\b/.test(l) || /\.sorted\s*\{/.test(l)) {
+            violations.push({ file, line: i + 1,
+              message: 'decides a new task\'s defaults or Who options in Swift — ask ListQuickAddDefaults / AssigneePicks (the core)' })
+          }
+        })
+      }
+      return violations
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {

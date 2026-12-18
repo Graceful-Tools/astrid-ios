@@ -13,7 +13,6 @@ struct QuickAddPickerSheet: View {
 
     @Binding var selectedPriority: Task.Priority
     @Binding var selectedAssigneeId: String?
-    let availableMembers: [User]
     let colorScheme: ColorScheme
     @ThemedPalette private var palette
     var listIds: [String]? = nil
@@ -24,8 +23,11 @@ struct QuickAddPickerSheet: View {
     var chosenListId: String? = nil
     var onChooseList: ((String) -> Void)? = nil
 
-    @State private var aiAgents: [User] = []
-    @State private var isLoadingAgents = false
+    /// The agents the app keeps (filled by chat, list membership and the task details' picker).
+    @State private var agents: [User] = AIAgentCache.shared.load() ?? []
+    /// The last people the core offered, drawn while a new question is out.
+    @State private var lastMembers: [User]?
+    @ObservedObject private var assigneePicks = AssigneePicks.shared
 
     private let priorities: [Task.Priority] = [.none, .low, .medium, .high]
 
@@ -34,31 +36,16 @@ struct QuickAddPickerSheet: View {
         TaskCapabilities.allows(.priority, listIds: listIds ?? [], lists: ListService.shared.lists)
     }
 
-    // Combine available members with AI agents
+    /// What the Who row asks the core: the destination list, the agents and who is signed in —
+    /// the question task details asks (ADEV-953).
+    private var question: AssigneeQuestion {
+        AssigneeQuestion(listIds: listIds ?? [], agents: agents, currentUser: authManager.currentUser)
+    }
+
+    /// Who the task can go to, in order — astrid-core's `assigneeOptions` (CONTRACTS D47): agents,
+    /// then you, then everyone by name. Built here in Swift until ADEV-953.
     private var allMembers: [User] {
-        var memberMap: [String: User] = [:]
-        // Add AI agents first
-        for agent in aiAgents {
-            memberMap[agent.id] = agent
-        }
-        // Add available members (won't overwrite AI agents)
-        for member in availableMembers {
-            if memberMap[member.id] == nil {
-                memberMap[member.id] = member
-            }
-        }
-        // Sort: AI agents first, then current user, then alphabetically
-        return Array(memberMap.values).sorted { u1, u2 in
-            let u1IsAI = u1.isAIAgent == true
-            let u2IsAI = u2.isAIAgent == true
-            if u1IsAI && !u2IsAI { return true }
-            if !u1IsAI && u2IsAI { return false }
-            if let currentUser = authManager.currentUser {
-                if u1.id == currentUser.id { return true }
-                if u2.id == currentUser.id { return false }
-            }
-            return (u1.name ?? u1.email ?? "") < (u2.name ?? u2.email ?? "")
-        }
+        AssigneePicks.answer(question)?.people ?? lastMembers ?? []
     }
 
     /// The rows drawn, in order (ADEV-927): List, Who, Priority, as the task details mark them.
@@ -81,9 +68,9 @@ struct QuickAddPickerSheet: View {
         }
         .padding(.vertical, Theme.spacing16)
         .padding(.top, Theme.spacing8)
-        .task {
-            // Fetch AI agents when sheet appears
-            await fetchAIAgents()
+        .task(id: question) {
+            await AssigneePicks.ask(question)
+            if let people = AssigneePicks.answer(question)?.people { lastMembers = people }
         }
     }
 
@@ -208,39 +195,6 @@ struct QuickAddPickerSheet: View {
         .accessibilityIdentifier("quickAdd.listPicker")
     }
 
-    private func fetchAIAgents() async {
-        guard !isLoadingAgents else { return }
-        isLoadingAgents = true
-
-        // Try to load from cache first for instant display
-        if let cachedAgents = AIAgentCache.shared.load() {
-            await MainActor.run {
-                self.aiAgents = cachedAgents
-            }
-        }
-
-        // Then try to fetch fresh data from API
-        do {
-            let users = try await RemoteResourceService.shared.searchUsersWithAIAgents(
-                query: "",
-                taskId: nil,
-                listIds: listIds
-            )
-            let agents = users.filter { $0.isAIAgent == true }
-            await MainActor.run {
-                self.aiAgents = agents
-                self.isLoadingAgents = false
-            }
-            // Cache for offline use
-            AIAgentCache.shared.save(agents)
-        } catch {
-            AppLog.debug("❌ [QuickAddPickerSheet] Failed to fetch AI agents: \(error)")
-            await MainActor.run {
-                // Keep cached agents if we have them, otherwise aiAgents stays as loaded from cache
-                self.isLoadingAgents = false
-            }
-        }
-    }
 }
 
 // MARK: - Quick Add Priority Button (matches task details design)
