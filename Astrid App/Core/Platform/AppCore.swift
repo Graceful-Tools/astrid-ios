@@ -84,6 +84,8 @@ final class AppCore: ObservableObject {
                 // comes back to it rather than to Astrid (AITD-616).
                 urlScheme: Brand.urlScheme,
                 handoffClientId: DesktopHandoff.clientId,
+                // The build on every core request, as the URLSession calls state it (ADEV-937).
+                appVersion: AnalyticsPlatformHeader.appVersion,
                 credentials: CoreCredentials(),
                 background: !testing)
         } catch {
@@ -94,6 +96,7 @@ final class AppCore: ObservableObject {
             return try! CoreSession(
                 cachePath: cachePath, baseURL: Constants.API.baseURL,
                 platform: platform, urlScheme: Brand.urlScheme, handoffClientId: DesktopHandoff.clientId,
+                appVersion: AnalyticsPlatformHeader.appVersion,
                 credentials: CoreCredentials(), background: !testing)
         }
     }
