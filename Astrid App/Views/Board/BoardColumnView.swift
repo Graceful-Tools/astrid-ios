@@ -339,7 +339,7 @@ struct BoardColumnView: View {
             // frame is the column background itself, not an overlay.
             RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardColumnRadius)
                 .strokeBorder(isTargeted ? Color.accentColor : Color.clear,
-                              lineWidth: 3)
+                              lineWidth: AstridTokens.Layout.Comfortable.boardDropRing)
         )
         // The drop indicator, drawn OVER the cards rather than inserted
         // between them. As a sibling in the card stack it pushed the hovered

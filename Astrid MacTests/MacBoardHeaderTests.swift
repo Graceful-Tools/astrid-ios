@@ -43,6 +43,14 @@ final class MacBoardHeaderTests: XCTestCase {
         XCTAssertNil(MacQuickAddBar.controlWidth(.list), "the list's add row keeps its own control")
     }
 
+    /// ADEV-955: the add card is drawn like the card above it — a row's corners and insets in the
+    /// list, a board card's corners on the board — from the layout tokens, not its own literals.
+    func testADEV_955AddCardTakesTheRowAndCardShape() {
+        XCTAssertEqual(MacQuickAddBar.cornerRadius(.list), AstridTokens.Layout.Compact.rowRadius)
+        XCTAssertEqual(MacQuickAddBar.cornerRadius(.boardColumn), AstridTokens.Layout.Compact.boardCardRadius)
+        XCTAssertEqual(MacQuickAddBar.horizontalPadding(.list), AstridTokens.Layout.Compact.rowPaddingX)
+    }
+
     /// Every symbol iOS draws is compiled into the Mac app too, as a template the theme colours.
     func testADEV_490EverySymbolIsInTheMacApp() throws {
         for symbol in BoardColumnSymbol.allCases {

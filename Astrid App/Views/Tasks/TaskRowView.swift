@@ -303,14 +303,14 @@ struct TaskRowView: View {
                                             .lineLimit(1)
                                     }
                                     .foregroundColor(palette.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
+                                    .padding(.horizontal, AstridTokens.Layout.Comfortable.chipPaddingX)
+                                    .padding(.vertical, AstridTokens.Layout.Comfortable.chipPaddingY)
                                     .background(getBadgeBackground())
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(getBorderColor(), lineWidth: 1)
+                                        RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.chipRadius)
+                                            .stroke(getBorderColor(), lineWidth: AstridTokens.Layout.Comfortable.chipBorderWidth)
                                     )
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.chipRadius))
                                 }
                                 if chipLists.count > 2 {
                                     Text("+\(chipLists.count - 2)")
@@ -331,12 +331,12 @@ struct TaskRowView: View {
         // inset is cut by the same amount the card's outer margin grew
         // (LazyVStack padding in BoardColumnView) so the checkbox stays
         // put while the card itself gets narrower. List view: 14 / 16.
-        .padding(.vertical, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingY : 14)
+        .padding(.vertical, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingY : AstridTokens.Layout.Comfortable.rowPaddingY)
         // A board card's leading padding puts its checkbox and title in the list's columns
         // (BoardColumnGeometry, ADEV-483); its trailing side keeps the card padding.
         .padding(.leading, embeddedInCard ? BoardColumnGeometry.cardLeadingPadding : RowTextColumn.paddingX)
         .padding(.trailing, embeddedInCard ? AstridTokens.Layout.Comfortable.boardCardPaddingX : RowTextColumn.paddingX)
-        .frame(minHeight: 76)  // Min height: title(~22pt) + spacing(6pt) + metadata(~18pt) + padding(28pt)
+        .frame(minHeight: AstridTokens.Layout.Comfortable.rowMinHeight)  // Min height: title(~22pt) + spacing(6pt) + metadata(~18pt) + padding(28pt)
         .background(
             // Main card background. Suppressed when embedded in a board card — the host
             // supplies the single card background there.
