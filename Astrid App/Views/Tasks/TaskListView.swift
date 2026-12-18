@@ -593,35 +593,9 @@ struct TaskListView: View {
                     }
                 }
             }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 20)
-                    .onEnded { value in
-                        // Suppress the swipe-to-open-sidebar gesture when
-                        // the board view is active — the column carousel
-                        // owns horizontal pans in that mode. Mirrors the
-                        // web's shouldHandleMobileListSwipe gate.
-                        let gate = MobileListSwipeGateState(
-                            isMobile: !usesSplitLayout,
-                            mobileView: "list",
-                            showMobileSidebar: false, // sidebar is owned by parent; this view fires only when sidebar is closed
-                            isBoardMode: taskViewMode == .board
-                        )
-                        guard shouldHandleMobileListSwipe(gate) else { return }
-
-                        let isHorizontal = value.translation.width > abs(value.translation.height)
-                        let isRight = value.translation.width > 0
-                        let meetsThreshold = value.translation.width > 80
-                            || value.predictedEndTranslation.width > 200
-                        if isHorizontal && isRight && meetsThreshold {
-                            onMenuTap?()
-                        }
-                    }
-            )
-            .leadingEdgeSwipe(
-                isEnabled: !usesSplitLayout && taskViewMode != .board
-            ) {
-                onMenuTap?()
-            }
+            // Swipe to open the sidebar; the board's column carousel owns its own pans. Shared
+            // with a project's list view (ADEV-931).
+            .listSidebarSwipe(isBoardMode: taskViewMode == .board, onOpenSidebar: onMenuTap)
             .navigationTitle("")
             .navigationDestination(item: $taskToNavigateTo) { task in
                 getTaskDetailView(for: task)
