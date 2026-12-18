@@ -1153,6 +1153,43 @@ export const rules = [
     },
   },
   {
+    id: 'public-section-headers-match-projects',
+    why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does.',
+    dirs: ['Astrid App/Views', 'Astrid Mac'],
+    toggle: 'Astrid App/Views/Components/SidebarProjectSections.swift',
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        const lines = ctx.lines(file)
+        lines.forEach((l, i) => {
+          if (isComment(l) || !/\bSidebarSectionHeaderToggle\(/.test(l)) return
+          let j = i - 1
+          while (j >= 0 && (lines[j].trim() === '' || isComment(lines[j]))) j--
+          if (j < 0 || !/header:\s*\{\s*$/.test(lines[j])) {
+            violations.push({ file, line: i + 1,
+              message: 'draws a public section heading as a row — put it in the Section\'s `header:` slot, as Favorites and projects are' })
+          }
+        })
+      }
+      if (ctx.exists(this.toggle)) {
+        const lines = ctx.lines(this.toggle)
+        const start = lines.findIndex((l) => /struct SidebarSectionHeaderToggle\b/.test(l))
+        const end = start < 0 ? -1 : lines.findIndex((l, k) => k > start && /^}/.test(l))
+        const body = start < 0 ? [] : lines.slice(start, end < 0 ? undefined : end)
+        const chevron = body.findIndex((l) => !isComment(l) && /"chevron\.right"/.test(l))
+        const title = body.findIndex((l) => !isComment(l) && /\bsection\.title\b/.test(l))
+        if (start < 0 || chevron < 0 || title < 0) {
+          violations.push({ file: this.toggle, line: 0,
+            message: 'no longer has SidebarSectionHeaderToggle with a chevron and section.title — point public-section-headers-match-projects at its new shape' })
+        } else if (chevron < title) {
+          violations.push({ file: this.toggle, line: start + chevron + 1,
+            message: 'puts the public heading\'s chevron before its title — a project\'s chevron follows its name' })
+        }
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'quick-add-asks-core',
     why: 'ADEV-953: iOS quick add worked a new task\'s defaults out in Swift (applyListDefaults, calculateDateTime, the My Tasks filter fallback) and built its Who options with its own sort and agent fetch, after the Mac had moved onto the core. Defaults come from ListQuickAddDefaults (core quickAddDefaults) and Who from AssigneePicks (core assigneeOptions); a quick-add view reads no list default or filter itself.',
     files: ['Astrid App/Views/Tasks/QuickAddTaskView.swift', 'Astrid App/Views/Tasks/QuickAddPickerSheet.swift',
