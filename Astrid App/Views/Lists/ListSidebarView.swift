@@ -389,12 +389,6 @@ struct ListSidebarView: View {
     private var featuredCollaborativeSection: some View {
         if !collaborativePublicLists.isEmpty {
             Section {
-                // Header: hides and shows the rows and See-all below it (ADEV-890, core D79)
-                SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: sectionCollapse)
-                    .font(Theme.Typography.caption1())
-                    .textCase(.uppercase)
-                    .listRowInsets(EdgeInsets(top: 0, leading: Theme.spacing12, bottom: Theme.spacing4, trailing: Theme.spacing12))
-
                 // Show max 2 collaborative lists
                 ForEach(sectionCollapse.visibleRows(Array(collaborativePublicLists.prefix(2)), in: .publicSharedLists)) { list in
                     ListRowView(
@@ -421,6 +415,9 @@ struct ListSidebarView: View {
                     .font(Theme.Typography.caption1())
                     .foregroundColor(Theme.accent)
                 }
+            } header: {
+                // Hides and shows the rows and See-all; drawn like Favorites and a project (ADEV-890, ADEV-940)
+                SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: sectionCollapse)
             }
         }
     }
@@ -429,12 +426,6 @@ struct ListSidebarView: View {
     private var featuredSuggestedSection: some View {
         if !suggestedPublicLists.isEmpty {
             Section {
-                // Header: hides and shows the rows and See-all below it (ADEV-890, core D79)
-                SidebarSectionHeaderToggle(section: .publicLists, collapse: sectionCollapse)
-                    .font(Theme.Typography.caption1())
-                    .textCase(.uppercase)
-                    .listRowInsets(EdgeInsets(top: 0, leading: Theme.spacing12, bottom: Theme.spacing4, trailing: Theme.spacing12))
-
                 // Show max 2 suggested lists
                 ForEach(sectionCollapse.visibleRows(Array(suggestedPublicLists.prefix(2)), in: .publicLists)) { list in
                     ListRowView(
@@ -461,6 +452,9 @@ struct ListSidebarView: View {
                     .font(Theme.Typography.caption1())
                     .foregroundColor(Theme.accent)
                 }
+            } header: {
+                // Hides and shows the rows and See-all; drawn like Favorites and a project (ADEV-890, ADEV-940)
+                SidebarSectionHeaderToggle(section: .publicLists, collapse: sectionCollapse)
             }
         }
     }
