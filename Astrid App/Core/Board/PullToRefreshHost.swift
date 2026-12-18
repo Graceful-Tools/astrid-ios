@@ -17,6 +17,29 @@ enum PullToRefreshHost: Equatable {
         showingBoard ? .boardColumns : .page
     }
 
+    /// A project opened from the sidebar (ADEV-935): its board pages columns as a list's does, so
+    /// it takes the same answer.
+    static func forProject(viewMode: String) -> PullToRefreshHost {
+        resolve(showingBoard: viewMode == ProjectViewMode.board)
+    }
+
     var pageIsRefreshable: Bool { self == .page }
     var columnsAreRefreshable: Bool { self == .boardColumns }
+}
+
+/// What every pull runs, whether on a list, a list's board or a project (AITD-670, ADEV-935): one
+/// action, so the screens cannot drift.
+@MainActor
+enum PullToRefresh {
+    /// A full sync pass, then a nudge to the external sync providers (debounced no-ops when not
+    /// connected or nothing is linked). A failed pass is not shown: the cache keeps what it had.
+    static func run(includeUserTasks: Bool = false) async {
+        try? await SyncManager.shared.performFullSync(includeUserTasks: includeUserTasks)
+        nudgeSyncProviders()
+    }
+
+    static func nudgeSyncProviders() {
+        GitHubSyncService.shared.scheduleSync()
+        GoogleTasksSyncService.shared.scheduleSync()
+    }
 }
