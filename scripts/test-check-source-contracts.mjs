@@ -291,6 +291,13 @@ const trips = {
     'Astrid App/Views/Lists/Project.swift': 'Menu {\n    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: s) {}\n}\n',
     'Astrid App/Views/Lists/Other.swift': '// "project_view.adding_to" was the old menu\nQuickAddTaskView(selectedList: target)\n',
   }),
+  'quick-add-asks-core': () => fixture({
+    'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
+      + '.onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }\n'
+      + 'let due = currentList?.defaultDueDate\n',
+    'Astrid App/Views/Tasks/QuickAddPickerSheet.swift': 'let users = try await RemoteResourceService.shared.searchUsersWithAIAgents(query: "")\n',
+    'Astrid Mac/Views/MacQuickAddBar.swift': '.accessibilityIdentifier("tasks.quickAdd.defaultDueDate")\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -335,6 +342,12 @@ test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never 
 test('ADEV-900 project-composer-has-no-list-picker flags the composer list menu, never a comment', () => {
   const found = violations(trips['project-composer-has-no-list-picker'](), 'project-composer-has-no-list-picker')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
+})
+
+test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {
+  const found = violations(trips['quick-add-asks-core'](), 'quick-add-asks-core')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), [
+    'Astrid App/Views/Tasks/QuickAddTaskView.swift:3', 'Astrid App/Views/Tasks/QuickAddPickerSheet.swift:1'])
 })
 
 test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {

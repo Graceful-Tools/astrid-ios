@@ -78,4 +78,67 @@ final class ListQuickAddDefaultsTests: XCTestCase {
         XCTAssertNil(ListQuickAddDefaults.resolve(list, currentUserId: nil).repeating)
         XCTAssertNil(ListQuickAddDefaults.resolve(nil, currentUserId: nil).repeating)
     }
+
+    // MARK: - ADEV-953: iOS quick add takes every default from the core
+
+    private func iso(_ date: Date?) -> String? { date.map { ISO8601DateFormatter().string(from: $0) } }
+
+    private var opinionatedList: TaskList {
+        var list = TaskList(id: "l1", name: "Work", privacy: .PRIVATE)
+        list.defaultPriority = 2
+        list.defaultAssigneeId = "user-9"
+        list.defaultDueDate = "tomorrow"
+        list.defaultDueTime = "17:00"
+        list.defaultIsPrivate = true
+        list.defaultRepeating = "weekly"
+        return list
+    }
+
+    /// The task iOS quick add creates in a list with every default set is the core's answer: the
+    /// same priority, assignee, timed due date, privacy and repeat the Mac's add bar gives.
+    func testADEV953_aListsDefaultsGiveTheCoresTask() {
+        let fields = ListQuickAddDefaults.quickAddFields(
+            list: opinionatedList, myTasks: nil, currentUserId: me, now: now, timeZone: california)
+        XCTAssertEqual(fields.priority, 2)
+        XCTAssertEqual(fields.assigneeId, "user-9")
+        XCTAssertEqual(iso(fields.whenDate), "2026-09-09T00:00:00Z")
+        XCTAssertEqual(iso(fields.whenTime), "2026-09-09T00:00:00Z", "a default time makes a timed task")
+        XCTAssertTrue(fields.isPrivate)
+        XCTAssertEqual(fields.repeating, "weekly")
+    }
+
+    /// What the person picked or typed wins over the list's defaults; "unassigned" is a choice.
+    func testADEV953_choicesAndTypedValuesBeatTheDefaults() {
+        let typedDue = ISO8601DateFormatter().date(from: "2026-12-25T00:00:00Z")!
+        let fields = ListQuickAddDefaults.quickAddFields(
+            list: opinionatedList, myTasks: nil, currentUserId: me,
+            chosenPriority: 1, chosenAssigneeId: "unassigned",
+            parsedPriority: 3, parsedDue: typedDue, parsedRepeating: "daily",
+            now: now, timeZone: california)
+        XCTAssertEqual(fields.priority, 3, "typed priority beats the picker and the list")
+        XCTAssertNil(fields.assigneeId, "unassigned is nobody")
+        XCTAssertEqual(iso(fields.whenDate), "2026-12-25T00:00:00Z")
+        XCTAssertNil(fields.whenTime, "a typed date is all-day")
+        XCTAssertEqual(fields.repeating, "daily")
+    }
+
+    /// My Tasks has no list: its filter stands in for defaults (one priority, a due day), asked of
+    /// the same core rule, and the task is still the creator's.
+    func testADEV953_myTasksFilterStandsInForDefaults() {
+        let prefs = MyTasksPreferences(filterPriority: [3], filterDueDate: "today")
+        let fields = ListQuickAddDefaults.quickAddFields(
+            list: nil, myTasks: prefs, currentUserId: me, now: now, timeZone: california)
+        XCTAssertEqual(fields.priority, 3)
+        XCTAssertEqual(fields.assigneeId, me)
+        XCTAssertEqual(iso(fields.whenDate), "2026-09-07T00:00:00Z")
+        XCTAssertNil(fields.whenTime)
+        XCTAssertFalse(fields.isPrivate)
+
+        let unfiltered = ListQuickAddDefaults.quickAddFields(
+            list: nil, myTasks: MyTasksPreferences(filterPriority: [1, 2]), currentUserId: me,
+            now: now, timeZone: california)
+        XCTAssertEqual(unfiltered.priority, 0, "two priorities filtered is no default")
+        XCTAssertNil(unfiltered.whenDate)
+        XCTAssertEqual(unfiltered.assigneeId, me)
+    }
 }

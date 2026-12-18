@@ -57,6 +57,61 @@ enum ListQuickAddDefaults {
         return (try? CoreRules.quickAddDefaults(list: probe, userId: currentUserId))?.assigneeId
     }
 
+    // MARK: - iOS quick add (ADEV-953)
+
+    /// What iOS quick add creates. Every default is the core's answer; what the person picked on
+    /// the checkbox or typed into the title only fills in over it.
+    struct Fields: Equatable {
+        var priority: Int
+        var assigneeId: String?
+        /// The due date; a date alone is all-day.
+        var whenDate: Date?
+        /// The same instant when the task is timed, nil when all-day.
+        var whenTime: Date?
+        var isPrivate: Bool
+        var repeating: String?
+    }
+
+    /// The draft the quick-add checkbox previews and the task `addTask` creates.
+    ///
+    /// - `list` nil is My Tasks: `myTasks`' filter stands in for its defaults (one priority
+    ///   filtered, a due-day filter), asked of the same core rule, so iOS keeps adding a task the
+    ///   view will show and no Swift date maths survives.
+    /// - `chosenAssigneeId`: the checkbox's pick, `"unassigned"` for nobody, nil for not picked.
+    /// - `parsed…`: what the smart parser read from the title. A typed date is all-day.
+    static func quickAddFields(list: TaskList?, myTasks: MyTasksPreferences?, currentUserId: String?,
+                               chosenPriority: Int? = nil, chosenAssigneeId: String? = nil,
+                               parsedPriority: Int? = nil, parsedDue: Date? = nil,
+                               parsedRepeating: String? = nil, now: Date = Date(),
+                               timeZone: TimeZone = .current) -> Fields {
+        let wired = list.map(wire) ?? myTasks.flatMap(myTasksDefaults)
+        let answer: QuickAddDefaults
+        do {
+            answer = try CoreRules.quickAddDefaults(
+                list: wired, userId: currentUserId, now: now, timeZone: timeZone,
+                priority: parsedPriority ?? chosenPriority, assigneeId: chosenAssigneeId)
+        } catch {
+            AppLog.debug("❌ [ListQuickAddDefaults] quickAddDefaults failed: \(error)")
+            answer = QuickAddDefaults(priority: parsedPriority ?? chosenPriority ?? 0, assigneeId: nil,
+                                      dueDateTime: nil, isAllDay: true, repeating: nil, isPrivate: false)
+        }
+        let due = parsedDue ?? answer.dueDateTime
+        let timed = parsedDue == nil && !answer.isAllDay
+        return Fields(priority: answer.priority, assigneeId: answer.assigneeId,
+                      whenDate: due, whenTime: timed ? due : nil,
+                      isPrivate: answer.isPrivate, repeating: parsedRepeating ?? answer.repeating)
+    }
+
+    /// My Tasks' filter, read as the defaults of a list it is not.
+    private static func myTasksDefaults(_ prefs: MyTasksPreferences) -> QuickAddList? {
+        let priorities = prefs.filterPriority ?? []
+        let due = prefs.filterDueDate.flatMap { $0 == "all" || $0.isEmpty ? nil : $0 }
+        guard priorities.count == 1 || due != nil else { return nil }
+        return QuickAddList(id: "my-tasks", name: "",
+                            defaultPriority: priorities.count == 1 ? priorities[0] : nil,
+                            defaultDueDate: due)
+    }
+
     private static func wire(_ list: TaskList) -> QuickAddList {
         QuickAddList(id: list.id, name: list.name, defaultPriority: list.defaultPriority,
                      defaultRepeating: list.defaultRepeating, defaultAssigneeId: list.defaultAssigneeId,
