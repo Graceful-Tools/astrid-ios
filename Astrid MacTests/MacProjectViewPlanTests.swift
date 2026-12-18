@@ -102,23 +102,23 @@ final class MacProjectViewPlanTests: XCTestCase {
 
     /// ADEV-828: with no list picked in the menu, the task goes where the core says (spec rule 7):
     /// the person's default list while it is one of the project's, else the first.
-    func testANewTaskGoesToTheCoresList_ADEV828() throws {
+    /// ADEV-933: the pick is the core's too, and so is the List row it offers.
+    func testANewTaskGoesToTheCoresList_ADEV828_ADEV933() throws {
         var web = TaskList(id: "web", name: "Web")
         web.projectId = "p1"
         var ios = TaskList(id: "ios", name: "iOS")
         ios.projectId = "p1"
         let lists = [web, ios]
-        XCTAssertEqual(MacProjectViewPlan.newTaskList(projectId: "p1", picked: nil, rowIds: ["web", "ios"],
-                                                      savedListIds: nil, lists: lists,
-                                                      filterInLists: nil, defaultListId: "ios")?.id, "ios")
-        XCTAssertEqual(MacProjectViewPlan.newTaskList(projectId: "p1", picked: "web", rowIds: ["web", "ios"],
-                                                      savedListIds: nil, lists: lists,
-                                                      filterInLists: nil, defaultListId: "ios")?.id, "web",
+        func answer(_ picked: String?) -> ProjectViewRule.NewTask? {
+            MacProjectViewPlan.newTask(projectId: "p1", picked: picked, savedListIds: nil, lists: lists,
+                                       filterInLists: nil, defaultListId: "ios")
+        }
+        XCTAssertEqual(answer(nil)?.list(in: lists)?.id, "ios")
+        XCTAssertEqual(answer("web")?.list(in: lists)?.id, "web",
                        "a list picked in the menu wins while it is still one of the project's")
-        XCTAssertEqual(MacProjectViewPlan.newTaskList(projectId: "p1", picked: "gone", rowIds: ["web", "ios"],
-                                                      savedListIds: nil, lists: lists,
-                                                      filterInLists: nil, defaultListId: "ios")?.id, "ios",
+        XCTAssertEqual(answer("gone")?.list(in: lists)?.id, "ios",
                        "a pick that is no longer the project's falls back to the core")
+        XCTAssertEqual(answer(nil)?.listRow(lists: lists).map(\.id), ["web", "ios"])
     }
 
     /// ADEV-764: the sort the menu shows is the saved one, or List when none is saved.

@@ -76,7 +76,8 @@ struct MacDraftDefaultsPicker: View {
     /// False on a board that refuses a priority (AITD-491): the row would set a value the new
     /// task drops.
     var offersPriority = true
-    /// A project's lists, for the List row (ADEV-927); empty outside a project.
+    /// A project's lists, for the List row (ADEV-927): the core's choices when it offers the row
+    /// (`ProjectViewRule.NewTask.listRow`, ADEV-933); empty outside a project or when not offered.
     var listChoices: [TaskList] = []
     /// The list the task is going to, which the List row shows.
     var chosenListId: String? = nil
@@ -84,7 +85,7 @@ struct MacDraftDefaultsPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if ProjectQuickAddList.offersPicker(listChoices), let onChooseList {
+            if !listChoices.isEmpty, let onChooseList {
                 Text(NSLocalizedString("lists.list", comment: ""))
                     .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
                 Picker("", selection: Binding(
