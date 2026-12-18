@@ -197,22 +197,7 @@ struct MainTabView: View {
                         featuredList: $featuredList,
                         searchText: $searchText,
                         shouldScrollToTop: $shouldScrollSidebarToTop,
-                        onListTap: {
-                            // Scroll sidebar to top first (instant), then close
-                            shouldScrollSidebarToTop = true
-
-                            // Close sidebar immediately and show selected list
-                            withAnimation(ReducedMotion.drawerSpring()) {
-                                showSidebar = false
-                            }
-
-                            // Reset scroll flag and haptic feedback when sidebar finishes closing
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                shouldScrollSidebarToTop = false
-                                let impact = UIImpactFeedbackGenerator(style: .light)
-                                impact.impactOccurred()
-                            }
-                        }
+                        onListTap: { closeSidebar() }
                     )
                     .environmentObject(authManager)
                     .toolbarBackground(.visible, for: .navigationBar)
@@ -228,16 +213,7 @@ struct MainTabView: View {
             // Main content - slides to the right to reveal sidebar underneath
             NavigationStack {
                 if selectedListId == "settings" {
-                    SettingsView(onMenuTap: {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        withAnimation(ReducedMotion.drawerSpring()) {
-                            showSidebar = true
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                            let impact = UIImpactFeedbackGenerator(style: .light)
-                            impact.impactOccurred()
-                        }
-                    })
+                    SettingsView(onMenuTap: openSidebar)
                         .environmentObject(authManager)
                 } else if selectedListId == "profile", let userId = authManager.userId {
                     UserProfileView(userId: userId, isRootDestination: true)
@@ -250,23 +226,14 @@ struct MainTabView: View {
                                     let meetsThreshold = value.translation.width > 80
                                         || value.predictedEndTranslation.width > 200
                                     if isHorizontal && isRight && meetsThreshold {
-                                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                                        withAnimation(ReducedMotion.drawerSpring()) {
-                                            showSidebar = true
-                                        }
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                            let impact = UIImpactFeedbackGenerator(style: .light)
-                                            impact.impactOccurred()
-                                        }
+                                        openSidebar()
                                     }
                                 }
                         )
                 } else if let projectId = ProjectViewRule.projectId(fromSelection: selectedListId) {
                     // A project opened from the sidebar (ADEV-711).
-                    ProjectTasksView(projectId: projectId, onMenuTap: {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        withAnimation(ReducedMotion.drawerSpring()) { showSidebar = true }
-                    })
+                    // The same open as a list's, haptic included (ADEV-931).
+                    ProjectTasksView(projectId: projectId, onMenuTap: openSidebar)
                 } else {
                     TaskListView(
                         selectedListId: $selectedListId,
@@ -274,21 +241,7 @@ struct MainTabView: View {
                         featuredList: $featuredList,
                         searchText: $searchText,
                         forcePushNavigation: usesSplitLayout,
-                        onMenuTap: {
-                            // Dismiss keyboard first (important: must happen before sidebar animation)
-                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-
-                            // Open sidebar
-                            withAnimation(ReducedMotion.drawerSpring()) {
-                                showSidebar = true
-                            }
-
-                            // Haptic feedback when sidebar finishes opening (after animation completes)
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                let impact = UIImpactFeedbackGenerator(style: .light)
-                                impact.impactOccurred()
-                            }
-                        }
+                        onMenuTap: openSidebar
                     )
                 }
             }
@@ -332,16 +285,9 @@ struct MainTabView: View {
 
                                     // If dragged left more than 100 points or high velocity, dismiss
                                     if value.translation.width < -100 || value.predictedEndTranslation.width < -200 {
-                                        withAnimation(ReducedMotion.drawerSpring()) {
+                                        SidebarDrawer.close(onSettled: { shouldScrollSidebarToTop = false }) {
                                             showSidebar = false
                                             dragOffset = 0
-                                        }
-
-                                        // Reset scroll flag and haptic feedback when sidebar finishes closing
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                            shouldScrollSidebarToTop = false
-                                            let impact = UIImpactFeedbackGenerator(style: .light)
-                                            impact.impactOccurred()
                                         }
                                     } else {
                                         // Snap back to open position - also reset scroll flag
@@ -352,26 +298,23 @@ struct MainTabView: View {
                                     }
                                 }
                         )
-                        .onTapGesture {
-                            // Scroll sidebar to top first (instant), then close
-                            shouldScrollSidebarToTop = true
-
-                            // Tap task list to close
-                            withAnimation(ReducedMotion.drawerSpring()) {
-                                showSidebar = false
-                            }
-
-                            // Reset scroll flag and haptic feedback when sidebar finishes closing
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                shouldScrollSidebarToTop = false
-                                let impact = UIImpactFeedbackGenerator(style: .light)
-                                impact.impactOccurred()
-                            }
-                        }
+                        .onTapGesture { closeSidebar() }
                 }
                 .ignoresSafeArea()
             }
         }
+    }
+
+    /// Every phone screen's sidebar open: a list's, a project's, Settings' and the profile's
+    /// (ADEV-931: the project's had lost its haptic when each screen copied this).
+    private func openSidebar() {
+        SidebarDrawer.open { showSidebar = true }
+    }
+
+    /// Close it, scrolling it back to the top on the way out so it reopens where it started.
+    private func closeSidebar() {
+        shouldScrollSidebarToTop = true
+        SidebarDrawer.close(onSettled: { shouldScrollSidebarToTop = false }) { showSidebar = false }
     }
 
     // MARK: - iPad Layout

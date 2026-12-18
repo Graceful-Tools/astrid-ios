@@ -574,23 +574,14 @@ struct iPadTaskManagerView: View {
 
     /// Open the picker drawer — the hamburger's action, and the reveal swipe's.
     private func openSidebar() {
-        // Dismiss the keyboard first; a drawer sliding out from under one looks broken.
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                        to: nil, from: nil, for: nil)
-        withAnimation(Self.drawerAnimation) { showingSidebar = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
+        SidebarDrawer.open(animation: Self.drawerAnimation, effects: .live) { showingSidebar = true }
     }
 
     /// Close it, scrolling it back to the top on the way out so it reopens where it started.
     private func closeSidebar() {
         shouldScrollSidebarToTop = true
-        withAnimation(Self.drawerAnimation) { showingSidebar = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            shouldScrollSidebarToTop = false
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
+        SidebarDrawer.close(animation: Self.drawerAnimation, effects: .live,
+                            onSettled: { shouldScrollSidebarToTop = false }) { showingSidebar = false }
     }
 
     /// The drawer itself, sitting underneath the content that slides off it. One copy: it is the
