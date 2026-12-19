@@ -143,6 +143,19 @@ enum iPadPaneLayout {
         return frame
     }
 
+    /// The room the app keeps at the bottom of an iPad window for the keyboard (ADEV-963). SwiftUI's
+    /// own keyboard avoidance kept a docked keyboard's room after the keyboard floated, and swallowed
+    /// the home indicator's inset with it (iPadOS 27.2, build 1750 and the second pass). So on iPad
+    /// the panes ignore the bottom safe area and pad by this: never less than the window's own
+    /// bottom inset (the home indicator), and the part of the window a docked keyboard covers.
+    /// A floating keyboard takes no room. `keyboardFrame` is in the window's coordinates.
+    static func keyboardBottomRoom(keyboardFrame: CGRect?, window: CGRect, screen: CGRect,
+                                   windowBottomInset: CGFloat) -> CGFloat {
+        guard let keyboardFrame, !keyboardFrame.isEmpty,
+              !keyboardIsFloating(frame: keyboardFrame, screen: screen) else { return windowBottomInset }
+        return max(window.maxY - keyboardFrame.minY, windowBottomInset)
+    }
+
     /// What a left-to-right swipe on the list reveals (ADEV-967). The list picker, wherever it is
     /// out of sight: the drawer where it has no pane, or the hidden 3-column pane. In 2-column
     /// landscape with a task open the swipe closes the task instead, as it always has there.

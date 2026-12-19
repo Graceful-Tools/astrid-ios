@@ -107,13 +107,31 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     func test_ADEV963_theFloatingKeyboardLeavesTheAddBarWhereItRests() throws {
         launchLocal(.landscapeLeft)
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
-        let restingMaxY = field.frame.maxY
+        // The add button, not the field: the focused field grows toward the keyboard's top, and
+        // with no docked keyboard its frame runs to the window's edge while the bar stays put.
+        let addButton = app.buttons["quickAdd.add"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 5), "no add button")
+        let restingMaxY = addButton.frame.maxY
         field.tap()
         try waitForKeyboard()
         let keyboard = app.keyboards.firstMatch
+        let window = app.windows.firstMatch.frame
+        // Docked first, the path Jon hit: the simulator remembers a floating keyboard, so spread
+        // it back out when it comes up floating. The app keeps the docked room itself on iPad now,
+        // so the bar must clear it.
+        var docked = false
+        for _ in 0..<4 where !docked {
+            Thread.sleep(forTimeInterval: 1)
+            docked = keyboard.exists && keyboard.frame.width >= window.width - 1
+            if !docked { keyboard.pinch(withScale: 3, velocity: 2) }
+        }
+        if docked {
+            attach("ADEV-963 docked keyboard")
+            XCTAssertLessThanOrEqual(addButton.frame.maxY, keyboard.frame.minY + 2,
+                                     "the docked keyboard covers the add-task field")
+        }
         // Pinching the docked keyboard in floats it, as on a real iPad. The simulator misses the
         // pinch now and then (measured: one run in two), so try a few times.
-        let window = app.windows.firstMatch.frame
         var floated = false
         for _ in 0..<4 where !floated {
             keyboard.pinch(withScale: 0.3, velocity: -2)
@@ -125,7 +143,7 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
             throw XCTSkip("The keyboard did not float on this simulator.")
         }
         attach("ADEV-963 floating keyboard")
-        XCTAssertEqual(field.frame.maxY, restingMaxY, accuracy: 20,
+        XCTAssertEqual(addButton.frame.maxY, restingMaxY, accuracy: 8,
                        "the add-task bar moved up for a floating keyboard")
     }
 
