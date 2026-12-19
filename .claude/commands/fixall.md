@@ -26,6 +26,19 @@ from the same board-scoped queue. A scheduled run respects `ASTRID_FIXALL_MAX_TA
 launcher defaults to one newly claimed task); that cap is not permission to ignore a question
 or the reply that woke it.
 
+**Never wait on Jon; work the queue until Ready is empty** (Jon, 2026-12-19: *"It should never
+block on waiting on user. It should just pick up new tasks until ready is empty."*). A task that
+needs him (a Decision, an unanswered approval card, anything only he can do) is handed back to
+his Inbox and stops *that task*, not the run:
+- Commit its work in progress on its branch, hand it back, and claim the next Ready task at once.
+- A handed-back task does not count toward `ASTRID_FIXALL_MAX_TASKS`. Only a task worked to
+  landing (or to a slice landed) counts.
+- The run ends `RESULT: OK` and names the task as handed back. `FAILED` is for a broken run.
+  A FAILED run ends the chain, so the next task waited for the next tick: on 2026-12-18 a run
+  reported FAILED on an unanswered card, and a run that asked a question landed nothing, both
+  with Ready tasks left.
+- Never stop to wait for an answer. His answer resumes the task on a later run.
+
 **This runs on a schedule.** `cc.astrid.fixall` (see `scripts/launchd/cc.astrid.fixall.plist.template`,
 installed with `scripts/launchd/install.sh`)
 fires an unattended pass at `:00` and `:30`, interleaved with the Copilot workflow's `:15`/`:45`.
@@ -334,7 +347,7 @@ In the scheduled run, a tool call that `.claude/settings.json` does not allow is
 simply refused. `scripts/fixall-loop.sh` installs a `PermissionRequest` hook
 (`scripts/fixall-permission-hook.mjs`, rules in `scripts/lib/permission-decision.mjs`). The hook
 posts the request on the run's claimed task as a decision signed by Claude: **1. Allow once / 2.
-Allow for this task / 3. Deny**. It then waits up to 20 minutes (`FIXALL_APPROVAL_WAIT_SECONDS`)
+Allow for this task / 3. Deny**. It then waits up to 2 minutes (`FIXALL_APPROVAL_WAIT_SECONDS`; 20 until 2026-12-19)
 for Jon to tap an answer on the phone, web or Mac.
 For that wait the task is handed to the list's owner in the Inbox, so the card says **Waiting on
 you**. When the wait ends the hook gives it back to Claude in Doing, unless Jon moved it elsewhere
@@ -381,8 +394,9 @@ What the run sees:
   to the agent after the wait, so an open card showed nothing. The card ends `AGENT-HANDBACK: claude`,
   which makes it the hand-back question. Do not post another Decision or hand the task back again.
   Stop working the task: commit any work in progress on its branch, say in the report that it waits
-  on the card, and take the next task. The owner's answer resumes it on a later run, and the hook
-  then finds the answer and allows or denies without asking again.
+  on the card, and take the next Ready task. It does not count toward `ASTRID_FIXALL_MAX_TASKS`, and
+  it is not a failure: the run still ends `RESULT: OK`. The owner's answer resumes it on a later run,
+  and the hook then finds the answer and allows or denies without asking again.
 
 **A request that only reads is allowed without asking** (Jon, 2026-12-06: "give claude [the]
 capability to approve more that are safe"). `safeToAllow` in `lib/permission-decision.mjs`

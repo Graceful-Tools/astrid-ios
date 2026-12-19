@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // fixall-permission-hook.mjs: Claude Code's PermissionRequest hook for the scheduled loop
 // (ADEV-249). A request the allowlist does not cover is asked on the run's claimed task as a
-// decision, and this waits for the answer (default 20 minutes) instead of refusing outright.
+// decision, and this waits briefly for the answer (default 2 minutes) instead of refusing outright.
 // scripts/fixall-loop.sh installs it for its own `claude -p` run only; interactive sessions
 // keep their normal prompts. The rules are in lib/permission-decision.mjs.
 //
@@ -9,7 +9,7 @@
 // a broken hook must never turn into an allow.
 //
 // Env: ASTRID_FIXALL_CLAIMS_FILE (set by the loop), ASTRID_WEB_DIR (astrid-web, for the OAuth
-// pair in .env.local or the Keychain; lib/astrid-oauth-credentials.mjs), FIXALL_APPROVAL_WAIT_SECONDS (1200), FIXALL_APPROVAL_POLL_SECONDS (15),
+// pair in .env.local or the Keychain; lib/astrid-oauth-credentials.mjs), FIXALL_APPROVAL_WAIT_SECONDS (120), FIXALL_APPROVAL_POLL_SECONDS (15),
 // FIXALL_APPROVALS_USED (file of used Allow-once answers), FIXALL_APPROVALS_HINTED (file of
 // requests already sent back once with their plain form; default: beside the claims file, so it
 // lasts one run), FIXALL_APPROVALS_AUTO (log of requests allowed without asking because they only
@@ -22,13 +22,13 @@ import { fileURLToPath } from 'node:url';
 import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
   AGENT_ID, approversOf, waitingHandBack, resumeAfterWait, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
-  timeoutMessage, givesBackAfterWait,
+  timeoutMessage, givesBackAfterWait, APPROVAL_WAIT_DEFAULT_SECONDS,
 } from './lib/permission-decision.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = process.env.ASTRID_WEB_DIR || process.env.ASTRID_WEB || path.join(REPO, '..', 'astrid-web');
 const API = process.env.ASTRID_API || 'https://www.astrid.cc';
-const WAIT = Number(process.env.FIXALL_APPROVAL_WAIT_SECONDS || 1200);
+const WAIT = Number(process.env.FIXALL_APPROVAL_WAIT_SECONDS || APPROVAL_WAIT_DEFAULT_SECONDS);
 const POLL = Number(process.env.FIXALL_APPROVAL_POLL_SECONDS || 15);
 const USED = process.env.FIXALL_APPROVALS_USED
   || path.join(os.homedir(), 'Library', 'Application Support', 'Astrid', 'fixall-approvals-used');

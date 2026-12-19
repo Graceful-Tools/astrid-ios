@@ -210,13 +210,24 @@ export function givesBackAfterWait(step) {
   return step?.step === 'allow' || step?.step === 'deny';
 }
 
+// Jon, 2026-12-19: "It should never block on waiting on user. It should just pick up new tasks
+// until ready is empty." The card stays open on the task and its answer resumes it on a later run,
+// so the run gives a quick tap this long and then moves on (it was 20 minutes until then).
+export const APPROVAL_WAIT_DEFAULT_SECONDS = 120;
+
+// Said to the run whenever a card goes unanswered: the stop is a hand-back, so the run reports
+// OK and keeps working the queue. On 2026-12-18 a run reported FAILED here, which ended the chain.
+const KEEP_GOING = 'This is not a failure: the task waits on the person, not on you. It does not count toward ' +
+  'ASTRID_FIXALL_MAX_TASKS, so take the next Ready task now and keep going until Ready is empty or the clock ' +
+  'says stop. End with RESULT: OK, naming this task as handed back on its card.';
+
 export function timeoutMessage(sig, waitMinutes, handedBack = false) {
   if (handedBack) {
     return `No answer on the task within ${waitMinutes} minutes to request ${sig}. Do not retry it. ` +
       'The task is already handed back to its owner, waiting on the request card (it ends AGENT-HANDBACK: claude), ' +
       'so do not post another Decision or hand it back again. Stop working this task: commit any work in progress ' +
       'on its branch, say in your report that it waits on that card (option 4 there allows every command the task ' +
-      'still needs), and take the next task. The answer resumes it on a later run.';
+      'still needs). The answer resumes it on a later run. ' + KEEP_GOING;
   }
   // ADEV-729: runs posted a new Decision of their own here ("1. Allow request X for this task"),
   // whose answer covered that one command, so every later command came back to Jon again.
@@ -224,7 +235,8 @@ export function timeoutMessage(sig, waitMinutes, handedBack = false) {
     'Hand the task back as .claude/commands/fixall.md describes (a comment ending AGENT-HANDBACK: claude, then ' +
     'assign-task.ts --handback). Do NOT post a Decision of your own: the request card above is the decision. ' +
     'Point at it, list the other commands this task still needs that the allowlist does not cover, and say ' +
-    'that option 4 there allows all of them at once. When it is answered, the resumed run is allowed or told why not.';
+    'that option 4 there allows all of them at once. When it is answered, the resumed run is allowed or told why not. ' +
+    KEEP_GOING;
 }
 
 /** The JSON a PermissionRequest hook prints (code.claude.com/docs/en/hooks). */
