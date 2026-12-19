@@ -501,10 +501,8 @@ struct TaskListView: View {
                                 loadingState
                             } else if taskViewMode == .board,
                                       let projectId = selectedList?.projectId {
-                                // Render the board straight from the projectId —
-                                // we don't need the full Project model to draw
-                                // columns (status lists are on ListService and
-                                // are looked up by projectId).
+                                // Drawn from the projectId: the columns are status lists
+                                // on ListService, looked up by it; no Project model needed.
                                 ProjectStatusBoardView(
                                     projectId: projectId,
                                     listId: selectedList?.id,
@@ -555,16 +553,12 @@ struct TaskListView: View {
                     }
                 }
             }
-            // Inside the stack: its hosting controller avoids the keyboard on its own, so the
-            // window root's `ignoresFloatingKeyboard()` never reached this pane (ADEV-963).
-            .ignoresFloatingKeyboard()
-            // Swipe to open the sidebar; the board's column carousel owns its own pans. Shared
-            // with a project's list view (ADEV-931).
+            .ignoresFloatingKeyboard()  // Inside the stack, and in each pushed screen (ADEV-963).
+            // Swipe opens the sidebar; the board's carousel owns its pans (ADEV-931, shared).
             .listSidebarSwipe(isBoardMode: taskViewMode == .board, onOpenSidebar: onMenuTap)
             .navigationTitle("")
             .navigationDestination(item: $taskToNavigateTo) { task in
                 getTaskDetailView(for: task)
-                    // A pushed screen is its own hosting controller (ADEV-963).
                     .ignoresFloatingKeyboard()
                     .zoomsOutOfRow(zoomSourceTaskId == task.id ? task.id : nil, in: detailZoomNamespace)
                     .onAppear {
