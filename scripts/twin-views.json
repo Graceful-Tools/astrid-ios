@@ -20,8 +20,8 @@
       "pattern": "board",
       "what": "a board column and the card in it",
       "ios": ["Astrid App/Views/Board/BoardColumnView.swift", "Astrid App/Views/Board/BoardTaskCardView.swift"],
-      "mac": ["Astrid Mac/Views/MacBoardView.swift"],
-      "platform": []
+      "mac": ["Astrid Mac/Views/MacBoardView.swift", "Astrid Mac/Views/MacBoardColumn.swift"],
+      "platform": ["ADEV-955: the Mac's list board and a project's flat board share one MacBoardColumn, as iOS's lists and projects already share BoardColumnView; nothing changes on iOS"]
     },
     {
       "pattern": "assignee-picker",

@@ -1276,6 +1276,27 @@ export const rules = [
     },
   },
   {
+    id: 'one-mac-board-column',
+    why: 'ADEV-955: iOS has one BoardColumnView for lists and projects, but the Mac drew a board column twice: the list board\'s, and a project\'s flat board, which rewrote its header, scrolling, empty state, add field and drop target. A Mac board draws MacBoardColumn; only it builds a column\'s header and empty message.',
+    dirs: ['Astrid Mac'],
+    owner: '/MacBoardColumn.swift',
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (file.endsWith(this.owner)) continue
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          const code = l.replace(/\/\/.*$/, '')
+          if (/\b(BoardColumnHeaderLeading|DoneSinceMenu)\(|\bBoardColumnEmptyMessage\.decide\(/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'builds a board column by hand — use MacBoardColumn' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'row-due-label-shared',
     why: 'ADEV-955: the iOS task row printed a timed due date with a fixed US "MMM d" pattern ("Dec 19 6:26 PM") while the Mac row said "Today 6:26 PM", as core\'s row rule does. A view takes its due text from DueDateLabel; a literal date pattern there prints one country\'s field order in every language.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],

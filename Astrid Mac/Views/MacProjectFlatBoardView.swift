@@ -28,14 +28,11 @@ struct MacProjectFlatBoardView: View {
     var onChooseList: ((String) -> Void)? = nil
     /// What picks the empty columns' art for the day, as a list's id does on its board; nil draws none.
     var artKey: String? = nil
-    /// The cached hi-fi empathy frame for an empty column (ADEV-127).
-    @ObservedObject private var empathyArt = EmpathyArtService.shared
 
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     /// Each card's list members, for its assignee picker, as the list board has them.
     @StateObject private var memberService = ListMemberService.shared
     @State private var boardWidth: CGFloat = 0
-    @State private var dropTargetColumnId: String?
 
     private var columnWidth: CGFloat {
         MacLayout.boardColumnWidth(columnCount: view.columns.count, availableWidth: boardWidth)
@@ -69,72 +66,23 @@ struct MacProjectFlatBoardView: View {
             .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
+    /// The list board's own column (`MacBoardColumn`, ADEV-955): header, scrolling cards, the empty
+    /// column's art, the add field (ADEV-828), the panel and the drop target.
     private func columnView(_ column: ProjectViewRule.BoardColumn) -> some View {
         let col = column.column
         let cards = col.kind == .done ? doneSince.filter(column.tasks) : column.tasks
-        return VStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardColumnHeaderPaddingBottom) {
-            HStack(alignment: .center, spacing: .zero) {
-                BoardColumnHeaderLeading(column: col,
-                                         size: BoardColumnGeometry.Compact.symbolSize,
-                                         padding: BoardColumnGeometry.Compact.headerSymbolPadding,
-                                         textInset: BoardColumnGeometry.Compact.textInset)
-                HStack {
-                    Text(col.name).macFont(.headline).foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    if col.kind == .done {
-                        DoneSinceMenu(since: $doneSince, count: cards.count) { text in
-                            BoardHeaderBadge {
-                                HStack(spacing: Theme.spacing4) {
-                                    Text(verbatim: text)
-                                    Image(systemName: "chevron.down").imageScale(.small)
-                                }
-                            }
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                    } else {
-                        BoardHeaderBadge { Text(verbatim: "\(cards.count)") }
-                    }
+        return MacBoardColumn(
+            column: col, count: cards.count, doneSince: $doneSince, width: columnWidth, artKey: artKey,
+            onDrop: { drop($0, onto: column) },
+            cards: { ForEach(cards) { task in card(task, in: col) } },
+            footer: {
+                if let list = newTaskList {
+                    MacQuickAddBar(selectedListId: list.id, selectionIsVirtual: false, list: list,
+                                   column: col, style: .boardColumn,
+                                   onOpen: { created in onOpenTask(created.id, nil) },
+                                   listChoices: listChoices, onChooseList: onChooseList)
                 }
-            }
-            .help(col.description)
-            // The cards scroll inside the column, so the header stays put (task e508ae5b).
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardCardGap) {
-                    ForEach(cards) { task in card(task, in: col) }
-                }
-                if cards.isEmpty {
-                    // The list board's empty column: the day's hi-fi art beside the message (ADEV-876).
-                    let art = empathyArt.art(listId: artKey, column: col)
-                    AstridSpeechBubble(message: BoardColumnEmptyMessage.decide(col).text, character: art?.image,
-                                       density: .compact, marker: art?.marker,
-                                       messageIdentifier: "board.column.empty.\(col.id)")
-                        .padding(.leading, Theme.spacing16)
-                        .padding(.vertical, Theme.spacing8)
-                }
-            }
-            .macScrollBars(showScrollBars)
-            .scrollContentBackground(.hidden)
-            .frame(maxHeight: .infinity)
-            // Add a task at the column's foot, the list board's own field (ADEV-828).
-            if let list = newTaskList, MacProjectViewPlan.columnAdds(col) {
-                MacQuickAddBar(selectedListId: list.id, selectionIsVirtual: false, list: list,
-                               column: col, style: .boardColumn,
-                               onOpen: { created in onOpenTask(created.id, nil) },
-                               listChoices: listChoices, onChooseList: onChooseList)
-            }
-        }
-        .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)
-        .frame(width: columnWidth, alignment: .leading)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(MacBoardView.columnBackground(isDropTarget: dropTargetColumnId == col.id))
-        .animation(MacMotion.fast, value: dropTargetColumnId)
-        .dropDestination(for: String.self) { payloads, _ in
-            // A list dragged from the sidebar is not a card (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
-            guard let taskId = payloads.first, ProjectBoardListDrag.listId(from: taskId) == nil
-            else { return false }
-            return drop(taskId, onto: column)
-        } isTargeted: { dropTargetColumnId = $0 ? col.id : nil }
+            })
         .accessibilityIdentifier("projectView.board.column.\(col.id)")
     }
 
