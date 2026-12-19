@@ -158,6 +158,15 @@ public extension Color {
         Color(PlatformColor.separatorColor)
         #endif
     }
+
+    /// The system background: `UIColor.systemBackground` ↔ `NSColor.windowBackgroundColor`.
+    static var platformBackground: Color {
+        #if canImport(UIKit)
+        Color(PlatformColor.systemBackground)
+        #else
+        Color(PlatformColor.windowBackgroundColor)
+        #endif
+    }
 }
 
 /// Haptics: real on iOS, no-op on macOS (or NSHapticFeedbackManager where meaningful).
