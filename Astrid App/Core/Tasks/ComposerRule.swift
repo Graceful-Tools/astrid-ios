@@ -1,0 +1,113 @@
+//  ComposerRule.swift
+//  What the add-task input shows and does on one surface (ADEV-957; core ADEV-943, `composer`
+//  rule, fixture `contracts/fixtures/composer.json`; astrid-web `docs/specs/SHARED_PATTERNS.md` I4).
+//
+//  One question, one answer: the gate (may this person add here, or only copy), placement,
+//  layout, placeholder, the list whose defaults apply, the options sheet's rows in order (with the
+//  List row's choices), and what follows a create. A call site names its surface and its list or
+//  lists; it does not decide any of these itself.
+
+import AstridCore
+import Foundation
+
+enum ComposerRule {
+    /// Where the composer is. Raw values are the core's.
+    enum Surface: String, Encodable {
+        case list, boardColumn, project, projectBoardColumn, share, globalEntry
+    }
+
+    /// How much room the surface has.
+    enum WidthClass: String, Encodable {
+        case compact, regular, wide
+    }
+
+    /// One row of the options sheet. Ids are the core's stable ones.
+    enum RowId: String, Decodable, Equatable {
+        case list, who, priority, due
+    }
+
+    enum AfterCreate: String, Decodable, Equatable {
+        case openTask, stay
+    }
+
+    struct ListPick: Decodable, Equatable {
+        let id: String
+        let name: String
+        let color: String
+    }
+
+    struct Row: Decodable, Equatable {
+        let id: RowId
+        /// The `list` row's choices; nil on the others.
+        let choices: [ListPick]?
+
+        init(id: RowId, choices: [ListPick]? = nil) {
+            self.id = id
+            self.choices = choices
+        }
+    }
+
+    struct Prompt: Decodable, Equatable {
+        let key: String
+        let listName: String?
+    }
+
+    struct Defaults: Decodable, Equatable {
+        /// The list whose defaults the new task takes; nil for My Tasks or an unchosen destination.
+        let listId: String?
+        /// The board column's status role.
+        let statusRole: String?
+        /// The List row replaces `listId`, and Who is read again for the list picked.
+        let followsPickedList: Bool
+    }
+
+    /// The composer, whole.
+    struct Composer: Decodable, Equatable {
+        let canAdd: Bool
+        let copyOnly: Bool
+        let placement: String
+        let layout: String
+        let placeholder: Prompt
+        let defaults: Defaults
+        let rows: [Row]
+        let afterCreate: AfterCreate
+
+        var rowIds: [RowId] { rows.map(\.id) }
+        func offers(_ row: RowId) -> Bool { rows.contains { $0.id == row } }
+        /// The List row's choices, in the core's order; empty when the row is not drawn.
+        var listChoices: [ListPick] { rows.first { $0.id == .list }?.choices ?? [] }
+        var opensNewTask: Bool { afterCreate == .openTask }
+        var fixedToBottom: Bool { placement == "fixedBottom" }
+
+        /// The List row's choices as the app's lists, in the core's order.
+        func listChoices(in lists: [TaskList]) -> [TaskList] {
+            let byId = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return listChoices.compactMap { byId[$0.id] }
+        }
+    }
+
+    struct Viewer: Encodable {
+        let userId: String?
+    }
+
+    struct Request: Encodable {
+        let kind = "composer"
+        let surface: Surface
+        let list: TaskList?
+        let lists: [TaskList]
+        let statusRole: String?
+        let viewer: Viewer
+        let widthClass: WidthClass
+    }
+
+    /// Ask the core for the composer on `surface`. `list` is the list the surface is on (nil for
+    /// My Tasks and the surfaces with none); `lists` the destinations on offer (a project's lists,
+    /// or every list a share or a global entry can file into).
+    static func ask(surface: Surface, list: TaskList? = nil, lists: [TaskList] = [],
+                    statusRole: String? = nil, currentUserId: String?,
+                    widthClass: WidthClass = .compact) throws -> Composer {
+        try CoreRules.ask(Request(surface: surface, list: list, lists: lists, statusRole: statusRole,
+                                  viewer: Viewer(userId: currentUserId), widthClass: widthClass),
+                          as: Composer.self)
+    }
+}

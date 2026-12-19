@@ -1135,24 +1135,6 @@ export const rules = [
     },
   },
   {
-    id: 'project-composer-has-no-list-picker',
-    why: 'ADEV-900: a project\'s list view drew an "Adding to <list> ▾" menu over its quick-add bar, which a list\'s list view never has. Where a project\'s new task goes is its default list, chosen in the project\'s settings (BoardRowsEditor); the composer is the list\'s QuickAddTaskView alone.',
-    dirs: ['Astrid App/Views'],
-    run(ctx) {
-      const violations = []
-      for (const file of ctx.files(this.dirs)) {
-        ctx.lines(file).forEach((l, i) => {
-          if (isComment(l)) return
-          if (/"project_view\.(add_to_list|adding_to)"/.test(l)) {
-            violations.push({ file, line: i + 1,
-              message: 'puts a list picker on the project composer — the default list is set in the project\'s settings' })
-          }
-        })
-      }
-      return [...missingDirs(ctx, this.dirs), ...violations]
-    },
-  },
-  {
     id: 'one-surface-header',
     why: 'ADEV-955: iOS drew three floating headers — a list\'s, search\'s (its own shadow, background and a literal 22 pt inset) and a project\'s ("the same bar", copied) — and each fix to one had to be repeated on the others. A header over a list, search or project is a SurfaceHeader; only it applies the floating chrome and the hamburger\'s tap area.',
     dirs: ['Astrid App/Views'],

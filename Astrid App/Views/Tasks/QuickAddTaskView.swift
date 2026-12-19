@@ -48,18 +48,36 @@ struct QuickAddTaskView: View {
     /// the Doing status list. Defaults to empty so non-board callers
     /// keep their existing behavior.
     var additionalListIds: [String] = []
-    /// When true, render as a flush board-column footer: full column
-    /// width, no rounded card / shadow / side margin, and the inner
-    /// content inset to 24pt so the add-task checkbox lines up with
-    /// the task cards' checkboxes (8pt column inset + 16pt row inset).
-    var boardFooterStyle: Bool = false
+    /// Where this composer is (ADEV-957). The core's composer model answers the rest from it: the
+    /// List row and its choices, and whether a create opens the new task or stays for the next.
+    var surface: ComposerRule.Surface = .list
     /// Board state when creating a task in a board column (task a2c58f53).
     /// When set, new tasks will be created with this statusRole.
     var statusRole: String? = nil
-    /// A project's lists, offered in the picker sheet (ADEV-927); empty outside a project. The
-    /// caller owns the choice: it passes the chosen list back in as `selectedList`.
+    /// A project's lists, the destinations on offer (ADEV-927); empty outside a project. The
+    /// composer model narrows them to the ones this person may add to. The caller owns the
+    /// choice: it passes the chosen list back in as `selectedList`.
     var listChoices: [TaskList] = []
     var onChooseList: ((String) -> Void)? = nil
+
+    /// A board column renders as a flush footer: full column width, no rounded card / shadow /
+    /// side margin, and the inner content inset to 24pt so the add-task checkbox lines up with
+    /// the task cards' checkboxes (8pt column inset + 16pt row inset).
+    private var boardFooterStyle: Bool { surface == .boardColumn || surface == .projectBoardColumn }
+
+    /// The core's composer for this surface (ADEV-957, core ADEV-943). A surface with several
+    /// destinations asks with them; a surface on one list asks with that list, unless it is a
+    /// synthesised view (My Tasks, a saved filter), which has no list of its own.
+    private var composer: ComposerRule.Composer? {
+        let ownList = selectedList.flatMap { $0.isVirtual == true ? nil : $0 }
+        return try? ComposerRule.ask(surface: surface,
+                                     list: listChoices.isEmpty ? ownList : nil,
+                                     lists: listChoices, statusRole: statusRole,
+                                     currentUserId: authManager.currentUser?.id)
+    }
+
+    /// The List row's lists, in the core's order; empty when the model draws no List row.
+    private var offeredLists: [TaskList] { composer?.listChoices(in: listChoices) ?? [] }
 
     @State private var taskTitle = ""
     @FocusState private var isFocused: Bool
@@ -233,7 +251,7 @@ struct QuickAddTaskView: View {
                 selectedAssigneeId: $selectedAssigneeId,
                 colorScheme: colorScheme,
                 listIds: selectedList?.id != nil ? [selectedList!.id] : nil,
-                listChoices: listChoices,
+                listChoices: offeredLists,
                 chosenListId: selectedList?.id,
                 onChooseList: onChooseList
             )
@@ -525,6 +543,9 @@ struct QuickAddTaskView: View {
         }
 
         let rawTitle = taskTitle
+        // Whether this surface opens the new task is the composer model's (ADEV-957): the list
+        // does, a board column and a project stay for the next task.
+        let opensNewTask = composer?.opensNewTask ?? (surface == .list)
         let taskPriority = selectedPriority
         let taskAssigneeId = selectedAssigneeId
         taskTitle = "" // Clear immediately for next task
@@ -618,7 +639,7 @@ struct QuickAddTaskView: View {
                 let customRepeat = repeating == "custom" ? parsedRepeatingData : nil
                 let repeatRule = repeating != "never" ? repeating : nil
                 let draft = Task(id: "new-task", title: title, assigneeId: assigneeId)
-                let navigate = navigateToDetails
+                let navigate = navigateToDetails && opensNewTask
                 let onTaskCreated = onTaskCreated
                 let role = statusRole
                 try await WaitingPromptPresenter.shared.move(draft) { wait in
