@@ -655,7 +655,7 @@ struct MacRootView: View {
         case .sort: sortMenu
         case .myTasksFilter: myTasksFilterButton
         case .listSettings:
-            if let list = currentRealList {
+            if let list = currentRealList, MacListMenu.offersListSettings(for: list, userId: auth.userId) {
                 MacListSettingsButton(list: list, isPresented: $settingsOpen, onBoard: contentMode == .board, onDelete: deleteList)
             }
         case .projectView:  // a project's List/Board and sort (ADEV-876)

@@ -31,8 +31,9 @@ enum MacListMenu {
 
     /// What this user may do to this list, in order.
     ///
-    /// LIST SETTINGS COMES TO EVERYONE (AITD-388), because the window decides for itself which
+    /// LIST SETTINGS COMES TO EVERY MEMBER (AITD-388), because the window decides for itself which
     /// tabs to show: a plain member gets Sort & Filters and Membership, an admin also gets Admin.
+    /// Someone with no role on the list is not offered it, as on iOS (ADEV-955).
     /// It used to be two admin-only items, `edit` and `sharing`, which meant a member had no
     /// route to the roster at all — they could not see who else was on a list they were on, and
     /// could not leave it. Web has always opened its modal for them.
@@ -47,7 +48,7 @@ enum MacListMenu {
         let canEdit = ListPermissions.canEditSettings(list, userId: userId)
         var items: [Item] = []
 
-        items.append(.listSettings)
+        if offersListSettings(for: list, userId: userId) { items.append(.listSettings) }
         items.append(.toggleFavorite)
         if canEdit {
             if MacViewMode.offersEnableBoard(projectId: list.projectId) {
@@ -55,6 +56,13 @@ enum MacListMenu {
             }
         }
         return items
+    }
+
+    /// Whether List Settings is offered at all, in the sidebar menu and in the gear: to anyone
+    /// with a role on the list, as on iOS (`TaskListView.canShowListSettings`, ADEV-955). A
+    /// passer-by on a public list or a signed-out user is not offered it.
+    static func offersListSettings(for list: TaskList, userId: String?) -> Bool {
+        ListPermissions.canOpenSettings(list, userId: userId)
     }
 
     /// The label names what the click will DO, not the state the list is in.
