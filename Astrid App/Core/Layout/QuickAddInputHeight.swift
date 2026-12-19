@@ -44,6 +44,9 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// (no keyboard), which is also what it returns to on dismissal.
     @Published private(set) var keyboardTopY: CGFloat
     @Published private(set) var topSafeAreaInset: CGFloat
+    /// The iPad's floating keyboard is up (ADEV-963). It covers a corner and takes no room, so
+    /// the app ignores the keyboard safe area while it shows (`ignoresFloatingKeyboard()`).
+    @Published private(set) var isFloating = false
 
     private var observers: [NSObjectProtocol] = []
 
@@ -81,9 +84,11 @@ final class KeyboardLayoutObserver: ObservableObject {
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
 
-    private static var currentScreenHeight: CGFloat {
-        activeScene?.screen.bounds.height ?? UIScreen.main.bounds.height
+    private static var currentScreenBounds: CGRect {
+        activeScene?.screen.bounds ?? UIScreen.main.bounds
     }
+
+    private static var currentScreenHeight: CGFloat { currentScreenBounds.height }
 
     private static var currentTopSafeAreaInset: CGFloat {
         activeScene?.keyWindow?.safeAreaInsets.top ?? 0
@@ -94,12 +99,44 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// same thing, so it is clamped to the screen height rather than special-cased.
     private func apply(keyboardFrame: CGRect?) {
         topSafeAreaInset = KeyboardLayoutObserver.currentTopSafeAreaInset
-        let screenHeight = KeyboardLayoutObserver.currentScreenHeight
+        let screen = KeyboardLayoutObserver.currentScreenBounds
+        let screenHeight = screen.height
         guard let keyboardFrame else {
+            setFloating(false)
             keyboardTopY = screenHeight
             return
         }
-        keyboardTopY = min(keyboardFrame.minY, screenHeight)
+        // A floating keyboard leaves the whole height free (ADEV-963).
+        let floating = iPadPaneLayout.keyboardIsFloating(frame: keyboardFrame, screen: screen)
+        setFloating(floating)
+        keyboardTopY = floating ? screenHeight : min(keyboardFrame.minY, screenHeight)
+    }
+
+    /// Published only on a change: every view that ignores the floating keyboard reads it.
+    private func setFloating(_ value: Bool) {
+        if isFloating != value { isFloating = value }
+    }
+}
+
+import SwiftUI
+
+/// The iPad's floating keyboard covers part of the window and takes no room, as it does in
+/// Apple's apps. SwiftUI still reported a docked keyboard's safe area for it on iPadOS 27, so
+/// every pane shrank and redrew while it showed, and again as it moved (ADEV-963, Jon's
+/// screenshot 2026-12-19). While it floats, the keyboard safe area is ignored; a docked keyboard
+/// is avoided as before.
+private struct IgnoresFloatingKeyboard: ViewModifier {
+    @ObservedObject private var keyboard = KeyboardLayoutObserver.shared
+
+    func body(content: Content) -> some View {
+        content.ignoresSafeArea(keyboard.isFloating ? .keyboard : [], edges: .bottom)
+    }
+}
+
+extension View {
+    /// Don't shrink for the iPad's floating keyboard (ADEV-963). Apply at a window's root.
+    func ignoresFloatingKeyboard() -> some View {
+        modifier(IgnoresFloatingKeyboard())
     }
 }
 #endif

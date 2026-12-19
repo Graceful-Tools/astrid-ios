@@ -124,6 +124,15 @@ enum iPadPaneLayout {
         return width > fullHeight
     }
 
+    /// Is this keyboard frame (screen coordinates) the iPad's floating keyboard (ADEV-963)? A
+    /// docked keyboard, split or not, spans the screen's width; the floating one is a small panel
+    /// over the content. It takes no room, so the screen must not shrink for it. A frame that is
+    /// empty or entirely off screen (a dismissal) is not floating.
+    static func keyboardIsFloating(frame: CGRect, screen: CGRect) -> Bool {
+        guard !frame.isEmpty, frame.width.isFinite, frame.intersects(screen) else { return false }
+        return frame.width < screen.width - 1
+    }
+
     /// What a left-to-right swipe on the list reveals (ADEV-967). The list picker, wherever it is
     /// out of sight: the drawer where it has no pane, or the hidden 3-column pane. In 2-column
     /// landscape with a task open the swipe closes the task instead, as it always has there.
