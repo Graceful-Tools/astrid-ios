@@ -534,24 +534,22 @@ struct TaskRowView: View {
                         repeating: TaskCheckboxAsset.isRepeating(task.repeating))
     }
 
-    /// Format date + time in short form (e.g., "Jan 5 6:26 PM")
-    /// Used when task has a specific time set (not all-day)
-    /// Date+time uses local timezone (user's timezone) since it represents a specific moment
-    private func formatDateTimeShort(_ date: Date) -> String {
-        // Local timezone (nil): a timed date is a specific moment in the user's zone. Cached, not
-        // built per row per redraw (AITD-455).
-        let day = DateFormatterCache.formatter(.pattern("MMM d")).string(from: date)
-        let time = DateFormatterCache.formatter(.styles(date: .none, time: .short)).string(from: date)  // e.g., "6:26 PM"
-        return "\(day) \(time)"
+    /// The due text on the row, the same words the Mac row and card draw (ADEV-955): a day name
+    /// (Today/Tomorrow/Yesterday, timed tasks included, as core's row rule says), else the medium
+    /// date, plus the time when the task has one. The row used to print a timed task with a fixed
+    /// US "MMM d" pattern and no day name.
+    static func dueText(for date: Date,
+                        isAllDay: Bool,
+                        now: Date = Date(),
+                        localCalendar: Calendar = .current) -> String {
+        DueDateLabel.rowMediumText(for: date, isAllDay: isAllDay, now: now, localCalendar: localCalendar)
     }
 
-    /// The due date on the meta row, muted: an all-day task's relative day (Today/Tomorrow, UTC
-    /// calendar), a timed one's date and time in the local zone. Nothing when there is no date.
+    /// The due date on the meta row, muted. Nothing when there is no date.
     @ViewBuilder
     private var dueLabel: some View {
         if let dueDateTime = task.dueDateTime {
-            Text(task.isAllDay ? DueDateLabel.rowMediumText(for: dueDateTime, isAllDay: true)
-                               : formatDateTimeShort(dueDateTime))
+            Text(Self.dueText(for: dueDateTime, isAllDay: task.isAllDay))
                 .font(Theme.Typography.subheadline())
                 .foregroundColor(palette.textMuted)
                 .lineLimit(1)
