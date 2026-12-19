@@ -106,4 +106,8 @@ struct TaskQuickChanger: View {
         }
     }
 }
+#else
+/// The Mac's quick changer under the shared name, so the shared row and card open the same
+/// popover on both platforms without asking which one they are on (ADEV-955).
+typealias TaskQuickChanger = MacQuickChanger
 #endif
