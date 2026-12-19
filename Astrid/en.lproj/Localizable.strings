@@ -1,0 +1,18 @@
+/* The share extension's own strings (ADEV-956). The extension is its own bundle and cannot read
+   the app's Localizable.strings; check:contracts (share-extension-strings) keeps every share.* key
+   in all twelve languages. */
+
+"share.create_task" = "Create Task";
+"share.cancel" = "Cancel";
+"share.save" = "Save";
+"share.attachment" = "Attachment";
+"share.task_details" = "Task Details";
+"share.task_title" = "Task title";
+"share.description_optional" = "Description (optional)";
+"share.priority" = "Priority";
+"share.priority_none" = "None";
+"share.priority_low" = "Low";
+"share.priority_medium" = "Medium";
+"share.priority_high" = "High";
+"share.default_list_note" = "Task will be created in your default list";
+"share.upload_note" = "File will be uploaded in the background";

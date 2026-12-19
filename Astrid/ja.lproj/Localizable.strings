@@ -1,0 +1,16 @@
+/* The share extension's own strings (ADEV-956). See en.lproj. */
+
+"share.create_task" = "タスクを作成";
+"share.cancel" = "キャンセル";
+"share.save" = "保存";
+"share.attachment" = "添付ファイル";
+"share.task_details" = "タスクの詳細";
+"share.task_title" = "タスク名";
+"share.description_optional" = "説明（任意）";
+"share.priority" = "優先度";
+"share.priority_none" = "なし";
+"share.priority_low" = "低";
+"share.priority_medium" = "中";
+"share.priority_high" = "高";
+"share.default_list_note" = "タスクはデフォルトのリストに作成されます";
+"share.upload_note" = "ファイルはバックグラウンドでアップロードされます";

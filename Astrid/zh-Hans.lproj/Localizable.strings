@@ -1,0 +1,16 @@
+/* The share extension's own strings (ADEV-956). See en.lproj. */
+
+"share.create_task" = "创建任务";
+"share.cancel" = "取消";
+"share.save" = "保存";
+"share.attachment" = "附件";
+"share.task_details" = "任务详情";
+"share.task_title" = "任务标题";
+"share.description_optional" = "描述（可选）";
+"share.priority" = "优先级";
+"share.priority_none" = "无";
+"share.priority_low" = "低";
+"share.priority_medium" = "中";
+"share.priority_high" = "高";
+"share.default_list_note" = "任务将创建在你的默认列表中";
+"share.upload_note" = "文件将在后台上传";

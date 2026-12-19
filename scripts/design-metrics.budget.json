@@ -17,6 +17,7 @@
     "fixedThemePicks": 95,
     "staticThemeText": 27,
     "staticThemePriority": 0,
+    "staticThemeColours": 317,
     "hardcodedCopy": 82,
     "uniqueHardcodedStrings": 71
   },
@@ -37,6 +38,28 @@
     "darkSchemeTernaries": 0,
     "fixedThemePicks": 4,
     "staticThemePriority": 0,
+    "staticThemeColours": 319,
+    "hardcodedCopy": 0,
+    "uniqueHardcodedStrings": 0
+  },
+  "share": {
+    "colourLiterals": 0,
+    "namedSystemColours": 0,
+    "shorthandSystemColours": 0,
+    "fontSizes": 1,
+    "cornerRadii": 0,
+    "paddingLiterals": 1,
+    "spacingLiterals": 3,
+    "opacityLiterals": 0,
+    "lineWidthLiterals": 0,
+    "frameLiterals": 0,
+    "tokenEqualLiterals": 0,
+    "shadowLiterals": 0,
+    "durationLiterals": 0,
+    "darkSchemeTernaries": 0,
+    "fixedThemePicks": 0,
+    "staticThemePriority": 0,
+    "staticThemeColours": 0,
     "hardcodedCopy": 0,
     "uniqueHardcodedStrings": 0
   }
