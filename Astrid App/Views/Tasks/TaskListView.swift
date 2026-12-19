@@ -156,15 +156,10 @@ struct TaskListView: View {
         return ListPermissions.canAddTasks(list, userId: currentUserId)
     }
 
-    /// Determine if user can view list settings (any member can access sort/filter/leave).
-    /// Canonical source of roles is `listMembers` — mirrors web's
-    /// `getUserRoleInList` in `astrid-web/lib/list-permissions.ts`.
+    /// Any member can open list settings (sort/filter/leave) — `ListPermissions` decides (ADEV-955).
     private var canShowListSettings: Bool {
-        guard let list = selectedList,
-              let currentUserId = AuthManager.shared.userId else {
-            return false
-        }
-        return list.isMember(userId: currentUserId)
+        guard let list = selectedList else { return false }
+        return ListPermissions.canOpenSettings(list, userId: AuthManager.shared.userId)
     }
 
     /// Navigation title based on current view state

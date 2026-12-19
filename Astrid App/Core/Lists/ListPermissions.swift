@@ -45,6 +45,13 @@ enum ListPermissions {
         }
     }
 
+    /// May this user open the list's settings at all? Anyone with a real role (owner, admin,
+    /// member): a plain member gets Sort & Filters and Membership, to see the roster or leave.
+    /// A passer-by on a public list has no role here (ADEV-955).
+    static func canOpenSettings(_ list: TaskList, userId: String?) -> Bool {
+        access(list, userId: userId).hasExplicitRole
+    }
+
     /// May this user change the list's settings — name, image, defaults, filters, sharing?
     /// Owner or admin.
     static func canEditSettings(_ list: TaskList, userId: String?) -> Bool {

@@ -56,6 +56,23 @@ final class ListPermissionsTests: XCTestCase {
         XCTAssertFalse(ListPermissions.canEditSettings(list(ownerId: "u1"), userId: nil))
     }
 
+    // MARK: - Opening list settings (ADEV-955)
+
+    /// ADEV-955 item 4: `TaskListView.canShowListSettings` read the model's `isMember` rather than
+    /// asking `ListPermissions`. Anyone with a role opens settings (a plain member gets Sort &
+    /// Filters and Membership, to see the roster or leave). A passer-by on a public list and a
+    /// signed-out user do not.
+    func testADEV955AnyoneWithARoleOpensListSettings() {
+        let l = list(ownerId: "u1", members: [("u2", "admin"), ("u3", "member")])
+        XCTAssertTrue(ListPermissions.canOpenSettings(l, userId: "u1"))
+        XCTAssertTrue(ListPermissions.canOpenSettings(l, userId: "u2"))
+        XCTAssertTrue(ListPermissions.canOpenSettings(l, userId: "u3"))
+        XCTAssertFalse(ListPermissions.canOpenSettings(l, userId: "stranger"))
+        XCTAssertFalse(ListPermissions.canOpenSettings(list(ownerId: "u1", privacy: .PUBLIC),
+                                                       userId: "stranger"))
+        XCTAssertFalse(ListPermissions.canOpenSettings(l, userId: nil))
+    }
+
     // MARK: - Deleting is stricter
 
     func testOnlyTheOwnerCanDelete() {
