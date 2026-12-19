@@ -208,7 +208,8 @@ struct MacTaskRow: View {
                             TaskBoardStatusPill(status: boardStatus)
                                 .macFont(MacTypography.rowMeta)
                         }
-                        ForEach(chips.prefix(2)) { list in
+                        // Two, then "+N": `TaskListChips`, the strip iOS draws (ADEV-955).
+                        TaskListChips(lists: chips, overflowColor: Theme.textMuted) { list in
                             HStack(spacing: 4) {
                                 MacListIcon(list: list, size: 11)
                                 Text(list.name).macFont(MacTypography.rowMeta).lineLimit(1)
@@ -218,11 +219,7 @@ struct MacTaskRow: View {
                             .padding(.vertical, 2)
                             .background(Theme.bgSecondary, in: Capsule())
                         }
-                        if chips.count > 2 {
-                            Text("+\(chips.count - 2)")
-                                .macFont(MacTypography.rowMeta)
-                                .foregroundStyle(Theme.textMuted)
-                        }
+                        .macFont(MacTypography.rowMeta)
                     }
                 }
             }

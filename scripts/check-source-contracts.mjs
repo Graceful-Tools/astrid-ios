@@ -1215,6 +1215,27 @@ export const rules = [
     },
   },
   {
+    id: 'list-chips-shared',
+    why: 'ADEV-955: TaskRowView, CompactTaskRow and MacTaskRow each capped a row\'s list chips at two and wrote the "+N" for the rest on their own. A row draws TaskListChips; only that view folds lists into "+N".',
+    dirs: ['Astrid App/Views', 'Astrid Mac'],
+    owner: '/TaskListChips.swift',
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (file.endsWith(this.owner)) continue
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          const code = l.replace(/\/\/.*$/, '')
+          if (/\b(chips|chipLists|lists)\.(prefix\(2\)|count\s*-\s*2\b)/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'caps list chips by hand — use TaskListChips' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'public-section-headers-match-projects',
     why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],

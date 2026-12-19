@@ -230,9 +230,10 @@ struct TaskRowView: View {
                         // Status lists ("Ready"/"Doing"/"Waiting") are filtered out so the
                         // regular project list survives `prefix(2)`; status only makes sense
                         // inside the board view, not the flat list.
-                        // Each chip is its own item in the flow, so the second one can wrap.
+                        // Each chip is its own item in the flow, so the second one can wrap. Two,
+                        // then "+N": `TaskListChips`, the strip the Mac row draws (ADEV-955).
                         if !chipLists.isEmpty {
-                                ForEach(chipLists.prefix(2)) { list in
+                                TaskListChips(lists: chipLists, overflowColor: palette.textMuted) { list in
                                     HStack(spacing: 4) {
                                         // A tag (label, milestone, sprint) draws its own glyph
                                         // (AITD-506); a list's icon follows its privacy.
@@ -268,11 +269,7 @@ struct TaskRowView: View {
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.chipRadius))
                                 }
-                                if chipLists.count > 2 {
-                                    Text("+\(chipLists.count - 2)")
-                                        .font(Theme.Typography.subheadline())
-                                        .foregroundColor(palette.textMuted)
-                                }
+                                .font(Theme.Typography.subheadline())
                         }
                     }
                     // Consistent height for metadata row - matches badge height (15pt font + 8pt padding)

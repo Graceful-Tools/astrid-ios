@@ -44,7 +44,7 @@ struct CompactTaskRow: View {
                         // Lists (after date)
                         if let lists = task.lists, !lists.isEmpty {
                             HStack(spacing: 4) {
-                                ForEach(lists.prefix(2)) { list in
+                                TaskListChips(lists: lists, overflowColor: palette.textMuted) { list in
                                     HStack(spacing: 4) {
                                         // Icon based on list privacy
                                         if list.privacy == .PUBLIC {
@@ -75,11 +75,7 @@ struct CompactTaskRow: View {
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                                 }
-                                if lists.count > 2 {
-                                    Text("+\(lists.count - 2)")
-                                        .font(Theme.Typography.subheadline())
-                                        .foregroundColor(palette.textMuted)
-                                }
+                                .font(Theme.Typography.subheadline())
                             }
                         }
 

@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import Astrid_App
 
 /// Pins the contract for which list memberships appear as chips on a
@@ -131,5 +132,25 @@ final class TaskListChipsTests: XCTestCase {
         XCTAssertEqual(makeList(id: "bug", name: "Bug", listType: "label").tagSymbolName, "tag")
         XCTAssertNil(makeList(id: "ios", name: "iOS To-do", listType: "regular").tagSymbolName)
         XCTAssertNil(makeList(id: "inbox", name: "Inbox").tagSymbolName)
+    }
+
+    // MARK: - ADEV-955: one "+N" strip for every row
+
+    /// ADEV-955: the iOS row, the compact row and the Mac row each capped list chips at two and
+    /// wrote "+N" on their own. `TaskListChips.split` is the one rule they all draw from now.
+    func testADEV_955TwoOrFewerListsDrawWithoutOverflow() {
+        for count in 0...2 {
+            let lists = (0..<count).map { makeList(id: "l\($0)", name: "List \($0)") }
+            let split = TaskListChips<EmptyView>.split(lists)
+            XCTAssertEqual(split.shown.map(\.id), lists.map(\.id))
+            XCTAssertEqual(split.overflow, 0, "\(count) lists need no +N")
+        }
+    }
+
+    func testADEV_955MoreThanTwoListsFoldIntoOverflow() {
+        let lists = (0..<5).map { makeList(id: "l\($0)", name: "List \($0)") }
+        let split = TaskListChips<EmptyView>.split(lists)
+        XCTAssertEqual(split.shown.map(\.id), ["l0", "l1"])
+        XCTAssertEqual(split.overflow, 3)
     }
 }
