@@ -197,10 +197,14 @@ struct TaskRowView: View {
                 // the title wouldn't vertically center in the row.
                 let chipLists = chipListsForTaskRow(task.lists, hiddenListIds: hiddenListIds)
                 let hasDateToShow = task.dueDateTime != nil && !isPublicListTask
-                // The task id, muted, on board cards only (AITD-437, spec §7) — never in a list.
-                let boardIdentifier = surface == .boardCard ? TaskIdentifiers.boardCardLabel(for: task) : nil
-                // A card's "New question" pill, right after the id (ADEV-550; order: BoardCardMeta).
-                let boardQuestion = surface == .boardCard ? TaskAttention.badge(for: task, viewerId: AuthManager.shared.userId) : nil
+                // A board card's meta row comes from `BoardCardMeta`, the list the Mac card draws
+                // too (ADEV-955): the id (AITD-437), the "✓ on Dec 9" pill (ADEV-744), the "New
+                // question" pill (ADEV-550), "In progress · 12m" (ADEV-723), an escalation's reason
+                // (ADEV-743) and the date, all on this row, never a line of their own. A list row
+                // draws none of them but the date.
+                let boardMeta = surface == .boardCard
+                    ? BoardCardMeta.items(for: task, showsDue: !isPublicListTask, viewerId: AuthManager.shared.userId)
+                    : []
                 // The board column as a coloured pill, on list rows only (AITD-613) — a board
                 // card's column header already says it — and only in a view of the task's own
                 // board, never My Tasks (ADEV-720).
@@ -212,57 +216,36 @@ struct TaskRowView: View {
                     } ?? TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
                                              lists: listService.lists,
                                              projects: ProjectService.shared.projects)
-                // A card's status notes share this row with the id, never a line of their own
-                // (ADEV-743, ADEV-744; order: BoardCardMeta): the Done card's "✓ on Dec 9" pill
-                // (Jon, 2026-11-19), "In progress · 12m" (ADEV-723) and an escalation's reason.
-                // A list row draws none of them.
-                let boardCompletedOn = surface == .boardCard ? CompletedOnLabel.text(for: task) : nil
-                let boardWorking = surface == .boardCard && TaskWorkingLine.line(for: task) != nil
-                let boardAttention = surface == .boardCard && TaskAttention.line(for: task) != nil
-                if !chipLists.isEmpty || hasDateToShow || boardIdentifier != nil || boardQuestion != nil
-                    || boardStatus != nil || boardCompletedOn != nil || boardWorking || boardAttention {
+                if !chipLists.isEmpty || hasDateToShow || !boardMeta.isEmpty || boardStatus != nil {
                     // Wraps to a second line when the items don't fit, and an item wider than the
                     // whole row truncates (ADEV-690: as one HStack the id and pill kept their
                     // width and the date wrapped one letter per line).
                     FlowLayout(spacing: Theme.spacing8, rowSpacing: Theme.spacing4) {
-                        if let boardIdentifier {
-                            Text(boardIdentifier)
-                                .font(Theme.Typography.subheadline())
-                                .foregroundColor(palette.textMuted)
-                                .lineLimit(1)
-                        }
-                        if let boardCompletedOn {
-                            CompletedOnPill(text: boardCompletedOn)
-                                .font(Theme.Typography.subheadline())
-                        }
-                        if boardQuestion != nil {
-                            BoardQuestionBadge(task: task)
-                                .font(Theme.Typography.caption2())
-                        }
-                        if boardWorking {
-                            BoardWorkingLine(task: task)
-                        }
-                        if boardAttention {
-                            BoardAttentionLine(task: task)
-                        }
-                        // Date/Time (left side, plain text) - hide for public list tasks
-                        // Use dueDateTime + isAllDay to determine display
-                        if !isPublicListTask {
-                            if let dueDateTime = task.dueDateTime {
-                                if task.isAllDay {
-                                    // All-day task - show relative date (Today/Tomorrow/etc) using UTC calendar
-                                    Text(DueDateLabel.rowMediumText(for: dueDateTime, isAllDay: true))
-                                        .font(Theme.Typography.subheadline()) // 15pt
+                        if surface == .boardCard {
+                            ForEach(Array(boardMeta.enumerated()), id: \.offset) { _, item in
+                                switch item {
+                                case .identifier(let identifier):
+                                    Text(identifier)
+                                        .font(Theme.Typography.subheadline())
                                         .foregroundColor(palette.textMuted)
                                         .lineLimit(1)
-                                } else {
-                                    // Timed task - show date + time (local timezone)
-                                    Text(formatDateTimeShort(dueDateTime))
-                                        .font(Theme.Typography.subheadline()) // 15pt
-                                        .foregroundColor(palette.textMuted)
-                                        .lineLimit(1)
+                                case .completedOn(let completedOn):
+                                    CompletedOnPill(text: completedOn)
+                                        .font(Theme.Typography.subheadline())
+                                case .question:
+                                    BoardQuestionBadge(task: task)
+                                        .font(Theme.Typography.caption2())
+                                case .working:
+                                    BoardWorkingLine(task: task)
+                                case .attention:
+                                    BoardAttentionLine(task: task)
+                                case .due:
+                                    dueLabel
                                 }
                             }
+                        } else if !isPublicListTask {
+                            // Date/Time (left side, plain text) - hidden for public list tasks
+                            dueLabel
                         }
 
                         if let boardStatus {
@@ -592,6 +575,18 @@ struct TaskRowView: View {
         return "\(day) \(time)"
     }
 
+    /// The due date on the meta row, muted: an all-day task's relative day (Today/Tomorrow, UTC
+    /// calendar), a timed one's date and time in the local zone. Nothing when there is no date.
+    @ViewBuilder
+    private var dueLabel: some View {
+        if let dueDateTime = task.dueDateTime {
+            Text(task.isAllDay ? DueDateLabel.rowMediumText(for: dueDateTime, isAllDay: true)
+                               : formatDateTimeShort(dueDateTime))
+                .font(Theme.Typography.subheadline())
+                .foregroundColor(palette.textMuted)
+                .lineLimit(1)
+        }
+    }
 
 }
 

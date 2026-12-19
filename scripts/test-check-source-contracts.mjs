@@ -303,6 +303,11 @@ const trips = {
     'Astrid App/Views/Lists/ProjectTasksView.swift': 'SurfaceHeader(showsMenu: true, onMenuTap: onMenuTap) {\n    Text(verbatim: name)\n} actions: {\n}\n.floatingHeaderChrome()\n',
     'Astrid App/Views/Components/FloatingHeaderChrome.swift': 'struct SurfaceHeader {\n    var body: some View {\n        row.floatingHeaderChrome()\n            .hamburgerTapTarget(onMenuTap)\n    }\n}\n',
   }),
+  'board-card-meta-shared': () => fixture({
+    'Astrid App/Views/Tasks/TaskRowView.swift': '// TaskAttention.badge(for:) was read inline here\nlet meta = BoardCardMeta.items(for: task)\nlet q = TaskAttention.badge(for: task, viewerId: v)\n',
+    'Astrid App/Views/Board/BoardAttentionLine.swift': 'if let line = TaskAttention.line(for: task) {}\n',
+    'Astrid Mac/Views/MacBoardView.swift': 'let meta = BoardCardMeta.items(for: t)\nif let id = TaskIdentifiers.boardCardLabel(for: t) {}\n',
+  }),
   'quick-add-asks-core': () => fixture({
     'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
       + '.onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }\n'
@@ -366,6 +371,12 @@ test('ADEV-955 one-surface-header flags a header built from the chrome by hand, 
   const found = violations(trips['one-surface-header'](), 'one-surface-header')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
     'Astrid App/Views/Lists/ProjectTasksView.swift:5', 'Astrid App/Views/Tasks/TaskListView.swift:5'])
+})
+
+test('ADEV-955 board-card-meta-shared flags a card meta row built from the helpers, never BoardCardMeta, an item view or a comment', () => {
+  const found = violations(trips['board-card-meta-shared'](), 'board-card-meta-shared')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid App/Views/Tasks/TaskRowView.swift:3', 'Astrid Mac/Views/MacBoardView.swift:2'])
 })
 
 test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {
