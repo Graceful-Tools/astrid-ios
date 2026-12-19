@@ -14,9 +14,9 @@ final class MacDesignParityTests: XCTestCase {
     }
 
     func testDoneHasNoAddATaskBarAsOnIOS_ADEV60() throws {
-        let source = try RepositoryLocator.source(at: "Astrid Mac/Views/MacBoardView.swift")
-        // One rule for the list board and the project board (ADEV-828): never on Done.
-        XCTAssertTrue(source.contains("if MacProjectViewPlan.columnAdds(col) { addCardField(col) }"))
+        // One column for the list board and the project board (ADEV-828, ADEV-955): never on Done.
+        let source = try RepositoryLocator.source(at: "Astrid Mac/Views/MacBoardColumn.swift")
+        XCTAssertTrue(source.contains("if MacProjectViewPlan.columnAdds(column) { footer() }"))
         XCTAssertFalse(MacProjectViewPlan.columnAdds(
             ProjectBoardColumn(id: "done", name: "Done", description: "", kind: .done)))
     }
