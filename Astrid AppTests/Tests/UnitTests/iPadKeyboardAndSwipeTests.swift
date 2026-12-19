@@ -23,6 +23,29 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
         XCTAssertTrue(iPadPaneLayout.isLandscape(width: 1180, height: 820, heightIgnoringKeyboard: 0))
     }
 
+    // MARK: - ADEV-963, floating keyboard (Jon's screenshot, 2026-12-19)
+
+    /// iPad Air 11" landscape, 1180 × 820.
+    private let screen = CGRect(x: 0, y: 0, width: 1180, height: 820)
+
+    /// The floating keyboard is a ~320pt panel over the content. Every pane shrank for it.
+    func test_ADEV963_theFloatingKeyboardIsFloating() {
+        let floating = CGRect(x: 66, y: 314, width: 320, height: 330)
+        XCTAssertTrue(iPadPaneLayout.keyboardIsFloating(frame: floating, screen: screen))
+    }
+
+    /// The full-width keyboard Jon calls perfect keeps being avoided.
+    func test_ADEV963_theDockedKeyboardIsNotFloating() {
+        let docked = CGRect(x: 0, y: 422, width: 1180, height: 398)
+        XCTAssertFalse(iPadPaneLayout.keyboardIsFloating(frame: docked, screen: screen))
+    }
+
+    func test_ADEV963_aDismissedOrEmptyFrameIsNotFloating() {
+        let offScreen = CGRect(x: 0, y: 820, width: 1180, height: 398)
+        XCTAssertFalse(iPadPaneLayout.keyboardIsFloating(frame: offScreen, screen: screen))
+        XCTAssertFalse(iPadPaneLayout.keyboardIsFloating(frame: .zero, screen: screen))
+    }
+
     // MARK: - ADEV-967
 
     private func reveal(columns: Int, boardFullScreen: Bool = false, sidebarHidden: Bool = false,

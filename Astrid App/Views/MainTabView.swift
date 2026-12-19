@@ -81,6 +81,8 @@ struct MainTabView: View {
             }
         }
         .environment(\.usesSplitLayout, usesSplitLayout)
+        // Every iPad layout, the iPhone-style portrait one included (ADEV-963).
+        .ignoresFloatingKeyboard()
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
             updateIPadOrientation()
         }
