@@ -1173,6 +1173,27 @@ export const rules = [
     },
   },
   {
+    id: 'board-card-meta-shared',
+    why: 'ADEV-955: BoardCardMeta says what a board card\'s meta row shows and in what order, but only the Mac card called it; iOS rebuilt the same items inline from the id, completed, question, working and escalation helpers, so the two cards could drift. A card or row asks BoardCardMeta.items; only the item views themselves (BoardAttentionLine, AstridPill) read the helpers behind it.',
+    dirs: ['Astrid App/Views', 'Astrid Mac'],
+    itemViews: ['/BoardAttentionLine.swift', '/AstridPill.swift'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        if (this.itemViews.some((name) => file.endsWith(name))) continue
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          const code = l.replace(/\/\/.*$/, '')
+          if (/\b(TaskIdentifiers\.boardCardLabel|CompletedOnLabel\.text|TaskAttention\.(badge|line)|TaskWorkingLine\.line)\(/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'builds a board card\'s meta row by hand — draw BoardCardMeta.items' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'public-section-headers-match-projects',
     why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],
