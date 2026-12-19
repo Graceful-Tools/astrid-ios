@@ -638,12 +638,13 @@ interrupt_run() {
 # A command the allowlist does not cover is ASKED, not refused (ADEV-249): Claude Code's
 # PermissionRequest hook posts it as a decision on the claimed task — Allow once / Allow for
 # this task / Deny — and waits for the answer, tapped on the phone, web or Mac. No answer in
-# FIXALL_APPROVAL_WAIT_SECONDS (20 min) denies it with instructions to hand the task back.
+# FIXALL_APPROVAL_WAIT_SECONDS (2 min) denies it: the task stays handed back on its card and the run
+# takes the next Ready task (Jon, 2026-12-19: never block on him).
 # Only this run gets the hook; interactive sessions keep their own prompts.
 # FIXALL_APPROVALS=0 turns it off (every such request is refused, as before).
 SETTINGS_ARGS=()
 if [ "${FIXALL_APPROVALS:-1}" != "0" ]; then
-  APPROVAL_WAIT="${FIXALL_APPROVAL_WAIT_SECONDS:-1200}"
+  APPROVAL_WAIT="${FIXALL_APPROVAL_WAIT_SECONDS:-120}"
   export FIXALL_APPROVAL_WAIT_SECONDS="$APPROVAL_WAIT"
   if printf '{"hooks":{"PermissionRequest":[{"matcher":"*","hooks":[{"type":"command","command":"node \\"%s/scripts/fixall-permission-hook.mjs\\"","timeout":%d}]}]}}\n' \
        "$REPO" "$((APPROVAL_WAIT + 120))" > "$ACTIVE_RUN/permission-settings.json"; then

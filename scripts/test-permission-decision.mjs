@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait, timeoutMessage, givesBackAfterWait,
+  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait, timeoutMessage, givesBackAfterWait, APPROVAL_WAIT_DEFAULT_SECONDS,
 } from './lib/permission-decision.mjs';
 
 const bash = { tool_name: 'Bash', tool_input: { command: 'curl -s https://example.com', description: 'Fetch it' } };
@@ -346,3 +346,34 @@ test('ADEV-745 a timed-out run is told the task is already with its owner, and s
   // When the hand-over itself failed, the run still hands back the old way.
   assert.match(timeoutMessage('abc123', 20, false), /assign-task\.ts --handback/)
 })
+
+// Jon, 2026-12-19: "It should never block on waiting on user. It should just pick up new tasks
+// until ready is empty." On 2026-12-18 a run sat 20 minutes on an unanswered card for ADEV-956,
+// then reported FAILED, which ended the chain with three tasks still in Ready.
+test('2026-12-19 an unanswered card is a hand-back, not a failure: take the next Ready task', () => {
+  for (const handedBack of [true, false]) {
+    const message = timeoutMessage('abc123', 2, handedBack)
+    assert.match(message, /not a failure/i)
+    assert.match(message, /next Ready task/i)
+    assert.match(message, /does not count toward ASTRID_FIXALL_MAX_TASKS/)
+    assert.match(message, /RESULT: OK/)
+  }
+})
+
+test('2026-12-19 the hook waits a short grace for a quick tap, not 20 minutes', () => {
+  assert.ok(APPROVAL_WAIT_DEFAULT_SECONDS <= 120, `waits ${APPROVAL_WAIT_DEFAULT_SECONDS}s`)
+  assert.ok(APPROVAL_WAIT_DEFAULT_SECONDS > 0)
+})
+
+// 2026-12-19: Jon tapped "4" on a card for ADEV-963. The server took his answer to the hand-back
+// and put the task in Ready, assigned to the agent. The give-back saw Ready, read it as a person
+// moving the task on, and left it there: the run went on working a task the board showed in Ready,
+// with no claim, while "nothing in Doing" — and any other loop could have claimed it.
+test('2026-12-19 an answered card that the server moved to Ready goes back to Doing', () => {
+  const back = { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+  const task = (over) => ({ completed: false, statusRole: 'ready', assigneeId: AGENT_ID, ...over });
+  assert.deepEqual(resumeAfterWait(task(), 'jon'), back);
+  // Ready but given to someone else is still a person's move.
+  assert.equal(resumeAfterWait(task({ assigneeId: 'amy' }), 'jon'), null);
+  assert.equal(resumeAfterWait(task({ assigneeId: 'jon' }), 'jon'), null);
+});
