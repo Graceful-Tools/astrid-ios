@@ -1218,6 +1218,25 @@ export const rules = [
     },
   },
   {
+    id: 'row-due-label-shared',
+    why: 'ADEV-955: the iOS task row printed a timed due date with a fixed US "MMM d" pattern ("Dec 19 6:26 PM") while the Mac row said "Today 6:26 PM", as core\'s row rule does. A view takes its due text from DueDateLabel; a literal date pattern there prints one country\'s field order in every language.',
+    dirs: ['Astrid App/Views', 'Astrid Mac'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          const code = l.replace(/\/\/.*$/, '')
+          if (/\.pattern\(\s*"[^"]*\b(MMM|MM|dd?)\b/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'formats a date with a literal pattern — use DueDateLabel (or a .template)' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
     id: 'public-section-headers-match-projects',
     why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],
