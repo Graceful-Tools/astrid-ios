@@ -57,7 +57,7 @@ struct BoardTaskCardView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
-                .stroke(isSelected ? Color.accentColor : Color(.separator),
+                .stroke(isSelected ? Color.accentColor : Color.platformSeparator,
                         lineWidth: isSelected ? 2.5 : 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius))

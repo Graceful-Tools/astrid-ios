@@ -1,15 +1,22 @@
-#if os(iOS)
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
 
 /// Whether this window shows the split (iPad) layout — decided once, in `MainTabView`, by
 /// `iPadPaneLayout.usesSplitLayout`, and read by the views below it that used to ask
 /// `UIDevice.current.userInterfaceIdiom == .pad` themselves. An unfolded foldable iPhone reports
 /// the phone idiom while showing the split layout, so the idiom is the wrong question (AITD-521).
 ///
-/// Defaults to the idiom, for a view presented outside `MainTabView` (a sheet, a preview).
+/// Defaults to the idiom, for a view presented outside `MainTabView` (a sheet, a preview). The Mac
+/// window always shows the details beside the list, so it is split there (ADEV-955: the shared row
+/// compiles for the Mac too).
 private struct UsesSplitLayoutKey: EnvironmentKey {
+    #if os(iOS)
     static let defaultValue = UIDevice.current.userInterfaceIdiom == .pad
+    #else
+    static let defaultValue = true
+    #endif
 }
 
 extension EnvironmentValues {
@@ -23,4 +30,3 @@ extension EnvironmentValues {
     /// leaves the list's swipe inert in the split layout.
     @Entry var splitSidebarReveal: (() -> Void)? = nil
 }
-#endif
