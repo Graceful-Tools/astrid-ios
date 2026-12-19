@@ -318,6 +318,11 @@ const trips = {
     'Astrid App/Views/Components/CompactTaskRow.swift': 'Text("+\\(lists.count - 2)")\n',
     'Astrid Mac/Views/MacTaskRow.swift': 'TaskListChips(lists: chips, overflowColor: m) { _ in }\nif chips.count > 2 { Text("+\\(chips.count - 2)") }\n',
   }),
+  'one-mac-board-column': () => fixture({
+    'Astrid Mac/Views/MacProjectFlatBoardView.swift': '// BoardColumnHeaderLeading( was drawn here\nMacBoardColumn(column: col, count: n) {}\nBoardColumnHeaderLeading(column: col, size: s)\n',
+    'Astrid Mac/Views/MacBoardView.swift': 'MacBoardColumn(column: col, count: n) {}\nlet m = BoardColumnEmptyMessage.decide(col).text\n',
+    'Astrid Mac/Views/MacBoardColumn.swift': 'DoneSinceMenu(since: $d, count: c) { _ in }\nBoardColumnHeaderLeading(column: column)\n',
+  }),
   'row-due-label-shared': () => fixture({
     'Astrid App/Views/Tasks/TaskRowView.swift': '// .pattern("MMM d") was the old row\nText(Self.dueText(for: d, isAllDay: a))\nlet day = DateFormatterCache.formatter(.pattern("MMM d")).string(from: date)\n',
     'Astrid Mac/Views/MacDueText.swift': 'DateFormatterCache.formatter(.template("MMM d"))\nlet t = DateFormatterCache.formatter(.pattern("HH:mm"))\n',
@@ -416,6 +421,12 @@ test('ADEV-955 list-chips-shared flags a row that caps its list chips by hand, n
     'Astrid App/Views/Components/CompactTaskRow.swift:1',
     'Astrid App/Views/Tasks/TaskRowView.swift:3',
     'Astrid Mac/Views/MacTaskRow.swift:2'])
+})
+
+test('ADEV-955 one-mac-board-column flags a Mac column header or empty message built by hand, never MacBoardColumn itself or a comment', () => {
+  const found = violations(trips['one-mac-board-column'](), 'one-mac-board-column')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid Mac/Views/MacBoardView.swift:2', 'Astrid Mac/Views/MacProjectFlatBoardView.swift:3'])
 })
 
 test('ADEV-955 row-due-label-shared flags a literal date pattern in a view, never a template, a time-only pattern or a comment', () => {

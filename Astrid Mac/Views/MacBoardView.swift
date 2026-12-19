@@ -40,10 +40,7 @@ struct MacBoardView: View {
     /// The columns and their cards, as astrid-core draws them — iOS's board (AITD-461).
     @StateObject private var board = BoardModel()
     @StateObject private var appModel = MacAppModel.shared
-    @State private var dropTargetColumnId: String?
     @StateObject private var memberService = ListMemberService.shared
-    /// The cached hi-fi empathy frame for an empty column (ADEV-127).
-    @ObservedObject private var empathyArt = EmpathyArtService.shared
 
     /// The board's own width, measured — the columns divide it (AITD-330).
     @State private var boardWidth: CGFloat = 0
@@ -77,13 +74,6 @@ struct MacBoardView: View {
     static let scrollSnap = BoardScrollSnap(multiColumn: true)
 
     private var columns: [ProjectBoardColumn] { board.columns.map(\.column) }
-
-    /// A column's panel, tinted while a card is dragged over it. Shared with the project's flat
-    /// board (ADEV-788), so the two boards cannot drift.
-    static func columnBackground(isDropTarget: Bool) -> some View {
-        RoundedRectangle(cornerRadius: AstridTokens.Layout.Compact.boardColumnRadius)
-            .fill(isDropTarget ? Theme.accent.opacity(0.15) : Theme.bgTertiary.opacity(0.4))
-    }
 
     /// What the cards draw as selected: the whole selection, or the one open card.
     private var selection: Set<String> {
@@ -163,103 +153,32 @@ struct MacBoardView: View {
         .onChange(of: doneSince) { _, since in since.save(listId: listId, userId: AuthManager.shared.userId) }
     }
 
+    /// The shared column (`MacBoardColumn`, ADEV-955), the one a project's flat board draws too.
     private func columnView(_ col: ProjectBoardColumn, items: [Task], boardIds: [String]) -> some View {
         let columnIds = items.map(\.id)
-        return VStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardColumnHeaderPaddingBottom) {
-            // iOS's header (ADEV-483, ADEV-490): the state's symbol centred over the cards'
-            // controls, the title at the cards' text column. No stack spacing: the symbol's own
-            // padding is the gap.
-            HStack(alignment: .center, spacing: .zero) {
-                BoardColumnHeaderLeading(column: col,
-                                         size: BoardColumnGeometry.Compact.symbolSize,
-                                         padding: BoardColumnGeometry.Compact.headerSymbolPadding,
-                                         textInset: BoardColumnGeometry.Compact.textInset)
-                HStack {
-                    Text(col.name).macFont(.headline).foregroundStyle(Theme.textSecondary)
-                    if col.kind == .done {
-                        // "Done … 15 ✓ This week", on the right — a click picks how far back
-                        // (ADEV-131, ADEV-134).
-                        Spacer()
-                        // iOS's capsule (ADEV-166): the shared header badge IS the button.
-                        DoneSinceMenu(since: $doneSince, count: items.count) { text in
-                            BoardHeaderBadge {
-                                HStack(spacing: Theme.spacing4) {
-                                    Text(verbatim: text)
-                                    Image(systemName: "chevron.down").imageScale(.small)
-                                }
-                            }
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                    } else {
-                        Spacer()
-                        BoardHeaderBadge { Text(verbatim: "\(items.count)") }
-                    }
-                }
-            }
-            .help(col.description)
-            // The CARDS scroll, not the board. Without this the column was a plain stack of
-            // every card, so a long column simply grew past the bottom of the window and took
-            // the whole board with it — the header and the add-card field went with it and
-            // there was no way to reach them (task e508ae5b).
-            //
-            // Lazy, because a column is exactly the place a list gets long.
-            ScrollViewReader { cardsProxy in
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.boardCardGap) {
-                    ForEach(items) { t in card(t, in: col, columnIds: columnIds, boardIds: boardIds).id(t.id) }
-                }
-                // An empty column says something about its own state, as on iOS (ADEV-81).
-                if items.isEmpty {
-                    // The shared empty state at the Mac's density, as on iOS (ADEV-166). The hi-fi
-                    // art, once today's set is cached; a project's short rows skip it so one board
-                    // never shows a different metaphor per row (ADEV-127).
-                    // The frame, and over it its moving marker when it has one (ADEV-604).
-                    let art = rowOfProjectId == nil ? empathyArt.art(listId: listId, column: col) : nil
-                    AstridSpeechBubble(
-                        message: BoardColumnEmptyMessage.decide(col).text,
-                        character: art?.image,
-                        density: rowOfProjectId == nil ? .compact : .textOnly,
-                        marker: art?.marker,
-                        messageIdentifier: "board.column.empty.\(col.id)")
-                        .padding(.leading, rowOfProjectId == nil ? Theme.spacing16 : 0)
-                        .padding(.vertical, Theme.spacing8)
-                }
-            }
-            .macScrollBars(showScrollBars)
-            .scrollContentBackground(.hidden)
+        // A project's short rows skip the art, so one board never shows a different metaphor per
+        // row (ADEV-127).
+        let isOwnBoard = rowOfProjectId == nil
+        return MacBoardColumn(
+            column: col, count: items.count, doneSince: $doneSince, width: columnWidth,
+            artKey: isOwnBoard ? listId : nil, emptyDensity: isOwnBoard ? .compact : .textOnly,
             // The open card arriving in this column scrolls into view once the board has scrolled
             // to the column, so the pop-out has a card to open beside (ADEV-175, ADEV-833).
-            .onChange(of: settlingSpot) { _, spot in
-                guard let spot, spot.columnId == col.id else { return }
-                withAnimation(MacMotion.medium, completionCriteria: .logicallyComplete) {
-                    cardsProxy.scrollTo(spot.taskId, anchor: .center)
-                } completion: {
-                    settlingSpot = nil
-                    cardMove.moved(spot.taskId)
-                }
-            }
-            } // ScrollViewReader
-            // Takes the room left over between the header and the add field, so those two
-            // stay put at the top and bottom of the column instead of scrolling away.
-            .frame(maxHeight: .infinity)
-            // Stays at the bottom of the column (iPad/web placement). Not on Done, as on iOS
-            // (`BoardColumnView.shouldShowFooter`): a card is not born finished (ADEV-60).
-            if MacProjectViewPlan.columnAdds(col) { addCardField(col) }
-        }
-        .padding(AstridTokens.Layout.Compact.boardColumnBodyPaddingX)
-        .frame(width: columnWidth, alignment: .leading)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Self.columnBackground(isDropTarget: dropTargetColumnId == col.id))
-        .animation(MacMotion.fast, value: dropTargetColumnId)   // drop-target highlight eases (4c7b9f08)
-        .dropDestination(for: String.self) { items, _ in
-            // A list dragged from the sidebar is not a card (web `PROJECT_BOARD_LIST_DRAG_TYPE`).
-            guard let taskId = items.first, ProjectBoardListDrag.listId(from: taskId) == nil else { return false }
-            // Dragging one card of a multi-selection moves all of it (ADEV-749).
-            let targets = MacBoardSelection.targets(of: taskId, selection: selection, board: boardIds)
-            if targets.count > 1 { move(taskIds: targets, to: col) } else { move(taskId: taskId, to: col) }
-            return true
-        } isTargeted: { dropTargetColumnId = $0 ? col.id : nil }
+            scrollTarget: settlingSpot?.columnId == col.id ? settlingSpot?.taskId : nil,
+            onScrolledTo: { taskId in
+                settlingSpot = nil
+                cardMove.moved(taskId)
+            },
+            onDrop: { taskId in
+                // Dragging one card of a multi-selection moves all of it (ADEV-749).
+                let targets = MacBoardSelection.targets(of: taskId, selection: selection, board: boardIds)
+                if targets.count > 1 { move(taskIds: targets, to: col) } else { move(taskId: taskId, to: col) }
+                return true
+            },
+            cards: {
+                ForEach(items) { t in card(t, in: col, columnIds: columnIds, boardIds: boardIds).id(t.id) }
+            },
+            footer: { addCardField(col) })
     }
 
     /// The column's Add-a-task bar: the SAME bar the list column draws (AITD-431), told which

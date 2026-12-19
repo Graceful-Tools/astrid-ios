@@ -23,7 +23,8 @@ final class MacSharedDesignViewsTests: XCTestCase {
     }
 
     func testADEV166_theMacBoardDrawsTheDoneHeaderAndEmptyColumnThroughTheSharedViews() throws {
-        let board = try RepositoryLocator.source(at: "Astrid Mac/Views/MacBoardView.swift")
+        // Every Mac board draws its columns through MacBoardColumn (ADEV-955).
+        let board = try RepositoryLocator.source(at: "Astrid Mac/Views/MacBoardColumn.swift")
         XCTAssertTrue(board.contains("BoardHeaderBadge"), "the Done header takes iOS's capsule")
         XCTAssertTrue(board.contains("AstridSpeechBubble("), "an empty column is the shared empty state")
         let empty = try RepositoryLocator.source(at: "Astrid Mac/Views/MacEmptyState.swift")
