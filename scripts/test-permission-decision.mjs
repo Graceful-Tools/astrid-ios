@@ -364,3 +364,16 @@ test('2026-12-19 the hook waits a short grace for a quick tap, not 20 minutes', 
   assert.ok(APPROVAL_WAIT_DEFAULT_SECONDS <= 120, `waits ${APPROVAL_WAIT_DEFAULT_SECONDS}s`)
   assert.ok(APPROVAL_WAIT_DEFAULT_SECONDS > 0)
 })
+
+// 2026-12-19: Jon tapped "4" on a card for ADEV-963. The server took his answer to the hand-back
+// and put the task in Ready, assigned to the agent. The give-back saw Ready, read it as a person
+// moving the task on, and left it there: the run went on working a task the board showed in Ready,
+// with no claim, while "nothing in Doing" — and any other loop could have claimed it.
+test('2026-12-19 an answered card that the server moved to Ready goes back to Doing', () => {
+  const back = { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+  const task = (over) => ({ completed: false, statusRole: 'ready', assigneeId: AGENT_ID, ...over });
+  assert.deepEqual(resumeAfterWait(task(), 'jon'), back);
+  // Ready but given to someone else is still a person's move.
+  assert.equal(resumeAfterWait(task({ assigneeId: 'amy' }), 'jon'), null);
+  assert.equal(resumeAfterWait(task({ assigneeId: 'jon' }), 'jon'), null);
+});
