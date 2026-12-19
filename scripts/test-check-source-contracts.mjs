@@ -315,6 +315,10 @@ const trips = {
     'Astrid App/Views/Components/CompactTaskRow.swift': 'Text("+\\(lists.count - 2)")\n',
     'Astrid Mac/Views/MacTaskRow.swift': 'TaskListChips(lists: chips, overflowColor: m) { _ in }\nif chips.count > 2 { Text("+\\(chips.count - 2)") }\n',
   }),
+  'row-due-label-shared': () => fixture({
+    'Astrid App/Views/Tasks/TaskRowView.swift': '// .pattern("MMM d") was the old row\nText(Self.dueText(for: d, isAllDay: a))\nlet day = DateFormatterCache.formatter(.pattern("MMM d")).string(from: date)\n',
+    'Astrid Mac/Views/MacDueText.swift': 'DateFormatterCache.formatter(.template("MMM d"))\nlet t = DateFormatterCache.formatter(.pattern("HH:mm"))\n',
+  }),
   'quick-add-asks-core': () => fixture({
     'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
       + '.onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }\n'
@@ -393,6 +397,11 @@ test('ADEV-955 list-chips-shared flags a row that caps its list chips by hand, n
     'Astrid App/Views/Components/CompactTaskRow.swift:1',
     'Astrid App/Views/Tasks/TaskRowView.swift:3',
     'Astrid Mac/Views/MacTaskRow.swift:2'])
+})
+
+test('ADEV-955 row-due-label-shared flags a literal date pattern in a view, never a template, a time-only pattern or a comment', () => {
+  const found = violations(trips['row-due-label-shared'](), 'row-due-label-shared')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Tasks/TaskRowView.swift:3'])
 })
 
 test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {
