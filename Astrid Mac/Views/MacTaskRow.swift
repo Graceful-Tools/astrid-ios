@@ -42,24 +42,6 @@ struct MacTaskRow: View {
     /// The leading control grows with the text beside it (ADEV-406).
     private var checkboxSize: CGFloat { MacTaskVisuals.rowCheckboxSize(scale: textScale) }
 
-    /// The assignee to surface as an avatar (task.assignee, or a minimal User from the id so the
-    /// shared UserImageCache can still resolve a picture) — nil for own/unassigned tasks.
-    /// A small outlined label beside the title: won't-do (AITD-496), sync state (AITD-491).
-    private func titleChip(_ labelKey: String, identifier: String) -> some View {
-        titleChip(verbatim: NSLocalizedString(labelKey, comment: ""), identifier: identifier)
-    }
-
-    private func titleChip(verbatim label: String, identifier: String) -> some View {
-        Text(verbatim: label)
-            .macFont(MacTypography.rowMeta)
-            .foregroundStyle(Theme.textMuted)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 6)
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.textMuted.opacity(0.5), lineWidth: 1))
-            .accessibilityIdentifier(identifier)
-    }
-
     /// Your own task's box completes, which is what a checkbox means when the task is not on a
     /// board; someone else's or nobody's opens the quick changer (AITD-375/382).
     ///
@@ -80,6 +62,8 @@ struct MacTaskRow: View {
         onToggle()
     }
 
+    /// The assignee to surface as an avatar (task.assignee, or a minimal User from the id so the
+    /// shared UserImageCache can still resolve a picture) — nil for own/unassigned tasks.
     private var avatarAssignee: User? {
         guard MacAssignee.showsAvatar(assigneeId: task.assigneeId, currentUserId: auth.userId,
                                       completed: task.completed),
@@ -201,18 +185,9 @@ struct MacTaskRow: View {
                             .strikethrough(task.completed)
                             .foregroundStyle(task.completed ? Theme.textMuted : Theme.textPrimary)
                             .lineLimit(2)
-                        // Closed as won't-do reads differently from done (AITD-496), as on iOS and web.
-                        if ClosedReason.isCanceled(task) {
-                            titleChip(ClosedReason.chipLabelKey, identifier: "taskRow.wontDoChip")
-                        }
-                        // Made on a GitHub board and not all written there yet (AITD-491).
-                        if let mark = TaskSyncState.mark(for: task) {
-                            titleChip(TaskSyncState.chipLabelKey(for: mark), identifier: "taskRow.syncChip")
-                        }
-                        // The GitHub issue a task on a GitHub board is, `repo#N`; opens it (AITD-491).
-                        if let label = task.remote?.chipLabel, let url = task.remote?.pageURL {
-                            Link(destination: url) { titleChip(verbatim: label, identifier: "taskRow.remoteChip") }
-                        }
+                        // Won't-do, sync state, the GitHub issue: the chips iOS draws (ADEV-955).
+                        TaskTitleChips(task: task, muted: Theme.textMuted)
+                            .macFont(MacTypography.rowMeta)
                     }
                 }
 
