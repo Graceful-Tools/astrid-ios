@@ -555,12 +555,17 @@ struct TaskListView: View {
                     }
                 }
             }
+            // Inside the stack: its hosting controller avoids the keyboard on its own, so the
+            // window root's `ignoresFloatingKeyboard()` never reached this pane (ADEV-963).
+            .ignoresFloatingKeyboard()
             // Swipe to open the sidebar; the board's column carousel owns its own pans. Shared
             // with a project's list view (ADEV-931).
             .listSidebarSwipe(isBoardMode: taskViewMode == .board, onOpenSidebar: onMenuTap)
             .navigationTitle("")
             .navigationDestination(item: $taskToNavigateTo) { task in
                 getTaskDetailView(for: task)
+                    // A pushed screen is its own hosting controller (ADEV-963).
+                    .ignoresFloatingKeyboard()
                     .zoomsOutOfRow(zoomSourceTaskId == task.id ? task.id : nil, in: detailZoomNamespace)
                     .onAppear {
                         NotificationCenter.default.post(name: .taskDetailDidAppear, object: nil)

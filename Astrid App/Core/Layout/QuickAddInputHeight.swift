@@ -47,6 +47,9 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// The iPad's floating keyboard is up (ADEV-963). It covers a corner and takes no room, so
     /// the app ignores the keyboard safe area while it shows (`ignoresFloatingKeyboard()`).
     @Published private(set) var isFloating = false
+    /// The window's own bottom inset (the home indicator), which the keyboard's inset swallows:
+    /// ignoring the keyboard drops it too, so it is given back while the keyboard floats.
+    private(set) var windowBottomInset: CGFloat = 0
 
     private var observers: [NSObjectProtocol] = []
 
@@ -68,9 +71,14 @@ final class KeyboardLayoutObserver: ObservableObject {
         observers.append(center.addObserver(
             forName: UIResponder.keyboardWillHideNotification,
             object: nil, queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] note in
+            let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?
+                .cgRectValue
             MainActor.assumeIsolated {
-                self?.apply(keyboardFrame: nil)
+                // Floating the keyboard posts a "will hide" that carries the floating frame
+                // (iPadOS 27.2, ADEV-963); reading it as gone switched the floating state off.
+                let screen = KeyboardLayoutObserver.currentScreenBounds
+                self?.apply(keyboardFrame: iPadPaneLayout.keyboardFrameAfterHide(frame, screen: screen))
             }
         })
     }
@@ -114,6 +122,9 @@ final class KeyboardLayoutObserver: ObservableObject {
 
     /// Published only on a change: every view that ignores the floating keyboard reads it.
     private func setFloating(_ value: Bool) {
+        if value {
+            windowBottomInset = KeyboardLayoutObserver.activeScene?.keyWindow?.safeAreaInsets.bottom ?? 0
+        }
         if isFloating != value { isFloating = value }
     }
 }
@@ -129,12 +140,19 @@ private struct IgnoresFloatingKeyboard: ViewModifier {
     @ObservedObject private var keyboard = KeyboardLayoutObserver.shared
 
     func body(content: Content) -> some View {
-        content.ignoresSafeArea(keyboard.isFloating ? .keyboard : [], edges: .bottom)
+        // The keyboard's inset swallows the home indicator's, so ignoring it drops both: the
+        // add-task bar fell to the screen's edge. The window's own inset is given back.
+        content
+            .ignoresSafeArea(keyboard.isFloating ? .keyboard : [], edges: .bottom)
+            .safeAreaPadding(.bottom, keyboard.isFloating ? keyboard.windowBottomInset : 0)
     }
 }
 
 extension View {
-    /// Don't shrink for the iPad's floating keyboard (ADEV-963). Apply at a window's root.
+    /// Don't shrink for the iPad's floating keyboard (ADEV-963). Apply at a window's root AND
+    /// inside every `NavigationStack` (its root and each pushed destination): a stack's screens
+    /// are their own hosting controllers, which avoid the keyboard by themselves, so an ignore
+    /// outside the stack never reaches them. Build 1750 had only the root one; every pane shrank.
     func ignoresFloatingKeyboard() -> some View {
         modifier(IgnoresFloatingKeyboard())
     }

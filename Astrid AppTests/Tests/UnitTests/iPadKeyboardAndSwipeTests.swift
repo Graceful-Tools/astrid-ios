@@ -46,6 +46,22 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
         XCTAssertFalse(iPadPaneLayout.keyboardIsFloating(frame: .zero, screen: screen))
     }
 
+    /// Build 1750 (Jon, 2026-12-19): floating the keyboard posts a "will hide" carrying the
+    /// floating frame (logged on the 11" simulator, iPadOS 27.2). Read as "gone", it switched the
+    /// floating state off and every pane shrank again.
+    func test_ADEV963_aHideThatLeavesTheFloatingKeyboardUpKeepsIt() {
+        let floating = CGRect(x: 437, y: 321.5, width: 334, height: 349)
+        XCTAssertEqual(iPadPaneLayout.keyboardFrameAfterHide(floating, screen: screen), floating)
+    }
+
+    func test_ADEV963_aRealHideLeavesNoKeyboard() {
+        let docked = CGRect(x: 0, y: 422, width: 1180, height: 398)
+        let offScreen = CGRect(x: 0, y: 820, width: 1180, height: 398)
+        XCTAssertNil(iPadPaneLayout.keyboardFrameAfterHide(docked, screen: screen))
+        XCTAssertNil(iPadPaneLayout.keyboardFrameAfterHide(offScreen, screen: screen))
+        XCTAssertNil(iPadPaneLayout.keyboardFrameAfterHide(nil, screen: screen))
+    }
+
     // MARK: - ADEV-967
 
     private func reveal(columns: Int, boardFullScreen: Bool = false, sidebarHidden: Bool = false,

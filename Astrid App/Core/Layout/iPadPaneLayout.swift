@@ -133,6 +133,16 @@ enum iPadPaneLayout {
         return frame.width < screen.width - 1
     }
 
+    /// The keyboard frame a "will hide" leaves behind (ADEV-963). Floating the keyboard posts a
+    /// frame change and then a "will hide" carrying the floating frame (measured on iPadOS 27.2):
+    /// the docked keyboard went, the floating one stayed. Read as "no keyboard", that hide switched
+    /// the floating state off and every pane shrank. A floating frame is kept; anything else (an
+    /// off-screen or missing frame) is a real dismissal.
+    static func keyboardFrameAfterHide(_ frame: CGRect?, screen: CGRect) -> CGRect? {
+        guard let frame, keyboardIsFloating(frame: frame, screen: screen) else { return nil }
+        return frame
+    }
+
     /// What a left-to-right swipe on the list reveals (ADEV-967). The list picker, wherever it is
     /// out of sight: the drawer where it has no pane, or the hidden 3-column pane. In 2-column
     /// landscape with a task open the swipe closes the task instead, as it always has there.

@@ -202,6 +202,8 @@ struct MainTabView: View {
                         onListTap: { closeSidebar() }
                     )
                     .environmentObject(authManager)
+                    // Each stack avoids the keyboard itself; the root's ignore stops at it (ADEV-963).
+                    .ignoresFloatingKeyboard()
                     .toolbarBackground(.visible, for: .navigationBar)
                     .toolbarBackground(themeBackgroundColor, for: .navigationBar)
                 }
@@ -217,9 +219,11 @@ struct MainTabView: View {
                 if selectedListId == "settings" {
                     SettingsView(onMenuTap: openSidebar)
                         .environmentObject(authManager)
+                        .ignoresFloatingKeyboard()
                 } else if selectedListId == "profile", let userId = authManager.userId {
                     UserProfileView(userId: userId, isRootDestination: true)
                         .environmentObject(authManager)
+                        .ignoresFloatingKeyboard()
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 20)
                                 .onEnded { value in

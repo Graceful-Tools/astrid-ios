@@ -100,6 +100,35 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
                       "typing did not land in the field")
     }
 
+    /// ADEV-963, Jon's screenshot of build 1750: with the floating keyboard up, every pane still
+    /// ended a docked keyboard's height above the bottom, the add-task bars with them. A floating
+    /// keyboard takes no room, so the bar must stay where it rests.
+    @MainActor
+    func test_ADEV963_theFloatingKeyboardLeavesTheAddBarWhereItRests() throws {
+        launchLocal(.landscapeLeft)
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
+        let restingMaxY = field.frame.maxY
+        field.tap()
+        try waitForKeyboard()
+        let keyboard = app.keyboards.firstMatch
+        // Pinching the docked keyboard in floats it, as on a real iPad. The simulator misses the
+        // pinch now and then (measured: one run in two), so try a few times.
+        let window = app.windows.firstMatch.frame
+        var floated = false
+        for _ in 0..<4 where !floated {
+            keyboard.pinch(withScale: 0.3, velocity: -2)
+            Thread.sleep(forTimeInterval: 2)
+            floated = keyboard.exists && keyboard.frame.width < window.width - 1
+        }
+        guard floated else {
+            attach("ADEV-963 keyboard did not float")
+            throw XCTSkip("The keyboard did not float on this simulator.")
+        }
+        attach("ADEV-963 floating keyboard")
+        XCTAssertEqual(field.frame.maxY, restingMaxY, accuracy: 20,
+                       "the add-task bar moved up for a floating keyboard")
+    }
+
     @MainActor
     func test_ADEV967_aSwipeAcrossTheRowsRevealsThePicker() throws {
         launchLocal()
