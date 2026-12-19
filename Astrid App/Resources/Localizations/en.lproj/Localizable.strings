@@ -1655,8 +1655,8 @@
 "tradeoff.very_good" = "Decisive";
 "tradeoff.unrated" = "Not rated";
 "tasks.tradeoff_grid.full_screen" = "Full screen";
-"tasks.tradeoff_grid.rotate_landscape" = "Turn sideways";
-"tasks.tradeoff_grid.rotate_upright" = "Turn upright";
+"tasks.tradeoff_grid.rotate_left" = "Turn left";
+"tasks.tradeoff_grid.rotate_right" = "Turn right";
 
 /* AITD-613: board status pill on list rows */
 "board.status.inbox" = "Ideas/Inbox";

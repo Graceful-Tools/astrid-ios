@@ -1647,8 +1647,8 @@
 "tradeoff.very_good" = "Decisivo";
 "tradeoff.unrated" = "Sem avaliação";
 "tasks.tradeoff_grid.full_screen" = "Tela cheia";
-"tasks.tradeoff_grid.rotate_landscape" = "Girar na horizontal";
-"tasks.tradeoff_grid.rotate_upright" = "Girar na vertical";
+"tasks.tradeoff_grid.rotate_left" = "Girar para a esquerda";
+"tasks.tradeoff_grid.rotate_right" = "Girar para a direita";
 
 /* AITD-613: board status pill on list rows */
 "board.status.inbox" = "Ideias/Caixa de entrada";

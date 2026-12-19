@@ -351,7 +351,7 @@ struct TradeOffGridFullScreenView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.taskIdentifierLinks) private var identifiers
     @State private var viewport: CGSize = .zero
-    @State private var landscape = false
+    @State private var turn: TradeOffGridTurn = .upright
     /// The grid's own size, unzoomed, and the zoom a pinch settled on (ADEV-234).
     @State private var natural: CGSize = .zero
     @State private var zoom: CGFloat = 1
@@ -382,13 +382,16 @@ struct TradeOffGridFullScreenView: View {
                 }
                 #if os(iOS)
                 if OrientationLock.canRotateOnRequest {
-                    ToolbarItem(placement: .primaryAction) { rotateButton }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        rotateButton(clockwise: false)
+                        rotateButton(clockwise: true)
+                    }
                 }
                 #endif
             }
         }
         #if os(iOS)
-        .onDisappear { OrientationLock.setLandscape(false) }  // the rest of the app stays upright
+        .onDisappear { OrientationLock.set(.upright) }  // the rest of the app stays upright
         #endif
     }
 
@@ -408,6 +411,7 @@ struct TradeOffGridFullScreenView: View {
                    height: natural == .zero ? nil : scaled.height, alignment: .topLeading)
             .frame(width: natural == .zero ? nil : canvas.width,
                    height: natural == .zero ? nil : canvas.height)
+            .rotationEffect(.degrees(turn.gridRotation))  // upside down: the app itself stays upright
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { withAnimation { zoom = 1 } }
             .accessibilityElement(children: .contain)
@@ -415,18 +419,19 @@ struct TradeOffGridFullScreenView: View {
     }
 
     #if os(iOS)
-    /// The iPhone is held upright everywhere else; a wide grid reads better sideways (ADEV-233).
-    private var rotateButton: some View {
+    /// The iPhone is held upright everywhere else; a wide grid reads better sideways (ADEV-233),
+    /// and either button turns it a quarter, round the whole circle (ADEV-991).
+    private func rotateButton(clockwise: Bool) -> some View {
         Button {
-            landscape.toggle()
-            OrientationLock.setLandscape(landscape)
+            turn = turn.turned(clockwise: clockwise)
+            OrientationLock.set(turn)
         } label: {
-            Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
+            Image(systemName: clockwise ? "rotate.right" : "rotate.left")
         }
-        .accessibilityLabel(Text(NSLocalizedString(landscape ? "tasks.tradeoff_grid.rotate_upright"
-                                                             : "tasks.tradeoff_grid.rotate_landscape",
-                                                   comment: "Turns the full-screen grid")))
-        .accessibilityIdentifier("tradeOffGrid.rotate")
+        .accessibilityLabel(Text(NSLocalizedString(clockwise ? "tasks.tradeoff_grid.rotate_right"
+                                                             : "tasks.tradeoff_grid.rotate_left",
+                                                   comment: "Turns the full-screen grid a quarter")))
+        .accessibilityIdentifier(clockwise ? "tradeOffGrid.rotateRight" : "tradeOffGrid.rotateLeft")
     }
     #endif
 
@@ -434,6 +439,21 @@ struct TradeOffGridFullScreenView: View {
         Text(MarkdownRendering.attributed(inlines, defaultColor: .primary, referenceFont: nil,
                                           identifiers: identifiers))
     }
+}
+
+/// Which way the full-screen grid faces (ADEV-991): a quarter turn at a time, clockwise or not,
+/// round the whole circle. Sideways is the app turning (`OrientationLock`); upside down is the grid
+/// drawn turned, because a Face ID iPhone never turns the app that way.
+enum TradeOffGridTurn: Int, CaseIterable, Equatable {
+    case upright, right, upsideDown, left
+
+    func turned(clockwise: Bool) -> TradeOffGridTurn {
+        let count = Self.allCases.count
+        return Self(rawValue: (rawValue + (clockwise ? 1 : count - 1)) % count) ?? .upright
+    }
+
+    /// Degrees the grid itself is drawn turned, on top of the way the app faces.
+    var gridRotation: Double { self == .upsideDown ? 180 : 0 }
 }
 
 /// The full-screen grid's pinch zoom (ADEV-234): half to four times its own size, laid out at the
