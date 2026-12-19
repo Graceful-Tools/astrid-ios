@@ -133,6 +133,29 @@ enum iPadPaneLayout {
         return frame.width < screen.width - 1
     }
 
+    /// The keyboard frame a "will hide" leaves behind (ADEV-963). Floating the keyboard posts a
+    /// frame change and then a "will hide" carrying the floating frame (measured on iPadOS 27.2):
+    /// the docked keyboard went, the floating one stayed. Read as "no keyboard", that hide switched
+    /// the floating state off and every pane shrank. A floating frame is kept; anything else (an
+    /// off-screen or missing frame) is a real dismissal.
+    static func keyboardFrameAfterHide(_ frame: CGRect?, screen: CGRect) -> CGRect? {
+        guard let frame, keyboardIsFloating(frame: frame, screen: screen) else { return nil }
+        return frame
+    }
+
+    /// The room the app keeps at the bottom of an iPad window for the keyboard (ADEV-963). SwiftUI's
+    /// own keyboard avoidance kept a docked keyboard's room after the keyboard floated, and swallowed
+    /// the home indicator's inset with it (iPadOS 27.2, build 1750 and the second pass). So on iPad
+    /// the panes ignore the bottom safe area and pad by this: never less than the window's own
+    /// bottom inset (the home indicator), and the part of the window a docked keyboard covers.
+    /// A floating keyboard takes no room. `keyboardFrame` is in the window's coordinates.
+    static func keyboardBottomRoom(keyboardFrame: CGRect?, window: CGRect, screen: CGRect,
+                                   windowBottomInset: CGFloat) -> CGFloat {
+        guard let keyboardFrame, !keyboardFrame.isEmpty,
+              !keyboardIsFloating(frame: keyboardFrame, screen: screen) else { return windowBottomInset }
+        return max(window.maxY - keyboardFrame.minY, windowBottomInset)
+    }
+
     /// What a left-to-right swipe on the list reveals (ADEV-967). The list picker, wherever it is
     /// out of sight: the drawer where it has no pane, or the hidden 3-column pane. In 2-column
     /// landscape with a task open the swipe closes the task instead, as it always has there.

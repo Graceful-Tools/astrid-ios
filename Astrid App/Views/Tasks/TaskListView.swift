@@ -501,10 +501,8 @@ struct TaskListView: View {
                                 loadingState
                             } else if taskViewMode == .board,
                                       let projectId = selectedList?.projectId {
-                                // Render the board straight from the projectId —
-                                // we don't need the full Project model to draw
-                                // columns (status lists are on ListService and
-                                // are looked up by projectId).
+                                // Drawn from the projectId: the columns are status lists
+                                // on ListService, looked up by it; no Project model needed.
                                 ProjectStatusBoardView(
                                     projectId: projectId,
                                     listId: selectedList?.id,
@@ -555,12 +553,13 @@ struct TaskListView: View {
                     }
                 }
             }
-            // Swipe to open the sidebar; the board's column carousel owns its own pans. Shared
-            // with a project's list view (ADEV-931).
+            .ignoresFloatingKeyboard()  // Inside the stack, and in each pushed screen (ADEV-963).
+            // Swipe opens the sidebar; the board's carousel owns its pans (ADEV-931, shared).
             .listSidebarSwipe(isBoardMode: taskViewMode == .board, onOpenSidebar: onMenuTap)
             .navigationTitle("")
             .navigationDestination(item: $taskToNavigateTo) { task in
                 getTaskDetailView(for: task)
+                    .ignoresFloatingKeyboard()
                     .zoomsOutOfRow(zoomSourceTaskId == task.id ? task.id : nil, in: detailZoomNamespace)
                     .onAppear {
                         NotificationCenter.default.post(name: .taskDetailDidAppear, object: nil)

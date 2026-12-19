@@ -315,6 +315,7 @@ struct iPadTaskManagerView: View {
                             shouldScrollToTop: $shouldScrollSidebarToTop
                         )
                         .environmentObject(authManager)
+                        .ignoresFloatingKeyboard()
                     }
                     .frame(width: panes.sidebar)
                     .background(themeBackground)
@@ -332,11 +333,13 @@ struct iPadTaskManagerView: View {
                                 NavigationStack {
                                     SettingsView()
                                         .environmentObject(authManager)
+                                        .ignoresFloatingKeyboard()
                                 }
                             } else if selectedListId == "profile", let userId = authManager.userId {
                                 NavigationStack {
                                     UserProfileView(userId: userId, isRootDestination: true)
                                         .environmentObject(authManager)
+                                        .ignoresFloatingKeyboard()
                                 }
                             } else {
                                 // The hamburger hides and shows the picker's pane, or opens the
@@ -476,12 +479,14 @@ struct iPadTaskManagerView: View {
                     NavigationStack {
                         SettingsView(onMenuTap: { openSidebar() })
                             .environmentObject(authManager)
+                            .ignoresFloatingKeyboard()
                     }
                     .frame(width: width)
                 } else if selectedListId == "profile", let userId = authManager.userId {
                     NavigationStack {
                         UserProfileView(userId: userId, isRootDestination: true)
                             .environmentObject(authManager)
+                            .ignoresFloatingKeyboard()
                             .simultaneousGesture(
                                 DragGesture(minimumDistance: 20)
                                     .onEnded { value in
@@ -633,6 +638,7 @@ struct iPadTaskManagerView: View {
                     onListTap: { closeSidebar() }
                 )
                 .environmentObject(authManager)
+                .ignoresFloatingKeyboard()
             }
         }
         .frame(width: width)
@@ -719,6 +725,8 @@ struct iPadTaskManagerView: View {
                 )
                 // Read inside the stack, which does not pass preferences out.
                 .onPreferenceChange(SidewaysScrollRegions.self) { sidewaysScrollRegions = $0 }
+                // The stack avoids the keyboard on its own; the root's ignore stops at it (ADEV-963).
+                .ignoresFloatingKeyboard()
             }
             // The details face, the same one the arrow is filled with (AITD-627).
             .background(TaskDetailsSurface(theme: effectiveTheme))  // Inside the clip only

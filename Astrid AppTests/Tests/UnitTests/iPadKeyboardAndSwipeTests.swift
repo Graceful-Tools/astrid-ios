@@ -46,6 +46,47 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
         XCTAssertFalse(iPadPaneLayout.keyboardIsFloating(frame: .zero, screen: screen))
     }
 
+    /// Build 1750 (Jon, 2026-12-19): floating the keyboard posts a "will hide" carrying the
+    /// floating frame (logged on the 11" simulator, iPadOS 27.2). Read as "gone", it switched the
+    /// floating state off and every pane shrank again.
+    func test_ADEV963_aHideThatLeavesTheFloatingKeyboardUpKeepsIt() {
+        let floating = CGRect(x: 437, y: 321.5, width: 334, height: 349)
+        XCTAssertEqual(iPadPaneLayout.keyboardFrameAfterHide(floating, screen: screen), floating)
+    }
+
+    func test_ADEV963_aRealHideLeavesNoKeyboard() {
+        let docked = CGRect(x: 0, y: 422, width: 1180, height: 398)
+        let offScreen = CGRect(x: 0, y: 820, width: 1180, height: 398)
+        XCTAssertNil(iPadPaneLayout.keyboardFrameAfterHide(docked, screen: screen))
+        XCTAssertNil(iPadPaneLayout.keyboardFrameAfterHide(offScreen, screen: screen))
+        XCTAssertNil(iPadPaneLayout.keyboardFrameAfterHide(nil, screen: screen))
+    }
+
+    /// Second pass: SwiftUI kept a docked keyboard's room after it floated, so the app keeps the
+    /// room itself. A docked keyboard gets what it covers.
+    func test_ADEV963_aDockedKeyboardGetsTheRoomItCovers() {
+        let docked = CGRect(x: 0, y: 422, width: 1180, height: 398)
+        XCTAssertEqual(iPadPaneLayout.keyboardBottomRoom(keyboardFrame: docked, window: screen,
+                                                         screen: screen, windowBottomInset: 20), 398)
+    }
+
+    func test_ADEV963_aFloatingKeyboardGetsOnlyTheHomeIndicator() {
+        let floating = CGRect(x: 437, y: 321.5, width: 334, height: 349)
+        XCTAssertEqual(iPadPaneLayout.keyboardBottomRoom(keyboardFrame: floating, window: screen,
+                                                         screen: screen, windowBottomInset: 20), 20)
+    }
+
+    /// No keyboard, or the zero-height frame iPadOS posts after floating it (logged on the 11"
+    /// simulator), leaves only the home indicator: SwiftUI dropped it, the bar fell 36pt.
+    func test_ADEV963_noKeyboardLeavesOnlyTheHomeIndicator() {
+        let offScreen = CGRect(x: 0, y: 820, width: 1180, height: 398)
+        let zeroHeight = CGRect(x: 0, y: 820, width: 1180, height: 0)
+        for frame in [nil, offScreen, zeroHeight] {
+            XCTAssertEqual(iPadPaneLayout.keyboardBottomRoom(keyboardFrame: frame, window: screen,
+                                                             screen: screen, windowBottomInset: 20), 20)
+        }
+    }
+
     // MARK: - ADEV-967
 
     private func reveal(columns: Int, boardFullScreen: Bool = false, sidebarHidden: Bool = false,
