@@ -312,19 +312,7 @@ struct BoardColumnView: View {
             .padding(.horizontal, BoardColumnGeometry.wall)
 
             if shouldShowFooter {
-                // Flush footer: full column width, transparent — the
-                // column frame provides the white surface behind it.
-                // No `additionalListIds`: quick-adding into a column used to
-                // attach the column's status list, which is now a deleted row —
-                // and one dangling id fails the whole create (task e5c74b5e).
-                // The column id IS the role, so `statusRole` carries all of it.
-                QuickAddTaskView(
-                    selectedList: selectedList,
-                    surface: listChoices.isEmpty ? .boardColumn : .projectBoardColumn,
-                    statusRole: column.id,
-                    listChoices: listChoices,
-                    onChooseList: onChooseList
-                )
+                footer
             }
         }
         // The whole column is the white frame; the header, side
@@ -385,6 +373,34 @@ struct BoardColumnView: View {
         }
     }
 
+    /// The "+ Add task" footer: each platform's composer, born in this column.
+    ///
+    /// Flush footer: full column width, transparent — the column frame provides the white surface
+    /// behind it. No `additionalListIds`: quick-adding into a column used to attach the column's
+    /// status list, which is now a deleted row — and one dangling id fails the whole create (task
+    /// e5c74b5e). The column id IS the role, so `statusRole` carries all of it.
+    @ViewBuilder
+    private var footer: some View {
+        #if os(iOS)
+        QuickAddTaskView(
+            selectedList: selectedList,
+            surface: listChoices.isEmpty ? .boardColumn : .projectBoardColumn,
+            statusRole: column.id,
+            listChoices: listChoices,
+            onChooseList: onChooseList
+        )
+        #else
+        MacQuickAddBar(selectedListId: selectedList?.id,
+                       selectionIsVirtual: false,
+                       list: selectedList,
+                       column: column,
+                       style: .boardColumn,
+                       onOpen: onOpenCard,
+                       listChoices: listChoices,
+                       onChooseList: onChooseList)
+        #endif
+    }
+
     /// The drop indicator: a line at the slot the drag is aiming at, positioned
     /// from the cards' measured frames so it costs the layout nothing.
     @ViewBuilder
@@ -419,7 +435,14 @@ struct BoardColumnView: View {
                                              isSelected: task.id == selectedTaskId) {
                 // A Doing card an agent is on opens at its pickup comment (ADEV-723).
                 TaskCommentFocus.request(for: task)
-                if let onOpenCard { onOpenCard(task) } else { TaskPresenter.shared.showTask(task) }
+                if let onOpenCard {
+                    onOpenCard(task)
+                } else {
+                    // The Mac has no presenter: its board always passes `onOpenCard`.
+                    #if os(iOS)
+                    TaskPresenter.shared.showTask(task)
+                    #endif
+                }
             })
             .draggable(BoardCardPayload(taskId: task.id)) {
                 Text(task.title)
@@ -428,11 +451,11 @@ struct BoardColumnView: View {
                     .frame(maxWidth: 260, alignment: .leading)
                     .background(
                         RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
-                            .fill(Color(.systemBackground))
+                            .fill(Color.platformBackground)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.boardCardRadius)
-                            .stroke(Color(.separator), lineWidth: 0.5)
+                            .stroke(Color.platformSeparator, lineWidth: 0.5)
                     )
                     .opacity(0.92)
             }

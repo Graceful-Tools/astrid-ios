@@ -21,7 +21,7 @@
       "what": "a board column and the card in it",
       "ios": ["Astrid App/Views/Board/BoardColumnView.swift", "Astrid App/Views/Board/BoardTaskCardView.swift"],
       "mac": ["Astrid Mac/Views/MacBoardView.swift", "Astrid Mac/Views/MacBoardColumn.swift"],
-      "platform": ["ADEV-955: the Mac's list board and a project's flat board share one MacBoardColumn, as iOS's lists and projects already share BoardColumnView; nothing changes on iOS", "ADEV-955: BoardTaskCardView's border takes the cross-platform separator so the card compiles into the Mac target, the step before the Mac card can be it; the card looks the same on iOS"]
+      "platform": ["ADEV-955: the Mac's list board and a project's flat board share one MacBoardColumn, as iOS's lists and projects already share BoardColumnView; nothing changes on iOS", "ADEV-955: BoardTaskCardView's border takes the cross-platform separator so the card compiles into the Mac target, the step before the Mac card can be it; the card looks the same on iOS", "ADEV-955: BoardColumnView compiles into the Mac target (its footer is each platform's composer, its drag preview takes the cross-platform colours), the step before the Mac board draws it; nothing changes on iOS"]
     },
     {
       "pattern": "assignee-picker",
