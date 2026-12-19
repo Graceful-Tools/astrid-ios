@@ -101,9 +101,13 @@ struct ProjectStatusBoardView: View {
                     handleDrop(payload: payload, into: column, at: index)
                 },
                 // A tap opens the details the way a row does: the panel beside
-                // the card on iPad, the push on iPhone (AITD-679).
+                // the card on iPad, the push on iPhone (AITD-679). The full-screen presenter is
+                // iOS's fallback; the Mac always passes `onTaskTap`.
                 onOpenCard: { task in
-                    if let onTaskTap { onTaskTap(task) } else { TaskPresenter.shared.showTask(task) }
+                    if let onTaskTap { onTaskTap(task); return }
+                    #if os(iOS)
+                    TaskPresenter.shared.showTask(task)
+                    #endif
                 },
                 selectedTaskId: selectedTaskId,
                 onDragMoved: onDragMoved,
@@ -133,7 +137,7 @@ struct ProjectStatusBoardView: View {
               let domainList = projectDomainList else { return }
 
         // Light haptic to confirm the drop registered.
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.impact(.light)
 
         // The move and the card's new place in the list's manual order, in one core command
         // (AITD-461): completion first through the completion service (a repeating card dropped
