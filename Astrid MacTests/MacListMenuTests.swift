@@ -69,11 +69,27 @@ final class MacListMenuTests: XCTestCase {
                        [.listSettings, .toggleFavorite])
     }
 
-    /// Signed out, or looking at someone else's public list. Still no admin items: the window
-    /// asks `ListPermissions` for itself, so offering the entry gives nothing away.
+    /// Signed out, or looking at someone else's public list: no admin items.
     func testAStrangerSeesNoAdminItems_AITD373() {
         let items = MacListMenu.items(for: list(), userId: nil)
         XCTAssertFalse(items.contains(.enableBoard))
+    }
+
+    /// ADEV-955: the Mac follows iOS (`TaskListView.canShowListSettings`). Only someone with a
+    /// role on the list (owner, admin, member) is offered List Settings, in the sidebar menu and
+    /// in the gear. A stranger, a passer-by on a public list and a signed-out user are not;
+    /// Favourite stays, since it is their own view preference.
+    func testADEV955OnlySomeoneWithARoleIsOfferedListSettings() {
+        for userId in [owner, admin, member] {
+            XCTAssertTrue(MacListMenu.offersListSettings(for: list(), userId: userId), userId)
+            XCTAssertTrue(MacListMenu.items(for: list(), userId: userId).contains(.listSettings), userId)
+        }
+        var publicList = list()
+        publicList.privacy = .PUBLIC
+        for userId in ["u-stranger", nil] as [String?] {
+            XCTAssertFalse(MacListMenu.offersListSettings(for: publicList, userId: userId))
+            XCTAssertEqual(MacListMenu.items(for: publicList, userId: userId), [.toggleFavorite])
+        }
     }
 
     // MARK: - Enable board
