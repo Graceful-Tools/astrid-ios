@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 /// The one paged board scroller (ADEV-874). A list's board (`ProjectStatusBoardView`) and a
@@ -104,7 +103,7 @@ struct PagedBoard<Column: View>: View {
             .onChange(of: visibleColumnId) { _, newId in
                 // A light tap as a column snaps into place, as the sidebar does on open and close.
                 guard newId != nil else { return }
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.impact(.light)
             }
             // A task opened in the side panel: scroll to its column so its context shows.
             .onChange(of: selectedTaskId) { _, newId in
@@ -204,4 +203,3 @@ struct PagedBoard<Column: View>: View {
         hasAdvancedForThisEntry = false
     }
 }
-#endif

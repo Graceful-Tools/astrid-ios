@@ -108,7 +108,6 @@
 				ViewModels/EditProfileViewModel.swift,
 				Views/Authentication/LoginView.swift,
 				Views/Authentication/SignInPromptView.swift,
-				Views/Board/ProjectStatusBoardView.swift,
 				Views/Chat/AgentTypingIndicator.swift,
 				Views/Chat/ChatInputView.swift,
 				Views/Chat/ChatMessageBubble.swift,
