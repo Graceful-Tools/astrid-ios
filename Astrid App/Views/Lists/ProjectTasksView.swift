@@ -51,10 +51,13 @@ struct ProjectTasksView: View {
                 .background(palette.bgPrimary)
                 // A list's swipe to open the sidebar (ADEV-931); the board has its own.
                 .listSidebarSwipe(isBoardMode: viewMode == ProjectViewMode.board, onOpenSidebar: onMenuTap)
+                // Inside the stack, as a list's (ADEV-963).
+                .ignoresFloatingKeyboard()
             .navigationBarHidden(true)
             .navigationDestination(for: String.self) { taskId in
                 if let task = taskService.tasksById[taskId] {
                     TaskDetailViewNew(task: task, isReadOnly: false)
+                        .ignoresFloatingKeyboard()
                 }
             }
             // A board card, a subtask row and a parent link open through TaskPresenter; on iPhone

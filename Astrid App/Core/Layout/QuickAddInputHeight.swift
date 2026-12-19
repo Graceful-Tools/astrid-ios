@@ -47,6 +47,11 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// The iPad's floating keyboard is up (ADEV-963). It covers a corner and takes no room, so
     /// the app ignores the keyboard safe area while it shows (`ignoresFloatingKeyboard()`).
     @Published private(set) var isFloating = false
+    /// The room an iPad window keeps at its bottom for the keyboard (ADEV-963,
+    /// `iPadPaneLayout.keyboardBottomRoom`). On iPad the panes ignore SwiftUI's keyboard safe
+    /// area, which kept a docked keyboard's room after the keyboard floated, and the window root
+    /// pads by this instead (`keepsKeyboardRoom()`).
+    @Published private(set) var bottomRoom: CGFloat = 0
 
     private var observers: [NSObjectProtocol] = []
 
@@ -61,22 +66,36 @@ final class KeyboardLayoutObserver: ObservableObject {
         ) { [weak self] note in
             let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?
                 .cgRectValue
+            let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double
             MainActor.assumeIsolated {
-                self?.apply(keyboardFrame: frame)
+                self?.apply(keyboardFrame: frame, duration: duration)
             }
         })
         observers.append(center.addObserver(
             forName: UIResponder.keyboardWillHideNotification,
             object: nil, queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] note in
+            let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?
+                .cgRectValue
+            let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double
             MainActor.assumeIsolated {
-                self?.apply(keyboardFrame: nil)
+                // Floating the keyboard posts a "will hide" that carries the floating frame
+                // (iPadOS 27.2, ADEV-963); reading it as gone switched the floating state off.
+                let screen = KeyboardLayoutObserver.currentScreenBounds
+                self?.apply(keyboardFrame: iPadPaneLayout.keyboardFrameAfterHide(frame, screen: screen),
+                            duration: duration)
             }
         })
     }
 
     deinit {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
+
+    /// The key window's own bottom inset (the home indicator); UIKit's window inset never
+    /// includes the keyboard. The floor of `bottomRoom`, read live before any keyboard shows.
+    static var windowBottomInset: CGFloat {
+        activeScene?.keyWindow?.safeAreaInsets.bottom ?? 0
     }
 
     private static var activeScene: UIWindowScene? {
@@ -97,10 +116,11 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// A nil frame means "no keyboard". A frame parked off the bottom of the
     /// screen — a dismissal, or the floating iPad keyboard mid-move — means the
     /// same thing, so it is clamped to the screen height rather than special-cased.
-    private func apply(keyboardFrame: CGRect?) {
+    private func apply(keyboardFrame: CGRect?, duration: Double?) {
         topSafeAreaInset = KeyboardLayoutObserver.currentTopSafeAreaInset
         let screen = KeyboardLayoutObserver.currentScreenBounds
         let screenHeight = screen.height
+        setBottomRoom(for: keyboardFrame, screen: screen, duration: duration)
         guard let keyboardFrame else {
             setFloating(false)
             keyboardTopY = screenHeight
@@ -116,6 +136,20 @@ final class KeyboardLayoutObserver: ObservableObject {
     private func setFloating(_ value: Bool) {
         if isFloating != value { isFloating = value }
     }
+
+    /// The keyboard frame arrives in screen coordinates; the room is measured in the window, which
+    /// is smaller than the screen in Split View and Stage Manager. Moves with the keyboard.
+    private func setBottomRoom(for keyboardFrame: CGRect?, screen: CGRect, duration: Double?) {
+        let window = KeyboardLayoutObserver.activeScene?.keyWindow
+        let inWindow = keyboardFrame.map { frame in
+            window.map { $0.convert(frame, from: $0.screen.coordinateSpace) } ?? frame
+        }
+        let room = iPadPaneLayout.keyboardBottomRoom(
+            keyboardFrame: inWindow, window: window?.bounds ?? screen, screen: screen,
+            windowBottomInset: window?.safeAreaInsets.bottom ?? 0)
+        guard room != bottomRoom else { return }
+        withAnimation(.easeOut(duration: duration ?? 0)) { bottomRoom = room }
+    }
 }
 
 import SwiftUI
@@ -123,20 +157,42 @@ import SwiftUI
 /// The iPad's floating keyboard covers part of the window and takes no room, as it does in
 /// Apple's apps. SwiftUI still reported a docked keyboard's safe area for it on iPadOS 27, so
 /// every pane shrank and redrew while it showed, and again as it moved (ADEV-963, Jon's
-/// screenshot 2026-12-19). While it floats, the keyboard safe area is ignored; a docked keyboard
-/// is avoided as before.
+/// screenshot 2026-12-19). Switching the ignore on only while it floated was not enough: once the
+/// keyboard had been docked, SwiftUI kept its room after it floated (second pass, measured on the
+/// 11" simulator, iPadOS 27.2). So on iPad SwiftUI's keyboard safe area is always ignored, and the
+/// window root keeps the room the app measures itself (`KeyboardLayoutObserver.bottomRoom`).
+/// iPhone keeps SwiftUI's own avoidance.
 private struct IgnoresFloatingKeyboard: ViewModifier {
+    let keepsRoom: Bool
     @ObservedObject private var keyboard = KeyboardLayoutObserver.shared
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     func body(content: Content) -> some View {
-        content.ignoresSafeArea(keyboard.isFloating ? .keyboard : [], edges: .bottom)
+        // The whole bottom safe area, not only the keyboard's: SwiftUI's stale keyboard state also
+        // swallowed the home indicator's inset, and the add-task bar fell to the screen's edge.
+        // Padding inside the ignore: outside it, the ignore swallowed the padding too.
+        content
+            .safeAreaPadding(.bottom, isPad && keepsRoom
+                             ? max(KeyboardLayoutObserver.windowBottomInset, keyboard.bottomRoom) : 0)
+            // The window root keeps its container inset: it pads nothing back.
+            .ignoresSafeArea(isPad ? (keepsRoom ? .all : .keyboard) : [], edges: .bottom)
     }
 }
 
 extension View {
-    /// Don't shrink for the iPad's floating keyboard (ADEV-963). Apply at a window's root.
+    /// Make room for the iPad's keyboard by the app's measure, not SwiftUI's (ADEV-963): only a
+    /// docked keyboard takes room. Apply inside every `NavigationStack` (its root and each pushed
+    /// destination), once per stack: a stack's screens are their own hosting controllers, which
+    /// avoid the keyboard by themselves, and neither an ignore nor a padding outside the stack
+    /// reaches them (measured: a root padding left the add-task bar under the docked keyboard).
     func ignoresFloatingKeyboard() -> some View {
-        modifier(IgnoresFloatingKeyboard())
+        modifier(IgnoresFloatingKeyboard(keepsRoom: true))
+    }
+
+    /// The window root's ignore: it pads nothing, since its content is the stacks, which each
+    /// keep the keyboard's room themselves (`ignoresFloatingKeyboard()`). Apply once per window.
+    func ignoresKeyboardAtWindowRoot() -> some View {
+        modifier(IgnoresFloatingKeyboard(keepsRoom: false))
     }
 }
 #endif
