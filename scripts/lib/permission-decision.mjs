@@ -197,7 +197,13 @@ export function waitingHandBack(task) {
  * moved it on meanwhile (another status, completed, given to someone else) is not overridden.
  */
 export function resumeAfterWait(task, handedTo) {
-  if (!task || task.completed || (task.statusRole ?? null) !== null) return null;
+  if (!task || task.completed) return null;
+  // The server answers a tapped hand-back by putting the task in Ready, assigned to the agent
+  // (2026-12-19, ADEV-963). That is the answer, not a person moving it on: the run is working it.
+  if ((task.statusRole ?? null) === 'ready' && task.assigneeId === AGENT_ID) {
+    return { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
+  }
+  if ((task.statusRole ?? null) !== null) return null;
   if (task.assigneeId !== handedTo && task.assigneeId !== AGENT_ID) return null;
   return { assigneeId: AGENT_ID, statusRole: 'doing', aiAgentId: AGENT_ID };
 }
