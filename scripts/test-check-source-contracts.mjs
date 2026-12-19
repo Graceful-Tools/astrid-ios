@@ -308,6 +308,11 @@ const trips = {
     'Astrid App/Views/Board/BoardAttentionLine.swift': 'if let line = TaskAttention.line(for: task) {}\n',
     'Astrid Mac/Views/MacBoardView.swift': 'let meta = BoardCardMeta.items(for: t)\nif let id = TaskIdentifiers.boardCardLabel(for: t) {}\n',
   }),
+  'title-chips-shared': () => fixture({
+    'Astrid App/Views/Tasks/TaskRowView.swift': '// ClosedReason.chipLabelKey was drawn inline here\nTaskTitleChips(task: task, muted: m)\ntitleChip(ClosedReason.chipLabelKey, identifier: "x")\n',
+    'Astrid App/Views/Components/TaskTitleChips.swift': 'if let label = task.remote?.chipLabel {}\nlet k = TaskSyncState.chipLabelKey(for: mark)\n',
+    'Astrid Mac/Views/MacTaskRow.swift': 'TaskTitleChips(task: task, muted: m)\nif let label = task.remote?.chipLabel {}\n',
+  }),
   'quick-add-asks-core': () => fixture({
     'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
       + '.onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }\n'
@@ -377,6 +382,12 @@ test('ADEV-955 board-card-meta-shared flags a card meta row built from the helpe
   const found = violations(trips['board-card-meta-shared'](), 'board-card-meta-shared')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
     'Astrid App/Views/Tasks/TaskRowView.swift:3', 'Astrid Mac/Views/MacBoardView.swift:2'])
+})
+
+test('ADEV-955 title-chips-shared flags a title chip drawn by hand, never TaskTitleChips itself or a comment', () => {
+  const found = violations(trips['title-chips-shared'](), 'title-chips-shared')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid App/Views/Tasks/TaskRowView.swift:3', 'Astrid Mac/Views/MacTaskRow.swift:2'])
 })
 
 test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {

@@ -42,23 +42,6 @@ struct TaskRowView: View {
     /// One decision for all three faces. Each branch used to complete the task directly, which
     /// is why "same behavior as task details" could not simply be switched on — the rule was
     /// written three times inside one view.
-    /// A small outlined label beside the title: won't-do (AITD-496), sync state (AITD-491).
-    private func titleChip(_ labelKey: String, identifier: String) -> some View {
-        titleChip(verbatim: NSLocalizedString(labelKey, comment: ""), identifier: identifier)
-    }
-
-    private func titleChip(verbatim label: String, identifier: String) -> some View {
-        let muted = palette.textMuted
-        return Text(verbatim: label)
-            .font(Theme.Typography.caption1())
-            .foregroundColor(muted)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 6)
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(muted.opacity(0.5), lineWidth: 1))
-            .accessibilityIdentifier(identifier)
-    }
-
     private func handleLeadingTap() {
         if opensQuickChanger {
             showingQuickChanger = true
@@ -174,19 +157,9 @@ struct TaskRowView: View {
                                 ? palette.textMuted
                                 : palette.textPrimary
                         )
-                    // Closed as won't-do reads differently from done (AITD-496, web's
-                    // `tasks.wontDoChip`). Nothing draws for a task that was simply completed.
-                    if ClosedReason.isCanceled(task) {
-                        titleChip(ClosedReason.chipLabelKey, identifier: "taskRow.wontDoChip")
-                    }
-                    // Made on a GitHub board and not all written there yet (AITD-491).
-                    if let mark = TaskSyncState.mark(for: task) {
-                        titleChip(TaskSyncState.chipLabelKey(for: mark), identifier: "taskRow.syncChip")
-                    }
-                    // The GitHub issue a task on a GitHub board is, `repo#N`; opens it (AITD-491).
-                    if let label = task.remote?.chipLabel, let url = task.remote?.pageURL {
-                        Link(destination: url) { titleChip(verbatim: label, identifier: "taskRow.remoteChip") }
-                    }
+                    // Won't-do, sync state, the GitHub issue: the chips the Mac row draws (ADEV-955).
+                    TaskTitleChips(task: task, muted: palette.textMuted)
+                        .font(Theme.Typography.caption1())
                 }
 
                 // Combined metadata row: date first (left), then lists - matching web
