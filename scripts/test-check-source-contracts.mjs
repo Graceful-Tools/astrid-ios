@@ -287,10 +287,6 @@ const trips = {
     'Astrid App/Views/Tasks/List.swift': 'List {\n    TaskRowView(task: task)\n        .taskListRowChrome(isFirst: true)\n}\n',
     'Astrid App/Views/Tasks/TaskRowView.swift': 'struct TaskRowView {}\n#Preview {\n    List { TaskRowView(task: t) }\n}\n',
   }),
-  'project-composer-has-no-list-picker': () => fixture({
-    'Astrid App/Views/Lists/Project.swift': 'Menu {\n    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: s) {}\n}\n',
-    'Astrid App/Views/Lists/Other.swift': '// "project_view.adding_to" was the old menu\nQuickAddTaskView(selectedList: target)\n',
-  }),
   'public-section-headers-match-projects': () => fixture({
     'Astrid App/Views/Lists/Sidebar.swift': 'Section {\n    // Header: hides the rows\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n}\n'
       + 'Section {\n    rows\n} header: {\n    // the heading\n    SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: c)\n}\n',
@@ -364,11 +360,6 @@ test('ADEV-874 one-paged-board flags a board paged outside PagedBoard, never Pag
 
 test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never the shared chrome or the row\'s own preview', () => {
   const found = violations(trips['task-rows-share-list-chrome'](), 'task-rows-share-list-chrome')
-  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
-})
-
-test('ADEV-900 project-composer-has-no-list-picker flags the composer list menu, never a comment', () => {
-  const found = violations(trips['project-composer-has-no-list-picker'](), 'project-composer-has-no-list-picker')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
 })
 

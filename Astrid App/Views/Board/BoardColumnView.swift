@@ -320,7 +320,7 @@ struct BoardColumnView: View {
                 // The column id IS the role, so `statusRole` carries all of it.
                 QuickAddTaskView(
                     selectedList: selectedList,
-                    boardFooterStyle: true,
+                    surface: listChoices.isEmpty ? .boardColumn : .projectBoardColumn,
                     statusRole: column.id,
                     listChoices: listChoices,
                     onChooseList: onChooseList

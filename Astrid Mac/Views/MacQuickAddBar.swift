@@ -351,7 +351,28 @@ struct MacQuickAddBar: View {
                 members: listMemberChoices, currentUserId: auth.userId, hasList: true),
             offersPriority: TaskCapabilities.allows(.priority, listIds: list.map { [$0.id] } ?? [],
                                                     lists: ListService.shared.lists),
-            listChoices: listChoices, chosenListId: list?.id, onChooseList: onChooseList)
+            listChoices: offeredLists, chosenListId: list?.id, onChooseList: onChooseList)
+    }
+
+    /// Where this bar is, for the core's composer model (ADEV-957): a board column, a project
+    /// (it was handed the project's lists), or a list.
+    private var surface: ComposerRule.Surface {
+        switch (column != nil, listChoices.isEmpty) {
+        case (true, true): return .boardColumn
+        case (true, false): return .projectBoardColumn
+        case (false, false): return .project
+        case (false, true): return .list
+        }
+    }
+
+    /// The List row's lists: the project's lists narrowed by the core's composer model to the ones
+    /// this person may add to, in its order; empty when it draws no List row (ADEV-957).
+    private var offeredLists: [TaskList] {
+        guard !listChoices.isEmpty,
+              let composer = try? ComposerRule.ask(surface: surface, lists: listChoices,
+                                                   currentUserId: auth.userId,
+                                                   widthClass: .wide) else { return [] }
+        return composer.listChoices(in: listChoices)
     }
 
     /// What the Who row asks the core: the destination list, the agents the app keeps and who is

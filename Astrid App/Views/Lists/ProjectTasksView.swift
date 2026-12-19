@@ -301,7 +301,7 @@ struct ProjectTasksView: View {
     private var composer: some View {
         let lists = listService.lists
         if let quickAdd, let target = quickAdd.list(in: lists) {
-            QuickAddTaskView(selectedList: target, listChoices: quickAdd.listRow(lists: lists),
+            QuickAddTaskView(selectedList: target, surface: .project, listChoices: quickAdd.listRow(lists: lists),
                              onChooseList: { pickedListId = $0 })
         }
     }
