@@ -1,22 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers   // `.text` for the drag payload's UTType (task 4eb92ce1)
 
-/// Applies `.refreshable` only when there is an action — `.refreshable`
-/// returns an opaque type, so it can't be toggled with a plain ternary.
-/// Which scroll view gets one is `PullToRefreshHost`'s call (AITD-670):
-/// the page on a list, each column's card scroll on a board.
-struct ConditionalRefreshable: ViewModifier {
-    let action: (() async -> Void)?
-
-    func body(content: Content) -> some View {
-        if let action {
-            content.refreshable { await action() }
-        } else {
-            content
-        }
-    }
-}
-
 struct TaskListView: View {
     @Environment(\.colorScheme) var colorScheme
     @ThemedPalette private var palette

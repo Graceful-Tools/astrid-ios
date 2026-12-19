@@ -35,6 +35,26 @@ final class SharedTaskRowOnMacTests: XCTestCase {
         XCTAssertEqual(TaskRowView.accessibilityIdentifier, "taskRow")
     }
 
+    /// The iOS board column lays out on the Mac, with its cards and its add footer (ADEV-955,
+    /// slice 13): the column is the next view off the Mac's exclusion list.
+    func testADEV955TheSharedBoardColumnLaysOutOnTheMac() {
+        let list = TaskList(id: "l1", name: "Board")
+        let column = ProjectBoardColumn(id: "ready", name: "Ready", description: "", kind: .status)
+        let view = BoardColumnView(column: column, tasks: [task()], selectedList: list,
+                                   onDropAt: { _, _ in }, onOpenCard: { _ in },
+                                   doneSince: .constant(.thisWeek))
+        XCTAssertGreaterThan(laidOut(view).height, 160)
+    }
+
+    /// An empty column draws the shared empty state, which now compiles for the Mac too.
+    func testADEV955AnEmptySharedColumnLaysOutOnTheMac() {
+        let column = ProjectBoardColumn(id: "doing", name: "Doing", description: "", kind: .status)
+        let view = BoardColumnView(column: column, tasks: [], selectedList: nil,
+                                   onDropAt: { _, _ in }, doneSince: .constant(.thisWeek))
+        XCTAssertGreaterThan(laidOut(view).height, 0)
+        XCTAssertGreaterThan(laidOut(EmptyStateView(message: "Nothing here")).height, 0)
+    }
+
     /// One quick changer per platform under one name: the row's popover is the Mac's here.
     func testADEV955TheRowOpensTheMacQuickChanger() {
         XCTAssertTrue(TaskQuickChanger.self == MacQuickChanger.self)
