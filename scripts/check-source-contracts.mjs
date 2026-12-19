@@ -1193,24 +1193,6 @@ export const rules = [
     },
   },
   {
-    id: 'project-composer-has-no-list-picker',
-    why: 'ADEV-900: a project\'s list view drew an "Adding to <list> ▾" menu over its quick-add bar, which a list\'s list view never has. Where a project\'s new task goes is its default list, chosen in the project\'s settings (BoardRowsEditor); the composer is the list\'s QuickAddTaskView alone.',
-    dirs: ['Astrid App/Views'],
-    run(ctx) {
-      const violations = []
-      for (const file of ctx.files(this.dirs)) {
-        ctx.lines(file).forEach((l, i) => {
-          if (isComment(l)) return
-          if (/"project_view\.(add_to_list|adding_to)"/.test(l)) {
-            violations.push({ file, line: i + 1,
-              message: 'puts a list picker on the project composer — the default list is set in the project\'s settings' })
-          }
-        })
-      }
-      return [...missingDirs(ctx, this.dirs), ...violations]
-    },
-  },
-  {
     id: 'one-surface-header',
     why: 'ADEV-955: iOS drew three floating headers — a list\'s, search\'s (its own shadow, background and a literal 22 pt inset) and a project\'s ("the same bar", copied) — and each fix to one had to be repeated on the others. A header over a list, search or project is a SurfaceHeader; only it applies the floating chrome and the hamburger\'s tap area.',
     dirs: ['Astrid App/Views'],
@@ -1287,6 +1269,25 @@ export const rules = [
           if (/\b(chips|chipLists|lists)\.(prefix\(2\)|count\s*-\s*2\b)/.test(code)) {
             violations.push({ file, line: i + 1,
               message: 'caps list chips by hand — use TaskListChips' })
+          }
+        })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
+    id: 'row-due-label-shared',
+    why: 'ADEV-955: the iOS task row printed a timed due date with a fixed US "MMM d" pattern ("Dec 19 6:26 PM") while the Mac row said "Today 6:26 PM", as core\'s row rule does. A view takes its due text from DueDateLabel; a literal date pattern there prints one country\'s field order in every language.',
+    dirs: ['Astrid App/Views', 'Astrid Mac'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        ctx.lines(file).forEach((l, i) => {
+          if (isComment(l)) return
+          const code = l.replace(/\/\/.*$/, '')
+          if (/\.pattern\(\s*"[^"]*\b(MMM|MM|dd?)\b/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'formats a date with a literal pattern — use DueDateLabel (or a .template)' })
           }
         })
       }

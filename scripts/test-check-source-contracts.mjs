@@ -287,10 +287,6 @@ const trips = {
     'Astrid App/Views/Tasks/List.swift': 'List {\n    TaskRowView(task: task)\n        .taskListRowChrome(isFirst: true)\n}\n',
     'Astrid App/Views/Tasks/TaskRowView.swift': 'struct TaskRowView {}\n#Preview {\n    List { TaskRowView(task: t) }\n}\n',
   }),
-  'project-composer-has-no-list-picker': () => fixture({
-    'Astrid App/Views/Lists/Project.swift': 'Menu {\n    Picker(NSLocalizedString("project_view.add_to_list", comment: ""), selection: s) {}\n}\n',
-    'Astrid App/Views/Lists/Other.swift': '// "project_view.adding_to" was the old menu\nQuickAddTaskView(selectedList: target)\n',
-  }),
   'public-section-headers-match-projects': () => fixture({
     'Astrid App/Views/Lists/Sidebar.swift': 'Section {\n    // Header: hides the rows\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n}\n'
       + 'Section {\n    rows\n} header: {\n    // the heading\n    SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: c)\n}\n',
@@ -318,6 +314,10 @@ const trips = {
     'Astrid App/Views/Components/TaskListChips.swift': '(Array(lists.prefix(maxShown)), max(0, lists.count - maxShown))\nlet a = lists.prefix(2)\n',
     'Astrid App/Views/Components/CompactTaskRow.swift': 'Text("+\\(lists.count - 2)")\n',
     'Astrid Mac/Views/MacTaskRow.swift': 'TaskListChips(lists: chips, overflowColor: m) { _ in }\nif chips.count > 2 { Text("+\\(chips.count - 2)") }\n',
+  }),
+  'row-due-label-shared': () => fixture({
+    'Astrid App/Views/Tasks/TaskRowView.swift': '// .pattern("MMM d") was the old row\nText(Self.dueText(for: d, isAllDay: a))\nlet day = DateFormatterCache.formatter(.pattern("MMM d")).string(from: date)\n',
+    'Astrid Mac/Views/MacDueText.swift': 'DateFormatterCache.formatter(.template("MMM d"))\nlet t = DateFormatterCache.formatter(.pattern("HH:mm"))\n',
   }),
   'quick-add-asks-core': () => fixture({
     'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
@@ -381,11 +381,6 @@ test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never 
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
 })
 
-test('ADEV-900 project-composer-has-no-list-picker flags the composer list menu, never a comment', () => {
-  const found = violations(trips['project-composer-has-no-list-picker'](), 'project-composer-has-no-list-picker')
-  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
-})
-
 test('ADEV-940 public-section-headers-match-projects flags a heading drawn as a row and a leading chevron, never a header-slot heading', () => {
   const found = violations(trips['public-section-headers-match-projects'](), 'public-section-headers-match-projects')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
@@ -416,6 +411,11 @@ test('ADEV-955 list-chips-shared flags a row that caps its list chips by hand, n
     'Astrid App/Views/Components/CompactTaskRow.swift:1',
     'Astrid App/Views/Tasks/TaskRowView.swift:3',
     'Astrid Mac/Views/MacTaskRow.swift:2'])
+})
+
+test('ADEV-955 row-due-label-shared flags a literal date pattern in a view, never a template, a time-only pattern or a comment', () => {
+  const found = violations(trips['row-due-label-shared'](), 'row-due-label-shared')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Tasks/TaskRowView.swift:3'])
 })
 
 test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {

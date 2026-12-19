@@ -320,6 +320,31 @@ final class DueDateLabelSharedSurfaceTests: XCTestCase {
         )
     }
 
+    // MARK: - ADEV-955: the iOS row says what the Mac row says
+
+    func testADEV955_iOSRowNamesTodayForATimedTaskLikeTheMac() {
+        // The iOS row printed "Aug 8 2:30 PM" with a fixed US "MMM d" pattern while the Mac said
+        // "Today 2:30 PM", as core's row rule does. Jon picked the Mac's form (2026-12-19).
+        let now = instant(2026, 8, 8, 9)
+        let cal = calendar(losAngeles)
+        let timed = instant(2026, 8, 8, 14, 30)
+
+        let row = TaskRowView.dueText(for: timed, isAllDay: false, now: now, localCalendar: cal)
+
+        XCTAssertTrue(row.hasPrefix(NSLocalizedString("time.today", comment: "")), row)
+        XCTAssertEqual(row, DueDateLabel.rowMediumText(for: timed, isAllDay: false, now: now, localCalendar: cal))
+    }
+
+    func testADEV955_iOSRowMatchesTheMacRowForEveryKindOfDate() {
+        let now = instant(2026, 8, 8, 9)
+        let cal = calendar(losAngeles)
+        for (date, isAllDay) in [(instant(2026, 8, 9, 9), false), (instant(2027, 1, 5, 18, 26), false),
+                                 (allDay(2026, 8, 8), true), (allDay(2026, 12, 25), true)] {
+            XCTAssertEqual(TaskRowView.dueText(for: date, isAllDay: isAllDay, now: now, localCalendar: cal),
+                           DueDateLabel.rowMediumText(for: date, isAllDay: isAllDay, now: now, localCalendar: cal))
+        }
+    }
+
     // MARK: - Chat
 
     func testAChatHeadingNamesTodayAndYesterday() {
