@@ -110,4 +110,14 @@ enum ComposerRule {
                                   viewer: Viewer(userId: currentUserId), widthClass: widthClass),
                           as: Composer.self)
     }
+
+    /// The global entry's composer (ADEV-962): the Mac ⌥Space window, which files into any list.
+    /// Every real list is a destination on offer; a saved filter is not one, so it is never sent.
+    /// The core narrows the rest to the lists this person may add to. No pick is My Tasks
+    /// (`defaults.listId` nil), and a create opens the new task.
+    static func globalEntry(lists: [TaskList], currentUserId: String?,
+                            widthClass: WidthClass = .regular) throws -> Composer {
+        try ask(surface: .globalEntry, lists: lists.filter { $0.isVirtual != true },
+                currentUserId: currentUserId, widthClass: widthClass)
+    }
 }

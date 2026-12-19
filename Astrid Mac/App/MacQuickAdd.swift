@@ -111,6 +111,12 @@ enum MacQuickAdd {
         return out
     }
 
+    /// Where the global quick-add window opens the task it made (ADEV-962; the core's global-entry
+    /// composer says a create opens the new task): its first list, or My Tasks for a task in none.
+    static func openingListId(for created: Task) -> String {
+        created.listIds?.first ?? ListRowsModel.myTasksId
+    }
+
     /// Build create args for a GLOBAL quick-add (the ⌥Space window and the menu-bar), which has no
     /// "current list" context. Uses the parser's #list(s) when present, and otherwise adds to MY
     /// TASKS — unlike `makeArgs`, it does NOT force-add a selected list (Task fa267754).
@@ -133,9 +139,14 @@ enum MacQuickAdd {
     /// A consequence worth stating: with no list there are no list defaults to apply — no default
     /// assignee, repeat, privacy or due date. That is not an omission. Inheriting them from a list
     /// the user never named is the bug.
+    ///
+    /// - Parameter chosenListId: the list picked in the window's List row (ADEV-962, the core's
+    ///   global-entry composer). It is a destination the person chose, so it goes first and its
+    ///   defaults apply, as the add bar's own list does; a typed #list joins it. nil is My Tasks.
     static func makeGlobalArgs(rawText: String, lists: [TaskList], smartEnabled: Bool = true,
                                priorityOverride: Int? = nil,
-                               currentUserId: String? = nil) -> CreateArgs? {
+                               currentUserId: String? = nil,
+                               chosenListId: String? = nil) -> CreateArgs? {
         let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         // No `!lists.isEmpty` any more: that guard existed only because the fallback needed
         // `lists[0]` to exist. My Tasks needs nothing, and a new account with no lists yet must
@@ -150,8 +161,11 @@ enum MacQuickAdd {
             listIds.first.flatMap { id in lists.first { $0.id == id } }
         }
 
+        // The List row's pick, when it names a real list (ADEV-962).
+        let chosen = chosenListId.flatMap { id in lists.first { $0.id == id && $0.isVirtual != true }?.id }
+
         guard smartEnabled else {
-            let listIds: [String] = []   // My Tasks — see above (AITD-387)
+            let listIds: [String] = chosen.map { [$0] } ?? []   // else My Tasks (AITD-387)
             return applyingDefaults(
                 CreateArgs(title: trimmed, listIds: listIds,
                            priority: nil, whenDate: nil, repeating: nil, repeatingData: nil),
@@ -161,8 +175,9 @@ enum MacQuickAdd {
 
         let parsed = SmartTaskParser.parse(trimmed, lists: lists)
         let title = parsed.title.isEmpty ? trimmed : parsed.title
-        // Whatever the text named, and nothing if it named nothing (AITD-387).
-        let listIds = parsed.listIds
+        // The picked list, then whatever the text named; nothing if neither (AITD-387).
+        var listIds = parsed.listIds
+        if let chosen, !listIds.contains(chosen) { listIds.insert(chosen, at: 0) }
 
         return applyingDefaults(
             CreateArgs(

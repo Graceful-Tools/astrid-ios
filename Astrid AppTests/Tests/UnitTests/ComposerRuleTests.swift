@@ -126,4 +126,27 @@ final class ComposerRuleTests: XCTestCase {
         XCTAssertEqual(global.rowIds, [.list, .who, .priority, .due])
         XCTAssertEqual(global.afterCreate, .openTask)
     }
+
+    // MARK: - ADEV-962: the Mac global entry
+
+    /// The ⌥Space window files into every list the person may add to, never a saved filter, and
+    /// with nothing picked it is My Tasks; a create opens the new task.
+    func testADEV962_globalEntryOffersEveryListTheViewerMayAddToButNotASavedFilter() throws {
+        var filter = list("f", "Due this week")
+        filter.isVirtual = true
+        let composer = try ComposerRule.globalEntry(lists: [work, filter, recipes, home],
+                                                    currentUserId: "me")
+        XCTAssertEqual(composer.listChoices.map(\.id), ["a", "b"],
+                       "a saved filter is no destination; a read-only list takes no new task")
+        XCTAssertEqual(composer.rowIds, [.list, .who, .priority, .due])
+        XCTAssertNil(composer.defaults.listId, "nothing picked is My Tasks")
+        XCTAssertTrue(composer.defaults.followsPickedList)
+        XCTAssertTrue(composer.opensNewTask)
+    }
+
+    /// Nobody signed in may not add from the global entry either.
+    func testADEV962_globalEntrySignedOutCannotAdd() throws {
+        let composer = try ComposerRule.globalEntry(lists: [work], currentUserId: nil)
+        XCTAssertFalse(composer.canAdd)
+    }
 }

@@ -6,6 +6,7 @@
 //  #list / !task tokens (reuse the existing parser) and saved through TaskService → Outbox.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 import AppKit
 import Combine
@@ -50,21 +51,66 @@ struct QuickEntryView: View {
     /// The same one-task overrides the add bar keeps (AITD-387). nil means "use the default".
     @State private var priorityOverride: Int?
     @State private var assigneeOverride: String?      // "unassigned" = explicitly no one
+    /// The list picked in the List row (ADEV-962); nil is My Tasks, the window's default.
+    @State private var chosenListId: String?
     @State private var showingOptions = false
+    @State private var agents: [User] = AIAgentCache.shared.load() ?? []
+    @ObservedObject private var listService = ListService.shared
+    @ObservedObject private var auth = AuthManager.shared
+    @ObservedObject private var memberService = ListMemberService.shared
+    @ObservedObject private var assigneePicks = AssigneePicks.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.macTextScale) private var textScale   // the box grows with the text (ADEV-406)
 
-    /// The priority this task would get right now. There is no list here — the quick-add window
-    /// adds to My Tasks (AITD-387) — so there is no list default to fall back to.
-    private var resolvedPriority: Task.Priority {
-        Task.Priority(rawValue: priorityOverride ?? 0) ?? .none
+    /// The core's composer for the global entry (ADEV-962, core ADEV-943): every list this person
+    /// may add to is on offer in the List row, and a create opens the new task.
+    private var composer: ComposerRule.Composer? {
+        try? ComposerRule.globalEntry(lists: listService.lists, currentUserId: auth.userId)
     }
 
-    /// The mark the task will wear (ADEV-807). With no list the default assignee is you, so only
-    /// an explicit "Unassigned" pick changes it.
+    /// The List row's lists, in the core's order; empty when it draws no List row.
+    private var offeredLists: [TaskList] { composer?.listChoices(in: listService.lists) ?? [] }
+
+    /// The picked list, while it is still on offer. nil is My Tasks, which has no list defaults.
+    private var chosenList: TaskList? {
+        chosenListId.flatMap { id in offeredLists.first { $0.id == id } }
+    }
+
+    /// The priority this task would get right now: the override, else the picked list's default
+    /// (My Tasks has none, AITD-387).
+    private var resolvedPriority: Task.Priority {
+        let raw = ListQuickAddDefaults.resolve(chosenList, currentUserId: nil,
+                                               priority: priorityOverride).priority
+        return Task.Priority(rawValue: raw) ?? .none
+    }
+
+    /// The mark the task will wear (ADEV-807): the override, else the picked list's default
+    /// assignee (you, with no list).
     private var draftKind: TaskLeadingControl {
-        let me = AuthManager.shared.userId
-        return TaskLeadingControl.draftKind(assigneeId: assigneeOverride ?? me, currentUserId: me)
+        let me = auth.userId
+        let assignee = assigneeOverride
+            ?? ListQuickAddDefaults.resolve(chosenList, currentUserId: me).assigneeId
+        return TaskLeadingControl.draftKind(assigneeId: assignee, currentUserId: me)
+    }
+
+    /// What the Who row asks the core: the picked list (read again when the pick changes, as the
+    /// composer's `followsPickedList` says), the agents the app keeps and who is signed in.
+    private var assigneeQuestion: AssigneeQuestion {
+        AssigneeQuestion(listIds: chosenList.map { [$0.id] } ?? [], agents: agents,
+                         currentUser: auth.currentUser)
+    }
+
+    /// Who the task can go to: the picked list's people in the core's order; with no list, you.
+    private var assigneeChoices: [MacAssigneeChoice] {
+        guard let chosenList else {
+            return MacDraftDefaults.assigneeChoices(members: [], currentUserId: auth.userId, hasList: false)
+        }
+        if let people = AssigneePicks.answer(assigneeQuestion)?.people {
+            return people.map { MacAssigneeChoice(id: $0.id, label: $0.displayName) }
+        }
+        return (memberService.membersByList[chosenList.id] ?? []).map {
+            MacAssigneeChoice(id: $0.userId, label: $0.user?.displayName ?? $0.userId)
+        }
     }
 
     var body: some View {
@@ -92,15 +138,27 @@ struct QuickEntryView: View {
                             priorityOverride: $priorityOverride,
                             assigneeOverride: $assigneeOverride,
                             resolvedPriority: resolvedPriority,
-                            // No list, so the default really is "unassigned" — say so rather than
-                            // naming a list default that does not exist here.
+                            // With no list the default really is you — say so rather than naming
+                            // a list default that does not exist here.
                             defaultAssigneeLabel: MacDraftDefaults.defaultAssigneeLabel(
-                                defaultAssigneeId: nil,
-                                currentUserId: AuthManager.shared.userId,
-                                members: []),
-                            assigneeChoices: MacDraftDefaults.assigneeChoices(
-                                members: [], currentUserId: AuthManager.shared.userId,
-                                hasList: false))
+                                defaultAssigneeId: chosenList?.defaultAssigneeId,
+                                currentUserId: auth.userId,
+                                members: assigneeChoices),
+                            assigneeChoices: assigneeChoices,
+                            offersPriority: TaskCapabilities.allows(
+                                .priority, listIds: chosenList.map { [$0.id] } ?? [],
+                                lists: listService.lists),
+                            // The List row the core's global-entry composer offers (ADEV-962),
+                            // led by My Tasks, the window's default destination (AITD-387).
+                            listChoices: offeredLists,
+                            chosenListId: chosenList?.id,
+                            onChooseList: { id in
+                                chosenListId = id.isEmpty ? nil : id
+                                // Who is read again for the list picked.
+                                assigneeOverride = nil
+                            },
+                            noListLabel: NSLocalizedString("navigation.my_tasks", comment: ""))
+                        .task(id: assigneeQuestion) { await AssigneePicks.ask(assigneeQuestion) }
                     }
 
                 TextField(NSLocalizedString("mac.quick_add_placeholder", comment: ""), text: $text, axis: .vertical)
@@ -114,7 +172,7 @@ struct QuickEntryView: View {
                 Spacer()
                 Button(NSLocalizedString("actions.cancel", comment: "")) { dismiss() }.keyboardShortcut(.escape, modifiers: [])
                 Button(NSLocalizedString("actions.add", comment: ""), action: save).keyboardShortcut(.return, modifiers: [])
-                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || composer?.canAdd == false)
             }
         }
         .padding(20)
@@ -124,31 +182,46 @@ struct QuickEntryView: View {
     }
 
     private func save() {
+        // The core's gate (ADEV-962): nobody signed in may not add.
+        if composer?.canAdd == false { return }
         // Use the shared SmartTaskParser (dates/priority/#lists/repeat) — same engine as the sidebar
         // and menu-bar quick-add — instead of the naive local QuickEntryParser (Task fa267754).
-        guard let args = MacQuickAdd.makeGlobalArgs(rawText: text, lists: ListService.shared.lists,
+        guard let args = MacQuickAdd.makeGlobalArgs(rawText: text, lists: listService.lists,
                                                     smartEnabled: UserSettingsService.shared.smartTaskCreationEnabled,
                                                     priorityOverride: priorityOverride,
-                                                    currentUserId: AuthManager.shared.userId) else {
+                                                    currentUserId: auth.userId,
+                                                    chosenListId: chosenList?.id) else {
             NSLog("[Astrid] QuickEntry: nothing to add (empty text)")
             return
         }
         // The assignee override is applied HERE rather than inside makeGlobalArgs, exactly as the
         // add bar does it — "unassigned" is a deliberate nobody, not a missing value (AITD-387).
         let chosenAssignee = assigneeOverride
+        // The global entry opens the task it made (the core's composer, ADEV-962).
+        let opensNewTask = composer?.opensNewTask ?? true
         // Offline-first: creates locally + journals through the Outbox, syncs when online.
         AppActions.perform("Add task") {
-            _ = try await TaskService.shared.createTask(
+            let created = try await TaskService.shared.createTask(
                 listIds: args.listIds, title: args.title, priority: args.priority,
                 whenDate: args.whenDate, whenTime: args.whenTime,
                 assigneeId: chosenAssignee == "unassigned" ? nil : (chosenAssignee ?? args.assigneeId),
                 isPrivate: args.isPrivate,
                 repeating: args.repeating, repeatingData: args.repeatingData)
+            if opensNewTask {
+                await MainActor.run {
+                    MacReopen.showMainWindow()
+                    MacAppModel.shared.openTask(listId: MacQuickAdd.openingListId(for: created),
+                                                taskId: created.id)
+                }
+            }
         }
         text = ""
-        // The overrides apply to ONE task, like iOS and like the add bar.
+        // The overrides apply to ONE task, like iOS and like the add bar — the list pick too, so
+        // the next capture starts in My Tasks again, never in a list nobody chose this time
+        // (AITD-387).
         priorityOverride = nil
         assigneeOverride = nil
+        chosenListId = nil
         dismiss()
     }
 }

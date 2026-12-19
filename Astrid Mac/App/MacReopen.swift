@@ -72,6 +72,21 @@ enum MacReopen {
         openWindow?(id: mainWindowID)
     }
 
+    /// Put the MAIN window in front, opening one if none is left (ADEV-962): the global quick-add
+    /// window opens the task it just made there. Not `restoreMainWindow()`, which fronts any
+    /// key-capable window, and the quick-add window itself is one.
+    @MainActor
+    static func showMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let main = NSApp.windows.first(where: { window in
+            window.identifier?.rawValue.hasPrefix("\(mainWindowID)-") == true && window.isVisible
+        }) {
+            main.makeKeyAndOrderFront(nil)
+            return
+        }
+        openWindow?(id: mainWindowID)
+    }
+
     /// Bring the app back to a usable state: a window, in front.
     ///
     /// Ordering matters. Activating first means the new window arrives in an already-frontmost
