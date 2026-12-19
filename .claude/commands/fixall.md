@@ -601,6 +601,13 @@ task.
   If a change lowers a count, run `npm run design:metrics -- --update` in the same commit, so
   the next change can't quietly spend the gain.
 
+- **Fix the pattern, not the place** (ADEV-956; the rule is in [ASTRID.md](../../ASTRID.md) §1).
+  Before the strategy comment, name the pattern and every surface that shows it, iOS and Mac
+  and the share extension. Fix it in core or the one shared view, not in the screen the task
+  names. `check:contracts` rule `twins-change-together` fails a change to one side of an iOS ⇄
+  Mac twin in `scripts/twin-views.json` unless the other side changes too or the twin's
+  `platform` list says why they differ.
+
 - **A running gate is a reason to WAIT, not a reason to end the turn.** On 2026-09-22 the
   17:30 run wrote its fix, started the suite, said *"Fix applied; the green run is going.
   Waiting on it before the full gates"* — and then ended, leaving four modified files
