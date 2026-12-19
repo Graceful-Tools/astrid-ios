@@ -124,6 +124,64 @@ function missingFile(ctx, file) {
 
 const lineOf = (text, index) => text.slice(0, index).split('\n').length
 
+// ─── Twin views (ADEV-956) ──────────────────────────────────────────────────────────────────────
+
+export const TWIN_REGISTER = 'scripts/twin-views.json'
+
+/**
+ * What changed since the base, for `twins-change-together`: the files that differ from it
+ * (committed, staged, unstaged and untracked) and the register as it was there. The base is
+ * `base` when given, else the merge-base with origin/main. No git, or no base: `note` says the
+ * diff half was skipped.
+ */
+export function twinDiff(root, registerPath, base) {
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  let rev = base
+  try {
+    if (git('rev-parse', '--show-toplevel').trim() !== fs.realpathSync(root)) throw new Error('not its own repository')
+    rev ||= git('merge-base', 'HEAD', 'origin/main').trim()
+  } catch {
+    return { note: 'no git base (origin/main) to diff against — the twin register was checked, not what changed' }
+  }
+  const changed = new Set([
+    ...git('diff', '--name-only', rev).split('\n'),
+    ...git('ls-files', '--others', '--exclude-standard').split('\n'),
+  ].filter(Boolean))
+  let baseRegister = null
+  try { baseRegister = JSON.parse(git('show', `${rev}:${registerPath}`)) } catch { /* new register */ }
+  return { changed, baseRegister }
+}
+
+/**
+ * The twin register's violations. `changed` (a Set of repo paths) and `baseRegister` come from
+ * `twinDiff`; without `changed`, only the register itself is checked.
+ */
+export function twinViolations(register, { changed, baseRegister, exists = () => true } = {}) {
+  const out = []
+  const twins = register.twins ?? []
+  if (twins.length > register.budget) {
+    out.push({ file: TWIN_REGISTER, line: 0, message: `holds ${twins.length} twins, above its budget of ${register.budget} — the number of twins only goes down; share a view instead` })
+  }
+  if (baseRegister && register.budget > baseRegister.budget) {
+    out.push({ file: TWIN_REGISTER, line: 0, message: `raises the twin budget from ${baseRegister.budget} to ${register.budget} — it only goes down` })
+  }
+  for (const twin of twins) {
+    for (const file of [...(twin.ios ?? []), ...(twin.mac ?? [])]) {
+      if (!exists(file)) out.push({ file, line: 0, message: `is in the twin register (${twin.pattern}) but is not there — point the register at its new name, or delete the twin once one view serves both` })
+    }
+    if (!changed) continue
+    const ios = (twin.ios ?? []).filter((f) => changed.has(f))
+    const mac = (twin.mac ?? []).filter((f) => changed.has(f))
+    if ((ios.length > 0) === (mac.length > 0)) continue
+    const before = new Set(baseRegister?.twins?.find((t) => t.pattern === twin.pattern)?.platform ?? [])
+    if ((twin.platform ?? []).some((line) => !before.has(line))) continue
+    const [touched, left] = ios.length ? [ios, twin.mac] : [mac, twin.ios]
+    out.push({ file: touched[0], line: 0,
+      message: `changes the ${twin.pattern} twin on one platform only — change ${left.join(', ')} too, or add a line to its \`platform\` list in ${TWIN_REGISTER} saying why the difference is the platform's` })
+  }
+  return out
+}
+
 // ─── The rules ──────────────────────────────────────────────────────────────────────────────────
 
 export const rules = [
@@ -1300,6 +1358,45 @@ export const rules = [
     },
   },
   {
+    id: 'share-extension-strings',
+    why: 'ADEV-956: the share extension is its own bundle and cannot read the app\'s Localizable.strings, so its quick-create screen was English in every language. Its keys (`share.*`) live in `Astrid/<lang>.lproj/Localizable.strings`, and every one it uses is there in all twelve languages.',
+    dir: 'Astrid',
+    run(ctx) {
+      const v = []
+      const catalogue = (lang) => `${this.dir}/${lang}.lproj/Localizable.strings`
+      const tables = Object.fromEntries(LANGUAGES.map((lang) => [lang, parseStrings(ctx.tryRead(catalogue(lang)) ?? '')]))
+      for (const lang of LANGUAGES) {
+        if (tables[lang].size === 0) v.push({ file: catalogue(lang), line: 0, message: 'is missing or empty' })
+      }
+      for (const file of ctx.files([this.dir])) {
+        ctx.lines(file).forEach((line, index) => {
+          if (isComment(line)) return
+          for (const match of line.replace(/\/\/.*$/, '').matchAll(/"(share\.[a-z0-9_.]+)"/g)) {
+            const absent = LANGUAGES.filter((lang) => !tables[lang].has(match[1]))
+            if (absent.length) v.push({ file, line: index + 1, message: `"${match[1]}" is missing in ${absent.length === LANGUAGES.length ? 'every language' : absent.join(', ')}` })
+          }
+        })
+      }
+      return [...missingDirs(ctx, [this.dir]), ...v]
+    },
+  },
+  {
+    id: 'twins-change-together',
+    why: 'ADEV-956: every parity rule above was written after its drift had shipped, because nothing compared iOS with the Mac. `scripts/twin-views.json` registers the views that draw the same thing on both. A change to one side of a twin changes the other too, or adds a line to that twin\'s `platform` list saying why the difference is the platform\'s. The number of twins only goes down: merge a twin into one shared view and lower the budget (ASTRID.md §1, "Fix the pattern, not the place").',
+    register: TWIN_REGISTER,
+    run(ctx, options = {}) {
+      const text = ctx.tryRead(this.register)
+      if (text === null) return missingFile(ctx, this.register)
+      let register
+      try { register = JSON.parse(text) } catch (error) {
+        return [{ file: this.register, line: 0, message: `is not JSON: ${error.message}` }]
+      }
+      const diff = twinDiff(ctx.root, this.register, options.twinBase ?? process.env.ASTRID_TWIN_BASE)
+      const violations = twinViolations(register, { ...diff, exists: ctx.exists })
+      return { violations, notes: diff.note ? [diff.note] : [] }
+    },
+  },
+  {
     id: 'no-palette-pngs',
     why: 'UIKit cannot decompress an 8-bit colormap PNG for display: it logs "Error -17102 decompressing image -- possibly corrupt" for every row that draws one, on as many threads (AITD-551). Re-encode as RGBA.',
     run(ctx) {
@@ -1521,7 +1618,7 @@ export function runRules(root, only = [], options = {}) {
   const ctx = makeContext(root, options)
   return rules.filter((r) => only.length === 0 || only.includes(r.id)).map((rule) => {
     let result
-    try { result = rule.run(ctx) } catch (error) { result = [{ file: rule.id, line: 0, message: `crashed: ${error.message}` }] }
+    try { result = rule.run(ctx, options) } catch (error) { result = [{ file: rule.id, line: 0, message: `crashed: ${error.message}` }] }
     const { violations, notes } = Array.isArray(result) ? { violations: result, notes: [] } : result
     return { id: rule.id, why: rule.why, violations, notes }
   })

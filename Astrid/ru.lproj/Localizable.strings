@@ -1,0 +1,16 @@
+/* The share extension's own strings (ADEV-956). See en.lproj. */
+
+"share.create_task" = "Создать задачу";
+"share.cancel" = "Отменить";
+"share.save" = "Сохранить";
+"share.attachment" = "Вложение";
+"share.task_details" = "Сведения о задаче";
+"share.task_title" = "Название задачи";
+"share.description_optional" = "Описание (необязательно)";
+"share.priority" = "Приоритет";
+"share.priority_none" = "Нет";
+"share.priority_low" = "Низкий";
+"share.priority_medium" = "Средний";
+"share.priority_high" = "Высокий";
+"share.default_list_note" = "Задача будет создана в списке по умолчанию";
+"share.upload_note" = "Файл будет загружен в фоновом режиме";

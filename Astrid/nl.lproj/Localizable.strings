@@ -1,0 +1,16 @@
+/* The share extension's own strings (ADEV-956). See en.lproj. */
+
+"share.create_task" = "Taak maken";
+"share.cancel" = "Annuleren";
+"share.save" = "Bewaar";
+"share.attachment" = "Bijlage";
+"share.task_details" = "Taakdetails";
+"share.task_title" = "Taaktitel";
+"share.description_optional" = "Beschrijving (optioneel)";
+"share.priority" = "Prioriteit";
+"share.priority_none" = "Geen";
+"share.priority_low" = "Laag";
+"share.priority_medium" = "Gemiddeld";
+"share.priority_high" = "Hoog";
+"share.default_list_note" = "De taak wordt in je standaardlijst gemaakt";
+"share.upload_note" = "Het bestand wordt op de achtergrond geüpload";

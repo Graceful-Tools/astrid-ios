@@ -51,6 +51,24 @@ Distilled from recurring friction. Applies to every agent.
 - **TDD, minimal change.** RED test first, then implement to green. Prefer the
   smallest behavior-preserving change; over-eager "clean" rewrites have broken
   existing tests. All tests pass before a task is complete.
+- **Fix the pattern, not the place** (Jon, 2026-12-18; canonical in astrid-web
+  `docs/FIXALL_WORKFLOW.md` → *Fix the pattern, not the place*). Before a fix or a feature,
+  name the pattern: quick add, a task row, a board card or column, a field picker, a surface
+  header, an empty state, a detail row. List every surface that shows it: list, board,
+  project, task details, iOS, Mac, the share extension. Then fix it in the first home that fits:
+  1. **astrid-core**, when the answer is the product's (what shows, in what order, the default,
+     who may, the words, the size or colour). If core already answers it, call core and delete
+     the Swift copy.
+  2. **The one shared view** every surface on this platform uses. If each surface has its own,
+     that is the bug: make the one view first, then fix it once.
+  3. **This surface alone**, only when the difference belongs to the platform. Then the PR
+     names the other surfaces and says why they stay as they are.
+
+  `scripts/twin-views.json` lists the iOS and Mac views that still draw one pattern twice.
+  `check:contracts` (`twins-change-together`) fails a change to one side of a twin unless the
+  other side changes too, or the twin's `platform` list gains a line that says why the
+  difference belongs to the platform. The twin budget only goes down: merge a twin into one view,
+  delete its entry and lower the budget.
 - **Task tooling:** when filing/updating Astrid tasks via the `astrid-web` scripts,
   use the **`listIds`** array field (not `listId`), and confirm **list ID vs task ID**
   before closing a task — the wrong field orphans tasks and causes `400`s on comment

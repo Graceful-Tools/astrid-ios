@@ -36,7 +36,10 @@ completion, repeating tasks, the Outbox, sync, chat, list members, or an API cal
    [astrid-web `docs/PRODUCT_CONTRACT.md`](https://github.com/Graceful-Tools/astrid-web/blob/main/docs/PRODUCT_CONTRACT.md)
    for the permission matrix both platforms must honor and the Web-i18n ⇄
    iOS-`Localizable.strings` key registry. Diverging from it is a bug on whichever
-   platform moved.
+   platform moved. **Fix the pattern, not the place** (ASTRID.md §1): name the pattern and
+   every surface that shows it. Fix it in core if the product owns the answer. Otherwise fix the
+   one shared view. A fix to one surface names the others in the PR. `scripts/twin-views.json`
+   lists the iOS ⇄ Mac twins that `check:contracts` holds together.
 9. **astrid-core is worked from here, never waited on Windows for.** Core tasks whose first
    consumer is the Apple apps go on the iOS board. When an Apple task needs a core change, do the
    core half yourself: a core worktree, then a PR, then the pin bump here. See

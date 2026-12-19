@@ -1,0 +1,90 @@
+{
+  "about": "ADEV-956: the iOS and Mac views that draw the same thing twice. check:contracts (twins-change-together) fails when a change touches one side of a twin and not the other, unless the same change adds a line to that twin's `platform` list saying why the difference belongs to the platform. `budget` is the number of twins: it only goes down. Merge a twin into one shared view, delete its entry, and lower the budget. ASTRID.md §1, \"Fix the pattern, not the place\".",
+  "budget": 12,
+  "twins": [
+    {
+      "pattern": "quick-add",
+      "what": "the composer at the foot of a list, board and project",
+      "ios": ["Astrid App/Views/Tasks/QuickAddTaskView.swift", "Astrid App/Views/Tasks/QuickAddPickerSheet.swift"],
+      "mac": ["Astrid Mac/Views/MacQuickAddBar.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "task-row",
+      "what": "a task's row in a list",
+      "ios": ["Astrid App/Views/Tasks/TaskRowView.swift", "Astrid App/Views/Components/CompactTaskRow.swift"],
+      "mac": ["Astrid Mac/Views/MacTaskRow.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "board",
+      "what": "a board column and the card in it",
+      "ios": ["Astrid App/Views/Board/BoardColumnView.swift", "Astrid App/Views/Board/BoardTaskCardView.swift"],
+      "mac": ["Astrid Mac/Views/MacBoardView.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "assignee-picker",
+      "what": "the Who field's editor",
+      "ios": ["Astrid App/Views/Components/InlineAssigneePicker.swift"],
+      "mac": ["Astrid Mac/Views/MacAssigneePicker.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "due-date-picker",
+      "what": "the When field's editor",
+      "ios": ["Astrid App/Views/Components/InlineDatePicker.swift"],
+      "mac": ["Astrid Mac/Views/MacDueDatePicker.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "list-picker",
+      "what": "the Lists field's editor",
+      "ios": ["Astrid App/Views/Components/InlineListsPicker.swift"],
+      "mac": ["Astrid Mac/Views/MacListPicker.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "repeat-picker",
+      "what": "the Repeat field's editor",
+      "ios": ["Astrid App/Views/Components/InlineRepeatPicker.swift"],
+      "mac": ["Astrid Mac/Views/MacRepeatPicker.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "empty-state",
+      "what": "what an empty list shows",
+      "ios": ["Astrid App/Views/Components/EmptyStateView.swift"],
+      "mac": ["Astrid Mac/Views/MacEmptyState.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "detail-blockers-row",
+      "what": "task details: the Blocked by row",
+      "ios": ["Astrid App/Views/Tasks/TaskDetailBlockersRow.swift"],
+      "mac": ["Astrid Mac/Views/MacTaskBlockersRow.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "detail-goal-signals-rows",
+      "what": "task details: the goal and results rows",
+      "ios": ["Astrid App/Views/Tasks/TaskDetailGoalSignalsRows.swift"],
+      "mac": ["Astrid Mac/Views/MacTaskGoalSignalsRows.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "detail-occurrences-row",
+      "what": "task details: a repeating task's occurrences row",
+      "ios": ["Astrid App/Views/Tasks/TaskDetailOccurrencesRow.swift"],
+      "mac": ["Astrid Mac/Views/MacTaskOccurrencesRow.swift"],
+      "platform": []
+    },
+    {
+      "pattern": "detail-project-fields-rows",
+      "what": "task details: a project's custom field rows",
+      "ios": ["Astrid App/Views/Tasks/TaskDetailProjectFieldsRows.swift"],
+      "mac": ["Astrid Mac/Views/MacTaskProjectFieldsRows.swift"],
+      "platform": []
+    }
+  ]
+}

@@ -13,11 +13,13 @@ struct TaskQuickCreateView: View {
     @State private var selectedPriority: Int = 0
     @FocusState private var isTitleFocused: Bool
 
-    private let priorities = [
-        (value: 0, name: "None", icon: "circle"),
-        (value: 1, name: "Low", icon: "flag.fill"),
-        (value: 2, name: "Medium", icon: "flag.fill"),
-        (value: 3, name: "High", icon: "flag.fill")
+    // The extension's own Astrid/<lang>.lproj/Localizable.strings (ADEV-956): it is its own
+    // bundle and cannot read the app's catalogue.
+    private let priorities: [(value: Int, name: LocalizedStringKey, icon: String)] = [
+        (value: 0, name: "share.priority_none", icon: "circle"),
+        (value: 1, name: "share.priority_low", icon: "flag.fill"),
+        (value: 2, name: "share.priority_medium", icon: "flag.fill"),
+        (value: 3, name: "share.priority_high", icon: "flag.fill")
     ]
 
     var body: some View {
@@ -45,26 +47,26 @@ struct TaskQuickCreateView: View {
                         }
                         .padding(.vertical, 8)
                     } header: {
-                        Text("Attachment")
+                        Text("share.attachment")
                     }
                 }
 
                 // Task details section
                 Section {
-                    TextField("Task title", text: $taskTitle)
+                    TextField("share.task_title", text: $taskTitle)
                         .focused($isTitleFocused)
                         .font(.body)
 
-                    TextField("Description (optional)", text: $taskDescription, axis: .vertical)
+                    TextField("share.description_optional", text: $taskDescription, axis: .vertical)
                         .lineLimit(3...5)
                         .font(.body)
                 } header: {
-                    Text("Task Details")
+                    Text("share.task_details")
                 }
 
                 // Priority section
                 Section {
-                    Picker("Priority", selection: $selectedPriority) {
+                    Picker("share.priority", selection: $selectedPriority) {
                         ForEach(priorities, id: \.value) { priority in
                             Label(priority.name, systemImage: priority.icon)
                                 .tag(priority.value)
@@ -72,35 +74,35 @@ struct TaskQuickCreateView: View {
                     }
                     .pickerStyle(.segmented)
                 } header: {
-                    Text("Priority")
+                    Text("share.priority")
                 }
 
                 // Info section
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Task will be created in your default list", systemImage: "info.circle")
+                        Label("share.default_list_note", systemImage: "info.circle")
                             .font(.caption)
                             .foregroundColor(.secondary)
 
                         if fileData != nil {
-                            Label("File will be uploaded in the background", systemImage: "arrow.up.circle")
+                            Label("share.upload_note", systemImage: "arrow.up.circle")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                     }
                 }
             }
-            .navigationTitle("Create Task")
+            .navigationTitle("share.create_task")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button("share.cancel") {
                         onCancel()
                     }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button("share.save") {
                         saveTask()
                     }
                     .disabled(taskTitle.trimmingCharacters(in: .whitespaces).isEmpty)
