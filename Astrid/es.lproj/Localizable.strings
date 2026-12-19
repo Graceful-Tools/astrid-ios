@@ -1,0 +1,16 @@
+/* The share extension's own strings (ADEV-956). See en.lproj. */
+
+"share.create_task" = "Crear tarea";
+"share.cancel" = "Cancelar";
+"share.save" = "Guardar";
+"share.attachment" = "Archivo adjunto";
+"share.task_details" = "Detalles de la tarea";
+"share.task_title" = "Título de la tarea";
+"share.description_optional" = "Descripción (opcional)";
+"share.priority" = "Prioridad";
+"share.priority_none" = "Ninguna";
+"share.priority_low" = "Baja";
+"share.priority_medium" = "Media";
+"share.priority_high" = "Alta";
+"share.default_list_note" = "La tarea se creará en tu lista predeterminada";
+"share.upload_note" = "El archivo se subirá en segundo plano";

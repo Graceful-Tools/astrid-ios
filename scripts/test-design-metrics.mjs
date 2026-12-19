@@ -46,6 +46,7 @@ test('every metric has a fixture that trips it', () => {
     tokenEqualLiterals: 'RoundedRectangle(cornerRadius: 14); .scaleEffect(1.28)',
     staticThemeText: '.foregroundColor(Theme.textSecondary)',
     staticThemePriority: '.stroke(Theme.priorityHigh); case .low: return Theme.priorityLow',
+    staticThemeColours: '.foregroundColor(Theme.accent); .background(Theme.bgPrimary); .tint(Theme.errorInk)',
     cornerRadii: 'RoundedRectangle(cornerRadius: 8); view.cornerRadius(12)',
     paddingLiterals: '.padding(8).padding(.horizontal, 12).padding([.top, .leading], 4)',
     shadowLiterals: '.shadow(color: .black.opacity(0.1), radius: 4, y: 2)',
@@ -107,6 +108,24 @@ test('ADEV-954: staticThemePriority counts Theme.priority* on both apps, not the
   const counts = measure(root)
   assert.equal(counts.ios.staticThemePriority, 1)
   assert.equal(counts.mac.staticThemePriority, 1)
+})
+
+test('ADEV-956: staticThemeColours counts every static Theme colour read, not tokens, palettes or functions', () => {
+  assert.equal(n('staticThemeColours', '.foregroundColor(Theme.accent); .background(Theme.bgPrimary); .tint(Theme.errorInk)'), 3)
+  assert.equal(n('staticThemeColours', 'Theme.textMuted; Theme.priorityLow; Theme.success; Theme.buttonBorder; Theme.onErrorFill'), 5)
+  assert.equal(n('staticThemeColours',
+    'Theme.spacing8; Theme.radiusSmall; Theme.palette.accent; Theme.Dark.accent; Theme.themed(light: a, dark: b, ocean: c); Theme.shadowSmall; MyTheme.accent'), 0)
+})
+
+test('ADEV-956: the share extension is a target of its own, and its copy counts', () => {
+  const root = fixture({
+    'Astrid/TaskQuickCreateView.swift': 'Text("Task Details"); .navigationTitle("Create Task"); Text("share.title"); .foregroundColor(Theme.accent)',
+    'Astrid App/Views/A.swift': 'Text("x")',
+  })
+  const counts = measure(root)
+  assert.equal(counts.share.hardcodedCopy, 2)
+  assert.equal(counts.share.staticThemeColours, 1)
+  assert.equal(counts.ios.hardcodedCopy, 0, 'the extension is not counted under iOS')
 })
 
 test('ADEV-167 done-when: one more .foregroundColor(.green) or Mac .macFont(.system(size: fails the check', () => {

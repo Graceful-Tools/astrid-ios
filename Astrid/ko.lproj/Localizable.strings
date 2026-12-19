@@ -1,0 +1,16 @@
+/* The share extension's own strings (ADEV-956). See en.lproj. */
+
+"share.create_task" = "작업 만들기";
+"share.cancel" = "취소";
+"share.save" = "저장";
+"share.attachment" = "첨부 파일";
+"share.task_details" = "작업 세부 정보";
+"share.task_title" = "작업 제목";
+"share.description_optional" = "설명 (선택 사항)";
+"share.priority" = "우선순위";
+"share.priority_none" = "없음";
+"share.priority_low" = "낮음";
+"share.priority_medium" = "보통";
+"share.priority_high" = "높음";
+"share.default_list_note" = "작업은 기본 목록에 만들어집니다";
+"share.upload_note" = "파일은 백그라운드에서 업로드됩니다";

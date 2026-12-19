@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules } from './check-source-contracts.mjs'
+import { LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules, twinViolations } from './check-source-contracts.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STRINGS = 'Astrid App/Resources/Localizations'
@@ -326,6 +326,20 @@ const trips = {
     'Astrid App/Views/Tasks/QuickAddPickerSheet.swift': 'let users = try await RemoteResourceService.shared.searchUsersWithAIAgents(query: "")\n',
     'Astrid Mac/Views/MacQuickAddBar.swift': '.accessibilityIdentifier("tasks.quickAdd.defaultDueDate")\n',
   }),
+  'share-extension-strings': () => fixture({
+    ...Object.fromEntries(LANGUAGES.filter((l) => l !== 'ja').map((l) => [`Astrid/${l}.lproj/Localizable.strings`,
+      l === 'de' ? '"share.save" = "Speichern";\n' : '"share.save" = "Save";\n"share.cancel" = "Cancel";\n'])),
+    'Astrid/TaskQuickCreateView.swift': '// Text("share.gone") was here\nButton("share.save") {}\nButton("share.cancel") {}\n',
+  }),
+  'twins-change-together': () => fixture({
+    'scripts/twin-views.json': JSON.stringify({ budget: 1, twins: [
+      { pattern: 'row', ios: ['Astrid App/Views/Row.swift'], mac: ['Astrid Mac/Views/MacRow.swift'], platform: [] },
+      { pattern: 'card', ios: ['Astrid App/Views/Card.swift'], mac: ['Astrid Mac/Views/MacCard.swift'], platform: [] },
+    ] }),
+    'Astrid App/Views/Row.swift': 'struct Row {}\n',
+    'Astrid Mac/Views/MacRow.swift': 'struct MacRow {}\n',
+    'Astrid App/Views/Card.swift': 'struct Card {}\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -408,6 +422,63 @@ test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, ne
   const found = violations(trips['quick-add-asks-core'](), 'quick-add-asks-core')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), [
     'Astrid App/Views/Tasks/QuickAddTaskView.swift:3', 'Astrid App/Views/Tasks/QuickAddPickerSheet.swift:1'])
+})
+
+test('ADEV-956 share-extension-strings flags a missing catalogue and a key missing in a language, never a comment', () => {
+  const found = violations(trips['share-extension-strings'](), 'share-extension-strings')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line} ${v.message}`), [
+    'Astrid/ja.lproj/Localizable.strings:0 is missing or empty',
+    'Astrid/TaskQuickCreateView.swift:2 "share.save" is missing in ja',
+    'Astrid/TaskQuickCreateView.swift:3 "share.cancel" is missing in de, ja',
+  ])
+})
+
+test('ADEV-956 twins-change-together: a missing twin file and a register over budget, with no git base a visible skip', () => {
+  const [result] = runRules(trips['twins-change-together'](), ['twins-change-together'])
+  assert.deepEqual(result.violations.map((v) => `${v.file}:${v.message.split(' — ')[0]}`).sort(), [
+    'Astrid Mac/Views/MacCard.swift:is in the twin register (card) but is not there',
+    'scripts/twin-views.json:holds 2 twins, above its budget of 1',
+  ])
+  assert.equal(result.notes.length, 1, 'no git base: the diff half is skipped visibly')
+})
+
+test('ADEV-956 twinViolations: one side changed needs a new platform line; both sides, or neither, need nothing', () => {
+  const twin = (platform = []) => ({ pattern: 'row', ios: ['Astrid App/Row.swift'], mac: ['Astrid Mac/MacRow.swift'], platform })
+  const base = { budget: 1, twins: [twin(['Mac rows have a hover state'])] }
+  const check = (register, changed) => twinViolations(register, { changed: new Set(changed), baseRegister: base, exists: () => true })
+  assert.deepEqual(check(base, []), [])
+  assert.deepEqual(check(base, ['Astrid App/Row.swift', 'Astrid Mac/MacRow.swift']), [])
+  const alone = check(base, ['Astrid App/Row.swift'])
+  assert.equal(alone.length, 1)
+  assert.equal(alone[0].file, 'Astrid App/Row.swift')
+  assert.match(alone[0].message, /Astrid Mac\/MacRow\.swift/, 'names the twin it left behind')
+  assert.deepEqual(check({ budget: 1, twins: [twin(['Mac rows have a hover state', 'iOS rows swipe to complete'])] }, ['Astrid App/Row.swift', 'scripts/twin-views.json']), [],
+    'a new platform line is the reason')
+  assert.equal(check({ budget: 2, twins: [twin(['Mac rows have a hover state']), { ...twin(), pattern: 'card' }] }, []).length, 1,
+    'the budget only goes down')
+})
+
+test('ADEV-956 twins-change-together reads the diff from git: a Mac-only change to a twin fails, with a platform line it passes', () => {
+  const root = trips['twins-change-together']()
+  const register = { budget: 1, twins: [{ pattern: 'row', ios: ['Astrid App/Views/Row.swift'], mac: ['Astrid Mac/Views/MacRow.swift'], platform: [] }] }
+  fs.writeFileSync(path.join(root, 'scripts/twin-views.json'), JSON.stringify(register))
+  const git = (...args) => spawnSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' })
+  git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base')
+  const base = git('rev-parse', 'HEAD').stdout.trim()
+  const run = () => runRules(root, ['twins-change-together'], { twinBase: base })[0]
+  assert.deepEqual(run().violations, [])
+  fs.appendFileSync(path.join(root, 'Astrid Mac/Views/MacRow.swift'), '// changed\n')
+  assert.equal(run().violations.length, 1)
+  register.twins[0].platform.push('Mac rows show a hover state')
+  fs.writeFileSync(path.join(root, 'scripts/twin-views.json'), JSON.stringify(register))
+  assert.deepEqual(run().violations, [])
+})
+
+test('ADEV-956 the twin register names real files and only shrinks', () => {
+  const register = JSON.parse(fs.readFileSync(path.join(repo, 'scripts/twin-views.json'), 'utf8'))
+  assert.ok(register.twins.length > 0)
+  assert.ok(register.twins.length <= register.budget)
+  for (const t of register.twins) assert.ok(t.ios.length && t.mac.length && Array.isArray(t.platform), t.pattern)
 })
 
 test('ADEV-777 mac-target-uikit flags an unguarded UIKit import the Mac target compiles, never a guarded or Mac-excluded one', () => {

@@ -30,10 +30,14 @@ import { fileURLToPath } from 'node:url'
 
 export const BUDGET_FILE = 'scripts/design-metrics.budget.json'
 
-/** The two app targets. `Astrid App/Core` is built into both but counted once, under iOS. */
+/**
+ * The app targets. `Astrid App/Core` is built into both apps but counted once, under iOS. `share`
+ * is the share extension (`Astrid/`), which went uncounted until ADEV-956 and so kept its English.
+ */
 export const TARGETS = {
   ios: ['Astrid App'],
   mac: ['Astrid Mac'],
+  share: ['Astrid'],
 }
 
 /**
@@ -230,6 +234,16 @@ export const METRICS = [
     pattern: /\bTheme\.priority[A-Z]\w*/g,
   },
   {
+    // ADEV-956. staticThemeText and staticThemePriority each saw one family; a view reading
+    // `Theme.accent` or `Theme.bgPrimary` straight off the type was not counted at all. Every
+    // static colour read: text, backgrounds, borders, inputs, accents, status, ink, header,
+    // buttons. Not the spacing, radius or shadow scales, a palette, or `Theme.themed(…)`.
+    id: 'staticThemeColours',
+    what: 'static Theme colour reads (Theme.accent, Theme.bgPrimary, Theme.errorInk, …)',
+    instead: 'the resolved palette for the current theme (register DS8)',
+    pattern: /\bTheme\.(?:bg|border|input|text|accent|success|warning|error|info|onErrorFill|priority|header|button)\w*\b(?!\s*\()/g,
+  },
+  {
     id: 'hardcodedCopy',
     what: 'sentences typed into UI calls instead of a Localizable.strings key',
     instead: 'a Localizable.strings key in every language',
@@ -393,14 +407,14 @@ function main(argv) {
   }
 
   const width = Math.max(...METRICS.map((m) => m.id.length))
-  console.log(`${'metric'.padEnd(width)}   ${'iOS'.padStart(11)}   ${'Mac'.padStart(11)}`)
+  console.log(`${'metric'.padEnd(width)}   ${'iOS'.padStart(11)}   ${'Mac'.padStart(11)}   ${'Share'.padStart(11)}`)
   const cell = (target, id) => {
     const n = counts[target][id]
     if (n === undefined) return '–'.padStart(11)
     const limit = budget?.[target]?.[id]
     return (limit === undefined ? `${n}` : `${n}/${limit}`).padStart(11)
   }
-  for (const m of METRICS) console.log(`${m.id.padEnd(width)}   ${cell('ios', m.id)}   ${cell('mac', m.id)}`)
+  for (const m of METRICS) console.log(`${m.id.padEnd(width)}   ${cell('ios', m.id)}   ${cell('mac', m.id)}   ${cell('share', m.id)}`)
   console.log('(count/budget)')
 
   if (!args.includes('--check')) return 0
