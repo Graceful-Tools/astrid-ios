@@ -88,15 +88,20 @@ func shouldTriggerLeadingEdgeSwipe(
 /// The list view's swipe to open the sidebar, one rule for a list and a project (ADEV-931): on a
 /// phone's list view (not its board, which has its own, and not the split layout, whose container
 /// opens the drawer) a deliberate left-to-right swipe opens the sidebar.
+///
+/// In the split layout the swipe is the list's too once the iPad shell has something to reveal
+/// (`splitRevealAvailable`, ADEV-967): the shell's own drag sat outside the list, and the list's
+/// scrolling took the touch first, so the swipe worked on a phone and only now and then on an iPad.
 func shouldListSwipeOpenSidebar(
     isSplitLayout: Bool,
+    splitRevealAvailable: Bool = false,
     isBoardMode: Bool,
     translationWidth: CGFloat,
     translationHeight: CGFloat,
     predictedEndTranslationWidth: CGFloat
 ) -> Bool {
     // The sidebar is owned by the parent; a list view only sees the swipe while it is closed.
-    let gate = MobileListSwipeGateState(isMobile: !isSplitLayout, mobileView: "list",
+    let gate = MobileListSwipeGateState(isMobile: !isSplitLayout || splitRevealAvailable, mobileView: "list",
                                         showMobileSidebar: false, isBoardMode: isBoardMode)
     guard shouldHandleMobileListSwipe(gate) else { return false }
     return isRightwardSwipeGesture(
@@ -107,8 +112,9 @@ func shouldListSwipeOpenSidebar(
 }
 
 /// Whether the list view's UIKit leading-edge recognizer is installed (ADEV-931): the same gate.
-func listLeadingEdgeSwipeIsEnabled(isSplitLayout: Bool, isBoardMode: Bool) -> Bool {
-    !isSplitLayout && !isBoardMode
+func listLeadingEdgeSwipeIsEnabled(isSplitLayout: Bool, splitRevealAvailable: Bool = false,
+                                   isBoardMode: Bool) -> Bool {
+    (!isSplitLayout || splitRevealAvailable) && !isBoardMode
 }
 
 /// On a board the column carousel owns horizontal pans, EXCEPT at the left-most

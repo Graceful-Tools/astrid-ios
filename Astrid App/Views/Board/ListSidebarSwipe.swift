@@ -10,6 +10,10 @@ private struct ListSidebarSwipe: ViewModifier {
     let onOpenSidebar: (() -> Void)?
 
     @Environment(\.usesSplitLayout) private var usesSplitLayout
+    @Environment(\.splitSidebarReveal) private var splitSidebarReveal
+
+    /// On a phone the list's own action; in the split layout the shell's (ADEV-967).
+    private var action: (() -> Void)? { usesSplitLayout ? splitSidebarReveal : onOpenSidebar }
 
     func body(content: Content) -> some View {
         content
@@ -18,20 +22,23 @@ private struct ListSidebarSwipe: ViewModifier {
                     .onEnded { value in
                         if shouldListSwipeOpenSidebar(
                             isSplitLayout: usesSplitLayout,
+                            splitRevealAvailable: splitSidebarReveal != nil,
                             isBoardMode: isBoardMode,
                             translationWidth: value.translation.width,
                             translationHeight: value.translation.height,
                             predictedEndTranslationWidth: value.predictedEndTranslation.width
                         ) {
-                            onOpenSidebar?()
+                            action?()
                         }
                     }
             )
             .leadingEdgeSwipe(
-                isEnabled: onOpenSidebar != nil
-                    && listLeadingEdgeSwipeIsEnabled(isSplitLayout: usesSplitLayout, isBoardMode: isBoardMode)
+                isEnabled: action != nil
+                    && listLeadingEdgeSwipeIsEnabled(isSplitLayout: usesSplitLayout,
+                                                     splitRevealAvailable: splitSidebarReveal != nil,
+                                                     isBoardMode: isBoardMode)
             ) {
-                onOpenSidebar?()
+                action?()
             }
     }
 }
