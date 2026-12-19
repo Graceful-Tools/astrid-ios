@@ -1297,6 +1297,33 @@ export const rules = [
     },
   },
   {
+    id: 'board-status-asks-core',
+    why: 'ADEV-955: the card\'s attention ("asks in lane") and the row\'s board status pill were Swift copies of core answers in TaskAttention and TaskBoardStatus. Core answers both now (rule kinds taskAttention and boardStatus); the Swift types ask it and keep only the words and the colour.',
+    files: ['Astrid App/Core/Board/TaskAttention.swift', 'Astrid App/Core/Board/TaskBoardStatus.swift'],
+    run(ctx) {
+      const violations = []
+      for (const file of this.files) {
+        if (!ctx.exists(file)) {
+          violations.push({ file, line: 0, message: 'is gone — point board-status-asks-core at its new name' })
+          continue
+        }
+        const lines = ctx.lines(file)
+        if (!lines.some((l) => !isComment(l) && /\bCoreRules\.ask\(/.test(l))) {
+          violations.push({ file, line: 1, message: 'does not ask core — use CoreRules.ask' })
+        }
+        lines.forEach((l, i) => {
+          if (isComment(l)) return
+          const code = l.replace(/\/\/.*$/, '')
+          if (/\bstatusRole\s*==|\bKind\(rawValue:\s*role|customStates\?\.first|\bisTaskInProject\(|\bfunc asksInLane\b/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'decides a board answer in Swift — ask core (taskAttention / boardStatus)' })
+          }
+        })
+      }
+      return violations
+    },
+  },
+  {
     id: 'row-due-label-shared',
     why: 'ADEV-955: the iOS task row printed a timed due date with a fixed US "MMM d" pattern ("Dec 19 6:26 PM") while the Mac row said "Today 6:26 PM", as core\'s row rule does. A view takes its due text from DueDateLabel; a literal date pattern there prints one country\'s field order in every language.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],

@@ -6,6 +6,7 @@
 //  come first in the Inbox is the core's answer (`float_attention_first`, ADEV-513); the decision
 //  to escalate is the server's. Nothing here moves a task. Shared by the iOS and Mac boards.
 
+import AstridCore
 import Foundation
 
 nonisolated enum TaskAttention {
@@ -44,18 +45,26 @@ nonisolated enum TaskAttention {
         return withAge(NSLocalizedString("board.card.waiting_on_you", comment: ""), since: task.attentionAt, now: now)
     }
 
-    /// The lanes a card can ask for a person in: the Inbox (no status), and Ready for an agent's
-    /// handover (ADEV-671; core `asks_in_lane`, ADEV-648).
-    private static func asksInLane(_ statusRole: String?) -> Bool {
-        statusRole == nil || statusRole == "ready"
+    private struct Request: Encodable {
+        let kind = "taskAttention"
+        let task: BoardRuleTask
     }
 
-    /// The reason a card shows, or nil. Answers only for an open Inbox or Ready card (not
-    /// completed): the server clears the fields when a task moves on, and this guard means a
-    /// stale copy still draws nothing.
+    private struct Answer: Decodable {
+        let reason: String
+    }
+
+    /// The reason a card shows, or nil — core's `taskAttention` rule (ADEV-955). It answers only
+    /// for an open card in a lane that asks for a person: the Inbox, and Ready for an agent's
+    /// handover (ADEV-671; core `asks_in_lane`, ADEV-648). The server clears the fields when a task
+    /// moves on, and that guard means a stale copy still draws nothing.
     static func reason(of task: Task) -> Reason? {
-        guard !task.completed, asksInLane(task.statusRole), let raw = task.attentionReason else { return nil }
-        return Reason(rawValue: raw)
+        // Nothing to ask about: most cards, and they draw often.
+        guard task.attentionReason != nil else { return nil }
+        // `try?` flattens: nil is both "none" and a core that could not answer.
+        guard let answer = try? CoreRules.ask(Request(task: BoardRuleTask(task)), as: Answer?.self)
+        else { return nil }
+        return Reason(rawValue: answer.reason)
     }
 
     /// `copy` with its `%@` filled by how long ago `since` was, or its " · %@" dropped when there
