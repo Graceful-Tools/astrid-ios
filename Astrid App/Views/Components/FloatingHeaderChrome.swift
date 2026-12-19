@@ -36,8 +36,59 @@ struct FloatingHeaderChrome: ViewModifier {
 }
 
 extension View {
-    /// The list's floating header bar (ADEV-869).
+    /// The list's floating header bar (ADEV-869). Applied only by `SurfaceHeader` (ADEV-955).
     func floatingHeaderChrome() -> some View { modifier(FloatingHeaderChrome()) }
+}
+
+/// The one header over a list, search and a project (ADEV-955). They were three — the search one
+/// with its own shadow, background and a literal inset — and a fix to one had to be copied to the
+/// others. The hamburger sits over the rows' checkboxes and the title starts where task titles
+/// start (ADEV-454); the actions sit at the trailing edge, spaced as one group. `check:contracts`
+/// (`one-surface-header`) keeps the chrome and the tap area here.
+struct SurfaceHeader<Title: View, Actions: View>: View {
+    /// Draw the hamburger glyph. Off where the sidebar is a permanent pane.
+    let showsMenu: Bool
+    /// Opens the sidebar from the header's leading corner; nil adds no tap area.
+    let onMenuTap: (() -> Void)?
+    private let title: Title
+    private let actions: Actions
+
+    init(showsMenu: Bool = true, onMenuTap: (() -> Void)?,
+         @ViewBuilder title: () -> Title, @ViewBuilder actions: () -> Actions) {
+        self.showsMenu = showsMenu
+        self.onMenuTap = onMenuTap
+        self.title = title()
+        self.actions = actions()
+    }
+
+    var body: some View {
+        HStack(spacing: .zero) {
+            if showsMenu {
+                let menuPadding = RowTextColumn.centeringInLeadingColumn(width: HamburgerMenuIcon.size)
+                // The glyph only; the tap area over the header's corner is `hamburgerTapTarget` (ADEV-872).
+                HamburgerMenuIcon()
+                    .padding(.leading, menuPadding.leading)
+                    .padding(.trailing, menuPadding.trailing)
+            }
+            title
+                .padding(.leading, showsMenu ? .zero : Theme.spacing16)
+            Spacer(minLength: .zero)
+            HStack(spacing: Theme.spacing16) {
+                actions
+            }
+        }
+        .padding(.trailing, Theme.spacing16)
+        .padding(.vertical, Theme.spacing12)
+        .floatingHeaderChrome()
+        .hamburgerTapTarget(onMenuTap)
+    }
+}
+
+extension SurfaceHeader where Actions == EmptyView {
+    /// A header with no actions, as search's.
+    init(showsMenu: Bool = true, onMenuTap: (() -> Void)?, @ViewBuilder title: () -> Title) {
+        self.init(showsMenu: showsMenu, onMenuTap: onMenuTap, title: title, actions: { EmptyView() })
+    }
 }
 
 /// Board full screen on iPad (a34d0163): drops the picker and the messages pane so the board fills

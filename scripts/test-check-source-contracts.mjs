@@ -298,6 +298,11 @@ const trips = {
       + '    var body: some View {\n        Image(systemName: "chevron.right")\n        Text(verbatim: section.title)\n    }\n}\n',
     'Astrid Mac/Views/MacSidebar.swift': '} header: {\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n',
   }),
+  'one-surface-header': () => fixture({
+    'Astrid App/Views/Tasks/TaskListView.swift': 'HStack {\n    HamburgerMenuIcon()\n}\n// .floatingHeaderChrome() was the list\'s own\n.hamburgerTapTarget(onMenuTap)\n',
+    'Astrid App/Views/Lists/ProjectTasksView.swift': 'SurfaceHeader(showsMenu: true, onMenuTap: onMenuTap) {\n    Text(verbatim: name)\n} actions: {\n}\n.floatingHeaderChrome()\n',
+    'Astrid App/Views/Components/FloatingHeaderChrome.swift': 'struct SurfaceHeader {\n    var body: some View {\n        row.floatingHeaderChrome()\n            .hamburgerTapTarget(onMenuTap)\n    }\n}\n',
+  }),
   'quick-add-asks-core': () => fixture({
     'Astrid App/Views/Tasks/QuickAddTaskView.swift': '// applyListDefaults() was the Swift copy\n'
       + '.onChange(of: selectedList?.defaultPriority) { _, _ in showDraftDefaults() }\n'
@@ -355,6 +360,12 @@ test('ADEV-940 public-section-headers-match-projects flags a heading drawn as a 
   const found = violations(trips['public-section-headers-match-projects'](), 'public-section-headers-match-projects')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
     'Astrid App/Views/Components/SidebarProjectSections.swift:3', 'Astrid App/Views/Lists/Sidebar.swift:3'])
+})
+
+test('ADEV-955 one-surface-header flags a header built from the chrome by hand, never SurfaceHeader itself or a comment', () => {
+  const found = violations(trips['one-surface-header'](), 'one-surface-header')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid App/Views/Lists/ProjectTasksView.swift:5', 'Astrid App/Views/Tasks/TaskListView.swift:5'])
 })
 
 test('ADEV-953 quick-add-asks-core flags a Swift default and the agent fetch, never a comment, an onChange trigger or a string', () => {
