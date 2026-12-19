@@ -1,0 +1,169 @@
+import XCTest
+
+/// ADEV-963 and ADEV-967, in the running app on an iPad, with no account (no session to mint).
+///
+/// ADEV-963: in portrait the keyboard made the shell wider than tall, the shell swapped to the
+/// landscape layout mid-typing, and the field it had just focused was torn down: the keyboard
+/// dropped and came back late. ADEV-967: a left-to-right swipe on a list's rows did not reveal the
+/// list picker on an iPad, though it does on a phone.
+final class iPadKeyboardAndSwipeUITests: XCTestCase {
+
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("An iPad layout test; run it on an iPad simulator.")
+        }
+    }
+
+    /// Portrait, no account: the welcome screen's "Use without account".
+    @MainActor
+    private func launchLocal(_ orientation: UIDeviceOrientation = .portrait) {
+        XCUIDevice.shared.orientation = orientation
+        app = UITestLaunch.makeApp(offline: true)
+        app.launch()
+        let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
+        if local.waitForExistence(timeout: 10) { local.tap() }
+        XCTAssertTrue(UITestLaunch.waitForTaskList(app, timeout: 20), "the task list never appeared")
+    }
+
+    override func tearDownWithError() throws {
+        app = nil
+    }
+
+    @MainActor
+    private var field: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "quickAdd.field").firstMatch
+    }
+
+    @MainActor
+    private func attach(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Types by tapping the on-screen keys. `typeText` switches the simulator to its hardware
+    /// keyboard, and on iOS 27.2 UIKit crashes minimising the software keyboard for it
+    /// (`hardwareKeyboardAvailabilityChanged`, then an unrecognised selector in the input views).
+    @MainActor
+    private func tapKeys(_ text: String) {
+        for character in text {
+            // The iPad keyboard labels its letter keys in capitals.
+            let key = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", String(character))).firstMatch
+            XCTAssertTrue(key.waitForExistence(timeout: 3), "no '\(character)' key")
+            key.tap()
+        }
+    }
+
+    @MainActor
+    private func tapReturn() {
+        let key = app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'return'")).firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 3), "no return key")
+        key.tap()
+    }
+
+    /// Waits for the software keyboard. The 13" iPad simulator does not expose its keyboard to
+    /// XCUITest at all (measured 2026-12-19, iOS 27.2: the field rises, no Keyboard element), so a
+    /// test that types skips there rather than failing on the simulator.
+    @MainActor
+    private func waitForKeyboard() throws {
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 5) else {
+            throw XCTSkip("This simulator does not expose its keyboard to XCUITest; use the 11-inch iPad.")
+        }
+    }
+
+    @MainActor
+    private var listTitle: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: UITestLaunch.taskListTitleIdentifier).firstMatch
+    }
+
+    @MainActor
+    func test_ADEV963_theKeyboardStaysUpAndTheLayoutHoldsInPortrait() throws {
+        launchLocal()
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
+        let titleBefore = listTitle.frame.minX
+        field.tap()
+        try waitForKeyboard()
+        // Give a layout swap time to happen: it rebuilt the panes and dropped the field.
+        Thread.sleep(forTimeInterval: 2)
+        attach("ADEV-963 keyboard up")
+        // Portrait's list starts at the window's edge; the landscape layout puts the picker there.
+        XCTAssertEqual(listTitle.frame.minX, titleBefore, accuracy: 20,
+                       "the shell changed layout when the keyboard came up")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard went away by itself")
+        tapKeys("ok")
+        // Auto-capitalisation makes it "Ok".
+        XCTAssertTrue(String(describing: field.value ?? "").lowercased().contains("ok"),
+                      "typing did not land in the field")
+    }
+
+    @MainActor
+    func test_ADEV967_aSwipeAcrossTheRowsRevealsThePicker() throws {
+        launchLocal()
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
+        field.tap()
+        try waitForKeyboard()
+        for title in ["one", "two", "six"] {
+            tapKeys(title)
+            tapReturn()
+        }
+        guard let row = UITestLaunch.waitForFirstVisibleRow(app) else {
+            attach("ADEV-967 no rows")
+            throw UITestFailure("the tasks were not added")
+        }
+        // Put the keyboard away with its own key, so the swipe meets the list as Jon does.
+        let hide = app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch
+        if hide.waitForExistence(timeout: 2) { hide.tap() }
+        UITestLaunch.waitForDisappearance(app.keyboards.firstMatch, timeout: 3)
+        let drawerDismiss = app.descendants(matching: .any).matching(identifier: "sidebar.drawerDismiss").firstMatch
+        XCTAssertFalse(drawerDismiss.exists, "the drawer was open before the swipe")
+
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 300, dy: 0)))
+
+        let opened = drawerDismiss.waitForExistence(timeout: 3)
+        attach("ADEV-967 after the swipe")
+        XCTAssertTrue(opened, "a left-to-right swipe on a row did not reveal the list picker")
+    }
+
+    /// 3-column landscape with the picker's pane hidden (ADEV-879): the swipe had nothing to call
+    /// there, so the lists were gone until the hamburger brought them back.
+    @MainActor
+    func test_ADEV967_landscapeASwipeBringsBackAHiddenPane() throws {
+        launchLocal(.landscapeLeft)
+        try addThreeTasks()
+        let addList = app.descendants(matching: .any).matching(identifier: "sidebar.addList").firstMatch
+        let menu = app.descendants(matching: .any).matching(identifier: "taskList.menu").firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "no hamburger")
+        // The pane's hide is remembered on the device: start from showing, whatever a run left.
+        if !addList.waitForExistence(timeout: 3) { menu.tap() }
+        XCTAssertTrue(addList.waitForExistence(timeout: 5), "the picker pane was not showing in landscape")
+        menu.tap()
+        XCTAssertTrue(UITestLaunch.waitForDisappearance(addList, timeout: 3), "the hamburger did not hide the pane")
+        guard let row = UITestLaunch.waitForFirstVisibleRow(app) else { throw UITestFailure("no rows") }
+
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 300, dy: 0)))
+
+        let shown = addList.waitForExistence(timeout: 3)
+        attach("ADEV-967 landscape after the swipe")
+        XCTAssertTrue(shown, "a left-to-right swipe on a row did not bring back the hidden picker pane")
+    }
+
+    @MainActor
+    private func addThreeTasks() throws {
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
+        field.tap()
+        try waitForKeyboard()
+        for title in ["one", "two", "six"] {
+            tapKeys(title)
+            tapReturn()
+        }
+        let hide = app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch
+        if hide.waitForExistence(timeout: 2) { hide.tap() }
+        UITestLaunch.waitForDisappearance(app.keyboards.firstMatch, timeout: 3)
+    }
+}

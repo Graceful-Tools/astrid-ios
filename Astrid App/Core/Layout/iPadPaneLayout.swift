@@ -115,6 +115,30 @@ enum iPadPaneLayout {
         showsSlidingPicker(columns: columns, boardFullScreen: boardFullScreen) ? .openDrawer : .togglePane
     }
 
+    /// Is the shell laid out for landscape (ADEV-963)? Judged on the size with the keyboard
+    /// ignored: the reader shrinks by the keyboard, and a portrait iPad under one (820 × 780) is
+    /// wider than tall, so the shell swapped layouts mid-typing and dropped the focused field.
+    /// `heightIgnoringKeyboard` is 0 until it has been measured; the reader stands in until then.
+    static func isLandscape(width: CGFloat, height: CGFloat, heightIgnoringKeyboard: CGFloat) -> Bool {
+        let fullHeight = heightIgnoringKeyboard > 0 ? max(height, heightIgnoringKeyboard) : height
+        return width > fullHeight
+    }
+
+    /// What a left-to-right swipe on the list reveals (ADEV-967). The list picker, wherever it is
+    /// out of sight: the drawer where it has no pane, or the hidden 3-column pane. In 2-column
+    /// landscape with a task open the swipe closes the task instead, as it always has there.
+    enum RevealSwipe: Equatable { case openDrawer, showPane, closeTask, none }
+
+    static func revealSwipe(columns: Int, boardFullScreen: Bool, sidebarHidden: Bool,
+                            drawerOpen: Bool, isLandscape: Bool, taskOpen: Bool) -> RevealSwipe {
+        if drawerOpen { return .none }
+        if columns >= 3 {
+            if boardFullScreen { return .openDrawer }
+            return sidebarHidden ? .showPane : .none
+        }
+        return isLandscape && taskOpen ? .closeTask : .openDrawer
+    }
+
     /// The 2-column drawer's share of the window: it IS the picker there, so it opens to the
     /// middle — the fold on an unfolded foldable (ADEV-877).
     static let twoColumnDrawerShare: CGFloat = 0.5

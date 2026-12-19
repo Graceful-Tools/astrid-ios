@@ -1,0 +1,75 @@
+import XCTest
+@testable import Astrid_App
+
+/// ADEV-963: the iPad shell must not change layout because the keyboard came up.
+/// ADEV-967: a left-to-right swipe on an iPad list reveals the list picker, as it does on a phone.
+final class iPadKeyboardAndSwipeTests: XCTestCase {
+
+    // MARK: - ADEV-963
+
+    /// Portrait 11" iPad (820 × 1180). The keyboard takes ~400pt, so the shell's reader is
+    /// 820 × 780: wider than tall. Judged on that, the shell swapped to the landscape layout
+    /// mid-typing, rebuilt every pane and dropped the focused field.
+    func test_ADEV963_theKeyboardDoesNotTurnPortraitIntoLandscape() {
+        XCTAssertFalse(iPadPaneLayout.isLandscape(width: 820, height: 780, heightIgnoringKeyboard: 1180))
+    }
+
+    func test_ADEV963_landscapeStaysLandscapeUnderTheKeyboard() {
+        XCTAssertTrue(iPadPaneLayout.isLandscape(width: 1180, height: 420, heightIgnoringKeyboard: 820))
+    }
+
+    func test_ADEV963_withNoKeyboardFreeMeasureItFallsBackToTheReader() {
+        XCTAssertFalse(iPadPaneLayout.isLandscape(width: 820, height: 1180, heightIgnoringKeyboard: 0))
+        XCTAssertTrue(iPadPaneLayout.isLandscape(width: 1180, height: 820, heightIgnoringKeyboard: 0))
+    }
+
+    // MARK: - ADEV-967
+
+    private func reveal(columns: Int, boardFullScreen: Bool = false, sidebarHidden: Bool = false,
+                        drawerOpen: Bool = false, isLandscape: Bool = false,
+                        taskOpen: Bool = false) -> iPadPaneLayout.RevealSwipe {
+        iPadPaneLayout.revealSwipe(columns: columns, boardFullScreen: boardFullScreen,
+                                   sidebarHidden: sidebarHidden, drawerOpen: drawerOpen,
+                                   isLandscape: isLandscape, taskOpen: taskOpen)
+    }
+
+    func test_ADEV967_twoColumnsOpenTheDrawer() {
+        XCTAssertEqual(reveal(columns: 2), .openDrawer)
+        XCTAssertEqual(reveal(columns: 2, taskOpen: true), .openDrawer)
+    }
+
+    func test_ADEV967_twoColumnLandscapeWithATaskOpenClosesTheTaskFirst() {
+        XCTAssertEqual(reveal(columns: 2, isLandscape: true, taskOpen: true), .closeTask)
+    }
+
+    func test_ADEV967_threeColumnsShowAHiddenPane() {
+        XCTAssertEqual(reveal(columns: 3, sidebarHidden: true, isLandscape: true), .showPane)
+    }
+
+    func test_ADEV967_threeColumnsOverAFullScreenBoardOpenTheDrawer() {
+        XCTAssertEqual(reveal(columns: 3, boardFullScreen: true, isLandscape: true), .openDrawer)
+    }
+
+    func test_ADEV967_nothingToRevealDoesNothing() {
+        XCTAssertEqual(reveal(columns: 3, isLandscape: true), .none)
+        XCTAssertEqual(reveal(columns: 2, drawerOpen: true), .none)
+    }
+
+    /// The list's own swipe, the one that works on a phone, now works on an iPad once the shell
+    /// hands it something to reveal.
+    func test_ADEV967_theListSwipeWorksInTheSplitLayoutWhenTheShellCanReveal() {
+        XCTAssertTrue(shouldListSwipeOpenSidebar(isSplitLayout: true, splitRevealAvailable: true,
+                                                 isBoardMode: false, translationWidth: 120,
+                                                 translationHeight: 10, predictedEndTranslationWidth: 120))
+        XCTAssertTrue(listLeadingEdgeSwipeIsEnabled(isSplitLayout: true, splitRevealAvailable: true,
+                                                    isBoardMode: false))
+    }
+
+    func test_ADEV967_withNothingToRevealTheSplitLayoutStaysInert() {
+        XCTAssertFalse(shouldListSwipeOpenSidebar(isSplitLayout: true, splitRevealAvailable: false,
+                                                  isBoardMode: false, translationWidth: 120,
+                                                  translationHeight: 10, predictedEndTranslationWidth: 120))
+        XCTAssertFalse(listLeadingEdgeSwipeIsEnabled(isSplitLayout: true, splitRevealAvailable: false,
+                                                     isBoardMode: false))
+    }
+}

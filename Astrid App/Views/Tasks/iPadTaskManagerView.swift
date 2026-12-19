@@ -107,6 +107,9 @@ struct iPadTaskManagerView: View {
     @State private var showingSidebar = false
     @State private var dragOffset: CGFloat = 0
     @State private var hasScrolledDuringDrag = false
+    /// The shell's height with the keyboard ignored, so the keyboard never decides the
+    /// orientation (ADEV-963). 0 until measured.
+    @State private var keyboardFreeHeight: CGFloat = 0
 
     /// One canonical curve for the detail panel, so every open and close path (tap-again, swipe,
     /// close button, list switch) feels identical: `motion.panel`, as on the Mac and web (AITD-607).
@@ -195,7 +198,11 @@ struct iPadTaskManagerView: View {
     var body: some View {
         GeometryReader { geometry in
             // Use geometry to detect landscape (width > height) since iPad has .regular size class in both orientations
-            let isLandscapeOrientation = geometry.size.width > geometry.size.height
+            // ...judged with the keyboard ignored: a portrait iPad under the keyboard is wider than
+            // tall, and swapping layouts mid-typing rebuilt every pane and dropped the field (ADEV-963).
+            let isLandscapeOrientation = iPadPaneLayout.isLandscape(
+                width: geometry.size.width, height: geometry.size.height,
+                heightIgnoringKeyboard: keyboardFreeHeight)
             // Clamped once, here: mid keyboard or resize the reader can report a zero, negative
             // or non-finite width, and every `.frame(width:)` below is derived from it (ADEV-447).
             let width = iPadPaneLayout.frameDimension(geometry.size.width)
@@ -218,6 +225,11 @@ struct iPadTaskManagerView: View {
                     threeColumnPortraitLayout(width: width, isLandscape: false)
                 }
             }
+        }
+        .background {
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { keyboardFreeHeight = $0 }
         }
         .environment(\.selectedRowReporter, selectedRowReporter)
         // A tap on the list, the board or the messages beside the open task closes it, as a
@@ -351,6 +363,7 @@ struct iPadTaskManagerView: View {
                     placedDetailPanel(width: panes.list + panes.messages, detailWidth: detailWidth, columns: 3)
                 }
                 .frame(width: panes.list + panes.messages)
+                .environment(\.splitSidebarReveal, revealSwipeAction(columns: 3, isLandscape: true))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
                 // Slide the detail overlay + board scroll room in/out on selection.
                 .animation(Self.panelAnimation, value: selectedTask?.id)
@@ -512,6 +525,7 @@ struct iPadTaskManagerView: View {
                 placedDetailPanel(width: width, detailWidth: detailWidth, columns: 2)
             }
             .frame(width: width)
+            .environment(\.splitSidebarReveal, revealSwipeAction(columns: 2, isLandscape: isLandscape))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
             // Slide the detail overlay (and the board's scroll room) in/out when
             // the selected task changes. The flat list opts out so its selected
@@ -572,6 +586,23 @@ struct iPadTaskManagerView: View {
         }
     }
 
+    /// What a left-to-right swipe on the list does here (ADEV-967): the list's own swipe calls it,
+    /// as it calls the sidebar on a phone. Nil when the picker is already in view.
+    private func revealSwipeAction(columns: Int, isLandscape: Bool) -> (() -> Void)? {
+        let reveal = iPadPaneLayout.revealSwipe(columns: columns, boardFullScreen: isBoardFullScreen,
+                                                sidebarHidden: sidebarHidden, drawerOpen: showingSidebar,
+                                                isLandscape: isLandscape, taskOpen: selectedTask != nil)
+        switch reveal {
+        case .none: return nil
+        case .closeTask: return { selectedTask = nil }
+        case .showPane: return { withAnimation(Self.panelAnimation) { sidebarHidden = false } }
+        case .openDrawer: return {
+            selectedTask = nil
+            openSidebar()
+        }
+        }
+    }
+
     /// Open the picker drawer — the hamburger's action, and the reveal swipe's.
     private func openSidebar() {
         SidebarDrawer.open(animation: Self.drawerAnimation, effects: .live) { showingSidebar = true }
@@ -610,6 +641,9 @@ struct iPadTaskManagerView: View {
         .offset(y: 20 - (20 * sidebarProgress(drawerWidth: width)))
         .opacity(0.8 + (0.2 * sidebarProgress(drawerWidth: width)))
     }
+
+    /// The open drawer's close area. Must match `iPadKeyboardAndSwipeUITests`.
+    static let drawerDismissIdentifier = "sidebar.drawerDismiss"
 
     /// While the drawer is open, taps and drags over the content close it instead of reaching
     /// the list — or the board — underneath.
@@ -655,6 +689,11 @@ struct iPadTaskManagerView: View {
                         }
                 )
                 .onTapGesture { closeSidebar() }
+                // VoiceOver's way to close the drawer, and how a UI test sees it is open (ADEV-967).
+                .accessibilityElement()
+                .accessibilityLabel(NSLocalizedString("actions.close", comment: ""))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier(Self.drawerDismissIdentifier)
         }
         .ignoresSafeArea()
     }

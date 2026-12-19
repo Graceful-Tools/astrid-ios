@@ -17,5 +17,10 @@ extension EnvironmentValues {
         get { self[UsesSplitLayoutKey.self] }
         set { self[UsesSplitLayoutKey.self] = newValue }
     }
+
+    /// What the iPad shell does when the list below it is swiped left to right (ADEV-967):
+    /// reveal the list picker, or close the open task. Nil when there is nothing to reveal, which
+    /// leaves the list's swipe inert in the split layout.
+    @Entry var splitSidebarReveal: (() -> Void)? = nil
 }
 #endif
