@@ -13,8 +13,8 @@
       "why": "Over the line on 2026-09-07, at this length."
     },
     "Astrid App/Views/Tasks/TaskListView.swift": {
-      "lines": 1466,
-      "why": "Was 1766. Permission rules moved to ListPermissions (2026-09-13); AITD-409 moved the settings diff to ListSettingsPayload; shared search/splice helpers (2026-10-03); AITD-460 moved filtering, sorting and splicing to astrid-core's rowsForList."
+      "lines": 1313,
+      "why": "Was 1766. Permission rules moved to ListPermissions (2026-09-13); AITD-409 moved the settings diff to ListSettingsPayload; shared search/splice helpers (2026-10-03); AITD-460 moved filtering, sorting and splicing to astrid-core's rowsForList; ADEV-955 shared the header and asked ListPermissions for opening settings."
     },
     "Astrid Mac/App/MacRootView.swift": {
       "lines": 1413,
