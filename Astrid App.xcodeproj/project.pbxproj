@@ -109,7 +109,6 @@
 				Views/Authentication/LoginView.swift,
 				Views/Authentication/SignInPromptView.swift,
 				Views/Board/BoardColumnView.swift,
-				Views/Board/BoardTaskCardView.swift,
 				Views/Board/ProjectStatusBoardView.swift,
 				Views/Chat/AgentTypingIndicator.swift,
 				Views/Chat/ChatInputView.swift,
@@ -192,7 +191,6 @@
 				Views/Tasks/TaskDetailViewNew.swift,
 				Views/Tasks/TaskDetailViewOnly.swift,
 				Views/Tasks/TaskListView.swift,
-				Views/Tasks/TaskRowView.swift,
 				Views/Tasks/TaskTimerView.swift,
 				Views/UserProfileView.swift,
 			);

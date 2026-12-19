@@ -4,7 +4,6 @@
 //  the same state cannot look three ways (ADEV-807). Whether to draw it is
 //  `TaskLeadingControl.kind` / `draftKind`, never decided here. The Mac's is `MacUnassignedMark`.
 
-#if os(iOS)
 import SwiftUI
 
 struct UnassignedMark: View {
@@ -31,4 +30,3 @@ struct UnassignedMark: View {
     @ThemedPalette private var palette
     private var priorityColor: Color { palette.priorityColor(priority) }
 }
-#endif

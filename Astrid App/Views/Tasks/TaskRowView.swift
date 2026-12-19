@@ -50,9 +50,9 @@ struct TaskRowView: View {
         // Haptics only where the tap actually finishes something. Firing a success
         // notification for "opened a popover" is a small lie the hand can feel.
         if task.completed {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.impact(.light)
         } else {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.success()
         }
         // The pop answers the tap even when completing re-sorts the row away. None under Reduce
         // Motion (AITD-624).
@@ -348,7 +348,7 @@ struct TaskRowView: View {
             }
             if TaskIdentifiers.canCopy(identifier: task.identifier), let identifier = task.identifier {
                 Button {
-                    UIPasteboard.general.string = identifier
+                    PlatformPasteboard.copy(identifier)
                 } label: {
                     Label(NSLocalizedString("tasks.taskId.copy", comment: ""), systemImage: TaskIdentifiers.symbolName)
                 }
@@ -397,8 +397,7 @@ struct TaskRowView: View {
         if isPublicListTask {
             Button(action: {
                 // Haptic feedback
-                let impact = UIImpactFeedbackGenerator(style: .medium)
-                impact.impactOccurred()
+                Haptics.impact(.medium)
                 onCopy?()
             }) {
                 ZStack {

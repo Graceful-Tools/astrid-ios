@@ -149,6 +149,17 @@ public extension Image {
     }
 }
 
+public extension Color {
+    /// The system separator: `UIColor.separator` ↔ `NSColor.separatorColor`.
+    static var platformSeparator: Color {
+        #if canImport(UIKit)
+        Color(PlatformColor.separator)
+        #else
+        Color(PlatformColor.separatorColor)
+        #endif
+    }
+}
+
 /// Haptics: real on iOS, no-op on macOS (or NSHapticFeedbackManager where meaningful).
 public enum Haptics {
     public enum Impact { case light, medium, heavy }
@@ -161,6 +172,12 @@ public enum Haptics {
     public static func selection() {
         #if canImport(UIKit)
         UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+    }
+    /// The "it worked" notification haptic, e.g. completing a task.
+    public static func success() {
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
     }
 }

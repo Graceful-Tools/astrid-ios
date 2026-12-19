@@ -14,14 +14,14 @@
       "what": "a task's row in a list",
       "ios": ["Astrid App/Views/Tasks/TaskRowView.swift", "Astrid App/Views/Components/CompactTaskRow.swift"],
       "mac": ["Astrid Mac/Views/MacTaskRow.swift"],
-      "platform": []
+      "platform": ["ADEV-955: TaskRowView's haptics and copy go through the Platform shims so it compiles into the Mac target, the step before MacTaskRow can draw it; the row looks and acts the same on iOS"]
     },
     {
       "pattern": "board",
       "what": "a board column and the card in it",
       "ios": ["Astrid App/Views/Board/BoardColumnView.swift", "Astrid App/Views/Board/BoardTaskCardView.swift"],
       "mac": ["Astrid Mac/Views/MacBoardView.swift", "Astrid Mac/Views/MacBoardColumn.swift"],
-      "platform": ["ADEV-955: the Mac's list board and a project's flat board share one MacBoardColumn, as iOS's lists and projects already share BoardColumnView; nothing changes on iOS"]
+      "platform": ["ADEV-955: the Mac's list board and a project's flat board share one MacBoardColumn, as iOS's lists and projects already share BoardColumnView; nothing changes on iOS", "ADEV-955: BoardTaskCardView's border takes the cross-platform separator so the card compiles into the Mac target, the step before the Mac card can be it; the card looks the same on iOS"]
     },
     {
       "pattern": "assignee-picker",
