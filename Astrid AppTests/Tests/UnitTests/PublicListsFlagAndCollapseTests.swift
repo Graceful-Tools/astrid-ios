@@ -92,4 +92,25 @@ final class PublicListsFlagAndCollapseTests: XCTestCase {
         XCTAssertEqual(collapse.toggleValue(for: .publicSharedLists),
                        NSLocalizedString("sidebar.section.collapsed", comment: ""))
     }
+
+    /// ADEV-940 (reopened): Favorites and Lists hide and show like a project, remembered per device.
+    func testFavoritesAndListsCollapseLikeProjects_ADEV940() {
+        let collapse = SidebarSectionCollapse(defaults: defaults)
+        XCTAssertEqual(SidebarSectionCollapse.Section.favorites.title,
+                       NSLocalizedString("navigation.favorites", comment: ""))
+        XCTAssertEqual(SidebarSectionCollapse.Section.lists.title,
+                       NSLocalizedString("navigation.lists", comment: ""))
+
+        collapse.toggle(.lists)
+        XCTAssertTrue(collapse.visibleRows(lists(), in: .lists).isEmpty)
+        XCTAssertEqual(collapse.visibleRows(lists(), in: .favorites).count, 2)
+        XCTAssertTrue(defaults.bool(forKey: "astrid.sidebarSectionHidden.lists"))
+        XCTAssertTrue(SidebarSectionCollapse(defaults: defaults).isHidden(.lists))
+
+        collapse.toggle(.favorites)
+        XCTAssertTrue(SidebarSectionCollapse(defaults: defaults).isHidden(.favorites))
+        XCTAssertEqual(collapse.toggleLabel(for: .favorites),
+                       String(format: NSLocalizedString("sidebar.section.show", comment: ""),
+                              NSLocalizedString("navigation.favorites", comment: "")))
+    }
 }
