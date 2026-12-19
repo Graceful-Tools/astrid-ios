@@ -310,8 +310,8 @@ struct ListSidebarView: View {
     @ViewBuilder
     private var favoritesSection: some View {
         if !favoriteLists.isEmpty {
-            Section(NSLocalizedString("navigation.favorites", comment: "")) {
-                ForEach(favoriteLists) { list in
+            Section {
+                ForEach(sectionCollapse.visibleRows(favoriteLists, in: .favorites)) { list in
                     ListRowView(
                         list: list,
                         taskCount: badges.lists[list.id] ?? 0,
@@ -326,6 +326,9 @@ struct ListSidebarView: View {
                     )
                     .id("\(list.id)-\(list.imageUrl ?? "default")") // Force refresh when image changes
                 }
+            } header: {
+                // Hides and shows like a project (ADEV-940)
+                SidebarSectionHeaderToggle(section: .favorites, collapse: sectionCollapse)
             }
         }
     }
@@ -363,9 +366,11 @@ struct ListSidebarView: View {
 
     private var yourListsSection: some View {
         Section {
-            addListButton
+            if !sectionCollapse.isHidden(.lists) {
+                addListButton
+            }
 
-            ForEach(regularLists) { list in
+            ForEach(sectionCollapse.visibleRows(regularLists, in: .lists)) { list in
                 ListRowView(
                     list: list,
                     taskCount: badges.lists[list.id] ?? 0,
@@ -381,7 +386,8 @@ struct ListSidebarView: View {
                 .id("\(list.id)-\(list.imageUrl ?? "default")") // Force refresh when image changes
             }
         } header: {
-            Text(NSLocalizedString("navigation.lists", comment: ""))
+            // Hides and shows Add List and the lists, like a project (ADEV-940)
+            SidebarSectionHeaderToggle(section: .lists, collapse: sectionCollapse)
         }
     }
 

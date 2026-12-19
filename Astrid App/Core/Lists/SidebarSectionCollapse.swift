@@ -1,6 +1,7 @@
 //  SidebarSectionCollapse.swift
 //  Hide or show the sidebar's "Public Shared Lists" and "Public Lists" sections (ADEV-890), the
-//  shared design in astrid-core CONTRACTS.md D79 (ADEV-885) — iPhone, iPad and Mac.
+//  shared design in astrid-core CONTRACTS.md D79 (ADEV-885) — iPhone, iPad and Mac — and, the same
+//  way, Favorites and Lists (ADEV-940).
 //
 //  Same control as a project section (`SidebarProjectCollapse`): shown until hidden, remembered on
 //  this device only, one flag per section under `astrid.sidebarSectionHidden.<section>`. Only
@@ -16,11 +17,16 @@ final class SidebarSectionCollapse: ObservableObject {
     enum Section: String, CaseIterable {
         case publicSharedLists
         case publicLists
+        // Favorites and your own lists hide and show the same way (ADEV-940, reopened).
+        case favorites
+        case lists
 
         var titleKey: String {
             switch self {
             case .publicSharedLists: "navigation.public_shared_lists"
             case .publicLists: "navigation.public_lists"
+            case .favorites: "navigation.favorites"
+            case .lists: "navigation.lists"
             }
         }
 

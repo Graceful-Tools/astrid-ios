@@ -1296,7 +1296,7 @@ export const rules = [
   },
   {
     id: 'public-section-headers-match-projects',
-    why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does.',
+    why: 'ADEV-940: the iOS sidebar drew the Public Shared Lists and Public Lists headings as a row in a small uppercase caption, with the chevron before the name, while Favorites and each project are the Section\'s own header with the chevron after the name. A public heading is the Section\'s header (SidebarSectionHeaderToggle in a `header:` slot, no font of its own), and its chevron follows the title as a project\'s does. Reopened: the heading was a borderless button on iOS, so it took the accent tint and an underline; it is `.plain`, like a project\'s name. Favorites and Lists hide and show the same way, so their heading is SidebarSectionHeaderToggle too.',
     dirs: ['Astrid App/Views', 'Astrid Mac'],
     toggle: 'Astrid App/Views/Components/SidebarProjectSections.swift',
     run(ctx) {
@@ -1304,7 +1304,16 @@ export const rules = [
       for (const file of ctx.files(this.dirs)) {
         const lines = ctx.lines(file)
         lines.forEach((l, i) => {
-          if (isComment(l) || !/\bSidebarSectionHeaderToggle\(/.test(l)) return
+          if (isComment(l)) return
+          // Favorites and Lists hide and show like a project (ADEV-940, reopened): their heading is
+          // SidebarSectionHeaderToggle too, never a plain title.
+          if (/\bSection\(NSLocalizedString\("navigation\.(favorites|lists)"/.test(l)
+            || (/^\s*Text\(NSLocalizedString\("navigation\.(favorites|lists)"/.test(l) && i > 0 && /header:\s*\{\s*$/.test(lines[i - 1]))) {
+            violations.push({ file, line: i + 1,
+              message: 'heads Favorites or Lists with a plain title — use SidebarSectionHeaderToggle so it hides and shows like a project' })
+            return
+          }
+          if (!/\bSidebarSectionHeaderToggle\(/.test(l)) return
           let j = i - 1
           while (j >= 0 && (lines[j].trim() === '' || isComment(lines[j]))) j--
           if (j < 0 || !/header:\s*\{\s*$/.test(lines[j])) {
@@ -1327,6 +1336,14 @@ export const rules = [
           violations.push({ file: this.toggle, line: start + chevron + 1,
             message: 'puts the public heading\'s chevron before its title — a project\'s chevron follows its name' })
         }
+        // A non-plain button tints the heading the accent colour and, with Button Shapes on,
+        // underlines it (ADEV-940, reopened); a project's name is a `.plain` button.
+        body.forEach((l, k) => {
+          if (!isComment(l) && /\.buttonStyle\(\s*\.(?!plain\b)\w+/.test(l)) {
+            violations.push({ file: this.toggle, line: start + k + 1,
+              message: 'styles the section heading as a tinted button — use .buttonStyle(.plain), as a project\'s name does' })
+          }
+        })
       }
       return [...missingDirs(ctx, this.dirs), ...violations]
     },
