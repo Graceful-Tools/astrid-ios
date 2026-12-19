@@ -40,7 +40,7 @@ struct SidebarProjectHeaderTitle: View {
     }
 }
 
-/// A public section's heading (ADEV-890, core D79): the whole header is the hide/show button. It
+/// A public section's heading (ADEV-890, core D79), and Favorites' and Lists' (ADEV-940): the whole header is the hide/show button. It
 /// sits in the Section's `header:` slot and so takes the header font Favorites and projects get,
 /// and, like a project's (ADEV-940), its name comes first and the chevron after it, pointing down
 /// while the rows show.
@@ -64,12 +64,13 @@ struct SidebarSectionHeaderToggle: View {
             }
             .contentShape(Rectangle())
         }
-        #if os(macOS)
+        // Plain, as a project's name is: a borderless button took the accent tint and, with Button
+        // Shapes on, an underline (ADEV-940, reopened).
         .buttonStyle(.plain)
+        #if os(macOS)
         .help(collapse.toggleLabel(for: section))
-        #else
-        .buttonStyle(.borderless)
         #endif
+        .accessibilityAddTraits(.isHeader)
         .accessibilityLabel(collapse.toggleLabel(for: section))
         .accessibilityValue(collapse.toggleValue(for: section))
         .accessibilityIdentifier("sidebar.section.toggle.\(section.rawValue)")

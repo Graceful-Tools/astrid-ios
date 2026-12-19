@@ -1077,12 +1077,12 @@ struct MacRootView: View {
                             .accessibilityIdentifier("sidebar.search")
                     }
                 }
-                if !favoriteLists.isEmpty {
-                    Section(NSLocalizedString("navigation.favorites", comment: "")) { ForEach(favoriteLists) { listRow($0) } }
+                if !favoriteLists.isEmpty {   // Favorites and Lists hide and show like a project (ADEV-940)
+                    MacCollapsibleSidebarSection(section: .favorites, collapse: sectionCollapse) { ForEach(favoriteLists) { listRow($0) } }
                 }
                 MacProjectsSidebarSection(offered: projectsOffered,
                                           selection: $selectedListId, lists: listService.lists) { listRow($0) }
-                Section(NSLocalizedString("navigation.lists", comment: "")) {
+                MacCollapsibleSidebarSection(section: .lists, collapse: sectionCollapse) {
                     // Add List lives HERE, above the lists, the way iOS
                     // (ListSidebarView.addListButton) and web do — not as an unlabelled toolbar
                     // glyph (0fc546a8). Public Lists closes the public sections below (AITD-569).

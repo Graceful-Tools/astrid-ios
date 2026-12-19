@@ -289,10 +289,13 @@ const trips = {
   }),
   'public-section-headers-match-projects': () => fixture({
     'Astrid App/Views/Lists/Sidebar.swift': 'Section {\n    // Header: hides the rows\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n}\n'
-      + 'Section {\n    rows\n} header: {\n    // the heading\n    SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: c)\n}\n',
+      + 'Section {\n    rows\n} header: {\n    // the heading\n    SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: c)\n}\n'
+      + '} header: {\n    Text(NSLocalizedString("navigation.lists", comment: ""))\n}\n',
     'Astrid App/Views/Components/SidebarProjectSections.swift': 'struct SidebarSectionHeaderToggle: View {\n'
-      + '    var body: some View {\n        Image(systemName: "chevron.right")\n        Text(verbatim: section.title)\n    }\n}\n',
-    'Astrid Mac/Views/MacSidebar.swift': '} header: {\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n',
+      + '    var body: some View {\n        Image(systemName: "chevron.right")\n        Text(verbatim: section.title)\n        .buttonStyle(.borderless)\n    }\n}\n',
+    'Astrid Mac/Views/MacSidebar.swift': '} header: {\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n'
+      + 'Section(NSLocalizedString("navigation.favorites", comment: "")) {}\n'
+      + '// Section(NSLocalizedString("navigation.lists", comment: "")) was the old header\n',
   }),
   'one-surface-header': () => fixture({
     'Astrid App/Views/Tasks/TaskListView.swift': 'HStack {\n    HamburgerMenuIcon()\n}\n// .floatingHeaderChrome() was the list\'s own\n.hamburgerTapTarget(onMenuTap)\n',
@@ -381,10 +384,12 @@ test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never 
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
 })
 
-test('ADEV-940 public-section-headers-match-projects flags a heading drawn as a row and a leading chevron, never a header-slot heading', () => {
+test('ADEV-940 public-section-headers-match-projects flags a heading drawn as a row, a leading chevron, a tinted header button and a Favorites or Lists header that cannot collapse, never a header-slot heading or a comment', () => {
   const found = violations(trips['public-section-headers-match-projects'](), 'public-section-headers-match-projects')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
-    'Astrid App/Views/Components/SidebarProjectSections.swift:3', 'Astrid App/Views/Lists/Sidebar.swift:3'])
+    'Astrid App/Views/Components/SidebarProjectSections.swift:3', 'Astrid App/Views/Components/SidebarProjectSections.swift:5',
+    'Astrid App/Views/Lists/Sidebar.swift:12', 'Astrid App/Views/Lists/Sidebar.swift:3',
+    'Astrid Mac/Views/MacSidebar.swift:3'])
 })
 
 test('ADEV-955 one-surface-header flags a header built from the chrome by hand, never SurfaceHeader itself or a comment', () => {
