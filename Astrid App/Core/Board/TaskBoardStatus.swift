@@ -1,3 +1,4 @@
+import AstridCore
 import Foundation
 
 /// Which board column a task sits in, for the status pill on a LIST row (AITD-613).
@@ -6,15 +7,16 @@ import Foundation
 /// for Inbox, yellow for Waiting, green for Ready, another green for Doing, blue for Done. Never
 /// on a board card: there the column header already says it.
 ///
-/// Read synchronously from what the row already holds — the task's role and completion, the
-/// cached lists and projects — because a row cannot wait on the core per task while it scrolls.
-/// It answers the same column the core's `board` puts the card in for the cases a row meets:
-/// completed is Done (D45), no role is Inbox, otherwise the role. A board's rename of a column
-/// (`Project.customStates`) wins over the built-in name, as it does on the board.
+/// The answer is core's `boardStatus` rule (ADEV-955): completed is Done, no role is Inbox,
+/// otherwise the role, and a board's rename of a column (`Project.customStates`) wins over the
+/// built-in name. This type only says a built-in column in this app's words. A row asks it while
+/// it draws, so the request carries only what the rule reads: the task's role, completion and
+/// lists, the lists named by the task or the view, and those lists' boards — a few hundred bytes,
+/// whatever the account holds.
 ///
 /// Shared by iOS `TaskRowView` and Mac `MacTaskRow`, so the two rows cannot disagree.
 nonisolated struct TaskBoardStatus: Equatable, Sendable {
-    nonisolated enum Kind: String, Equatable, Sendable {
+    nonisolated enum Kind: String, Equatable, Sendable, Decodable {
         case inbox, ready, doing, waiting, done, custom
     }
 
@@ -29,32 +31,7 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
     /// The pill for `task`, or nil when it is on no board — or sits in a custom column whose name
     /// this client does not have (a raw `custom-…` role is never shown).
     static func of(_ task: Task, lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
-        guard isTaskInProject(task, lists: lists) else { return nil }
-
-        let role = task.statusRole ?? ""
-        let kind: Kind
-        if task.completed {
-            kind = .done
-        } else if role.isEmpty {
-            kind = .inbox
-        } else {
-            kind = Kind(rawValue: role).flatMap { [.ready, .doing, .waiting].contains($0) ? $0 : nil }
-                ?? .custom
-        }
-
-        // The board's own name for this role, when it renamed it or it is a custom column.
-        let membership = taskListMembershipIds(task)
-        let projectIds = Set(lists.filter { membership.contains($0.id) }.compactMap(\.projectId))
-        let lookupRole = kind == .custom ? role : kind.rawValue
-        let boardName = projects
-            .filter { projectIds.contains($0.id) }
-            .lazy
-            .compactMap { $0.customStates?.first { $0.role == lookupRole && !$0.name.isEmpty }?.name }
-            .first
-
-        if let boardName { return TaskBoardStatus(kind: kind, name: boardName) }
-        guard let key = nameKey(for: kind) else { return nil }
-        return TaskBoardStatus(kind: kind, name: NSLocalizedString(key, comment: ""))
+        ask(task, view: nil, viewingListIds: [], lists: lists, projects: projects)
     }
 
     /// The pill a ROW draws (ADEV-720): only in a list or project view of a board the task is on.
@@ -66,12 +43,9 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
     /// as that board's view. A plain list, or another board's list, does not.
     static func inView(_ task: Task, viewingListIds: Set<String>,
                        lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
-        let viewedBoards = Set(lists.filter { viewingListIds.contains($0.id) }.compactMap(\.projectId))
-        guard !viewedBoards.isEmpty else { return nil }
-        let membership = taskListMembershipIds(task)
-        let taskBoards = Set(lists.filter { membership.contains($0.id) }.compactMap(\.projectId))
-        guard !viewedBoards.isDisjoint(with: taskBoards) else { return nil }
-        return of(task, lists: lists, projects: projects)
+        let viewing = viewingListIds.sorted()
+        return ask(task, view: View(listIds: viewing, projectId: nil), viewingListIds: viewing,
+                   lists: lists, projects: projects)
     }
 
     /// The pill a row draws in the project view of `projectId` (ADEV-765, spec rule 2): the task's
@@ -79,8 +53,94 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
     /// `lists` are the core's chips, which leave out the section's own list.
     static func inProject(_ task: Task, projectId: String,
                           lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
-        let membership = taskListMembershipIds(task)
-        guard lists.contains(where: { $0.projectId == projectId && membership.contains($0.id) }) else { return nil }
-        return of(task, lists: lists, projects: projects)
+        ask(task, view: View(listIds: nil, projectId: projectId), viewingListIds: [],
+            lists: lists, projects: projects)
+    }
+
+    // MARK: - Asking core
+
+    private struct View: Encodable {
+        let listIds: [String]?
+        let projectId: String?
+    }
+
+    private struct Request: Encodable {
+        let kind = "boardStatus"
+        let task: BoardRuleTask
+        let lists: [ListStub]
+        let projects: [ProjectStub]
+        let view: View?
+    }
+
+    private struct ListStub: Encodable {
+        let id: String
+        let name: String
+        let projectId: String?
+    }
+
+    private struct StateStub: Encodable {
+        let role: String
+        let name: String
+    }
+
+    private struct ProjectStub: Encodable {
+        let id: String
+        let name: String
+        let customStates: [StateStub]
+    }
+
+    private struct Answer: Decodable {
+        let kind: Kind
+        let name: String?
+    }
+
+    private static func ask(_ task: Task, view: View?, viewingListIds: [String],
+                            lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
+        let wire = BoardRuleTask(task)
+        // The rule reads only the lists the task or the view names, and only their boards.
+        let named = Set(wire.listIds).union(viewingListIds)
+        let heldLists = lists.filter { named.contains($0.id) }
+        let boards = Set(heldLists.compactMap(\.projectId))
+        let request = Request(
+            task: wire,
+            lists: heldLists.map { ListStub(id: $0.id, name: $0.name, projectId: $0.projectId) },
+            projects: projects.filter { boards.contains($0.id) }.map { project in
+                ProjectStub(id: project.id, name: project.name,
+                            customStates: (project.customStates ?? []).map { StateStub(role: $0.role, name: $0.name) })
+            },
+            view: view)
+        // `try?` flattens: nil is both "draws none" and a core that could not answer.
+        guard let answer = try? CoreRules.ask(request, as: Answer?.self) else { return nil }
+        if let name = answer.name, !name.isEmpty { return TaskBoardStatus(kind: answer.kind, name: name) }
+        guard let key = nameKey(for: answer.kind) else { return nil }
+        return TaskBoardStatus(kind: answer.kind, name: NSLocalizedString(key, comment: ""))
+    }
+}
+
+/// The fields of a task the board rules read (`taskAttention`, `boardStatus`), in the API wire
+/// shape. A card or row asks while it draws, so it sends these rather than the whole task.
+nonisolated struct BoardRuleTask: Encodable, Sendable {
+    let id: String
+    let title: String
+    let completed: Bool
+    let statusRole: String?
+    let attentionReason: String?
+    let attentionAt: Date?
+    let listIds: [String]
+
+    init(_ task: Task) {
+        id = task.id
+        title = task.title
+        completed = task.completed
+        statusRole = task.statusRole
+        attentionReason = task.attentionReason
+        attentionAt = task.attentionAt
+        // `lists` then `listIds`, first seen first (`taskListMembershipIdsInOrder`, which is
+        // main-actor; this is read from nonisolated rules).
+        var ids: [String] = []
+        for id in (task.lists?.map(\.id) ?? []) + (task.listIds ?? []) where !ids.contains(id) {
+            ids.append(id)
+        }
+        listIds = ids
     }
 }

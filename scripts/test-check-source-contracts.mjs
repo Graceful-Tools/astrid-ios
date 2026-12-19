@@ -323,6 +323,10 @@ const trips = {
     'Astrid Mac/Views/MacBoardView.swift': 'MacBoardColumn(column: col, count: n) {}\nlet m = BoardColumnEmptyMessage.decide(col).text\n',
     'Astrid Mac/Views/MacBoardColumn.swift': 'DoneSinceMenu(since: $d, count: c) { _ in }\nBoardColumnHeaderLeading(column: column)\n',
   }),
+  'board-status-asks-core': () => fixture({
+    'Astrid App/Core/Board/TaskAttention.swift': '// statusRole == "ready" was the Swift copy\nlet a = try CoreRules.ask(r, as: A.self)\nreturn statusRole == nil || statusRole == "ready"\n',
+    'Astrid App/Core/Board/TaskBoardStatus.swift': 'guard isTaskInProject(task, lists: lists) else { return nil }\n',
+  }),
   'row-due-label-shared': () => fixture({
     'Astrid App/Views/Tasks/TaskRowView.swift': '// .pattern("MMM d") was the old row\nText(Self.dueText(for: d, isAllDay: a))\nlet day = DateFormatterCache.formatter(.pattern("MMM d")).string(from: date)\n',
     'Astrid Mac/Views/MacDueText.swift': 'DateFormatterCache.formatter(.template("MMM d"))\nlet t = DateFormatterCache.formatter(.pattern("HH:mm"))\n',
@@ -427,6 +431,14 @@ test('ADEV-955 one-mac-board-column flags a Mac column header or empty message b
   const found = violations(trips['one-mac-board-column'](), 'one-mac-board-column')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
     'Astrid Mac/Views/MacBoardView.swift:2', 'Astrid Mac/Views/MacProjectFlatBoardView.swift:3'])
+})
+
+test('ADEV-955 board-status-asks-core flags a Swift copy of the attention or board-status rule and a type that does not ask core, never a comment', () => {
+  const found = violations(trips['board-status-asks-core'](), 'board-status-asks-core')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid App/Core/Board/TaskAttention.swift:3',
+    'Astrid App/Core/Board/TaskBoardStatus.swift:1',
+    'Astrid App/Core/Board/TaskBoardStatus.swift:1'])
 })
 
 test('ADEV-955 row-due-label-shared flags a literal date pattern in a view, never a template, a time-only pattern or a comment', () => {
