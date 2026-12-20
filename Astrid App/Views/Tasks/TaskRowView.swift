@@ -142,12 +142,12 @@ struct TaskRowView: View {
                 }
 
             // Task content
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: AstridTokens.Layout.Comfortable.rowMetaGap) {
                 // Title - 10% larger than standard (17pt × 1.1 = 19pt)
                 // In compact mode (details panel visible), truncate to single line
                 HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
                     Text(task.title)
-                        .font(.system(size: 19, weight: .medium))
+                        .font(.system(size: AstridTokens.TypeSize.Comfortable.rowTitle.size, weight: .medium))
                         .lineSpacing(-1)
                         .lineLimit(compactMode ? 1 : nil)
                         .truncationMode(.tail)
@@ -234,24 +234,24 @@ struct TaskRowView: View {
                         // then "+N": `TaskListChips`, the strip the Mac row draws (ADEV-955).
                         if !chipLists.isEmpty {
                                 TaskListChips(lists: chipLists, overflowColor: palette.textMuted) { list in
-                                    HStack(spacing: 4) {
+                                    HStack(spacing: AstridTokens.Space.s4) {
                                         // A tag (label, milestone, sprint) draws its own glyph
                                         // (AITD-506); a list's icon follows its privacy.
                                         if let tagSymbol = list.tagSymbolName {
                                             Image(systemName: tagSymbol)
-                                                .font(.system(size: 12))
+                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
                                                 .foregroundColor(Color(hex: list.displayColor) ?? Theme.accent)
                                         } else if list.privacy == .PUBLIC {
                                             Image(systemName: "globe")
-                                                .font(.system(size: 12))
+                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
                                                 .foregroundColor(.green)
                                         } else if let members = list.listMembers, members.count > 1 {
                                             Image(systemName: "person.2")
-                                                .font(.system(size: 12))
+                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
                                                 .foregroundColor(Theme.accent)
                                         } else {
                                             Image(systemName: "number")
-                                                .font(.system(size: 12))
+                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
                                                 .foregroundColor(Color(hex: list.displayColor) ?? Theme.accent)
                                         }
 
@@ -321,7 +321,7 @@ struct TaskRowView: View {
                     embeddedInCard
                         ? Color.clear
                         : (isSelected ? DetailPanelChrome.selectionOutlineColor : getBorderColor()),
-                    lineWidth: isSelected ? Self.selectedBorderWidth : 0.5
+                    lineWidth: isSelected ? Self.selectedBorderWidth : AstridTokens.Size.hairline
                 )
         )
         .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Layout.Comfortable.rowRadius))
@@ -401,16 +401,16 @@ struct TaskRowView: View {
                 onCopy?()
             }) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 8)
+                    RoundedRectangle(cornerRadius: AstridTokens.Radius.md)
                         .stroke(Color.gray.opacity(0.4), lineWidth: 2)
                         .background(
-                            RoundedRectangle(cornerRadius: 8)
+                            RoundedRectangle(cornerRadius: AstridTokens.Radius.md)
                                 .fill(Color.clear)
                         )
-                        .frame(width: 34, height: 34)
+                        .frame(width: AstridTokens.Size.Comfortable.leadingControl, height: AstridTokens.Size.Comfortable.leadingControl)
 
                     Image(systemName: "doc.on.doc")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: AstridTokens.TypeSize.Comfortable.callout.size, weight: .medium))
                         .foregroundColor(Color.gray)
                 }
             }
@@ -441,17 +441,17 @@ struct TaskRowView: View {
                         }
                     } else {
                         assigneePhoto(assignee, initialsSize: 14)
-                            .frame(width: 34, height: 34)
+                            .frame(width: AstridTokens.Size.Comfortable.leadingControl, height: AstridTokens.Size.Comfortable.leadingControl)
                             // Rounded rectangle with a priority-colored border — matches the
                             // web's assigned-task avatar (rounded-lg square, border-2).
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: AstridTokens.Radius.md))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8)
+                                RoundedRectangle(cornerRadius: AstridTokens.Radius.md)
                                     .stroke(priorityColor, lineWidth: 2)
                             )
                     }
                 }
-                .assigneeOverflowBadge(for: task, avatarSize: 34)
+                .assigneeOverflowBadge(for: task, avatarSize: AstridTokens.Size.Comfortable.leadingControl)
                 // The avatar had NO action, which was harmless while a face only ever meant
                 // someone else's task. In project mode your own task is a face too, so without
                 // one the control you are told to tap does nothing (task 132d7b3f).
