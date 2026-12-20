@@ -66,6 +66,32 @@ func viewModeOptions(hasBoard: Bool, includesMessages: Bool) -> [HeaderToggleSeg
     return options
 }
 
+/// How the header draws its view switch, given the views it offers (ADEV-1024). Jon: "when
+/// there's only 2 options, just show the option of what you'll switch to … only use the dropdown
+/// when there's 3 options". One view: nothing to switch to, so nothing drawn. Two: a plain
+/// button wearing the OTHER view's icon, and a tap switches to it. Three or more: the dropdown.
+///
+/// Generic over the mode so the iPhone/iPad header (`HeaderToggleSegment`) and the Mac title
+/// bar (`MacRootView.ContentMode`) read the one decision.
+enum ViewModeSwitchPresentation<Mode: Hashable>: Equatable {
+    case hidden
+    case toggle(to: Mode)
+    case menu([Mode])
+}
+
+func viewModeSwitchPresentation<Mode: Hashable>(options: [Mode], current: Mode) -> ViewModeSwitchPresentation<Mode> {
+    switch options.count {
+    case ...1:
+        return .hidden
+    case 2:
+        // The view you are not in. A current view the options no longer hold (a board just
+        // turned off) toggles to the first option, which is where the view falls back to.
+        return .toggle(to: options.first { $0 != current } ?? options[0])
+    default:
+        return .menu(options)
+    }
+}
+
 extension HeaderToggleSegment {
     /// The view's SF Symbol, in the dropdown and on the header button showing it (ADEV-901).
     var symbolName: String {

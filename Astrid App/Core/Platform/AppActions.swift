@@ -32,8 +32,9 @@ final class AppErrorCenter: ObservableObject {
     /// How long a banner stays up. Injectable so a test can watch it go (AITD-538).
     private let dismissAfter: Duration
 
-    init(dismissAfter: Duration = .seconds(5)) {
-        self.dismissAfter = dismissAfter
+    /// `nil` is the core's banner timing token (ADEV-1025).
+    init(dismissAfter: Duration? = nil) {
+        self.dismissAfter = dismissAfter ?? .milliseconds(Int(AstridTokens.Timing.bannerDismissMs))
     }
 
     /// Show a transient error banner (auto-dismisses).

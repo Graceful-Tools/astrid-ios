@@ -48,6 +48,14 @@ final class RightwardSwipeGestureTests: XCTestCase {
                                        predictedEndTranslationWidth: 250)
         XCTAssertTrue(shouldBoardSwipeOpenSidebar(s))
     }
+
+    /// ADEV-1025: the drawer's drag-to-close, once for the phone and iPad, on core's gesture tokens.
+    func testADEV1025_drawerClosesOnDistanceOrFling_atCoreTokens() {
+        XCTAssertTrue(isDrawerCloseSwipe(translationWidth: -101, predictedEndTranslationWidth: -101))
+        XCTAssertTrue(isDrawerCloseSwipe(translationWidth: -30, predictedEndTranslationWidth: -201))
+        XCTAssertFalse(isDrawerCloseSwipe(translationWidth: -100, predictedEndTranslationWidth: -200))
+        XCTAssertFalse(isDrawerCloseSwipe(translationWidth: 150, predictedEndTranslationWidth: 300))
+    }
 }
 
 // MARK: - Task AITD-594 — "iOS iPad swipe in traffic light causes task details to close. It

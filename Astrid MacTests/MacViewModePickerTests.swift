@@ -58,4 +58,21 @@ final class MacViewModePickerTests: XCTestCase {
     func testAPickerThatCannotBeOperatedIsNotDrawn() {
         XCTAssertFalse(MacViewMode.showsModePicker(modes: [.list, .chat, .board], isSwitchable: false))
     }
+
+    // MARK: - How it is drawn (ADEV-1024)
+
+    /// Two modes: one button naming the mode a click switches to, as on iOS.
+    func testADEV1024_TwoModesAreAToggleToTheOtherMode() {
+        let modes = MacViewMode.availableModes(isRealList: true, projectId: boardless,
+                                               hasChannel: true, chatColumnVisible: false)
+        XCTAssertEqual(viewModeSwitchPresentation(options: modes, current: .list), .toggle(to: .chat))
+        XCTAssertEqual(viewModeSwitchPresentation(options: modes, current: .chat), .toggle(to: .list))
+        XCTAssertEqual(MacViewMode.titleKey(for: .chat), "view_mode.messages")
+    }
+
+    /// Three modes keep the segmented picker.
+    func testADEV1024_ThreeModesKeepThePicker() {
+        XCTAssertEqual(viewModeSwitchPresentation(options: [MacRootView.ContentMode.list, .board, .chat], current: .board),
+                       .menu([.list, .board, .chat]))
+    }
 }

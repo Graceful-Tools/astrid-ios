@@ -646,12 +646,7 @@ struct MacRootView: View {
     private func titleBarControl(_ control: MacListChrome.TitleBarControl) -> some View {
         switch control {
         case .modePicker:
-            Picker(NSLocalizedString("mac.view", comment: ""), selection: $contentMode) {
-                ForEach(availableContentModes, id: \.self) { mode in
-                    Image(systemName: MacViewMode.symbol(for: mode)).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
+            MacViewModeSwitch(modes: availableContentModes, mode: $contentMode)  // ADEV-1024
         case .sort: sortMenu
         case .myTasksFilter: myTasksFilterButton
         case .listSettings:
