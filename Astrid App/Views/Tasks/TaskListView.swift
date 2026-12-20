@@ -126,18 +126,15 @@ struct TaskListView: View {
             return true
         }
 
-        // Special case: the deployment's Bugs & Feedback list allows anyone to add tasks
-        if let feedbackListId = ServerCapabilityService.shared.capabilities.brand.feedbackListId,
-           selectedListId == feedbackListId {
-            return true
-        }
+        // The deployment's Bugs & Feedback list allows anyone to add tasks, even before it loads.
+        let feedbackListId = ServerCapabilityService.shared.capabilities.brand.feedbackListId
+        if let feedbackListId, selectedListId == feedbackListId { return true }
 
-        guard let list = selectedList,
-              let currentUserId = AuthManager.shared.userId else {
-            return false
-        }
+        guard let list = selectedList else { return false }
 
-        return ListPermissions.canAddTasks(list, userId: currentUserId)
+        // The core composer's gate (ADEV-962), the same model the quick add draws from.
+        return ComposerRule.mayAdd(on: list, currentUserId: AuthManager.shared.userId,
+                                   feedbackListId: feedbackListId)
     }
 
     /// Any member can open list settings (sort/filter/leave) — `ListPermissions` decides (ADEV-955).
