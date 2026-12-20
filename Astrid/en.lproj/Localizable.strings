@@ -16,3 +16,6 @@
 "share.priority_high" = "High";
 "share.default_list_note" = "Task will be created in your default list";
 "share.upload_note" = "File will be uploaded in the background";
+"share.list" = "List";
+"share.list_default" = "Default list";
+"share.due" = "Due date";

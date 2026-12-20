@@ -13,10 +13,13 @@ struct SharedTaskData: Codable {
     let mimeType: String?
     let fileSize: Int64?
     let createdAt: Date
+    /// The Due row's day (ADEV-962), an all-day due date; nil for none. Optional on the wire, so a
+    /// share queued by an older extension still reads.
+    let dueDate: Date?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, listId, priority
-        case fileURL, fileName, mimeType, fileSize, createdAt
+        case fileURL, fileName, mimeType, fileSize, createdAt, dueDate
     }
 
     init(
@@ -29,8 +32,10 @@ struct SharedTaskData: Codable {
         fileName: String? = nil,
         mimeType: String? = nil,
         fileSize: Int64? = nil,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        dueDate: Date? = nil
     ) {
+        self.dueDate = dueDate
         self.id = id
         self.title = title
         self.description = description

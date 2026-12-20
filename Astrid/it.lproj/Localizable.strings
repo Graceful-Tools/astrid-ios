@@ -14,3 +14,6 @@
 "share.priority_high" = "Alta";
 "share.default_list_note" = "L'attività verrà creata nella tua lista predefinita";
 "share.upload_note" = "Il file verrà caricato in background";
+"share.list" = "Lista";
+"share.list_default" = "Lista predefinita";
+"share.due" = "Scadenza";

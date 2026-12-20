@@ -14,19 +14,23 @@ struct SharedTaskDraft: Equatable {
 
     /// The queued share for what the person confirmed, or nil while the title is blank — the
     /// same rule that disables Save.
-    static func taskData(title: String, notes: String, priority: Int, file: SharedFileData?) -> SharedTaskData? {
+    /// `listId` is the List row's pick (nil: the app files it in the default list) and `dueDate`
+    /// the Due row's day (ADEV-962).
+    static func taskData(title: String, notes: String, priority: Int, file: SharedFileData?,
+                         listId: String? = nil, dueDate: Date? = nil) -> SharedTaskData? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
         let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         return SharedTaskData(
             title: title,
             description: notes.isEmpty ? nil : notes,
-            listId: nil, // The app files it in the default list
+            listId: listId,
             priority: priority == 0 ? nil : priority,
             fileURL: file?.fileURL,
             fileName: file?.fileName,
             mimeType: file?.mimeType,
-            fileSize: file?.fileSize
+            fileSize: file?.fileSize,
+            dueDate: dueDate
         )
     }
 

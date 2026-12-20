@@ -83,6 +83,70 @@ final class SharedTaskInboxTests: XCTestCase {
         XCTAssertEqual(service.tasks.filter { $0.title == "Upload fails" }.count, 1)
     }
 
+    /// ADEV-962: the share's List and Due rows reach the task — the list picked, and the day as an
+    /// all-day due date.
+    func testADEV962_aShareKeepsItsPickedListAndDueDay() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        let day = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 3, day: 14, hour: 15)))
+        try shares.saveSharedTask(SharedTaskData(title: "Dated share", listId: "list-a", dueDate: day))
+        let inbox = SharedTaskInbox(shares: shares, tasks: service, assigneeId: { nil },
+                                    upload: { _, _, _, _ in })
+
+        await inbox.drain()
+
+        let task = try XCTUnwrap(service.tasks.first { $0.title == "Dated share" })
+        XCTAssertEqual(task.listIds, ["list-a"])
+        XCTAssertEqual(task.isAllDay, true, "the Due row picks a day, not a time")
+        let due = try XCTUnwrap(task.dueDateTime, "the Due row's day is the task's due date")
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        XCTAssertEqual(utc.dateComponents([.year, .month, .day], from: due),
+                       DateComponents(year: 2027, month: 3, day: 14))
+    }
+
+    /// ADEV-962: a share queued before the Due row existed (no `dueDate` key) still reads.
+    func testADEV962_aShareQueuedByAnOlderExtensionStillReads() throws {
+        let old = #"[{"data":{"id":"x","title":"Old","createdAt":"2026-12-01T00:00:00Z"},"status":"pending","updatedAt":"2026-12-01T00:00:00Z"}]"#
+        try Data(old.utf8).write(to: container.appendingPathComponent("pending_tasks.json"))
+        let queued = try shares.loadPendingTasks()
+        XCTAssertEqual(queued.map(\.data.title), ["Old"])
+        XCTAssertNil(queued.first?.data.dueDate)
+    }
+
+    /// ADEV-962: the app leaves core's share composer for the extension — List, Priority and Due,
+    /// never Who — with only the lists the person may add to; signing out clears it.
+    func testADEV962_theAppPublishesCoresShareComposerForTheExtension() throws {
+        var work = TaskList(id: "a", name: "Work")
+        work.ownerId = "me"
+        work.color = "#ef4444"
+        var recipes = TaskList(id: "p", name: "Recipes")
+        recipes.ownerId = "someone-else"
+        recipes.privacy = .PUBLIC
+
+        ComposerRule.publishShareComposer(lists: [work, recipes], currentUserId: "me", to: shares)
+        let composer = try XCTUnwrap(shares.loadComposer(), "the extension can read it")
+        XCTAssertEqual(composer.rows, ["list", "priority", "due"])
+        XCTAssertFalse(composer.offers("who"))
+        XCTAssertEqual(composer.lists.map(\.id), ["a"], "a list the person may not add to is not offered")
+        XCTAssertEqual(composer.defaultListId, "a")
+        XCTAssertTrue(composer.offersListPick)
+
+        ComposerRule.publishShareComposer(lists: [work], currentUserId: nil, to: shares)
+        XCTAssertNil(shares.loadComposer(), "a signed-out app leaves no lists behind")
+    }
+
+    /// ADEV-962: the extension's sheet queues what its rows picked.
+    func testADEV962_theDraftCarriesTheListAndDueRows() throws {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let data = try XCTUnwrap(SharedTaskDraft.taskData(title: " Read ", notes: "", priority: 0,
+                                                          file: nil, listId: "b", dueDate: day))
+        XCTAssertEqual(data.listId, "b")
+        XCTAssertEqual(data.dueDate, day)
+        let plain = try XCTUnwrap(SharedTaskDraft.taskData(title: "Read", notes: "", priority: 0, file: nil))
+        XCTAssertNil(plain.listId)
+        XCTAssertNil(plain.dueDate)
+    }
+
     func testAnEmptyOrUnreachableQueueIsANoOp_AITD542() async throws {
         let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
         let empty = await SharedTaskInbox(shares: shares, tasks: service).drain()

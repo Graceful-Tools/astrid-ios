@@ -174,6 +174,8 @@ struct AstridApp: App {
                             await ReviewPromptManager.shared.checkAndPromptForReview()
                         }
                         // Signed out: the core dropped its live stream as part of signing out.
+                        // The share sheet must not offer the last person's lists (ADEV-962).
+                        else { publishShareComposer() }
                     }
                 }
                 .onChange(of: scenePhase) { oldPhase, newPhase in
@@ -196,6 +198,9 @@ struct AstridApp: App {
                         AppLog.debug("📱 [AstridApp] App went to background - scheduling sync")
                         // Schedule background sync to complete pending operations
                         BackgroundSyncHandler.shared.scheduleBackgroundSync()
+                        // A share happens while the app is away: leave the extension core's
+                        // share composer for the lists as they are now (ADEV-962).
+                        publishShareComposer()
                     }
                 }
                 .alert("Enable Push Notifications", isPresented: $notificationPromptManager.showPromptAlert) {
@@ -375,6 +380,12 @@ struct AstridApp: App {
         } else {
             AppLog.debug("⚠️ [AstridApp] App Group not configured - Share Extension will not work")
         }
+    }
+
+    @MainActor private func publishShareComposer() {
+        ComposerRule.publishShareComposer(
+            lists: ListService.shared.lists,
+            currentUserId: authManager.isAuthenticated ? AuthManager.shared.userId : nil)
     }
 
     private func processSharedTasks() async {

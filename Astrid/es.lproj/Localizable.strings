@@ -14,3 +14,6 @@
 "share.priority_high" = "Alta";
 "share.default_list_note" = "La tarea se creará en tu lista predeterminada";
 "share.upload_note" = "El archivo se subirá en segundo plano";
+"share.list" = "Lista";
+"share.list_default" = "Lista predeterminada";
+"share.due" = "Fecha de vencimiento";
