@@ -18,6 +18,7 @@ NC='\033[0m' # No Color
 # Default options
 RUN_UNIT_TESTS=true
 RUN_UI_TESTS=false
+UI_ONLY=""
 QUIET_MODE=true
 source "$SCRIPT_DIR/lib/ios-destination.sh"
 DESTINATION="$ASTRID_IOS_DESTINATION"
@@ -41,6 +42,13 @@ while [[ $# -gt 0 ]]; do
             DESTINATION="$2"
             shift 2
             ;;
+        --only)
+            # One UI test or class, signed in like the full suite (ADEV-963).
+            UI_ONLY="$2"
+            RUN_UI_TESTS=true
+            RUN_UNIT_TESTS=false
+            shift 2
+            ;;
         --help)
             echo "Usage: $0 [options]"
             echo ""
@@ -49,6 +57,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --no-unit     Skip unit tests"
             echo "  --verbose     Show full xcodebuild output"
             echo "  --destination Set simulator destination (default: $ASTRID_IOS_DESTINATION)"
+            echo "  --only        Run one UI test or class (\"<Class>/<test>\"), signed in; no unit tests, no monkey"
             echo "  --help        Show this help"
             exit 0
             ;;
@@ -210,6 +219,22 @@ if [[ "$RUN_UI_TESTS" == "true" ]]; then
     }
 
     set +e
+    if [[ -n "$UI_ONLY" ]]; then
+        run_ui_batch \
+            /tmp/ui_functional_tests.log \
+            "$UI_FUNCTIONAL_RESULT" \
+            -only-testing:"Astrid AppUITests/$UI_ONLY" \
+            -parallel-testing-enabled NO
+        UI_EXIT=$?
+        set -e
+        if [[ $UI_EXIT -eq 0 ]]; then
+            echo -e "${GREEN}✓ $UI_ONLY passed ($("$PROJECT_DIR/scripts/xcresult-summary.sh" counts "$UI_FUNCTIONAL_RESULT"))${NC}"
+            exit 0
+        fi
+        echo -e "${RED}✗ $UI_ONLY failed${NC}"
+        "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_FUNCTIONAL_RESULT" || true
+        exit 1
+    fi
     # ParityTourUITests is a screenshot tool, not a test: it runs on its own -only-testing
     # invocation (see its header) and would only add a skip here (AITD-525).
     # Serial, not parallel clones: every clone of one run signs in to the SAME account, so two
