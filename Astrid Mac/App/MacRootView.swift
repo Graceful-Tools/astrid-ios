@@ -601,9 +601,9 @@ struct MacRootView: View {
         // Compute the row pipeline ONCE per body eval (4e0ce183) — previously displayedTasks/
         // tasksForSelection/renderedTasks were each re-run per reference (3–5 full passes).
         let answered = answeredRows, rows = answered ?? []
-        let showsQuickAdd = MacAddTaskBar.isVisible(isVirtualSelection: selectionIsVirtual,
-                                                    hasSelection: selectedListId != nil,
-                                                    isMyTasks: selectedListId == Self.myTasksId)
+        let showsQuickAdd = MacAddTaskBar.isVisible(isVirtualSelection: selectionIsVirtual, hasSelection: selectedListId != nil,
+                                                    isMyTasks: selectedListId == Self.myTasksId,
+                                                    mayAdd: MacAddTaskBar.mayAdd(to: currentRealList))
         VStack(spacing: 0) {
             // The quick-add FLOATS as a lifted card, no divider — at the TOP of the list, where
             // the rule says (AITD-300); it used to trail the rows, the iPhone placement.

@@ -64,5 +64,41 @@ final class MacAddTaskBarTests: XCTestCase {
     func testAITD300_QuickAddSitsAtTheTopOfTheList() {
         XCTAssertEqual(MacAddTaskBar.placement, .top)
     }
+
+    // MARK: - ADEV-962: the core composer's gate and afterCreate
+
+    /// A list this person may not add to has no bar, as on iOS; nothing else changes.
+    func testADEV962_aListThePersonMayNotAddToHasNoBar() {
+        XCTAssertFalse(MacAddTaskBar.isVisible(isVirtualSelection: false, hasSelection: true, mayAdd: false))
+        XCTAssertTrue(MacAddTaskBar.isVisible(isVirtualSelection: false, hasSelection: true, mayAdd: true))
+    }
+
+    func testADEV962_theBarsSurface() {
+        XCTAssertEqual(MacAddTaskBar.surface(inColumn: false, hasListChoices: false), .list)
+        XCTAssertEqual(MacAddTaskBar.surface(inColumn: false, hasListChoices: true), .project)
+        XCTAssertEqual(MacAddTaskBar.surface(inColumn: true, hasListChoices: false), .boardColumn)
+        XCTAssertEqual(MacAddTaskBar.surface(inColumn: true, hasListChoices: true), .projectBoardColumn)
+    }
+
+    /// ⊕ opens what it added in a list and stays in a board column or a project, the core's
+    /// afterCreate, as iOS's plus.
+    func testADEV962_plusOpensWhereTheComposerOpens() throws {
+        var work = TaskList(id: "a", name: "Work")
+        work.ownerId = "me"
+        var home = TaskList(id: "b", name: "Home")
+        home.ownerId = "me"
+        func opens(_ surface: ComposerRule.Surface) throws -> Bool {
+            let lists = (surface == .project || surface == .projectBoardColumn) ? [work, home] : []
+            let composer = try ComposerRule.ask(surface: surface, list: lists.isEmpty ? work : nil,
+                                                lists: lists, currentUserId: "me", widthClass: .wide)
+            return MacAddTaskBar.plusOpensTask(composer, on: surface)
+        }
+        XCTAssertTrue(try opens(.list))
+        XCTAssertFalse(try opens(.boardColumn))
+        XCTAssertFalse(try opens(.project))
+        XCTAssertFalse(try opens(.projectBoardColumn))
+        XCTAssertTrue(MacAddTaskBar.plusOpensTask(nil, on: .list), "no answer: a list still opens")
+        XCTAssertFalse(MacAddTaskBar.plusOpensTask(nil, on: .boardColumn))
+    }
 }
 #endif

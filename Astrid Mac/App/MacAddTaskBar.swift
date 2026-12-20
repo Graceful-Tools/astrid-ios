@@ -2,6 +2,7 @@
 //  Astrid for Mac — pure rule for the floating Add-task bar (Task bf998f4e).
 
 #if os(macOS)
+import AstridCore
 import Foundation
 
 enum MacAddTaskBar {
@@ -11,9 +12,38 @@ enum MacAddTaskBar {
     ///
     /// Search is not a list — there is nothing to add into — and a saved-filter list owns no real
     /// tasks either, so both stay hidden.
-    static func isVisible(isVirtualSelection: Bool, hasSelection: Bool, isMyTasks: Bool = false) -> Bool {
-        guard hasSelection else { return false }
+    ///
+    /// `mayAdd` is the core composer's gate for the list (`mayAdd(to:)`, ADEV-962): a list this
+    /// person may not add to has no bar, as on iOS. The Mac drew it on every real list before.
+    static func isVisible(isVirtualSelection: Bool, hasSelection: Bool, isMyTasks: Bool = false,
+                          mayAdd: Bool = true) -> Bool {
+        guard hasSelection, mayAdd else { return false }
         return isMyTasks || !isVirtualSelection
+    }
+
+    /// The composer's gate for the list column's selection (ADEV-962), asked as iOS's list page
+    /// asks it: nil (My Tasks) always adds.
+    @MainActor static func mayAdd(to list: TaskList?) -> Bool {
+        ComposerRule.mayAdd(on: list, currentUserId: AuthManager.shared.userId,
+                            feedbackListId: ServerCapabilityService.shared.capabilities.brand.feedbackListId)
+    }
+
+    /// Where an add bar is, for the core's composer model (ADEV-957): a board column, a project
+    /// (it was handed the project's lists), or a list.
+    static func surface(inColumn: Bool, hasListChoices: Bool) -> ComposerRule.Surface {
+        switch (inColumn, hasListChoices) {
+        case (true, false): return .boardColumn
+        case (true, true): return .projectBoardColumn
+        case (false, true): return .project
+        case (false, false): return .list
+        }
+    }
+
+    /// Whether ⊕ opens the task it added (ADEV-962): the core composer's `afterCreate`, as iOS's
+    /// plus has asked since ADEV-957 — a list opens it, a board column and a project stay for the
+    /// next. Return never opens, on either platform.
+    static func plusOpensTask(_ composer: ComposerRule.Composer?, on surface: ComposerRule.Surface) -> Bool {
+        composer?.opensNewTask ?? (surface == .list)
     }
 
     /// Whether the quick-add field should take the caret. (Task b71850e6)
