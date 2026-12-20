@@ -23,8 +23,8 @@ the next date. `--board ios` in `scripts/fixall-loop.sh` now only names the boar
 
 **Inbox work counts even when Ready is empty.** Read `attention.tasks` and list-chat attention
 from the same board-scoped queue. A scheduled run respects `ASTRID_FIXALL_MAX_TASKS` (the
-launcher defaults to one newly claimed task); that cap is not permission to ignore a question
-or the reply that woke it.
+launcher defaults to three newly claimed tasks, fewer when the disk is short; see *A batch run*);
+that cap is not permission to ignore a question or the reply that woke it.
 
 **Never wait on Jon; work the queue until Ready is empty** (Jon, 2026-12-19: *"It should never
 block on waiting on user. It should just pick up new tasks until ready is empty."*). A task that
@@ -495,12 +495,64 @@ A spilled web or core task is worked **the way a cloud worker works it**, by ast
    workflow says. The ship workflow lands and deploys it. No production credentials are needed.
 4. Do **not** run the web board's landing sweep or its stale-Doing sweep. Those stay with the web
    board's own loops.
-5. One task per tick still holds (`ASTRID_FIXALL_MAX_TASKS`), whichever board it came from. Name
+5. A spilled task is one of the run's `ASTRID_FIXALL_MAX_TASKS`, and a run spills at most one. Name
    the board in the run's `RESULT:` line and in the list-chat summary.
 
 The scheduled loop renews leases on both boards (one heartbeat sidecar per board). Interactively,
 start a second sidecar with `--list a623f322-4c3c-49b5-8a94-d2d9f00c82ba` before claiming a web
 task.
+
+## A batch run: up to `ASTRID_FIXALL_MAX_TASKS` tasks, one gate (Jon, 2026-12-20)
+
+One task a run gave about one task every one to two hours while five waited in Ready. The gate
+(`npm run predeploy`, about an hour) was most of every run. The 2026-12-19 interactive batch did
+four tasks in two hours by building them side by side and gating them once. A scheduled run now
+does the same. The launcher sets the cap (three by default, fewer when the disk is short) and
+grows the bounds with it: a 180-minute watchdog, new work until 120 minutes, $10 a task.
+
+With a cap of 1, work the task in the loop tree as before and skip this section.
+
+1. **Attention first.** Questions, replies and resumes come before new claims, as always, and
+   a resumed task counts toward the cap.
+2. **Claim, then build.** Run `npm run fixall:clock`, then claim Ready tasks one at a time
+   up to the cap. Claim them all before building any of them. If two tasks plainly edit the same
+   files, claim one and leave the other for the next run. Post each task's strategy comment.
+3. **One worktree per task**, from the loop's main:
+   `git worktree add ../astrid-ios-worktrees/<KEY> -b fix/<key>-<slug> $ASTRID_FIXALL_MAIN_BRANCH`.
+4. **One subagent per task, all started in one message** (the Agent tool, in the background).
+   A subagent knows only its brief, so the brief says:
+   - the task id and uuid, and its worktree's absolute path;
+   - work only in that worktree, with Read, Grep, Edit and Write by absolute path; run git as
+     `git -C ../astrid-ios-worktrees/<KEY> …`; one plain command per Bash call (see the allowlist
+     section above). Every command that is not plain waits 20 minutes for an answer;
+   - a RED test named after the task id, then green;
+   - build and test only with `-derivedDataPath ../astrid-ios-worktrees/dd-<KEY>`, on its own
+     simulator `Fixall-<KEY>` (`xcrun simctl clone "iPhone 17" Fixall-<KEY>`), and only the
+     tests it needs (`-only-testing:`). No `npm run predeploy`, no `npm run test:mac`, never
+     `git stash`, and never touch another worktree or the loop tree;
+   - a core half goes through `scripts/core/worktree.sh`, as in *astrid-core* below;
+   - commit on its branch (the message in `../astrid-ios-worktrees/<KEY>.msg`, passed with `-F`)
+     and report the sha, the tests it ran, and what is left. A slice that is left goes in the
+     report, not in an uncommitted file.
+   While they work, the main session starts no build of its own.
+5. **Merge each branch as its subagent reports.** Read its diff, then
+   `git merge --no-ff fix/<key>-<slug>` in the loop tree. A small conflict is resolved there.
+   A large one leaves that task out: push its branch, comment where it stopped, and put it back
+   in Ready.
+6. **One gate on the merged tree.** Check the clock. Then run `npm run predeploy`, and after it,
+   never alongside it, `npm run test:mac` when any change touches `Core/` or Mac. When the gate
+   is red, find the task that broke it. Drop that merge with `git reset --keep <sha before it>`,
+   put the task back in Ready with the failure, and gate again only if the clock allows.
+   Otherwise commit nothing more and end the run with the rest unlanded on their branches.
+7. **One `npm run land`.** Each landed task moves to Testing with its own completion comment
+   ending in `**Awaiting build:** \`<its sha>\``. A partial slice goes back to Ready with what
+   is left.
+8. **Clean up before the run ends:** `git worktree remove` each task's worktree, delete its
+   `dd-<KEY>` folder and its `Fixall-<KEY>` simulator. Four leftover builds filled this disk on
+   2026-12-19.
+
+Do not start a second batch in the same run. End `RESULT: OK — <n> tasks`, and the launcher's
+chain starts the next run at once while Ready still holds work.
 
 ## What is different here
 
