@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { astridOAuthCredentials } from './lib/astrid-oauth-credentials.mjs';
 import {
-  AGENT_ID, approversOf, waitingHandBack, resumeAfterWait, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims,
+  AGENT_ID, approversOf, waitingHandBack, resumeAfterWait, decisionComment, hookOutput, nextStep, plainForm, requestSignature, safeToAllow, taskFromClaims, worktreeTaskKey,
   timeoutMessage, givesBackAfterWait, APPROVAL_WAIT_DEFAULT_SECONDS,
 } from './lib/permission-decision.mjs';
 
@@ -87,7 +87,7 @@ if (hint) {
 const claims = (() => {
   try { return fs.readFileSync(claimsFile, 'utf8'); } catch { return ''; }
 })();
-const claimed = taskFromClaims(claims);
+let claimed = taskFromClaims(claims, request);
 if (!claimed) {
   refuse('This is outside the allowlist, and no task is claimed yet to ask on. Do without it, or claim a task first.');
 }
@@ -113,6 +113,18 @@ try {
     return r.json();
   };
 
+  // A batch run's request in a task's worktree is asked on that task, when the run claimed it. The
+  // claims file holds uuids, the worktree the task's identifier, so look the identifier up.
+  const key = worktreeTaskKey(request);
+  if (key && claimed.toUpperCase() !== key) {
+    try {
+      const byKey = await astrid(`/api/v1/tasks/${encodeURIComponent(key)}`);
+      const keyed = byKey.task ?? byKey;
+      if (keyed?.id && claims.split('\n').some(l => l.trim() === keyed.id)) claimed = keyed.id;
+    } catch (e) {
+      log(`could not look up ${key} (${e.message}); asking on the latest claim`);
+    }
+  }
   // The claims file may name the task by identifier; comments are posted by uuid.
   const fetched = await astrid(`/api/v1/tasks/${encodeURIComponent(claimed)}`);
   const task = fetched.task ?? fetched;

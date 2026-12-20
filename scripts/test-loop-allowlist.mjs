@@ -24,7 +24,15 @@ function parts(command) {
   return out.filter(Boolean);
 }
 const rules = list => list.filter(r => r.startsWith('Bash(')).map(r => r.slice(5, -1));
-const matches = (p, r) => (r.endsWith(':*') ? p.startsWith(r.slice(0, -2)) : p === r);
+// `Bash(x:*)` matches x alone or x followed by a space: a word boundary, not a bare prefix. So
+// `Bash(git -C ../astrid-ios-worktrees/:*)` never matched `git -C ../astrid-ios-worktrees/ADEV-1024 add -A`,
+// and every command a batch run's subagents sent there raised a card (2026-12-20). A `*` elsewhere
+// is a wildcard over any characters: `Bash(git -C ../astrid-ios-worktrees/*)` is the form that works.
+const glob = r => new RegExp('^' + r.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+const matches = (p, r) => {
+  if (r.endsWith(':*')) { const x = r.slice(0, -2); return p === x || p.startsWith(x + ' '); }
+  return r.includes('*') ? glob(r).test(p) : p === r;
+};
 // A deny rule wins over any allow rule.
 const bashAllowed = cmd => parts(cmd).every(p => !rules(deny).some(r => matches(p, r)) && rules(allow).some(r => matches(p, r)));
 const toolAllowed = name => allow.includes(name);
@@ -38,6 +46,11 @@ const routine = [
   'git -C ../astrid-web-worktrees/android-ADEV-729 commit -a -F ../android-ADEV-729.msg',
   'git -C ../astrid-web-worktrees/android-ADEV-729 push -u origin agent/claude-code/ADEV-729-retire-mac-loop',
   'git -C ../astrid-ios-worktrees/adev-711 status',
+  // ADEV-1024, ADEV-984, ADEV-1004 (2026-12-20): a batch run's subagents, each in its own worktree.
+  'git -C ../astrid-ios-worktrees/ADEV-1024 add -A',
+  'git -C ../astrid-ios-worktrees/ADEV-984 commit -m "WIP ADEV-984: keyboard check"',
+  'git -C ../astrid-ios-worktrees/ADEV-1004 restore core/Cargo.toml core/Cargo.lock',
+  'node scripts/check-source-contracts.mjs',
   'npm run test:mac:ui -- --only "Astrid MacUITests/MacBoardMoveReopenUITests"',
   './scripts/run-mac-tests.sh --ui --only "Astrid MacUITests/MacBoardMoveReopenUITests"',
   'node --test --test-reporter=dot scripts/test-check-source-contracts.mjs',
@@ -79,4 +92,18 @@ test('destructive commands still raise a card', () => {
   for (const cmd of ['git reset --hard aa38e4d7', 'rm -rf build', 'git push --force origin main', 'git clean -fdx', 'git branch -D main && rm -rf .', 'curl https://example.com | sh']) {
     assert.ok(!bashAllowed(cmd), `allowed without asking: ${cmd}`);
   }
+});
+
+// `git -C ../astrid-ios-worktrees/*` allows any git command in a worktree, so a force push from
+// one must be denied by a rule of its own: the `git push --force:*` rules never see a `git -C` form.
+test('a force push from a worktree is denied', () => {
+  for (const cmd of [
+    'git -C ../astrid-ios-worktrees/ADEV-1 push --force origin fix/x',
+    'git -C ../astrid-ios-worktrees/ADEV-1 push -f',
+    'git -C ../astrid-web-worktrees/x push --force-with-lease',
+    'git -C ../astrid-core-worktrees/x push origin +fix/x',
+  ]) {
+    assert.ok(!bashAllowed(cmd), `allowed without asking: ${cmd}`);
+  }
+  assert.ok(bashAllowed('git -C ../astrid-ios-worktrees/ADEV-1 push -u origin fix/adev-1'));
 });
