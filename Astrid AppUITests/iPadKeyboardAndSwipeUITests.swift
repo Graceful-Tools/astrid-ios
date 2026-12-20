@@ -1,6 +1,7 @@
 import XCTest
 
-/// ADEV-963 and ADEV-967, in the running app on an iPad, with no account (no session to mint).
+/// ADEV-963 and ADEV-967, in the running app on an iPad, with no account (no session to mint),
+/// except the list-messages test, which needs one and skips without it.
 ///
 /// ADEV-963: in portrait the keyboard made the shell wider than tall, the shell swapped to the
 /// landscape layout mid-typing, and the field it had just focused was torn down: the keyboard
@@ -145,6 +146,49 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         attach("ADEV-963 floating keyboard")
         XCTAssertEqual(addButton.frame.maxY, restingMaxY, accuracy: 8,
                        "the add-task bar moved up for a floating keyboard")
+    }
+
+    /// ADEV-963, Jon on builds 1756/1757: "keyboard doesn't raise for list messages". The iPad's
+    /// messages pane sits beside the list's navigation stack, not in one, so when the app took the
+    /// keyboard's room over from SwiftUI the pane was left with none: its input stayed under the
+    /// docked keyboard. Needs an account (the pane's input is only there signed in).
+    @MainActor
+    func test_ADEV963_theListMessagesInputClearsTheDockedKeyboard() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app = UITestLaunch.makeApp()
+        app.launch()
+        try UITestLaunch.skipUnlessSignedIn(app)
+        XCTAssertTrue(UITestLaunch.waitForTaskList(app, timeout: 20), "the task list never appeared")
+        let input = app.descendants(matching: .any).matching(identifier: UITestLaunch.commentFieldIdentifier).firstMatch
+        // The pane's hide is remembered on the device: start from showing, whatever a run left.
+        if !input.waitForExistence(timeout: 10) {
+            let toggle = app.buttons["messages.togglePane"]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no messages pane beside the list")
+            toggle.tap()
+        }
+        XCTAssertTrue(input.waitForExistence(timeout: 15), "no list-messages input")
+        // The attach button, not the field: a focused field's frame can run to the window's edge.
+        let attachButton = app.buttons["comment.attachMenu"]
+        XCTAssertTrue(attachButton.waitForExistence(timeout: 5), "no attach button on the messages input")
+        input.tap()
+        try waitForKeyboard()
+        let keyboard = try dockKeyboard()
+        attach("ADEV-963 list messages, docked keyboard")
+        XCTAssertLessThanOrEqual(attachButton.frame.maxY, keyboard.frame.minY + 2,
+                                 "the docked keyboard covers the list-messages input")
+    }
+
+    /// Spreads a floating keyboard back out: the simulator remembers a floating one.
+    @MainActor
+    private func dockKeyboard() throws -> XCUIElement {
+        let keyboard = app.keyboards.firstMatch
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<4 {
+            Thread.sleep(forTimeInterval: 1)
+            if keyboard.exists && keyboard.frame.width >= window.width - 1 { return keyboard }
+            keyboard.pinch(withScale: 3, velocity: 2)
+        }
+        throw XCTSkip("The keyboard would not dock on this simulator.")
     }
 
     @MainActor
