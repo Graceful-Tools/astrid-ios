@@ -421,6 +421,10 @@ struct iPadTaskManagerView: View {
                 ChatPanelView(listId: listId)
             }
         }
+        // Not in a navigation stack, so the window root's ignore left it no keyboard room and its
+        // input sat under the docked keyboard (ADEV-963, builds 1756/1757). It keeps the room the
+        // app measures, as every stack's screens do.
+        .ignoresFloatingKeyboard()
         .frame(width: width)
         .background(themeBackground)
         .overlay(alignment: .leading) { Divider() }
