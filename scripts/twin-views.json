@@ -11,6 +11,7 @@
         "ADEV-959: the iOS sheet's priority row draws the shared PriorityEditor, the editor MacPriorityPicker now wraps, which the Mac composer reaches through MacDraftDefaultsPicker; both composers draw one editor, so MacQuickAddBar itself has nothing to change",
         "ADEV-962: MacQuickAddBar's ⊕ asks the core composer's afterCreate, as QuickAddTaskView's plus has since ADEV-957: the Mac catching up to iOS; nothing changes on iOS",
         "ADEV-962: QuickAddTaskView's field reads the core's composer-field tokens (DS44), which exist for the comfortable (touch) density only; MacQuickAddBar is the compact row-shaped bar on the compact row tokens, and the core has no compact composer tokens for it to read",
+        "ADEV-1004: MacQuickAddBar's list bar reads the core's compact composer-field tokens (DS45, at the numbers it drew), the compact twin of the comfortable ones QuickAddTaskView reads since ADEV-962; nothing changes on iOS",
         "ADEV-959: the iOS sheet's Who row draws the shared AssigneeEditor, the editor iOS task details and MacAssigneePicker draw; MacQuickAddBar's Who is MacDraftDefaultsPicker's menu, which offers the list's default as its own choice, so it has no checklist rows to change"
       ]
     },

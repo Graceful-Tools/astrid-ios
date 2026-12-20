@@ -123,11 +123,12 @@ struct QuickEntryView: View {
                 // "U" the task will wear, not the checkbox that says "yours" (ADEV-807).
                 Group {
                     if draftKind == .unassigned {
+                        // The composer's leading control, the add bar's (ADEV-1004).
                         MacUnassignedMark(priority: resolvedPriority,
-                                          size: MacTaskVisuals.rowCheckboxSize(scale: textScale))
+                                          size: MacQuickAddBar.controlSize(scale: textScale))
                     } else {
                         MacTaskCheckbox(completed: false, priority: resolvedPriority,
-                                        size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                        size: MacQuickAddBar.controlSize(scale: textScale),
                                         repeating: false)
                     }
                 }

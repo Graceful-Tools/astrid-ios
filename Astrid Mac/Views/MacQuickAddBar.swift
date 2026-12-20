@@ -83,16 +83,16 @@ struct MacQuickAddBar: View {
             Group {
                 if let assignee = draftAssignee {
                     MacAssigneeAvatar(user: assignee, priority: draftPriority,
-                                      size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                      size: Self.controlSize(scale: textScale),
                                       repeating: draftRepeats)
                 } else if draftKind == .unassigned {
                     // Nobody's: the "U", as the row and web's add field draw it (ADEV-807).
                     MacUnassignedMark(priority: draftPriority,
-                                      size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                      size: Self.controlSize(scale: textScale),
                                       repeating: draftRepeats)
                 } else {
                     MacTaskCheckbox(completed: false, priority: draftPriority,
-                                    size: MacTaskVisuals.rowCheckboxSize(scale: textScale),
+                                    size: Self.controlSize(scale: textScale),
                                     // The add-row previews what the task will be, repeat
                                     // included — the list's default repeat (ca13c94b).
                                     repeating: draftRepeats)
@@ -176,12 +176,13 @@ struct MacQuickAddBar: View {
         // padding matches MacTaskRow's card, so the quick-add checkbox sits in the same column as
         // the checkboxes of the rows above it.
         .padding(.horizontal, Self.horizontalPadding(style))
-        .padding(.vertical, style == .list ? AstridTokens.Layout.Compact.rowPaddingY : 6)
+        .padding(.vertical, Self.verticalPadding(style))
         // The SAME surface a task row card uses (white on Light/Ocean) rather than the grey input
         // fill — the add row should read as a task card you are about to fill in, like iOS. Its
-        // corners are the row's in a list and the board card's on a board (ADEV-955).
+        // corners are the composer field's in a list and the board card's on a board (ADEV-955,
+        // ADEV-1004).
         .background(MacSelectionStyle.fill(isSelected: false), in: RoundedRectangle(cornerRadius: Self.cornerRadius(style)))
-        .overlay(RoundedRectangle(cornerRadius: Self.cornerRadius(style)).stroke(Theme.inputBorder, lineWidth: 0.5))
+        .overlay(RoundedRectangle(cornerRadius: Self.cornerRadius(style)).stroke(Theme.inputBorder, lineWidth: Self.borderWidth))
 
         let card = bar
             .onChange(of: voiceRecorder.transcript) { _, transcript in
@@ -276,15 +277,35 @@ struct MacQuickAddBar: View {
         }
     }
 
+    // The list's bar is the composer's field at the compact density: its numbers are the core's
+    // compact composer tokens (DS45, ADEV-1004), as iOS's field reads the comfortable ones (DS44).
+    // They are the compact row's insets and corners, so the checkbox keeps the rows' column.
+    private typealias Composer = AstridTokens.Layout.Compact
+
     /// The card's inner leading/trailing inset — where the checkbox starts.
     static func horizontalPadding(_ style: Style) -> CGFloat {
-        style == .list ? AstridTokens.Layout.Compact.rowPaddingX : BoardColumnGeometry.Compact.cardPadding
+        style == .list ? Composer.composerFieldPaddingX : BoardColumnGeometry.Compact.cardPadding
     }
 
-    /// The card's corners: a task row's in the list, a board card's on the board (ADEV-955). It
-    /// was 10 and 6, and the 10 matched nothing the rows above it drew.
+    /// The card's inset above and below the field: the composer field's in the list, the board's
+    /// own tighter trim in a column.
+    static func verticalPadding(_ style: Style) -> CGFloat {
+        style == .list ? Composer.composerFieldPaddingY : 6
+    }
+
+    /// The card's corners: the composer field's in the list, a board card's on the board
+    /// (ADEV-955). It was 10 and 6, and the 10 matched nothing the rows above it drew.
     static func cornerRadius(_ style: Style) -> CGFloat {
-        style == .list ? AstridTokens.Layout.Compact.rowRadius : AstridTokens.Layout.Compact.boardCardRadius
+        style == .list ? Composer.composerFieldRadius : AstridTokens.Layout.Compact.boardCardRadius
+    }
+
+    /// The card's `input-border` stroke: the composer field's hairline (ADEV-1004).
+    static let borderWidth = Composer.composerFieldBorderWidth
+
+    /// The leading control's side: a row's checkbox, times the composer's assignee scale, so a
+    /// face fills the square the checkbox would (ADEV-1004).
+    static func controlSize(scale: CGFloat) -> CGFloat {
+        MacTaskVisuals.rowCheckboxSize(scale: scale) * Composer.composerAssigneeScale
     }
 
     /// The leading control's column width: the board cards' on the board (ADEV-490), the
