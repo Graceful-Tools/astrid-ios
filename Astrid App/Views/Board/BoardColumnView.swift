@@ -236,7 +236,19 @@ struct BoardColumnView: View {
     }
 
     private var shouldShowFooter: Bool {
-        column.kind != .done && selectedList != nil
+        Self.showsFooter(column: column, list: selectedList, listChoices: listChoices,
+                         currentUserId: AuthManager.shared.userId,
+                         feedbackListId: ServerCapabilityService.shared.capabilities.brand.feedbackListId)
+    }
+
+    /// Whether a column draws its "+ Add task" (ADEV-962): never on Done, never without a list to
+    /// add to, and only where the composer's gate lets this person add — a read-only list's column
+    /// has no footer, and nothing says why.
+    static func showsFooter(column: ProjectBoardColumn, list: TaskList?, listChoices: [TaskList],
+                            currentUserId: String?, feedbackListId: String?) -> Bool {
+        column.kind != .done && list != nil
+            && ComposerRule.mayAdd(on: list, choosingFrom: listChoices,
+                                   currentUserId: currentUserId, feedbackListId: feedbackListId)
     }
 
     /// The tasks to render, honoring the local `pendingTaskOrder`

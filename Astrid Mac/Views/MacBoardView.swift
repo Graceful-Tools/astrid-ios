@@ -184,11 +184,14 @@ struct MacBoardView: View {
     /// The column's Add-a-task bar: the SAME bar the list column draws (AITD-431), told which
     /// column it is in so the card is born there. It was a bare TextField of its own, without the
     /// list's defaults, smart parsing, the defaults picker or ⊕.
+    /// None on a list this person may not add to (the composer's gate, ADEV-962), as on iOS.
     @ViewBuilder private func addCardField(_ col: ProjectBoardColumn) -> some View {
-        MacQuickAddBar(selectedListId: listId, selectionIsVirtual: false, list: list,
-                       column: col, style: .boardColumn,
-                       // ⊕ adds the card and opens its details, as the list's ⊕ does.
-                       onOpen: { created in onOpenCard(created.id, nil) })
+        if MacAddTaskBar.mayAdd(to: list) {
+            MacQuickAddBar(selectedListId: listId, selectionIsVirtual: false, list: list,
+                           column: col, style: .boardColumn,
+                           // ⊕ adds the card and opens its details, as the list's ⊕ does.
+                           onOpen: { created in onOpenCard(created.id, nil) })
+        }
     }
 
     /// The board's card (`MacBoardCard`), the one a project's flat board draws too (ADEV-876).
