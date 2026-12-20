@@ -130,9 +130,10 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_LOOP_TREE= \
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
-  FIXALL_CLOSE_BUILT= \
+  FIXALL_CLOSE_BUILT="${TEST_CLOSE_BUILT:-}" \
   FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE="${TEST_WEB_UPDATE:-}" \
+  FIXALL_HOUSEKEEPING_STATE="$TMP/housekeeping.state" \
   CLAUDE_BIN="${TEST_CLAUDE_BIN:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES="${TEST_MAX_MINUTES:-1}" \
   FIXALL_SOFT_MINUTES="${TEST_SOFT_MINUTES:-}" \
@@ -384,6 +385,7 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   FIXALL_CLOSE_BUILT= \
   FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE= \
+  FIXALL_HOUSEKEEPING_STATE="$TMP/sandbox-housekeeping.state" \
   CLAUDE_BIN="${1:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES=1 \
   FIXALL_MAX_USD= \
@@ -574,6 +576,27 @@ run_sandbox "$TMP/bin/claude-leaves-branch"
 if echo "$OUT" | tail -1 | grep -q '^RESULT: OK' && [ "$(sgit rev-parse --abbrev-ref HEAD)" = "main" ] \
    && sgit rev-parse -q --verify origin/fix/aitd-10-done >/dev/null; then ok
 else bad "a clean task branch is pushed and the loop returns to main" "$OUT"; fi
+
+# --- Five-minute ticks keep the housekeeping at its old pace (2026-12-20) ---------------
+# The build closer reads App Store Connect; it ran twice an hour and that was enough. With a
+# tick every five minutes it runs when 25 minutes have passed since it last did, not every tick.
+cat > "$TMP/bin/closer" <<'STUB'
+#!/bin/bash
+echo "closer ran" >> "$CALLS"
+STUB
+chmod +x "$TMP/bin/closer"
+rm -f "$TMP/housekeeping.state"
+TEST_CLOSE_BUILT="$TMP/bin/closer" run 0 0
+if grep -q "closer ran" "$CALLS"; then ok
+else bad "housekeeping runs on the first tick" "$(cat "$CALLS")"; fi
+TEST_CLOSE_BUILT="$TMP/bin/closer" run 0 0
+if ! grep -q "closer ran" "$CALLS"; then ok
+else bad "housekeeping does not run again five minutes later" "$(cat "$CALLS")"; fi
+echo $(( $(date +%s) - 26 * 60 )) > "$TMP/housekeeping.state"
+TEST_CLOSE_BUILT="$TMP/bin/closer" run 0 0
+if grep -q "closer ran" "$CALLS"; then ok
+else bad "housekeeping runs again once 25 minutes have passed" "$(cat "$CALLS")"; fi
+rm -f "$TMP/housekeeping.state"
 
 # A batch per scheduled run (2026-12-20): the cap reaches the session, three by default.
 cat > "$TMP/bin/claude-env" <<'STUB'

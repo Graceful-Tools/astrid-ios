@@ -41,7 +41,7 @@ his Inbox and stops *that task*, not the run:
 
 **This runs on a schedule.** `cc.astrid.fixall` (see `scripts/launchd/cc.astrid.fixall.plist.template`,
 installed with `scripts/launchd/install.sh`)
-fires an unattended pass at `:00` and `:30`, interleaved with the Copilot workflow's `:15`/`:45`.
+fires an unattended pass every five minutes except `:15` and `:45`, when the Copilot workflow claims (2026-12-20; it was `:00` and `:30`). A run that did work starts the next at once (up to 24 in a chain), so a Ready task waits at most five minutes. The housekeeping (web tooling update, prod sync, build closer) still runs about every 25 minutes.
 Most ticks are no-ops, which is the design — see `scripts/fixall-loop.sh` for the guards and
 `~/Library/Logs/astrid-fixall.log` for what they decided.
 

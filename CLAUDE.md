@@ -216,14 +216,14 @@ TDD with a task-id-linked test → gates → completion report → mark complete
 **`/fixall` also runs unattended on a schedule.** The `cc.astrid.fixall` LaunchAgent
 (`scripts/launchd/cc.astrid.fixall.plist.template`, rendered and installed by
 `scripts/launchd/install.sh` — no path in git names a machine) fires one pass
-at `:00` and `:30` — interleaved with the Copilot GitHub workflow's `:15`/`:45` — through
+every five minutes except `:15`/`:45`, the Copilot GitHub workflow's minutes, and chains the next run at once after one that did work — through
 `scripts/fixall-loop.sh`, which skips the tick when the working-tree lock is held, someone is
 working this Mac (a live session in either repo, or `npm run fixall:pause` in astrid-web), the tree is
 dirty, or the queue is empty — that last one checked with a single HTTP request before any
 session starts, so a quiet tick costs nothing. A run is bounded by both a wall-clock watchdog
 and `--max-budget-usd`. Three skips in a row on a dirty tree or the wrong branch posts once to
 the iOS list chat, and a run that hands back a dirty tree is `RESULT: FAILED`, not `OK` —
-a correct one-tick skip used to become an invisible 12-hour stall (AITD-426). Every tick, session or not, also runs `scripts/close-built-tasks.mjs`, which completes Doing tasks once a VALID TestFlight build carries the commit named in their `**Awaiting build:**` comment. Before this, tasks sat in Doing whenever the queue was quiet. It also runs `scripts/wake-unblocked-tasks.mjs`, which moves a Waiting task back to Ready once everything it waits on is done (the server's settle job is a dry run). `npm run fixall:loop` runs one pass by hand; the log is
+a correct one-tick skip used to become an invisible 12-hour stall (AITD-426). About every 25 minutes, session or not, the tick also runs `scripts/close-built-tasks.mjs`, which completes Doing tasks once a VALID TestFlight build carries the commit named in their `**Awaiting build:**` comment. Before this, tasks sat in Doing whenever the queue was quiet. It also runs `scripts/wake-unblocked-tasks.mjs`, which moves a Waiting task back to Ready once everything it waits on is done (the server's settle job is a dry run). `npm run fixall:loop` runs one pass by hand; the log is
 `~/Library/Logs/astrid-fixall.log`. The existing launcher belongs on the dedicated Apple
 device, not the coordinating Mac. Its durable run journal retries interrupted bookkeeping
 before checking for new work, and the node shim forwards stop signals through workload

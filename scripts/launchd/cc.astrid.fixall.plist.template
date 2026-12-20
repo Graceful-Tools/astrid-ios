@@ -49,12 +49,23 @@
         -->
         <key>FIXALL_PERMISSION_MODE</key>
         <string>acceptEdits</string>
+        <!--
+          Runs one chain may start back to back while each finds work (scripts/lib/fixall-chain.mjs).
+          24, the hard limit, not the shared default of 8: on 2026-12-19 a chain stopped at its
+          eighth run with Ready work left, and the next run waited for a tick.
+        -->
+        <key>FIXALL_MAX_CHAIN</key>
+        <string>24</string>
     </dict>
 
     <!--
-      :00 and :30, deliberately NOT StartInterval 1800. Fixed clock minutes interleave
-      with the Copilot workflow in .github/workflows/fixall.yml, which runs at :15 and
-      :45 against the same board. Two harnesses claiming the same queue at the same
+      Every five minutes except :15 and :45 (Jon, 2026-12-20: a task that reached Ready
+      while the loop was idle waited up to 30 minutes for the next :00/:30 tick). A tick
+      with nothing queued costs one HTTP request, and the board housekeeping (web tooling
+      update, prod sync, build closer) still runs only about every 25 minutes
+      (FIXALL_HOUSEKEEPING_MINUTES). Fixed clock minutes, not StartInterval, so the ticks
+      keep off :15 and :45, when the Copilot workflow in .github/workflows/fixall.yml
+      claims from the same board. Two harnesses claiming the same queue at the same
       instant is a race the claim endpoint answers with a 409; not racing is better.
 
       If the Mac is asleep, launchd runs it once on wake rather than replaying every
@@ -62,14 +73,16 @@
     -->
     <key>StartCalendarInterval</key>
     <array>
-        <dict>
-            <key>Minute</key>
-            <integer>0</integer>
-        </dict>
-        <dict>
-            <key>Minute</key>
-            <integer>30</integer>
-        </dict>
+        <dict><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Minute</key><integer>5</integer></dict>
+        <dict><key>Minute</key><integer>10</integer></dict>
+        <dict><key>Minute</key><integer>20</integer></dict>
+        <dict><key>Minute</key><integer>25</integer></dict>
+        <dict><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Minute</key><integer>35</integer></dict>
+        <dict><key>Minute</key><integer>40</integer></dict>
+        <dict><key>Minute</key><integer>50</integer></dict>
+        <dict><key>Minute</key><integer>55</integer></dict>
     </array>
 
     <key>RunAtLoad</key>
