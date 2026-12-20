@@ -137,6 +137,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_MAX_MINUTES="${TEST_MAX_MINUTES:-1}" \
   FIXALL_SOFT_MINUTES="${TEST_SOFT_MINUTES:-}" \
   FIXALL_MAX_USD= \
+  FIXALL_FREE_GB="${TEST_FREE_GB:-1000}" \
   STUB_CLAUDE_EXIT="$1" \
   STUB_QUEUE_EXIT="$2" \
   invoke_loop > "$TMP/out.txt" 2>&1
@@ -386,6 +387,7 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   CLAUDE_BIN="${1:-$TMP/bin/claude}" \
   FIXALL_MAX_MINUTES=1 \
   FIXALL_MAX_USD= \
+  FIXALL_FREE_GB="${TEST_FREE_GB:-1000}" \
   FIXALL_STALL_STATE="$STALL_STATE" \
   FIXALL_NODE_STATE="$TMP/sandbox-node.state" \
   FIXALL_RUN_STATE="$TMP/sandbox-run-state" \
@@ -573,7 +575,7 @@ if echo "$OUT" | tail -1 | grep -q '^RESULT: OK' && [ "$(sgit rev-parse --abbrev
    && sgit rev-parse -q --verify origin/fix/aitd-10-done >/dev/null; then ok
 else bad "a clean task branch is pushed and the loop returns to main" "$OUT"; fi
 
-# One task per scheduled run: the cap reaches the session.
+# A batch per scheduled run (2026-12-20): the cap reaches the session, three by default.
 cat > "$TMP/bin/claude-env" <<'STUB'
 #!/bin/bash
 echo "claude MAX_TASKS=$ASTRID_FIXALL_MAX_TASKS" >> "$CALLS"
@@ -581,8 +583,15 @@ exit 0
 STUB
 chmod +x "$TMP/bin/claude-env"
 run_sandbox "$TMP/bin/claude-env"
+if grep -q "claude MAX_TASKS=3" "$CALLS"; then ok
+else bad "the session is told to take up to three tasks (ASTRID_FIXALL_MAX_TASKS=3)" "$(cat "$CALLS")"; fi
+# …and fewer when the disk cannot hold three builds (15 GB each); never fewer than one.
+TEST_FREE_GB=35 run_sandbox "$TMP/bin/claude-env"
+if grep -q "claude MAX_TASKS=2" "$CALLS"; then ok
+else bad "35 GB free holds two tasks" "$(cat "$CALLS")$OUT"; fi
+TEST_FREE_GB=4 run_sandbox "$TMP/bin/claude-env"
 if grep -q "claude MAX_TASKS=1" "$CALLS"; then ok
-else bad "the session is told to take one task (ASTRID_FIXALL_MAX_TASKS=1)" "$(cat "$CALLS")"; fi
+else bad "a nearly full disk still runs one task" "$(cat "$CALLS")$OUT"; fi
 not_called "--saved-branch" "AITD-572: a run that saved nothing names no branch"
 clean_sandbox
 
