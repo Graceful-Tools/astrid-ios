@@ -22,6 +22,11 @@ struct QuickAddPickerSheet: View {
     /// The list the task is going to, which the picker shows.
     var chosenListId: String? = nil
     var onChooseList: ((String) -> Void)? = nil
+    /// The Due row (ADEV-962): drawn when the core's composer offers it. `dueDate` is the date the
+    /// next task gets (the pick, else the list's default); setting it is the person's pick.
+    var offersDue = false
+    var dueDate: Binding<Date?> = .constant(nil)
+    var dueIsAllDay = true
 
     /// The agents the app keeps (filled by chat, list membership and the task details' picker).
     @State private var agents: [User] = AIAgentCache.shared.load() ?? []
@@ -51,7 +56,8 @@ struct QuickAddPickerSheet: View {
         QuickAddSheetRows.rows(
             offersList: !listChoices.isEmpty && onChooseList != nil,
             offersWho: authManager.isAuthenticated,
-            offersPriority: offersPriority)
+            offersPriority: offersPriority,
+            offersDue: offersDue)
     }
 
     var body: some View {
@@ -100,6 +106,14 @@ struct QuickAddPickerSheet: View {
                     selectedPriority = priority
                     dismiss()
                 }
+            }
+        case .due:
+            TwoColumnRow(label: NSLocalizedString("tasks.when", comment: ""),
+                         icon: row.mark.symbolName, glyph: row.mark.glyphText) {
+                // The details' own date control and its sheet, the shared DueEditor (ADEV-959).
+                // A pick sets the next task's date and leaves this sheet open for the other rows.
+                InlineDatePicker(label: NSLocalizedString("tasks.due_date", comment: ""),
+                                 date: dueDate, showLabel: false, isAllDay: dueIsAllDay)
             }
         }
     }

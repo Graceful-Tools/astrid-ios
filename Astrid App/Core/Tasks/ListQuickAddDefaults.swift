@@ -57,6 +57,43 @@ enum ListQuickAddDefaults {
         return (try? CoreRules.quickAddDefaults(list: probe, userId: currentUserId))?.assigneeId
     }
 
+    // MARK: - The Due row (ADEV-962)
+
+    /// What the composer's Due row holds for the next task. iOS's sheet and the Mac's popover
+    /// both keep one of these and answer it with `resolveDue`.
+    enum DuePick: Equatable {
+        /// Not touched: the list's default due date, if it has one.
+        case listDefault
+        /// "No due date" chosen: none, even on a list with a default.
+        case none
+        /// A day chosen in the shared `DueEditor`; timed when `isAllDay` is false.
+        case on(Date, isAllDay: Bool)
+
+        /// What the Due editor shows and edits: the pick's date, or else the default's.
+        func shown(listDefault: Date?, listDefaultIsAllDay: Bool) -> (date: Date?, isAllDay: Bool) {
+            switch self {
+            case .listDefault: return (listDefault, listDefault == nil ? true : listDefaultIsAllDay)
+            case .none: return (nil, true)
+            case .on(let date, let isAllDay): return (date, isAllDay)
+            }
+        }
+
+        /// The pick for a date the editor stored. A nil date is "No due date".
+        static func chosen(_ date: Date?, isAllDay: Bool) -> DuePick {
+            date.map { .on($0, isAllDay: isAllDay) } ?? .none
+        }
+    }
+
+    /// The due date a quick-added task is created with: a date typed into the title wins (all-day,
+    /// as the parser reads it), then the Due row's pick, then the list's default. `whenTime` is
+    /// the same instant when timed, nil when all-day.
+    static func resolveDue(typed: Date?, pick: DuePick, listDefault: Date?,
+                           listDefaultIsAllDay: Bool) -> (whenDate: Date?, whenTime: Date?) {
+        if let typed { return (typed, nil) }
+        let (date, isAllDay) = pick.shown(listDefault: listDefault, listDefaultIsAllDay: listDefaultIsAllDay)
+        return (date, isAllDay ? nil : date)
+    }
+
     // MARK: - iOS quick add (ADEV-953)
 
     /// What iOS quick add creates. Every default is the core's answer; what the person picked on
@@ -82,8 +119,8 @@ enum ListQuickAddDefaults {
     static func quickAddFields(list: TaskList?, myTasks: MyTasksPreferences?, currentUserId: String?,
                                chosenPriority: Int? = nil, chosenAssigneeId: String? = nil,
                                parsedPriority: Int? = nil, parsedDue: Date? = nil,
-                               parsedRepeating: String? = nil, now: Date = Date(),
-                               timeZone: TimeZone = .current) -> Fields {
+                               parsedRepeating: String? = nil, chosenDue: DuePick = .listDefault,
+                               now: Date = Date(), timeZone: TimeZone = .current) -> Fields {
         let wired = list.map(wire) ?? myTasks.flatMap(myTasksDefaults)
         let answer: QuickAddDefaults
         do {
@@ -95,10 +132,10 @@ enum ListQuickAddDefaults {
             answer = QuickAddDefaults(priority: parsedPriority ?? chosenPriority ?? 0, assigneeId: nil,
                                       dueDateTime: nil, isAllDay: true, repeating: nil, isPrivate: false)
         }
-        let due = parsedDue ?? answer.dueDateTime
-        let timed = parsedDue == nil && !answer.isAllDay
+        let due = resolveDue(typed: parsedDue, pick: chosenDue, listDefault: answer.dueDateTime,
+                             listDefaultIsAllDay: answer.isAllDay)
         return Fields(priority: answer.priority, assigneeId: answer.assigneeId,
-                      whenDate: due, whenTime: timed ? due : nil,
+                      whenDate: due.whenDate, whenTime: due.whenTime,
                       isPrivate: answer.isPrivate, repeating: parsedRepeating ?? answer.repeating)
     }
 

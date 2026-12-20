@@ -86,6 +86,9 @@ struct QuickAddTaskView: View {
     @State private var selectedPriority: Task.Priority = .none
     @State private var selectedAssigneeId: String?
     @State private var showingPicker = false
+    /// The Due row's pick (ADEV-962), over the destination's default date shown beside it.
+    @State private var duePick: ListQuickAddDefaults.DuePick = .listDefault
+    @State private var defaultDue: (date: Date?, isAllDay: Bool) = (nil, true)
 
     // Submit debounce guard — prevents double-tap creating duplicate tasks
     @State private var isSubmitting = false
@@ -260,7 +263,10 @@ struct QuickAddTaskView: View {
                 listIds: selectedList?.id != nil ? [selectedList!.id] : nil,
                 listChoices: offeredLists,
                 chosenListId: selectedList?.id,
-                onChooseList: onChooseList
+                onChooseList: onChooseList,
+                offersDue: composer?.offers(.due) ?? false,
+                dueDate: dueDateBinding,
+                dueIsAllDay: shownDue.isAllDay
             )
             // Taller than half the screen (ADEV-927): List, Who and Priority all fit with room
             // for the team, and it pulls up to full height for a large one.
@@ -302,6 +308,19 @@ struct QuickAddTaskView: View {
             currentUserId: authManager.currentUser?.id)
         selectedPriority = Task.Priority(rawValue: draft.priority) ?? .none
         selectedAssigneeId = draft.assigneeId
+        defaultDue = (draft.whenDate, draft.whenTime == nil)
+        duePick = .listDefault
+    }
+
+    /// The date the Due row shows: the pick, else the destination's default.
+    private var shownDue: (date: Date?, isAllDay: Bool) {
+        duePick.shown(listDefault: defaultDue.date, listDefaultIsAllDay: defaultDue.isAllDay)
+    }
+
+    /// The Due row's date; setting it is the person's pick for the next task.
+    private var dueDateBinding: Binding<Date?> {
+        Binding(get: { shownDue.date },
+                set: { duePick = .chosen($0, isAllDay: shownDue.isAllDay) })
     }
 
     // MARK: - Voice add (ADEV-745)
@@ -555,6 +574,7 @@ struct QuickAddTaskView: View {
         let opensNewTask = composer?.opensNewTask ?? (surface == .list)
         let taskPriority = selectedPriority
         let taskAssigneeId = selectedAssigneeId
+        let chosenDue = duePick
         taskTitle = "" // Clear immediately for next task
 
         // OPTIMISTIC UI: Immediate haptic feedback for ALL interactions
@@ -603,7 +623,7 @@ struct QuickAddTaskView: View {
                     chosenPriority: taskPriority.rawValue,
                     chosenAssigneeId: taskAssigneeId ?? "unassigned",
                     parsedPriority: parsedPriority, parsedDue: parsedDueDateTime,
-                    parsedRepeating: parsedRepeating?.rawValue)
+                    parsedRepeating: parsedRepeating?.rawValue, chosenDue: chosenDue)
                 let priority = fields.priority
                 let assigneeId = fields.assigneeId
                 let whenDate = fields.whenDate
