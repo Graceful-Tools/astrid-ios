@@ -91,7 +91,6 @@ final class BrandAuditTests: XCTestCase {
 
         let keys = [
             "welcome.title",
-            "empty_state.my_tasks",
             "settings.ai.about_description",
             "reminders.astrid_list",
             "members.astrid_users",

@@ -81,12 +81,12 @@ extension MacLocalizationTests {
     /// The empty-state copy is Astrid speaking — part of the product, so it must translate like
     /// everything else. It was the last hardcoded English on Mac.
     func testEmptyStateCopyIsLocalized() {
-        for copy in [MacEmptyCopy.noTasks, .filteredOut, .noListSelected, .chatEmpty] {
+        for copy in [MacEmptyCopy.noListSelected, .chatEmpty, .searchPrompt, .searchNoResults] {
             XCTAssertFalse(copy.message.isEmpty)
-            XCTAssertFalse(copy.message.hasPrefix("mac.empty"),
-                           "\(copy.message) is an unresolved key, not a translation")
+            XCTAssertNil(copy.message.range(of: #"^[a-z_]+(\.[a-z_]+)+$"#, options: .regularExpression),
+                         "\(copy.message) is an unresolved key, not a translation")
         }
-        XCTAssertNotNil(MacEmptyCopy.filteredOut.detail)
+        XCTAssertNotNil(MacEmptyCopy.chatEmpty.detail)
     }
 
     /// Every language must actually translate them — a missing entry silently falls back to
@@ -95,7 +95,7 @@ extension MacLocalizationTests {
         for lang in ["en", "es", "fr", "de", "it", "ja", "ko", "nl", "pt", "ru", "zh-Hans", "zh-Hant"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: lang, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
-            for key in ["mac.empty.no_tasks", "mac.empty.chat", "mac.empty.no_list_selected"] {
+            for key in ["mac.empty.no_list_selected", "chat.empty", "empty.personal", "empty.project"] {
                 XCTAssertNotEqual(bundle.localizedString(forKey: key, value: nil, table: nil), key,
                                   "\(lang) is missing \(key)")
             }

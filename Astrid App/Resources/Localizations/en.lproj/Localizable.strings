@@ -299,13 +299,20 @@
 "messages.danger_zone" = "Danger Zone";
 
 /* Empty States */
-"empty_state.my_tasks" = "Welcome to %1$@! Add your first task to get started.";
-"empty_state.my_tasks_caught_up" = "You're all caught up! No tasks assigned to you right now. Time to relax!";
-"empty_state.today" = "Nothing scheduled for today! Enjoy the free time, or add something new.";
 "empty_state.public_list" = "Share your ideas with the world! Add tasks - anyone can see this public list.";
-"empty_state.shared_list" = "Start collaborating! Add a task to get this shared list going.";
-"empty_state.list_with_name" = "Let's fill up \"%@\"! Add your first task to get started.";
-"empty_state.default" = "Ready to capture your thoughts? Create your first task to get started!";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "No tasks assigned yet! Check back later or create tasks for your team.";
+"empty.default" = "Let's fill up \"%1$@\"! Add your first task to get started.";
+"empty.default_no_name" = "Time to get organized! Add your first task to get started.";
+"empty.featured" = "This list is empty right now! Copy it to make it your own and start adding tasks.";
+"empty.my_tasks" = "You're all caught up! No tasks assigned to you right now. Time to relax!";
+"empty.no_lists" = "No lists yet. Create your first list to get started!";
+"empty.not_in_list" = "No orphaned tasks! All your tasks are organized in lists.";
+"empty.personal" = "Ready to capture your thoughts? Tap add a task to create your first task!";
+"empty.project" = "Nothing in this project yet! Add a task to get it going.";
+"empty.public" = "Share your ideas with the world! Add tasks - anyone can see this public list.";
+"empty.shared" = "Start collaborating! Add a task to get this shared list going.";
+"empty.today" = "Nothing scheduled for today! Enjoy the free time, or add something new.";
 "empty_state.board.inbox" = "Nothing new to sort! Tasks without a status land here.";
 "empty_state.board.ready" = "Nothing queued up! Move a task here when it's ready to start.";
 "empty_state.board.doing" = "Nothing in progress. Pick something from Ready and get going!";
@@ -321,7 +328,6 @@
 "board.card.new_question" = "New question";
 "board.card.waiting_on_you" = "Waiting on you · %@";
 "empty_state.board.custom" = "Nothing here yet! Drag a task in to move it along.";
-"empty_state.no_lists" = "No lists yet. Create your first list to get started!";
 
 /* Contacts */
 "contacts.synced_contacts" = "Synced Contacts";
@@ -1239,14 +1245,8 @@
 "selection.touch.delete" = "Delete %d";
 "selection.touch.deselect_all" = "Deselect All";
 "mac.delete_list_named" = "Delete “%@”";
-"mac.empty.chat" = "Start the conversation — say hi or @mention %1$@.";
-"mac.empty.filtered_out" = "Nothing matches this list’s filters.";
-"mac.empty.filtered_out_detail" = "Adjust the filters (funnel button) to see more.";
 "mac.empty.no_list_selected" = "Pick a list to see your tasks.";
-"mac.empty.no_tasks" = "All clear! Add a task below to get started.";
 "mac.list_default_is" = "List default (%@)";
-"mac.empty.search_none" = "No tasks match that search.";
-"mac.empty.search_prompt" = "Search your tasks";
 
 "board.full_screen" = "Full Screen";
 "filter.button.active" = "Filtered";
@@ -1727,7 +1727,6 @@
 "projects.color_invalid" = "That color can't be used. Pick one of the swatches.";
 "projects.name_required" = "A project needs a name.";
 "projects.sort_list" = "List";
-"projects.view_empty" = "No tasks in this project's lists";
 "project_view.add_to_list" = "Add to list";
 "project_view.adding_to" = "Adding to %@";
 "project_view.default_list" = "%@, default list";

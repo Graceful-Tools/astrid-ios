@@ -612,7 +612,7 @@ struct MacRootView: View {
             }
             if answered?.isEmpty == true {
                 // Branded Astrid empty states (1c3562e9) — for an empty ANSWER only (AITD-460).
-                MacEmptyState(copy: tasksForSelection.isEmpty ? .noTasks : .filteredOut)
+                MacEmptyState(copy: .list(selectedListId, in: listService.lists, myTasksId: Self.myTasksId))
             } else {
                 taskTableBody(rows)
             }

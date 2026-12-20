@@ -149,7 +149,7 @@ struct ProjectTasksView: View {
             // A scroll so the empty project can still be pulled, as a list's empty state (ADEV-935).
             GeometryReader { proxy in
                 ScrollView {
-                    Text(NSLocalizedString("projects.view_empty", comment: ""))
+                    Text(EmptyListCopy.project(project))
                         .foregroundColor(palette.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }

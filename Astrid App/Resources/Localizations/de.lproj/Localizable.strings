@@ -285,13 +285,20 @@
 "messages.danger_zone" = "Gefahrenzone";
 
 /* Empty States */
-"empty_state.my_tasks" = "Willkommen bei %1$@! Füge deine erste Aufgabe hinzu, um loszulegen.";
-"empty_state.my_tasks_caught_up" = "Du bist auf dem Laufenden! Keine Aufgaben zugewiesen.";
-"empty_state.today" = "Nichts für heute geplant! Genieß die freie Zeit.";
 "empty_state.public_list" = "Teile deine Ideen! Füge Aufgaben hinzu – jeder kann diese Liste sehen.";
-"empty_state.shared_list" = "Leg los mit der Zusammenarbeit! Füge eine Aufgabe hinzu.";
-"empty_state.list_with_name" = "Füllen wir \"%@\"! Füge deine erste Aufgabe hinzu.";
-"empty_state.default" = "Bereit, deine Gedanken festzuhalten? Erstelle deine erste Aufgabe!";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "Noch keine Aufgaben zugewiesen! Schau später vorbei oder erstelle Aufgaben für dein Team.";
+"empty.default" = "Lass uns \"%1$@\" füllen! Füge deine erste Aufgabe hinzu, um zu starten.";
+"empty.default_no_name" = "Zeit, sich zu organisieren! Füge deine erste Aufgabe hinzu, um zu starten.";
+"empty.featured" = "Diese Liste ist gerade leer! Kopiere sie, um sie zu deiner eigenen zu machen und beginne Aufgaben hinzuzufügen.";
+"empty.my_tasks" = "Du bist auf dem neuesten Stand! Keine Aufgaben zugewiesen. Zeit zum Entspannen!";
+"empty.no_lists" = "Noch keine Listen. Erstelle deine erste Liste, um zu starten!";
+"empty.not_in_list" = "Keine verwaisten Aufgaben! Alle deine Aufgaben sind in Listen organisiert.";
+"empty.personal" = "Bereit, deine Gedanken festzuhalten? Tippe auf Aufgabe hinzufügen, um deine erste Aufgabe zu erstellen!";
+"empty.project" = "Noch nichts in diesem Projekt! Füge eine Aufgabe hinzu, um loszulegen.";
+"empty.public" = "Teile deine Ideen mit der Welt! Füge Aufgaben hinzu - jeder kann diese öffentliche Liste sehen.";
+"empty.shared" = "Beginne zusammenzuarbeiten! Füge eine Aufgabe hinzu, um diese geteilte Liste zu starten.";
+"empty.today" = "Nichts für heute geplant! Genieße die freie Zeit oder füge etwas Neues hinzu.";
 "empty_state.board.inbox" = "Nichts zu sortieren! Aufgaben ohne Status landen hier.";
 "empty_state.board.ready" = "Nichts in der Warteschlange! Verschiebe eine Aufgabe hierher, wenn sie startklar ist.";
 "empty_state.board.doing" = "Nichts in Arbeit. Nimm dir etwas aus „Bereit“ vor und leg los!";
@@ -307,7 +314,6 @@
 "board.card.new_question" = "Neue Frage";
 "board.card.waiting_on_you" = "Wartet auf dich · %@";
 "empty_state.board.custom" = "Noch nichts hier! Zieh eine Aufgabe hierher, um sie voranzubringen.";
-"empty_state.no_lists" = "Noch keine Listen. Erstelle deine erste Liste!";
 
 /* Contacts */
 "contacts.synced_contacts" = "Synchronisierte Kontakte";
@@ -1231,14 +1237,8 @@
 "selection.touch.delete" = "%d löschen";
 "selection.touch.deselect_all" = "Auswahl aufheben";
 "mac.delete_list_named" = "„%@“ löschen";
-"mac.empty.chat" = "Starte das Gespräch — sag Hallo oder @erwähne %1$@.";
-"mac.empty.filtered_out" = "Nichts entspricht den Filtern dieser Liste.";
-"mac.empty.filtered_out_detail" = "Passe die Filter an (Trichter-Symbol), um mehr zu sehen.";
 "mac.empty.no_list_selected" = "Wähle eine Liste, um deine Aufgaben zu sehen.";
-"mac.empty.no_tasks" = "Alles erledigt! Füge unten eine Aufgabe hinzu.";
 "mac.list_default_is" = "Listenstandard (%@)";
-"mac.empty.search_none" = "Keine Aufgaben passen zu dieser Suche.";
-"mac.empty.search_prompt" = "Durchsuche deine Aufgaben";
 
 "board.full_screen" = "Vollbild";
 "filter.button.active" = "Gefiltert";
@@ -1719,7 +1719,6 @@
 "projects.color_invalid" = "Diese Farbe ist nicht möglich. Wähle eine der Farben.";
 "projects.name_required" = "Ein Projekt braucht einen Namen.";
 "projects.sort_list" = "Liste";
-"projects.view_empty" = "Keine Aufgaben in den Listen dieses Projekts";
 "project_view.add_to_list" = "Zur Liste hinzufügen";
 "project_view.adding_to" = "Hinzufügen zu %@";
 "project_view.default_list" = "%@, Standardliste";

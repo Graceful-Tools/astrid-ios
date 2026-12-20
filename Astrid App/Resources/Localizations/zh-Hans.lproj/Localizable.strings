@@ -176,13 +176,20 @@
 "messages.something_went_wrong" = "出错了";
 
 /* Empty States */
-"empty_state.my_tasks" = "欢迎使用 %1$@！添加您的第一个任务开始吧。";
-"empty_state.my_tasks_caught_up" = "您已完成所有任务！目前没有分配给您的任务。";
-"empty_state.today" = "今天没有安排！享受空闲时间，或添加新任务。";
 "empty_state.public_list" = "与世界分享您的想法！添加任务 - 任何人都可以看到此公开清单。";
-"empty_state.shared_list" = "开始协作！添加任务以启动此共享清单。";
-"empty_state.list_with_name" = "让我们填满 \"%@\"！添加您的第一个任务开始吧。";
-"empty_state.default" = "准备好记录您的想法了吗？创建您的第一个任务开始吧！";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "还没有任务！稍后再来或为团队创建任务。";
+"empty.default" = "让我们填满「%1$@」！添加你的第一个任务开始吧。";
+"empty.default_no_name" = "是时候整理一下了！添加你的第一个任务开始吧。";
+"empty.featured" = "这个列表目前是空的！复制它并开始添加任务吧。";
+"empty.my_tasks" = "全部完成！目前没有分配给你的任务。休息一下吧！";
+"empty.no_lists" = "还没有列表。创建你的第一个列表开始吧！";
+"empty.not_in_list" = "没有孤立任务！所有任务都已归类到列表中。";
+"empty.personal" = "准备记录想法了吗？点击添加任务创建你的第一个任务！";
+"empty.project" = "这个项目里还没有任何内容！添加一个任务来开始吧。";
+"empty.public" = "与世界分享你的想法！添加任务 - 所有人都能看到这个公开列表。";
+"empty.shared" = "开始协作吧！添加一个任务来启动这个共享列表。";
+"empty.today" = "今天没有安排！享受空闲时间，或添加新任务。";
 "empty_state.board.inbox" = "没有需要整理的新任务！没有状态的任务会出现在这里。";
 "empty_state.board.ready" = "队列是空的！任务准备好开始时，把它移到这里。";
 "empty_state.board.doing" = "没有进行中的任务。从“就绪”中挑一个开始吧！";
@@ -198,7 +205,6 @@
 "board.card.new_question" = "新问题";
 "board.card.waiting_on_you" = "等待您处理 · %@";
 "empty_state.board.custom" = "这里还没有任务！拖一个任务进来推进它吧。";
-"empty_state.no_lists" = "暂无清单。创建您的第一个清单开始吧！";
 
 /* Contacts */
 "contacts.synced_contacts" = "已同步联系人";
@@ -1231,14 +1237,8 @@
 "selection.touch.delete" = "删除 %d 项";
 "selection.touch.deselect_all" = "取消全选";
 "mac.delete_list_named" = "删除“%@”";
-"mac.empty.chat" = "开始对话 — 打个招呼或 @%1$@。";
-"mac.empty.filtered_out" = "没有符合此列表筛选条件的内容。";
-"mac.empty.filtered_out_detail" = "调整筛选条件（漏斗按钮）以查看更多。";
 "mac.empty.no_list_selected" = "选择一个列表以查看任务。";
-"mac.empty.no_tasks" = "全部完成！在下方添加任务开始吧。";
 "mac.list_default_is" = "列表默认 (%@)";
-"mac.empty.search_none" = "没有与该搜索匹配的任务。";
-"mac.empty.search_prompt" = "搜索你的任务";
 
 "board.full_screen" = "全屏";
 "filter.button.active" = "已筛选";
@@ -1719,7 +1719,6 @@
 "projects.color_invalid" = "无法使用该颜色。请从色板中选择。";
 "projects.name_required" = "项目需要一个名称。";
 "projects.sort_list" = "列表";
-"projects.view_empty" = "此项目的列表中没有任务";
 "project_view.add_to_list" = "添加到列表";
 "project_view.adding_to" = "添加到 %@";
 "project_view.default_list" = "%@，默认列表";
