@@ -170,7 +170,7 @@ struct MacTaskRow: View {
                    alignment: .leading)
             .padding(.vertical, MacRowHitArea.verticalPadding)
 
-            let content = VStack(alignment: .leading, spacing: 4) {
+            let content = VStack(alignment: .leading, spacing: AstridTokens.Layout.Compact.rowMetaGap) {
                 if isEditing {
                     TextField(NSLocalizedString("mac.title", comment: ""), text: $editingTitle)
                         .textFieldStyle(.plain)
@@ -179,7 +179,7 @@ struct MacTaskRow: View {
                         .onSubmit(onCommitEdit)
                         .onExitCommand(perform: onCancelEdit)
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: AstridTokens.Space.s8) {
                         Text(task.title)
                             .macFont(MacTypography.rowTitle)
                             .strikethrough(task.completed)
@@ -198,7 +198,7 @@ struct MacTaskRow: View {
                                                          lists: listService.lists,
                                                          projects: ProjectService.shared.projects)
                 if dueText != nil || !chips.isEmpty || boardStatus != nil {
-                    HStack(spacing: 8) {
+                    HStack(spacing: AstridTokens.Space.s8) {
                         if let dueText {
                             Text(dueText)
                                 .macFont(MacTypography.rowMeta)
@@ -210,13 +210,13 @@ struct MacTaskRow: View {
                         }
                         // Two, then "+N": `TaskListChips`, the strip iOS draws (ADEV-955).
                         TaskListChips(lists: chips, overflowColor: Theme.textMuted) { list in
-                            HStack(spacing: 4) {
+                            HStack(spacing: AstridTokens.Space.s4) {
                                 MacListIcon(list: list, size: 11)
                                 Text(list.name).macFont(MacTypography.rowMeta).lineLimit(1)
                             }
                             .foregroundStyle(Theme.textSecondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, AstridTokens.Layout.Compact.chipPaddingX)
+                            .padding(.vertical, AstridTokens.Layout.Compact.chipPaddingY)
                             .background(Theme.bgSecondary, in: Capsule())
                         }
                         .macFont(MacTypography.rowMeta)
