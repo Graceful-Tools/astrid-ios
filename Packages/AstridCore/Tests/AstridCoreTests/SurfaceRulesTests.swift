@@ -1,9 +1,10 @@
 import AstridCore
 import XCTest
 
-/// ADEV-958: core's `contracts/fixtures/empty-state.json` and `surface-header.json` (core ADEV-945),
-/// case by case, through the Swift requests the apps send. A field the Swift side names wrongly,
-/// or a default it sends that the core reads differently, answers differently here.
+/// ADEV-958: core's `contracts/fixtures/empty-state.json` and `surface-header.json` (core ADEV-945,
+/// the header iOS's since ADEV-997), case by case, through the Swift requests the apps send. A
+/// field the Swift side names wrongly, or a default it sends that the core reads differently,
+/// answers differently here.
 final class SurfaceRulesTests: XCTestCase {
 
     // MARK: - emptyState
@@ -77,69 +78,100 @@ final class SurfaceRulesTests: XCTestCase {
     private let funnel = HeaderControl(.funnel, opens: "sortAndFilters")
     private let listGear = HeaderControl(.gear, opens: "listSettings")
     private let projectGear = HeaderControl(.gear, opens: "projectSettings")
-    private let share = HeaderControl(.share, opens: "share")
     private let viewSwitch = HeaderControl(.viewSwitch, opens: "view")
+    private let fullScreen = HeaderControl(.fullScreen, opens: "fullScreen")
     private let sidebar = HeaderControl(.sidebarToggle, opens: "sidebar")
 
-    func testADEV958_header_list_theOwnerGetsTitleFunnelGearShare() throws {
-        XCTAssertEqual(try header(.init(surface: .list, canManage: true)), [title, funnel, listGear, share])
+    func testADEV997_header_list_theOwnerGetsTitleAndOneGearNoShare() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: true)), [title, listGear])
     }
 
-    func testADEV958_header_list_aMemberHasTheGearButCannotShare() throws {
-        XCTAssertEqual(try header(.init(surface: .list, canManage: false)), [title, funnel, listGear])
+    func testADEV997_header_list_aMemberHasTheGear() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: false)), [title, listGear])
     }
 
-    func testADEV958_header_list_withABoardGetsTheViewSwitch() throws {
+    func testADEV997_header_list_withABoardGetsTheRotator() throws {
         XCTAssertEqual(try header(.init(surface: .list, canManage: true, hasBoard: true)),
-                       [title, viewSwitch, funnel, listGear, share])
+                       [title, viewSwitch, listGear])
     }
 
-    func testADEV958_header_list_boardWithMessagesHiddenOffersThemBack() throws {
+    func testADEV997_header_list_messagesNotBesideGetTheRotatorWithoutABoard() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: true, chatPaneHidden: true)),
+                       [title, viewSwitch, listGear])
+    }
+
+    func testADEV997_header_list_boardWithMessagesHiddenTurnsToThemWithTheRotator() throws {
         XCTAssertEqual(try header(.init(surface: .list, view: .board, canManage: true, chatPaneHidden: true,
                                         hasBoard: true)),
-                       [title, viewSwitch, funnel, listGear, share, HeaderControl(.chatToggle, opens: "chatPane")])
+                       [title, viewSwitch, listGear])
+    }
+
+    func testADEV997_header_list_wideBoardBesideItsMessagesHasFullScreen() throws {
+        XCTAssertEqual(try header(.init(surface: .list, view: .board, canManage: true, hasBoard: true)),
+                       [title, viewSwitch, fullScreen, listGear])
+    }
+
+    func testADEV997_header_list_narrowBoardHasNoFullScreen() throws {
+        XCTAssertEqual(try header(.init(surface: .list, view: .board, width: .compact, canManage: true,
+                                        chatPaneHidden: true, hasBoard: true)),
+                       [sidebar, title, viewSwitch, listGear])
     }
 
     func testADEV958_header_list_collapsedSidebarLeadsWithItsToggle() throws {
         XCTAssertEqual(try header(.init(surface: .list, canManage: true, sidebarCollapsed: true)),
-                       [sidebar, title, funnel, listGear, share])
+                       [sidebar, title, listGear])
     }
 
     func testADEV958_header_list_narrowScreenAlwaysHasTheToggle() throws {
         XCTAssertEqual(try header(.init(surface: .list, width: .compact, canManage: true)),
-                       [sidebar, title, funnel, listGear, share])
+                       [sidebar, title, listGear])
     }
 
-    func testADEV958_header_publicList_aPasserByGetsTheTitleOnly() throws {
-        XCTAssertEqual(try header(.init(surface: .list, canManage: false, public: true)), [title])
+    func testADEV997_header_publicList_aPasserByGetsTheTitleAndTheRotator() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: false, public: true, chatPaneHidden: true)),
+                       [title, viewSwitch])
     }
 
-    func testADEV958_header_publicList_itsOwnerKeepsEveryControl() throws {
-        XCTAssertEqual(try header(.init(surface: .list, canManage: true, public: true)),
-                       [title, funnel, listGear, share])
+    func testADEV997_header_publicList_aMemberKeepsSettingsAndTheRotator() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: false, member: true, public: true,
+                                        chatPaneHidden: true)),
+                       [title, viewSwitch, listGear])
     }
 
-    func testADEV958_header_featured_browsingToCopyIsReadOnly() throws {
-        XCTAssertEqual(try header(.init(surface: .list, canManage: true, featured: true)), [title])
+    func testADEV997_header_publicList_itsOwnerKeepsEveryControl() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: true, public: true)), [title, listGear])
+    }
+
+    func testADEV997_header_featured_browsingToCopyOffersCopy() throws {
+        XCTAssertEqual(try header(.init(surface: .list, canManage: true, featured: true, chatPaneHidden: true)),
+                       [title, HeaderControl(.copy, opens: "copyList")])
     }
 
     func testADEV958_header_systemList_theFunnelOpensSortAndFiltersNotSettings() throws {
         XCTAssertEqual(try header(.init(surface: .systemList)), [title, funnel])
     }
 
+    func testADEV997_header_systemList_messagesNotBesideGetTheRotator() throws {
+        XCTAssertEqual(try header(.init(surface: .systemList, chatPaneHidden: true)), [title, viewSwitch, funnel])
+    }
+
     func testADEV958_header_savedView_hasTheFunnelAndNoListToConfigure() throws {
         XCTAssertEqual(try header(.init(surface: .savedView)), [title, funnel])
     }
 
-    func testADEV958_header_project_isTheListsHeaderWithItsOwnSettings() throws {
-        let expected = [title, viewSwitch, funnel, projectGear, share]
-        XCTAssertEqual(try header(.init(surface: .project, canManage: true)), expected)
-        XCTAssertEqual(try header(.init(surface: .project, view: .board, canManage: true)), expected,
-                       "project/board-is-the-same-header")
+    func testADEV997_header_project_hasItsSortAndItsOwnSettings() throws {
+        XCTAssertEqual(try header(.init(surface: .project, canManage: true)), [title, viewSwitch, funnel, projectGear])
+        XCTAssertEqual(try header(.init(surface: .project, canManage: false)), [title, viewSwitch, funnel, projectGear],
+                       "project/a-member-has-the-same-header")
     }
 
-    func testADEV958_header_project_aMemberHasNoShare() throws {
-        XCTAssertEqual(try header(.init(surface: .project, canManage: false)),
-                       [title, viewSwitch, funnel, projectGear])
+    func testADEV997_header_project_aWideBoardAddsFullScreenAndKeepsItsFunnel() throws {
+        XCTAssertEqual(try header(.init(surface: .project, view: .board, canManage: true)),
+                       [title, viewSwitch, fullScreen, funnel, projectGear])
+    }
+
+    func testADEV997_header_project_theGearNeedsProjectMode() throws {
+        XCTAssertEqual(try header(.init(surface: .project, canManage: true, projectModeOffered: false)),
+                       [title, viewSwitch, funnel])
     }
 }
