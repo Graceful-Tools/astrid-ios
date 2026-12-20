@@ -98,6 +98,8 @@ enum TaskFieldMark: Equatable {
     static let who = TaskFieldMark.symbol("person.crop.circle")
     static let priority = TaskFieldMark.glyph(PriorityGlyph.rowIcon)
     static let lists = TaskFieldMark.symbol("list.bullet")
+    /// The details' When row.
+    static let when = TaskFieldMark.symbol("calendar")
 
     /// The SF Symbol name, when the mark is one.
     var symbolName: String? { if case .symbol(let name) = self { return name } else { return nil } }

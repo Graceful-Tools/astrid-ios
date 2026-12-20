@@ -85,6 +85,28 @@ struct MacDraftDefaultsPicker: View {
     /// Set where no list is a destination too (the global entry, ADEV-962): the List row leads
     /// with it, and picking it calls `onChooseList("")`.
     var noListLabel: String? = nil
+    /// The Due row (ADEV-962), set when the core's composer offers one: the pick for the next task
+    /// over the destination's default date, as iOS's sheet keeps it.
+    var duePick: Binding<ListQuickAddDefaults.DuePick>? = nil
+    var defaultDue: (date: Date?, isAllDay: Bool) = (nil, true)
+    @ThemedPalette private var palette
+
+    private func shownDue(_ pick: ListQuickAddDefaults.DuePick) -> (date: Date?, isAllDay: Bool) {
+        pick.shown(listDefault: defaultDue.date, listDefaultIsAllDay: defaultDue.isAllDay)
+    }
+
+    /// The task details' own date control (MacDueDatePicker over the shared DueEditor). The editor
+    /// sets the all-day flag before the date, so the date's setter reads the flag it just set.
+    @ViewBuilder private func dueRow(_ pick: Binding<ListQuickAddDefaults.DuePick>) -> some View {
+        let allDay = Binding(get: { shownDue(pick.wrappedValue).isAllDay },
+                             set: { flag in pick.wrappedValue = .chosen(shownDue(pick.wrappedValue).date, isAllDay: flag) })
+        let date = Binding(get: { shownDue(pick.wrappedValue).date },
+                           set: { pick.wrappedValue = .chosen($0, isAllDay: allDay.wrappedValue) })
+        Text(NSLocalizedString("tasks.when", comment: ""))
+            .macFont(MacTypography.label).foregroundStyle(palette.textMuted)
+        MacDueDatePicker(date: date, isAllDay: allDay, onCommit: {})
+            .accessibilityIdentifier("quickAdd.duePicker")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -123,10 +145,12 @@ struct MacDraftDefaultsPicker: View {
                 ForEach(assigneeChoices) { choice in Text(choice.label).tag(choice.id) }
             }
             .labelsHidden()
+            if let duePick { dueRow(duePick) }
             Divider()
             Button(NSLocalizedString("mac.list_default", comment: "")) {
                 priorityOverride = nil
                 assigneeOverride = nil
+                duePick?.wrappedValue = .listDefault
             }
         }
         .padding(14)

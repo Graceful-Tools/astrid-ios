@@ -15,19 +15,24 @@ enum QuickAddSheetRows {
     static let openHeightFraction = 0.75
 
     enum Row: Equatable {
-        case list, who, priority
+        case list, who, priority, due
 
         var mark: TaskFieldMark {
             switch self {
             case .list: return .lists
             case .who: return .who
             case .priority: return .priority
+            case .due: return .when
             }
         }
     }
 
-    static func rows(offersList: Bool, offersWho: Bool, offersPriority: Bool) -> [Row] {
-        [offersList ? Row.list : nil, offersWho ? .who : nil, offersPriority ? .priority : nil]
+    /// The rows in the core composer's order (`ComposerRule.RowId`): List, Who, Priority, Due.
+    /// The Due row is the core's to offer (ADEV-962); it puts one on every surface.
+    static func rows(offersList: Bool, offersWho: Bool, offersPriority: Bool,
+                     offersDue: Bool = false) -> [Row] {
+        [offersList ? Row.list : nil, offersWho ? .who : nil, offersPriority ? .priority : nil,
+         offersDue ? .due : nil]
             .compactMap { $0 }
     }
 }
