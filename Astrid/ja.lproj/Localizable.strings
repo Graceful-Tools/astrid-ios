@@ -14,3 +14,6 @@
 "share.priority_high" = "高";
 "share.default_list_note" = "タスクはデフォルトのリストに作成されます";
 "share.upload_note" = "ファイルはバックグラウンドでアップロードされます";
+"share.list" = "リスト";
+"share.list_default" = "デフォルトのリスト";
+"share.due" = "期日";

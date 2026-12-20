@@ -14,3 +14,6 @@
 "share.priority_high" = "높음";
 "share.default_list_note" = "작업은 기본 목록에 만들어집니다";
 "share.upload_note" = "파일은 백그라운드에서 업로드됩니다";
+"share.list" = "목록";
+"share.list_default" = "기본 목록";
+"share.due" = "마감일";

@@ -131,6 +131,31 @@ class ShareDataManager {
         AppLog.debug("🗑️ [ShareDataManager] Removed \(beforeCount - pendingTasks.count) completed tasks")
     }
 
+    // MARK: - The share composer (ADEV-962)
+
+    private var composerURL: URL? {
+        sharedContainerURL?.appendingPathComponent("share_composer.json")
+    }
+
+    /// Written by the app: core's `share` composer for the signed-in person's lists.
+    func saveComposer(_ composer: SharedComposer) throws {
+        guard let url = composerURL else { throw ShareDataError.appGroupNotConfigured }
+        try JSONEncoder().encode(composer).write(to: url, options: .atomic)
+    }
+
+    /// Read by the extension; nil when the app has not written one (or it cannot be read), and
+    /// then the sheet files into the default list as it always did.
+    func loadComposer() -> SharedComposer? {
+        guard let url = composerURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(SharedComposer.self, from: data)
+    }
+
+    /// Removed on sign-out, so the next person's share never offers the last person's lists.
+    func clearComposer() {
+        guard let url = composerURL else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     // MARK: - File Management
 
     /// Copy file to shared container

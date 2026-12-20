@@ -14,3 +14,6 @@
 "share.priority_high" = "Hoch";
 "share.default_list_note" = "Die Aufgabe wird in deiner Standardliste erstellt";
 "share.upload_note" = "Die Datei wird im Hintergrund hochgeladen";
+"share.list" = "Liste";
+"share.list_default" = "Standardliste";
+"share.due" = "Fälligkeitsdatum";

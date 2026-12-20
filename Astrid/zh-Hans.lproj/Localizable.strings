@@ -14,3 +14,6 @@
 "share.priority_high" = "高";
 "share.default_list_note" = "任务将创建在你的默认列表中";
 "share.upload_note" = "文件将在后台上传";
+"share.list" = "列表";
+"share.list_default" = "默认列表";
+"share.due" = "截止日期";

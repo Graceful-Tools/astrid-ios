@@ -14,3 +14,6 @@
 "share.priority_high" = "Высокий";
 "share.default_list_note" = "Задача будет создана в списке по умолчанию";
 "share.upload_note" = "Файл будет загружен в фоновом режиме";
+"share.list" = "Список";
+"share.list_default" = "Список по умолчанию";
+"share.due" = "Срок";

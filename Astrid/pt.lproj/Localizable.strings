@@ -14,3 +14,6 @@
 "share.priority_high" = "Alta";
 "share.default_list_note" = "A tarefa será criada na sua lista padrão";
 "share.upload_note" = "O arquivo será enviado em segundo plano";
+"share.list" = "Lista";
+"share.list_default" = "Lista padrão";
+"share.due" = "Data de vencimento";
