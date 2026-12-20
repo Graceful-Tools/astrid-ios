@@ -96,8 +96,6 @@ struct MacListSettingsButton: View {
     var onBoard = false
     var onDelete: (TaskList) -> Void = { _ in }
     @ObservedObject private var listService = ListService.shared
-    /// The board-state filter lights the button too (ADEV-969).
-    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
 
     /// A gear, the Mac's settings glyph (AITD-522). It was `slider.horizontal.3`, which beside
     /// the filter button read as a second filter.
@@ -107,8 +105,8 @@ struct MacListSettingsButton: View {
     static let filteringSymbol = "line.3.horizontal.decrease.circle.fill"
 
     /// The glyph for `list` as it stands.
-    static func symbol(for list: TaskList, onBoard: Bool, hiddenStatuses: [String] = []) -> String {
-        ListViewFilters.hidesTasks(list, onBoard: onBoard, hiddenStatuses: hiddenStatuses) ? filteringSymbol : symbol
+    static func symbol(for list: TaskList, onBoard: Bool) -> String {
+        ListViewFilters.hidesTasks(list, onBoard: onBoard) ? filteringSymbol : symbol
     }
 
     /// A plain button, not a `Menu` (AITD-553).
@@ -118,8 +116,7 @@ struct MacListSettingsButton: View {
         let current = listService.lists.first { $0.id == list.id } ?? list
         Button { isPresented.toggle() } label: {
             Label(NSLocalizedString("lists.list_settings", comment: ""),
-                  systemImage: Self.symbol(for: current, onBoard: onBoard,
-                                           hiddenStatuses: statusFilters.hidden(listId: list.id)))
+                  systemImage: Self.symbol(for: current, onBoard: onBoard))
         }
         .help(NSLocalizedString("lists.list_settings", comment: ""))
         .accessibilityIdentifier("board.listSettings")

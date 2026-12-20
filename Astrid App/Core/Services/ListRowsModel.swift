@@ -63,13 +63,6 @@ final class ListRowsModel: ObservableObject {
     /// Each list's last answer, so returning to a list draws its rows at once and refreshes them
     /// behind the scenes rather than starting from nothing.
     private var lastAnswers: [String: [String]] = [:]
-    /// The board-state filter (ADEV-969, `ListStatusFilter`): the columns a list hides on this
-    /// device, and the tasks it reads a row's state from. Applied here, after the core answers,
-    /// so iOS and the Mac both get it, until the core's list model carries the server's
-    /// `filterHiddenStatuses`.
-    private let hiddenStatuses: @MainActor (String) -> [String]
-    private let tasksById: @MainActor () -> [String: Task]
-    private var statusFiltersChanged: AnyCancellable?
 
     /// - Parameters:
     ///   - session: the core to ask; the app's own by default.
@@ -78,13 +71,8 @@ final class ListRowsModel: ObservableObject {
     ///     A change that names lists, none of them the one on screen, is not asked about
     ///     (AITD-666): a colleague working a list nobody has open costs this one nothing.
     init(session: CoreSession = AppCore.shared.session,
-         tasksChanged: AnyPublisher<TaskListsTouched, Never>? = nil,
-         hiddenStatuses: @escaping @MainActor (String) -> [String] = { ListStatusFilterStore.shared.hidden(listId: $0) },
-         statusFiltersChanged: AnyPublisher<Void, Never>? = nil,
-         tasksById: @escaping @MainActor () -> [String: Task] = { TaskService.shared.tasksById }) {
+         tasksChanged: AnyPublisher<TaskListsTouched, Never>? = nil) {
         self.session = session
-        self.hiddenStatuses = hiddenStatuses
-        self.tasksById = tasksById
         let changes = tasksChanged ?? TaskService.shared.tasksChanged.eraseToAnyPublisher()
         self.tasksChanged = changes
             .receive(on: DispatchQueue.main)
@@ -92,11 +80,6 @@ final class ListRowsModel: ObservableObject {
                 guard let self, let listId = self.query?.listId, touched.touches(listId) else { return }
                 self.refresh()
             }
-        // A board state ticked or unticked: ask again, through the same path.
-        self.statusFiltersChanged = (statusFiltersChanged
-            ?? ListStatusFilterStore.shared.$revision.dropFirst().map { _ in () }.eraseToAnyPublisher())
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.refresh() }
     }
 
     /// Show the rows for `query`: its last answer at once when there is one, the core's as soon as
@@ -144,25 +127,11 @@ final class ListRowsModel: ObservableObject {
         asked += 1
         running?.cancel()
         running = _Concurrency.Task { [session] in
-            guard let answer = await Self.rowIds(for: query, session: session) else { return }
+            guard let ids = await Self.rowIds(for: query, session: session) else { return }
             guard !_Concurrency.Task.isCancelled, query == self.query else { return }
-            let ids = self.showingStates(answer, query: query)
             self.lastAnswers[query.listId] = ids
             if ids != self.rowIds { self.rowIds = ids }
             if self.answered != query { self.answered = query }
-        }
-    }
-
-    /// `ids` less the rows in a board state the list hides (ADEV-969). A row whose task cannot
-    /// be found is kept: the filter hides what it can read, never what it cannot.
-    private func showingStates(_ ids: [String], query: Query) -> [String] {
-        let hidden = query.listId.hasPrefix("virtual:") ? [] : hiddenStatuses(query.listId)
-        guard !hidden.isEmpty else { return ids }
-        let byId = tasksById()
-        let carried = query.tasks.map { Dictionary($0.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
-        return ids.filter { id in
-            guard let task = byId[id] ?? carried?[id] else { return true }
-            return ListStatusFilter.matches(task, hidden: hidden)
         }
     }
 
