@@ -34,8 +34,9 @@ final class BoardViewUITests: XCTestCase {
     func testViewModeRotatorButtonAccessibilityLabelsExist() throws {
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
-        // The rotator button cycles list → messages → board → list with each tap. Found by
-        // identifier: its label names the NEXT mode, so it is never the same word twice.
+        // The header's view switch: a toggle naming the other view when there are two, the
+        // dropdown when there are three (ADEV-1024). Found by identifier, which both forms carry:
+        // the toggle's label names the view it switches to, so it changes with each tap.
         let rotator = app.buttons["taskList.viewModeRotator"].firstMatch
         XCTAssertTrue(rotator.waitForExistence(timeout: 5),
                       "The view-mode rotator should be in the header")

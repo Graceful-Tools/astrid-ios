@@ -34,4 +34,26 @@ final class ViewModePickerTests: XCTestCase {
             XCTAssertEqual(mode.headerLabelSymbols, [mode.symbolName], "\(mode)")
         }
     }
+
+    /// ADEV-1024: two views → a button that switches to the OTHER one, never a dropdown.
+    func testADEV1024_TwoOptionsToggleToTheOtherView() {
+        let listAndMessages = viewModeOptions(hasBoard: false, includesMessages: true)
+        XCTAssertEqual(viewModeSwitchPresentation(options: listAndMessages, current: .list), .toggle(to: .messages))
+        XCTAssertEqual(viewModeSwitchPresentation(options: listAndMessages, current: .messages), .toggle(to: .list))
+
+        let listAndBoard = viewModeOptions(hasBoard: true, includesMessages: false)
+        XCTAssertEqual(viewModeSwitchPresentation(options: listAndBoard, current: .list), .toggle(to: .board))
+        XCTAssertEqual(viewModeSwitchPresentation(options: listAndBoard, current: .board), .toggle(to: .list))
+        // A board just turned off while showing it: the toggle leads back to List.
+        XCTAssertEqual(viewModeSwitchPresentation(options: listAndMessages, current: .board), .toggle(to: .list))
+    }
+
+    /// ADEV-1024: three views (a list with a board) keep the dropdown; one view draws nothing.
+    func testADEV1024_ThreeOptionsMenuOneOptionHidden() {
+        let all = viewModeOptions(hasBoard: true, includesMessages: true)
+        XCTAssertEqual(viewModeSwitchPresentation(options: all, current: .board), .menu([.list, .board, .messages]))
+        XCTAssertEqual(viewModeSwitchPresentation(options: viewModeOptions(hasBoard: false, includesMessages: false),
+                                                  current: .list), .hidden)
+        XCTAssertEqual(viewModeSwitchPresentation(options: [HeaderToggleSegment](), current: .list), .hidden)
+    }
 }
