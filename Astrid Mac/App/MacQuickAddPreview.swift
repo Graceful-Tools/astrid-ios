@@ -38,15 +38,26 @@ enum MacQuickAddPreview {
 
     /// The label for a list's default due date, or nil when it has none — nil so the chip is absent
     /// entirely rather than showing an empty slot. `nil` list = My Tasks, which has no defaults.
-    static func dueDateLabel(for list: TaskList?, now: Date = Date(),
-                             calendar: Calendar = .current) -> String? {
-        guard let list else { return nil }
+    ///
+    /// With the Due row's pick (ADEV-962) it labels the date the task will get: the pick, else the
+    /// list's default — `ListQuickAddDefaults.resolveDue`, the rule the create applies.
+    static func dueDateLabel(for list: TaskList?, pick: ListQuickAddDefaults.DuePick = .listDefault,
+                             now: Date = Date(), calendar: Calendar = .current) -> String? {
+        let due = defaultDue(for: list, now: now, calendar: calendar)
+        let shown = pick.shown(listDefault: due.date, listDefaultIsAllDay: due.isAllDay)
+        guard let date = shown.date else { return nil }
+        // An all-day answer is the day at UTC midnight; label the reader's own day for it.
+        let local = shown.isAllDay ? MacWhenDate.localDay(ofAllDay: date, calendar: calendar) : date
+        return label(for: local, now: now, calendar: calendar)
+    }
+
+    /// The list's default due date and whether it is all-day; none for My Tasks (`nil` list).
+    static func defaultDue(for list: TaskList?, now: Date = Date(),
+                           calendar: Calendar = .current) -> (date: Date?, isAllDay: Bool) {
+        guard let list else { return (nil, true) }
         let defaults = ListQuickAddDefaults.resolve(list, currentUserId: nil, now: now,
                                                     timeZone: calendar.timeZone)
-        guard let due = defaults.dueDateTime else { return nil }
-        // An all-day answer is the day at UTC midnight; label the reader's own day for it.
-        let date = defaults.isAllDay ? MacWhenDate.localDay(ofAllDay: due, calendar: calendar) : due
-        return label(for: date, now: now, calendar: calendar)
+        return (defaults.dueDateTime, defaults.dueDateTime == nil ? true : defaults.isAllDay)
     }
 }
 #endif

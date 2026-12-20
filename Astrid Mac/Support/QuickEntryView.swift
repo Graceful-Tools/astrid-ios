@@ -53,6 +53,8 @@ struct QuickEntryView: View {
     @State private var assigneeOverride: String?      // "unassigned" = explicitly no one
     /// The list picked in the List row (ADEV-962); nil is My Tasks, the window's default.
     @State private var chosenListId: String?
+    /// The Due row's pick (ADEV-962), over the picked list's default date.
+    @State private var duePick: ListQuickAddDefaults.DuePick = .listDefault
     @State private var showingOptions = false
     @State private var agents: [User] = AIAgentCache.shared.load() ?? []
     @ObservedObject private var listService = ListService.shared
@@ -157,7 +159,9 @@ struct QuickEntryView: View {
                                 // Who is read again for the list picked.
                                 assigneeOverride = nil
                             },
-                            noListLabel: NSLocalizedString("navigation.my_tasks", comment: ""))
+                            noListLabel: NSLocalizedString("navigation.my_tasks", comment: ""),
+                            duePick: composer?.offers(.due) == true ? $duePick : nil,
+                            defaultDue: MacQuickAddPreview.defaultDue(for: chosenList))
                         .task(id: assigneeQuestion) { await AssigneePicks.ask(assigneeQuestion) }
                     }
 
@@ -190,7 +194,8 @@ struct QuickEntryView: View {
                                                     smartEnabled: UserSettingsService.shared.smartTaskCreationEnabled,
                                                     priorityOverride: priorityOverride,
                                                     currentUserId: auth.userId,
-                                                    chosenListId: chosenList?.id) else {
+                                                    chosenListId: chosenList?.id,
+                                                    duePick: duePick) else {
             NSLog("[Astrid] QuickEntry: nothing to add (empty text)")
             return
         }
@@ -222,6 +227,7 @@ struct QuickEntryView: View {
         priorityOverride = nil
         assigneeOverride = nil
         chosenListId = nil
+        duePick = .listDefault
         dismiss()
     }
 }

@@ -141,4 +141,64 @@ final class ListQuickAddDefaultsTests: XCTestCase {
         XCTAssertNil(unfiltered.whenDate)
         XCTAssertEqual(unfiltered.assigneeId, me)
     }
+
+    // MARK: - ADEV-962: the composer's Due row
+
+    /// The Due row's pick sits between the title and the list: "No due date" drops the list's
+    /// default, a picked day replaces it (timed or all-day as picked), and untouched keeps it.
+    func testADEV962_theDueRowsPickBeatsTheListsDefault() {
+        let cleared = ListQuickAddDefaults.quickAddFields(
+            list: opinionatedList, myTasks: nil, currentUserId: me, chosenDue: .none,
+            now: now, timeZone: california)
+        XCTAssertNil(cleared.whenDate, "No due date beats the list's default")
+        XCTAssertNil(cleared.whenTime)
+
+        let christmas = ISO8601DateFormatter().date(from: "2026-12-25T00:00:00Z")!
+        let allDay = ListQuickAddDefaults.quickAddFields(
+            list: opinionatedList, myTasks: nil, currentUserId: me,
+            chosenDue: .on(christmas, isAllDay: true), now: now, timeZone: california)
+        XCTAssertEqual(iso(allDay.whenDate), "2026-12-25T00:00:00Z")
+        XCTAssertNil(allDay.whenTime, "an all-day pick stays all-day on a list with a default time")
+
+        let nineAM = ISO8601DateFormatter().date(from: "2026-12-25T17:00:00Z")!
+        let timed = ListQuickAddDefaults.quickAddFields(
+            list: nil, myTasks: nil, currentUserId: me,
+            chosenDue: .on(nineAM, isAllDay: false), now: now, timeZone: california)
+        XCTAssertEqual(iso(timed.whenDate), "2026-12-25T17:00:00Z")
+        XCTAssertEqual(iso(timed.whenTime), "2026-12-25T17:00:00Z", "a timed pick keeps its time")
+
+        let untouched = ListQuickAddDefaults.quickAddFields(
+            list: opinionatedList, myTasks: nil, currentUserId: me, chosenDue: .listDefault,
+            now: now, timeZone: california)
+        XCTAssertEqual(iso(untouched.whenDate), "2026-09-09T00:00:00Z", "untouched is the list's default")
+    }
+
+    /// A date typed into the title still wins over the Due row, as it wins over the list.
+    func testADEV962_aTypedDateBeatsTheDueRow() {
+        let typed = ISO8601DateFormatter().date(from: "2026-12-31T00:00:00Z")!
+        let picked = ISO8601DateFormatter().date(from: "2026-12-25T17:00:00Z")!
+        let due = ListQuickAddDefaults.resolveDue(typed: typed, pick: .on(picked, isAllDay: false),
+                                                  listDefault: nil, listDefaultIsAllDay: true)
+        XCTAssertEqual(iso(due.whenDate), "2026-12-31T00:00:00Z")
+        XCTAssertNil(due.whenTime)
+    }
+
+    /// What the editor shows: the pick, else the default; and a stored nil is "No due date".
+    func testADEV962_theDueRowShowsThePickOrTheDefault() {
+        let monday = ISO8601DateFormatter().date(from: "2026-12-21T00:00:00Z")!
+        XCTAssertEqual(ListQuickAddDefaults.DuePick.chosen(nil, isAllDay: true), .none)
+        XCTAssertEqual(ListQuickAddDefaults.DuePick.chosen(monday, isAllDay: true), .on(monday, isAllDay: true))
+        let shown = ListQuickAddDefaults.DuePick.listDefault.shown(listDefault: monday, listDefaultIsAllDay: false)
+        XCTAssertEqual(shown.date, monday)
+        XCTAssertFalse(shown.isAllDay)
+        XCTAssertNil(ListQuickAddDefaults.DuePick.none.shown(listDefault: monday, listDefaultIsAllDay: true).date)
+    }
+
+    /// The sheet's rows follow the core composer's order, Due last (ADEV-962).
+    func testADEV962_theSheetDrawsTheDueRowLast() {
+        XCTAssertEqual(QuickAddSheetRows.rows(offersList: true, offersWho: true, offersPriority: true,
+                                              offersDue: true),
+                       [.list, .who, .priority, .due])
+        XCTAssertEqual(QuickAddSheetRows.Row.due.mark, TaskFieldMark.when)
+    }
 }

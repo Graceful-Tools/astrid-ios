@@ -56,6 +56,8 @@ struct MacQuickAddBar: View {
     /// (iOS behaves the same: the checkbox shows the default and can override it).
     @State private var draftPriorityOverride: Int?
     @State private var draftAssigneeOverride: String?      // "" = explicitly no one
+    /// The Due row's pick for the NEXT task (ADEV-962), as iOS's sheet keeps it.
+    @State private var draftDuePick: ListQuickAddDefaults.DuePick = .listDefault
     @State private var showDraftDefaults = false
     @FocusState private var focused: Bool
     // Voice add (ADEV-796): on-device dictation into the field, the iOS recorder and rules.
@@ -137,7 +139,7 @@ struct MacQuickAddBar: View {
             // The list's default DUE DATE, previewed (Task 3d47cb62). Priority, repeat and assignee
             // already show on the checkbox; the date was applied silently, so the first you knew of
             // it was the task appearing with a date you never typed. Absent when the list has none.
-            if let due = MacQuickAddPreview.dueDateLabel(for: list) {
+            if let due = MacQuickAddPreview.dueDateLabel(for: list, pick: draftDuePick) {
                 HStack(spacing: 3) {
                     Image(systemName: "calendar")
                     Text(due)
@@ -352,7 +354,9 @@ struct MacQuickAddBar: View {
                 members: listMemberChoices, currentUserId: auth.userId, hasList: true),
             offersPriority: TaskCapabilities.allows(.priority, listIds: list.map { [$0.id] } ?? [],
                                                     lists: ListService.shared.lists),
-            listChoices: offeredLists, chosenListId: list?.id, onChooseList: onChooseList)
+            listChoices: offeredLists, chosenListId: list?.id, onChooseList: onChooseList,
+            duePick: composer?.offers(.due) == true ? $draftDuePick : nil,
+            defaultDue: MacQuickAddPreview.defaultDue(for: list))
     }
 
     /// Where this bar is, for the core's composer model (ADEV-957).
@@ -415,7 +419,8 @@ struct MacQuickAddBar: View {
                                               smartEnabled: UserSettingsService.shared.smartTaskCreationEnabled,
                                               selectionIsVirtual: selectionIsVirtual,
                                               priorityOverride: draftPriorityOverride,
-                                              currentUserId: auth.userId) else { return }
+                                              currentUserId: auth.userId,
+                                              duePick: draftDuePick) else { return }
         // A board column: born in the column it was typed into, role and all (AITD-328). It used
         // to be created bare and then moved, and the move dropped the role — so a card typed into
         // Doing resolved to Inbox and appeared there.
@@ -437,6 +442,7 @@ struct MacQuickAddBar: View {
         let assigneeOverride = draftAssigneeOverride
         draftPriorityOverride = nil          // the overrides apply to one task, like iOS
         draftAssigneeOverride = nil
+        draftDuePick = .listDefault
         let assigneeId = assigneeOverride == "unassigned" ? nil : (assigneeOverride ?? args.assigneeId)
         let onOpen = onOpen
         // ⊕ opens the new task where the core's composer says a create opens it, as iOS's plus

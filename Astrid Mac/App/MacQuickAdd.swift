@@ -41,7 +41,8 @@ enum MacQuickAdd {
                          smartEnabled: Bool = true,
                          selectionIsVirtual: Bool = false,
                          priorityOverride: Int? = nil,
-                         currentUserId: String? = nil) -> CreateArgs? {
+                         currentUserId: String? = nil,
+                         duePick: ListQuickAddDefaults.DuePick = .listDefault) -> CreateArgs? {
         let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let selectedListId else { return nil }
         let realListId = selectionIsVirtual ? nil : selectedListId
@@ -53,7 +54,7 @@ enum MacQuickAdd {
                 CreateArgs(title: trimmed, listIds: realListId.map { [$0] } ?? [],
                            priority: nil, whenDate: nil, repeating: nil, repeatingData: nil),
                 from: defaultsList, priorityOverride: priorityOverride,
-                currentUserId: currentUserId)
+                currentUserId: currentUserId, duePick: duePick)
         }
 
         let parsed = SmartTaskParser.parse(trimmed, lists: lists)
@@ -67,7 +68,8 @@ enum MacQuickAdd {
             CreateArgs(title: title, listIds: listIds, priority: parsed.priority,
                        whenDate: parsed.dueDateTime, repeating: parsed.repeating?.rawValue,
                        repeatingData: parsed.customRepeatingData),
-            from: defaultsList, priorityOverride: priorityOverride, currentUserId: currentUserId)
+            from: defaultsList, priorityOverride: priorityOverride, currentUserId: currentUserId,
+            duePick: duePick)
     }
 
     /// Fill only the gaps the user left, asking astrid-core's `quickAddDefaults` (the same rule iOS
@@ -80,7 +82,8 @@ enum MacQuickAdd {
     /// task you cannot tick off in one tap.
     private static func applyingDefaults(_ args: CreateArgs, from list: TaskList?,
                                          priorityOverride: Int?,
-                                         currentUserId: String?) -> CreateArgs {
+                                         currentUserId: String?,
+                                         duePick: ListQuickAddDefaults.DuePick = .listDefault) -> CreateArgs {
         // Priority: typed > checkbox override > list default.
         let chosenPriority = args.priority ?? priorityOverride
         let defaults = ListQuickAddDefaults.resolve(list, currentUserId: currentUserId,
@@ -91,15 +94,19 @@ enum MacQuickAdd {
                              repeatingData: args.repeatingData,
                              assigneeId: defaults.assigneeId, isPrivate: args.isPrivate,
                              whenTime: args.whenTime)
-        guard list != nil else { return out }
-        if out.whenDate == nil, let due = defaults.dueDateTime {
+        if out.whenDate == nil {
+            // Typed beats the Due row's pick beats the list's default (ADEV-962, iOS's rule).
             // createTask reads a date alone as all-day and a time as a timed task.
+            let due = ListQuickAddDefaults.resolveDue(
+                typed: nil, pick: duePick, listDefault: list == nil ? nil : defaults.dueDateTime,
+                listDefaultIsAllDay: defaults.isAllDay)
             out = CreateArgs(title: out.title, listIds: out.listIds, priority: out.priority,
-                             whenDate: due, repeating: out.repeating,
+                             whenDate: due.whenDate, repeating: out.repeating,
                              repeatingData: out.repeatingData,
                              assigneeId: out.assigneeId, isPrivate: out.isPrivate,
-                             whenTime: defaults.isAllDay ? nil : due)
+                             whenTime: due.whenTime)
         }
+        guard list != nil else { return out }
         if out.repeating == nil {
             out = CreateArgs(title: out.title, listIds: out.listIds, priority: out.priority,
                              whenDate: out.whenDate, repeating: defaults.repeating,
@@ -146,7 +153,8 @@ enum MacQuickAdd {
     static func makeGlobalArgs(rawText: String, lists: [TaskList], smartEnabled: Bool = true,
                                priorityOverride: Int? = nil,
                                currentUserId: String? = nil,
-                               chosenListId: String? = nil) -> CreateArgs? {
+                               chosenListId: String? = nil,
+                               duePick: ListQuickAddDefaults.DuePick = .listDefault) -> CreateArgs? {
         let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         // No `!lists.isEmpty` any more: that guard existed only because the fallback needed
         // `lists[0]` to exist. My Tasks needs nothing, and a new account with no lists yet must
@@ -170,7 +178,7 @@ enum MacQuickAdd {
                 CreateArgs(title: trimmed, listIds: listIds,
                            priority: nil, whenDate: nil, repeating: nil, repeatingData: nil),
                 from: defaults(for: listIds), priorityOverride: priorityOverride,
-                currentUserId: currentUserId)
+                currentUserId: currentUserId, duePick: duePick)
         }
 
         let parsed = SmartTaskParser.parse(trimmed, lists: lists)
@@ -189,7 +197,7 @@ enum MacQuickAdd {
                 repeatingData: parsed.customRepeatingData
             ),
             from: defaults(for: listIds), priorityOverride: priorityOverride,
-            currentUserId: currentUserId)
+            currentUserId: currentUserId, duePick: duePick)
     }
 }
 #endif
