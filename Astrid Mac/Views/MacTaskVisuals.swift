@@ -1,7 +1,8 @@
 //  MacTaskVisuals.swift
 //  Astrid for Mac — shared task visual language mirroring iOS (Task: Mac UI mapping):
 //  priority symbols/colors, the completion checkbox, and the 4-button priority picker. Pure
-//  mappings are testable; the checkbox is the shared `TaskCheckboxArt` (ADEV-164).
+//  mappings are testable; the checkbox is the shared `TaskCheckboxArt` (ADEV-164), the priority
+//  buttons the shared `PriorityEditor` (ADEV-959).
 
 #if os(macOS)
 import SwiftUI
@@ -35,7 +36,8 @@ enum MacTaskVisuals {
     /// It read Light's static `Theme.priority*`, so Dark drew Light's low priority.
     static func priorityColor(_ p: Task.Priority) -> Color { Theme.palette.priorityColor(p) }
 
-    static let allPriorities: [Task.Priority] = [.none, .low, .medium, .high]
+    /// The shared editor's choices (ADEV-959).
+    static let allPriorities: [Task.Priority] = PriorityEditor.options
 }
 
 /// Completion checkbox: the shared art iOS and web draw, from astrid-core's layers (ADEV-164).
@@ -67,7 +69,18 @@ enum MacPriorityTap {
     }
 }
 
-/// 4-button priority picker mirroring iOS PriorityButtonPicker. Desktop-compact (0c1c83d4).
+extension PriorityEditor.Layout {
+    /// The Mac: desktop-compact rounded squares (0c1c83d4), inline in a row.
+    static let mac = PriorityEditor.Layout(buttonWidth: 22, buttonHeight: 22, fontSize: 11,
+                                           strokeWidth: 1.2, spacing: 6, fillsWidth: false)
+    /// The Mac's popover: the same buttons, a little more room between them.
+    static let macPopover = PriorityEditor.Layout(buttonWidth: mac.buttonWidth, buttonHeight: mac.buttonHeight,
+                                                  fontSize: mac.fontSize, strokeWidth: mac.strokeWidth,
+                                                  spacing: AstridTokens.Space.s8, fillsWidth: false)
+}
+
+/// The Mac's priority picker: the shared `PriorityEditor` (ADEV-959) at desktop-compact size
+/// (0c1c83d4), inline or in the Mac's own popover. It wraps the editor; it does not redraw it.
 struct MacPriorityPicker: View {
     @Binding var selection: Task.Priority
     /// Shows ONLY the selected priority; click to change (Task 42013da7). Four buttons spend a
@@ -83,8 +96,8 @@ struct MacPriorityPicker: View {
     // Rounded SQUARES, like iOS. 28×22 read as a wide rectangle — a different control
     // from the phone's. 22 stays inside the desktop-compact bounds (0c1c83d4), so
     // squaring them doesn't reopen that decision.
-    static let buttonWidth: CGFloat = 22
-    static let buttonHeight: CGFloat = 22
+    static let buttonWidth: CGFloat = PriorityEditor.Layout.mac.buttonWidth
+    static let buttonHeight: CGFloat = PriorityEditor.Layout.mac.buttonHeight
 
     var body: some View {
         if compact {
@@ -94,15 +107,7 @@ struct MacPriorityPicker: View {
             // of identical grey text. The popover shows the same coloured buttons the
             // full-width picker has always had.
             Button { showingPicker = true } label: {
-                let color = MacTaskVisuals.priorityColor(selection)
-                Text(MacTaskVisuals.prioritySymbol(selection))
-                    .macFont(.system(size: 11, weight: .semibold))
-                    .frame(width: Self.buttonWidth, height: Self.buttonHeight)
-                    .foregroundStyle(selection == .none ? color : .white)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .fill(selection == .none ? Color.clear : color))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .stroke(color, lineWidth: 1.2))
+                PriorityFace.current(selection, layout: .mac)
             }
             .buttonStyle(.plain)
             .fixedSize()
@@ -110,26 +115,14 @@ struct MacPriorityPicker: View {
             .help(MacTaskVisuals.priorityLabel(selection))
             .accessibilityLabel(Text(MacTaskVisuals.priorityLabel(selection)))
             .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
-                HStack(spacing: 8) {
-                    ForEach(MacTaskVisuals.allPriorities, id: \.self) { p in
-                        priorityButton(p) {
-                            showingPicker = false
-                            tap(p)
-                        }
-                    }
+                PriorityEditor(selection: selection, layout: .macPopover) { p in
+                    showingPicker = false
+                    tap(p)
                 }
-                .padding(12)
+                .padding(Theme.spacing12)
             }
         } else {
-            expanded
-        }
-    }
-
-    private var expanded: some View {
-        HStack(spacing: 6) {
-            ForEach(MacTaskVisuals.allPriorities, id: \.self) { p in
-                priorityButton(p) { tap(p) }
-            }
+            PriorityEditor(selection: selection, layout: .mac) { tap($0) }
         }
     }
 
@@ -144,26 +137,6 @@ struct MacPriorityPicker: View {
         DispatchQueue.main.async {
             onSelect(outcome.selection)
         }
-    }
-
-    /// One coloured priority button. Shared by the inline row and the compact popover so the
-    /// two can't drift into looking like different controls.
-    private func priorityButton(_ p: Task.Priority, action: @escaping () -> Void) -> some View {
-        let color = MacTaskVisuals.priorityColor(p)
-        let isSelected = selection == p
-        return Button(action: action) {
-            Text(MacTaskVisuals.prioritySymbol(p))
-                .macFont(.system(size: 11, weight: .semibold))
-                .frame(width: Self.buttonWidth, height: Self.buttonHeight)
-                .foregroundStyle(isSelected ? .white : color)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                    .fill(isSelected ? color : Color.clear))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                    .stroke(color, lineWidth: 1.2))
-        }
-        .buttonStyle(.plain)
-        .macPointingHand()
-        .help(MacTaskVisuals.priorityLabel(p))
     }
 }
 #endif
