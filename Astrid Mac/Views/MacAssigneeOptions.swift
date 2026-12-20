@@ -10,30 +10,10 @@
 #if os(macOS)
 import Foundation
 
-struct MacAssigneeOption: Identifiable, Equatable {
-    /// nil means "no one".
-    let userId: String?
-    let user: User?
-    let isCurrentUser: Bool
-
-    var id: String { userId ?? "__unassigned__" }
-    var isUnassigned: Bool { userId == nil }
-
-    var displayName: String {
-        guard let user else { return Self.unassignedLabel }
-        return user.displayName
-    }
-
-    /// What an unassigned task is called — the same word iOS and web use (task 6c891bce).
-    ///
-    /// The Mac said "No one", and passed that English text to `NSLocalizedString` as its own
-    /// key. No such key exists in Localizable.strings, so all twelve translations fell back to
-    /// English. It was not only inconsistent copy, it was unlocalized copy.
-    ///
-    /// `assignee.unassigned` is the key iOS already uses, and user-facing strings are a
-    /// cross-platform contract rather than a per-platform choice (ASTRID.md rule 8).
-    static let unassignedLabel = NSLocalizedString("assignee.unassigned", comment: "Unassigned")
-}
+/// A row of the Who editor: the shared `AssigneeRow` that iOS draws too (ADEV-959). Its label for
+/// "no one" is `assignee.unassigned`, the word iOS and web use (task 6c891bce): the Mac once said
+/// "No one", untranslated in all twelve languages.
+typealias MacAssigneeOption = AssigneeRow
 
 enum MacAssigneeOptions {
 
@@ -53,10 +33,7 @@ enum MacAssigneeOptions {
     /// The picker's rows from the core's answer: only the SHAPING is the Mac's — the "no one"
     /// row first, `isCurrentUser`, and a `User` every face can be drawn from.
     static func rows(_ answer: AssigneeAnswer?, currentUserId: String?) -> [MacAssigneeOption] {
-        let people = (answer?.people ?? []).map { user in
-            MacAssigneeOption(userId: user.id, user: user, isCurrentUser: user.id == currentUserId)
-        }
-        return [MacAssigneeOption(userId: nil, user: nil, isCurrentUser: false)] + people
+        AssigneeRow.rows(people: answer?.people ?? [], currentUserId: currentUserId)
     }
 }
 #endif

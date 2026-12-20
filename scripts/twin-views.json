@@ -1,6 +1,6 @@
 {
   "about": "ADEV-956: the iOS and Mac views that draw the same thing twice. check:contracts (twins-change-together) fails when a change touches one side of a twin and not the other, unless the same change adds a line to that twin's `platform` list saying why the difference belongs to the platform. `budget` is the number of twins: it only goes down. Merge a twin into one shared view, delete its entry, and lower the budget. ASTRID.md §1, \"Fix the pattern, not the place\".",
-  "budget": 10,
+  "budget": 9,
   "twins": [
     {
       "pattern": "quick-add",
@@ -10,7 +10,8 @@
       "platform": [
         "ADEV-959: the iOS sheet's priority row draws the shared PriorityEditor, the editor MacPriorityPicker now wraps, which the Mac composer reaches through MacDraftDefaultsPicker; both composers draw one editor, so MacQuickAddBar itself has nothing to change",
         "ADEV-962: MacQuickAddBar's ⊕ asks the core composer's afterCreate, as QuickAddTaskView's plus has since ADEV-957: the Mac catching up to iOS; nothing changes on iOS",
-        "ADEV-962: QuickAddTaskView's field reads the core's composer-field tokens (DS44), which exist for the comfortable (touch) density only; MacQuickAddBar is the compact row-shaped bar on the compact row tokens, and the core has no compact composer tokens for it to read"
+        "ADEV-962: QuickAddTaskView's field reads the core's composer-field tokens (DS44), which exist for the comfortable (touch) density only; MacQuickAddBar is the compact row-shaped bar on the compact row tokens, and the core has no compact composer tokens for it to read",
+        "ADEV-959: the iOS sheet's Who row draws the shared AssigneeEditor, the editor iOS task details and MacAssigneePicker draw; MacQuickAddBar's Who is MacDraftDefaultsPicker's menu, which offers the list's default as its own choice, so it has no checklist rows to change"
       ]
     },
     {
@@ -26,13 +27,6 @@
       "ios": ["Astrid App/Views/Board/BoardColumnView.swift", "Astrid App/Views/Board/BoardTaskCardView.swift"],
       "mac": ["Astrid Mac/Views/MacBoardView.swift", "Astrid Mac/Views/MacBoardColumn.swift"],
       "platform": ["ADEV-955: the Mac's list board and a project's flat board share one MacBoardColumn, as iOS's lists and projects already share BoardColumnView; nothing changes on iOS", "ADEV-955: BoardTaskCardView's border takes the cross-platform separator so the card compiles into the Mac target, the step before the Mac card can be it; the card looks the same on iOS", "ADEV-955: BoardColumnView compiles into the Mac target (its footer is each platform's composer, its drag preview takes the cross-platform colours), the step before the Mac board draws it; nothing changes on iOS", "ADEV-955: MacBoardCard draws its meta items through BoardCardMetaItemView, the view the iOS card's TaskRowView draws, so its working pill ages and its escalation note has iOS's icon and label; the iOS card side is TaskRowView, not BoardTaskCardView"]
-    },
-    {
-      "pattern": "assignee-picker",
-      "what": "the Who field's editor",
-      "ios": ["Astrid App/Views/Components/InlineAssigneePicker.swift"],
-      "mac": ["Astrid Mac/Views/MacAssigneePicker.swift"],
-      "platform": []
     },
     {
       "pattern": "repeat-picker",

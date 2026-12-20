@@ -12,6 +12,16 @@
 #if os(macOS)
 import SwiftUI
 
+extension AssigneeEditorLayout {
+    /// The Mac popover's rows: a 22pt face, 10×5 padding, touching, no fill, "(you)" beside the
+    /// name and a small checkmark.
+    static var mac: Self {
+        Self(avatarSize: 22, rowSpacing: 0, itemSpacing: 8, rowHorizontalPadding: 10,
+             rowVerticalPadding: 5, cornerRadius: Theme.radiusSmall, fill: .none, subtitle: .inlineYou,
+             minMarkGap: 12, nameSize: 12, subtitleSize: 11, markSize: 10)
+    }
+}
+
 struct MacAssigneePicker: View {
     let task: Task
     let priority: Task.Priority
@@ -156,39 +166,14 @@ struct MacAssigneePicker: View {
         .onChange(of: task.id) { pickedIds = nil }
         .task(id: question) { await AssigneePicks.ask(question) }
         .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(options) { option in
-                    Button {
-                        if allowsMultiple {
-                            toggle(option)
-                        } else {
-                            onSelect(option.userId)
-                            showingPicker = false
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            face(for: option, size: 22)
-                            Text(option.displayName)
-                                .macFont(.system(size: 12))
-                                .foregroundStyle(.primary)
-                            if option.isCurrentUser {
-                                Text(NSLocalizedString("mac.you", comment: "(you)"))
-                                    .macFont(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 12)
-                            if isSelected(option) {
-                                Image(systemName: "checkmark")
-                                    .macFont(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Theme.accent)
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .macPointingHand()
+            // The shared Who editor, in the popover's layout (ADEV-959).
+            AssigneeEditor(rows: options, layout: .mac, isSelected: isSelected,
+                           face: { option, size in face(for: option, size: size) }) { option in
+                if allowsMultiple {
+                    toggle(option)
+                } else {
+                    onSelect(option.userId)
+                    showingPicker = false
                 }
             }
             .padding(.vertical, 6)
