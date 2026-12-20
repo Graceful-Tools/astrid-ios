@@ -82,6 +82,9 @@ struct MacDraftDefaultsPicker: View {
     /// The list the task is going to, which the List row shows.
     var chosenListId: String? = nil
     var onChooseList: ((String) -> Void)? = nil
+    /// Set where no list is a destination too (the global entry, ADEV-962): the List row leads
+    /// with it, and picking it calls `onChooseList("")`.
+    var noListLabel: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -89,9 +92,10 @@ struct MacDraftDefaultsPicker: View {
                 Text(NSLocalizedString("lists.list", comment: ""))
                     .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
                 Picker("", selection: Binding(
-                    get: { chosenListId ?? listChoices.first?.id ?? "" },
+                    get: { chosenListId ?? (noListLabel == nil ? listChoices.first?.id ?? "" : "") },
                     set: { onChooseList($0) }
                 )) {
+                    if let noListLabel { Text(verbatim: noListLabel).tag("") }
                     ForEach(listChoices) { list in Text(verbatim: list.name).tag(list.id) }
                 }
                 .labelsHidden()

@@ -176,13 +176,20 @@
 "messages.something_went_wrong" = "문제가 발생했습니다";
 
 /* Empty States */
-"empty_state.my_tasks" = "%1$@에 오신 것을 환영합니다! 첫 번째 작업을 추가하여 시작해 보세요.";
-"empty_state.my_tasks_caught_up" = "모든 작업을 완료했습니다! 현재 할당된 작업이 없습니다.";
-"empty_state.today" = "오늘 예정된 일정이 없습니다! 자유 시간을 즐기거나 새 작업을 추가해 보세요.";
 "empty_state.public_list" = "아이디어를 세상과 공유하세요! 작업을 추가하면 누구나 이 목록을 볼 수 있습니다.";
-"empty_state.shared_list" = "협업을 시작해 보세요! 작업을 추가하여 공유 목록을 만들어 보세요.";
-"empty_state.list_with_name" = "\"%@\" 목록을 채워보세요! 첫 번째 작업을 추가하여 시작해 보세요.";
-"empty_state.default" = "생각을 기록할 준비가 되셨나요? 첫 번째 작업을 만들어 시작해 보세요!";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "아직 할당된 작업이 없습니다! 나중에 다시 확인하거나 팀을 위한 작업을 만드세요.";
+"empty.default" = "\"%1$@\"을(를) 채워봅시다! 첫 번째 작업을 추가하여 시작하세요.";
+"empty.default_no_name" = "정리할 시간입니다! 첫 번째 작업을 추가하여 시작하세요.";
+"empty.featured" = "이 목록은 현재 비어 있습니다! 복사해서 자신의 것으로 만들고 작업을 추가하세요.";
+"empty.my_tasks" = "모두 완료했습니다! 현재 할당된 작업이 없습니다. 휴식할 시간입니다!";
+"empty.no_lists" = "아직 목록이 없습니다. 첫 번째 목록을 만들어 시작하세요!";
+"empty.not_in_list" = "고아 작업이 없습니다! 모든 작업이 목록에 정리되어 있습니다.";
+"empty.personal" = "생각을 기록할 준비가 되셨나요? 작업 추가를 눌러 첫 번째 작업을 만드세요!";
+"empty.project" = "이 프로젝트에는 아직 아무것도 없습니다! 작업을 추가하여 시작하세요.";
+"empty.public" = "아이디어를 세상과 공유하세요! 작업 추가 - 누구나 이 공개 목록을 볼 수 있습니다.";
+"empty.shared" = "협업을 시작하세요! 이 공유 목록을 시작하기 위해 작업을 추가하세요.";
+"empty.today" = "오늘 예정된 것이 없습니다! 자유 시간을 즐기거나 새로운 것을 추가하세요.";
 "empty_state.board.inbox" = "정리할 새 작업이 없어요! 상태가 없는 작업이 여기에 들어옵니다.";
 "empty_state.board.ready" = "대기 중인 작업이 없어요! 시작할 준비가 된 작업을 여기로 옮기세요.";
 "empty_state.board.doing" = "진행 중인 작업이 없어요. 준비됨에서 하나 골라 시작해 보세요!";
@@ -198,7 +205,6 @@
 "board.card.new_question" = "새 질문";
 "board.card.waiting_on_you" = "회원님을 기다리는 중 · %@";
 "empty_state.board.custom" = "아직 아무것도 없어요! 작업을 끌어와 진행해 보세요.";
-"empty_state.no_lists" = "아직 목록이 없습니다. 첫 번째 목록을 만들어 시작해 보세요!";
 
 /* Contacts */
 "contacts.synced_contacts" = "동기화된 연락처";
@@ -1233,14 +1239,8 @@
 "selection.touch.delete" = "%d개 삭제";
 "selection.touch.deselect_all" = "모두 선택 해제";
 "mac.delete_list_named" = "“%@” 삭제";
-"mac.empty.chat" = "대화를 시작하세요 — 인사하거나 @%1$@를 멘션하세요.";
-"mac.empty.filtered_out" = "이 목록의 필터와 일치하는 항목이 없습니다.";
-"mac.empty.filtered_out_detail" = "필터(깔때기 버튼)를 조정하면 더 많이 볼 수 있습니다.";
 "mac.empty.no_list_selected" = "목록을 선택하면 작업이 표시됩니다.";
-"mac.empty.no_tasks" = "모두 완료! 아래에서 작업을 추가해 시작하세요.";
 "mac.list_default_is" = "목록 기본값 (%@)";
-"mac.empty.search_none" = "검색과 일치하는 작업이 없습니다.";
-"mac.empty.search_prompt" = "작업 검색";
 
 "board.full_screen" = "전체 화면";
 "filter.button.active" = "필터 적용됨";
@@ -1649,8 +1649,8 @@
 "tradeoff.very_good" = "결정적";
 "tradeoff.unrated" = "평가 없음";
 "tasks.tradeoff_grid.full_screen" = "전체 화면";
-"tasks.tradeoff_grid.rotate_landscape" = "가로로 돌리기";
-"tasks.tradeoff_grid.rotate_upright" = "세로로 돌리기";
+"tasks.tradeoff_grid.rotate_left" = "왼쪽으로 회전";
+"tasks.tradeoff_grid.rotate_right" = "오른쪽으로 회전";
 
 /* AITD-613: board status pill on list rows */
 "board.status.inbox" = "아이디어/받은 편지함";
@@ -1721,7 +1721,6 @@
 "projects.color_invalid" = "이 색상은 사용할 수 없습니다. 견본 중에서 선택하세요.";
 "projects.name_required" = "프로젝트에는 이름이 필요합니다.";
 "projects.sort_list" = "목록";
-"projects.view_empty" = "이 프로젝트의 목록에 작업이 없습니다";
 "project_view.add_to_list" = "목록에 추가";
 "project_view.adding_to" = "%@에 추가";
 "project_view.default_list" = "%@, 기본 목록";
@@ -2099,3 +2098,9 @@
 "view_mode.list" = "목록";
 "view_mode.board" = "보드";
 "view_mode.messages" = "메시지";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "보드 상태";
+"lists.board_state.all" = "모든 상태";
+"lists.board_state.shown" = "상태 %2$d개 중 %1$d개";
+"lists.board_state.show_all" = "모든 상태 표시";

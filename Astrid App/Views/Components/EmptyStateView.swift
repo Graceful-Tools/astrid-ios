@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Reusable empty state view showing Astrid character with speech bubble
+/// Reusable empty state view showing Astrid character with speech bubble. An empty list's or
+/// project's words are `EmptyListCopy`'s, astrid-core's `emptyState` answer, which the Mac's
+/// `MacEmptyState` says too (ADEV-958).
 struct EmptyStateView: View {
     @Environment(\.colorScheme) var colorScheme
 

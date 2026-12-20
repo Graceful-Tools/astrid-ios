@@ -175,7 +175,9 @@ final class DecisionComposerUITests: XCTestCase {
         zoomable.doubleTap()
         XCTAssertTrue(waitUntil(timeout: 3) { abs(option.frame.height - unzoomed.height) < 2 }, "a double tap resets it")
 
-        let rotate = element("tradeOffGrid.rotate")
+        // ADEV-991: it turns a quarter either way; clockwise first, as the single button did.
+        XCTAssertTrue(element("tradeOffGrid.rotateLeft").waitForExistence(timeout: 5), "it turns anticlockwise")
+        let rotate = element("tradeOffGrid.rotateRight")
         XCTAssertTrue(rotate.waitForExistence(timeout: 5), "the full-screen grid offers to turn")
         rotate.tap()
         XCTAssertTrue(waitUntil(timeout: 5, isLandscape), "the grid turns sideways")
@@ -183,7 +185,7 @@ final class DecisionComposerUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))  // past the turn's animation
-        XCTAssertTrue(element("tradeOffGrid.rotate").isHittable, "and offers to turn back")
+        XCTAssertTrue(element("tradeOffGrid.rotateLeft").isHittable, "and offers to turn back")
         attach("Grid in landscape")
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(waitUntil(timeout: 5) { !isLandscape() }, "closing it turns the app upright again")

@@ -23,7 +23,7 @@ final class BoardColumnEmptyMessageTests: XCTestCase {
 
     func testNoColumnSaysTheListsCaptureYourThoughtsLine_ADEV81() {
         let all: [BoardColumnEmptyMessage] = [.inbox, .ready, .doing, .waiting, .done, .custom]
-        let listDefault = NSLocalizedString("empty_state.default", comment: "")
+        let listDefault = NSLocalizedString("empty.personal", comment: "")
         var seen = Set<String>()
         for message in all {
             XCTAssertNotEqual(message.text, message.key, "\(message.key) needs a string in Localizable.strings")

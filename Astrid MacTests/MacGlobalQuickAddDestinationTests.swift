@@ -136,5 +136,58 @@ final class MacGlobalQuickAddDestinationTests: XCTestCase {
         XCTAssertNil(MacQuickAdd.makeGlobalArgs(rawText: "", lists: []))
         XCTAssertNil(MacQuickAdd.makeGlobalArgs(rawText: "   \n\t ", lists: []))
     }
+
+    // MARK: - ADEV-962: the List row the core's global-entry composer offers
+
+    /// A list picked in the window's List row is where the task goes, defaults and all.
+    func testADEV962_aPickedListIsTheDestinationAndBringsItsDefaults() throws {
+        var work = list("l-work", "Work")
+        work.defaultPriority = 3
+        let args = try XCTUnwrap(MacQuickAdd.makeGlobalArgs(
+            rawText: "Buy milk", lists: [list("l-ios", "iOS"), work],
+            currentUserId: "u-me", chosenListId: "l-work"))
+        XCTAssertEqual(args.listIds, ["l-work"])
+        XCTAssertEqual(args.priority, 3, "the picked list's defaults apply")
+    }
+
+    /// A typed #list joins the picked one, which leads.
+    func testADEV962_aTypedListJoinsThePickedOne() throws {
+        let args = try XCTUnwrap(MacQuickAdd.makeGlobalArgs(
+            rawText: "Buy milk #Home", lists: [list("l-work", "Work"), list("l-home", "Home")],
+            currentUserId: "u-me", chosenListId: "l-work"))
+        XCTAssertEqual(args.listIds, ["l-work", "l-home"])
+    }
+
+    /// With smart parsing off, the pick still files the task.
+    func testADEV962_aPickedListWithSmartParsingOff() throws {
+        let args = try XCTUnwrap(MacQuickAdd.makeGlobalArgs(
+            rawText: "Buy milk", lists: [list("l-work", "Work")], smartEnabled: false,
+            currentUserId: "u-me", chosenListId: "l-work"))
+        XCTAssertEqual(args.listIds, ["l-work"])
+    }
+
+    /// A pick that names no real list (gone, or a saved filter) is My Tasks, not a stray id.
+    func testADEV962_aPickOfNoRealListIsMyTasks() throws {
+        var filter = list("l-filter", "Due soon")
+        filter.isVirtual = true
+        let gone = try XCTUnwrap(MacQuickAdd.makeGlobalArgs(
+            rawText: "Buy milk", lists: [list("l-work", "Work"), filter],
+            currentUserId: "u-me", chosenListId: "l-deleted"))
+        XCTAssertEqual(gone.listIds, [])
+        let virtual = try XCTUnwrap(MacQuickAdd.makeGlobalArgs(
+            rawText: "Buy milk", lists: [list("l-work", "Work"), filter],
+            currentUserId: "u-me", chosenListId: "l-filter"))
+        XCTAssertEqual(virtual.listIds, [])
+    }
+
+    /// The window opens what it made: in its list, or in My Tasks when it is in none.
+    func testADEV962_theNewTaskOpensInItsListOrMyTasks() {
+        XCTAssertEqual(MacQuickAdd.openingListId(for: Task(id: "t", title: "x", listIds: ["l-work"])),
+                       "l-work")
+        XCTAssertEqual(MacQuickAdd.openingListId(for: Task(id: "t", title: "x", listIds: [])),
+                       ListRowsModel.myTasksId)
+        XCTAssertEqual(MacQuickAdd.openingListId(for: Task(id: "t", title: "x")),
+                       ListRowsModel.myTasksId)
+    }
 }
 #endif

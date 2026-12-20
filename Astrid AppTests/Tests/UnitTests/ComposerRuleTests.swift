@@ -126,4 +126,70 @@ final class ComposerRuleTests: XCTestCase {
         XCTAssertEqual(global.rowIds, [.list, .who, .priority, .due])
         XCTAssertEqual(global.afterCreate, .openTask)
     }
+
+    // MARK: - ADEV-962: the Mac global entry
+
+    /// The ⌥Space window files into every list the person may add to, never a saved filter, and
+    /// with nothing picked it is My Tasks; a create opens the new task.
+    func testADEV962_globalEntryOffersEveryListTheViewerMayAddToButNotASavedFilter() throws {
+        var filter = list("f", "Due this week")
+        filter.isVirtual = true
+        let composer = try ComposerRule.globalEntry(lists: [work, filter, recipes, home],
+                                                    currentUserId: "me")
+        XCTAssertEqual(composer.listChoices.map(\.id), ["a", "b"],
+                       "a saved filter is no destination; a read-only list takes no new task")
+        XCTAssertEqual(composer.rowIds, [.list, .who, .priority, .due])
+        XCTAssertNil(composer.defaults.listId, "nothing picked is My Tasks")
+        XCTAssertTrue(composer.defaults.followsPickedList)
+        XCTAssertTrue(composer.opensNewTask)
+    }
+
+    /// Nobody signed in may not add from the global entry either.
+    func testADEV962_globalEntrySignedOutCannotAdd() throws {
+        let composer = try ComposerRule.globalEntry(lists: [work], currentUserId: nil)
+        XCTAssertFalse(composer.canAdd)
+    }
+
+    // MARK: - ADEV-962: the gate takes over from each caller's own check
+
+    private func shared(_ id: String, role: String) -> TaskList {
+        var shared = list(id, "Team", owner: "someone-else", privacy: .SHARED)
+        shared.listMembers = [ListMember(id: "m-\(id)", listId: id, userId: "me", role: role)]
+        return shared
+    }
+
+    /// The list as the app holds it carries what the core's access rule reads (owner, privacy,
+    /// public type, members and roles): the composer's gate gives the answer ListPermissions
+    /// gave the list page, for every role, so the page can ask the composer instead.
+    func testADEV962_theGateAgreesWithListPermissionsOnTheAppsOwnLists() {
+        let collaborative: TaskList = {
+            var l = list("c", "Open", owner: "someone-else", privacy: .PUBLIC)
+            l.publicListType = "collaborative"
+            return l
+        }()
+        let cases: [(TaskList, Bool)] = [
+            (work, true), (recipes, false), (collaborative, true),
+            (shared("s1", role: "member"), true), (shared("s2", role: "MEMBER"), true),
+            (shared("s3", role: "admin"), true),
+            (list("x", "Stranger's", owner: "someone-else", privacy: .PRIVATE), false),
+        ]
+        for (l, expected) in cases {
+            XCTAssertEqual(ComposerRule.mayAdd(on: l, currentUserId: "me", feedbackListId: nil),
+                           expected, l.name)
+            XCTAssertEqual(ComposerRule.mayAdd(on: l, currentUserId: "me", feedbackListId: nil),
+                           ListPermissions.canAddTasks(l, userId: "me"), "\(l.name) agrees")
+        }
+    }
+
+    /// No list of its own (My Tasks, a saved filter) is always addable; the deployment's Bugs &
+    /// Feedback list takes anyone's task (a brand rule the core does not hold); signed out, no
+    /// real list takes one.
+    func testADEV962_theGateOutsideTheCoresListRule() {
+        var filter = list("f", "Due soon")
+        filter.isVirtual = true
+        XCTAssertTrue(ComposerRule.mayAdd(on: nil, currentUserId: "me", feedbackListId: nil))
+        XCTAssertTrue(ComposerRule.mayAdd(on: filter, currentUserId: "me", feedbackListId: nil))
+        XCTAssertTrue(ComposerRule.mayAdd(on: recipes, currentUserId: "me", feedbackListId: "p"))
+        XCTAssertFalse(ComposerRule.mayAdd(on: work, currentUserId: nil, feedbackListId: nil))
+    }
 }

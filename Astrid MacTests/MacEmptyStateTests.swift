@@ -1,5 +1,6 @@
 //  MacEmptyStateTests.swift
-//  Astrid for Mac — Task 1c3562e9: branded empty-state copy per context.
+//  Astrid for Mac — Task 1c3562e9: branded empty-state copy per context. Since ADEV-958 an empty
+//  list says astrid-core's words (`EmptyListCopy`), the same iOS says.
 
 #if os(macOS)
 import XCTest
@@ -8,7 +9,8 @@ import XCTest
 final class MacEmptyStateTests: XCTestCase {
 
     func testEveryContextHasFriendlyCopy() {
-        let all: [MacEmptyCopy] = [.noTasks, .filteredOut, .noListSelected, .chatEmpty]
+        let all: [MacEmptyCopy] = [.list(EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "", list: nil)),
+                                   .noListSelected, .chatEmpty, .searchNoResults]
         for c in all {
             XCTAssertFalse(c.message.isEmpty)
             XCTAssertGreaterThan(c.message.count, 10, "Copy should be a friendly sentence, not a label")
@@ -17,9 +19,14 @@ final class MacEmptyStateTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.message)).count, all.count)
     }
 
-    func testFilteredOutExplainsHow() {
-        XCTAssertNotNil(MacEmptyCopy.filteredOut.detail, "Filtered-out state must point at the filter control")
-        XCTAssertNil(MacEmptyCopy.noTasks.detail)
+    /// ADEV-958: an empty list on the Mac says what it says on iOS — the core's answer — and keeps
+    /// the identifier the UI suite finds it by.
+    func testADEV958_anEmptyListSaysTheCoresWords() {
+        let words = EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "", list: nil)
+        XCTAssertEqual(words, NSLocalizedString("empty.my_tasks", comment: ""))
+        XCTAssertEqual(MacEmptyCopy.list(words).message, words)
+        XCTAssertEqual(MacEmptyCopy.list(words).identifier, "emptyState.noTasks")
+        XCTAssertNil(MacEmptyCopy.list(words).detail)
     }
 }
 #endif

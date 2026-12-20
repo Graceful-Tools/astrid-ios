@@ -176,13 +176,20 @@
 "messages.something_went_wrong" = "Er is iets misgegaan";
 
 /* Empty States */
-"empty_state.my_tasks" = "Welkom bij %1$@! Voeg je eerste taak toe om te beginnen.";
-"empty_state.my_tasks_caught_up" = "Je bent helemaal bij! Geen taken aan jou toegewezen op dit moment.";
-"empty_state.today" = "Niets gepland voor vandaag! Geniet van je vrije tijd.";
 "empty_state.public_list" = "Deel je ideeën! Voeg taken toe - iedereen kan deze openbare lijst zien.";
-"empty_state.shared_list" = "Begin met samenwerken! Voeg een taak toe aan deze gedeelde lijst.";
-"empty_state.list_with_name" = "Laten we \"%@\" vullen! Voeg je eerste taak toe om te beginnen.";
-"empty_state.default" = "Klaar om je gedachten vast te leggen? Maak je eerste taak aan!";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "Nog geen taken toegewezen! Kom later terug of maak taken voor je team.";
+"empty.default" = "Laten we \"%1$@\" vullen! Voeg je eerste taak toe om te beginnen.";
+"empty.default_no_name" = "Tijd om georganiseerd te worden! Voeg je eerste taak toe om te beginnen.";
+"empty.featured" = "Deze lijst is momenteel leeg! Kopieer hem om hem je eigen te maken en begin met taken toevoegen.";
+"empty.my_tasks" = "Je bent helemaal bij! Geen taken aan jou toegewezen. Tijd om te ontspannen!";
+"empty.no_lists" = "Nog geen lijsten. Maak je eerste lijst om te beginnen!";
+"empty.not_in_list" = "Geen wezen taken! Al je taken zijn georganiseerd in lijsten.";
+"empty.personal" = "Klaar om je gedachten vast te leggen? Tik op taak toevoegen om je eerste taak te maken!";
+"empty.project" = "Nog niets in dit project! Voeg een taak toe om te beginnen.";
+"empty.public" = "Deel je ideeën met de wereld! Voeg taken toe - iedereen kan deze openbare lijst zien.";
+"empty.shared" = "Begin met samenwerken! Voeg een taak toe om deze gedeelde lijst te starten.";
+"empty.today" = "Niets gepland voor vandaag! Geniet van de vrije tijd of voeg iets nieuws toe.";
 "empty_state.board.inbox" = "Niets nieuws om te sorteren! Taken zonder status komen hier terecht.";
 "empty_state.board.ready" = "Niets in de wachtrij! Zet een taak hier zodra die klaar is om te beginnen.";
 "empty_state.board.doing" = "Niets onderhanden. Kies iets uit Klaar en ga aan de slag!";
@@ -198,7 +205,6 @@
 "board.card.new_question" = "Nieuwe vraag";
 "board.card.waiting_on_you" = "Wacht op jou · %@";
 "empty_state.board.custom" = "Nog niets hier! Sleep een taak hierheen om hem verder te helpen.";
-"empty_state.no_lists" = "Nog geen lijsten. Maak je eerste lijst aan!";
 
 /* Contacts */
 "contacts.synced_contacts" = "Gesynchroniseerde contacten";
@@ -1231,14 +1237,8 @@
 "selection.touch.delete" = "%d verwijderen";
 "selection.touch.deselect_all" = "Alles deselecteren";
 "mac.delete_list_named" = "“%@” verwijderen";
-"mac.empty.chat" = "Begin het gesprek — zeg hallo of @vermeld %1$@.";
-"mac.empty.filtered_out" = "Niets komt overeen met de filters van deze lijst.";
-"mac.empty.filtered_out_detail" = "Pas de filters aan (trechterknop) om meer te zien.";
 "mac.empty.no_list_selected" = "Kies een lijst om je taken te zien.";
-"mac.empty.no_tasks" = "Alles klaar! Voeg hieronder een taak toe om te beginnen.";
 "mac.list_default_is" = "Standaard van lijst (%@)";
-"mac.empty.search_none" = "Geen taken komen overeen met die zoekopdracht.";
-"mac.empty.search_prompt" = "Doorzoek je taken";
 
 "board.full_screen" = "Volledig scherm";
 "filter.button.active" = "Gefilterd";
@@ -1647,8 +1647,8 @@
 "tradeoff.very_good" = "Doorslaggevend";
 "tradeoff.unrated" = "Niet beoordeeld";
 "tasks.tradeoff_grid.full_screen" = "Volledig scherm";
-"tasks.tradeoff_grid.rotate_landscape" = "Liggend draaien";
-"tasks.tradeoff_grid.rotate_upright" = "Staand draaien";
+"tasks.tradeoff_grid.rotate_left" = "Naar links draaien";
+"tasks.tradeoff_grid.rotate_right" = "Naar rechts draaien";
 
 /* AITD-613: board status pill on list rows */
 "board.status.inbox" = "Ideeën/Inbox";
@@ -1719,7 +1719,6 @@
 "projects.color_invalid" = "Die kleur kan niet. Kies een van de stalen.";
 "projects.name_required" = "Een project heeft een naam nodig.";
 "projects.sort_list" = "Lijst";
-"projects.view_empty" = "Geen taken in de lijsten van dit project";
 "project_view.add_to_list" = "Aan lijst toevoegen";
 "project_view.adding_to" = "Toevoegen aan %@";
 "project_view.default_list" = "%@, standaardlijst";
@@ -2097,3 +2096,9 @@
 "view_mode.list" = "Lijst";
 "view_mode.board" = "Bord";
 "view_mode.messages" = "Berichten";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "Bordstatus";
+"lists.board_state.all" = "Alle statussen";
+"lists.board_state.shown" = "%1$d van %2$d statussen";
+"lists.board_state.show_all" = "Alle statussen tonen";

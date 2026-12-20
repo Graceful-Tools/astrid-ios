@@ -176,13 +176,20 @@
 "messages.something_went_wrong" = "出錯了";
 
 /* Empty States */
-"empty_state.my_tasks" = "歡迎使用 %1$@！添加您的第一個任務開始吧。";
-"empty_state.my_tasks_caught_up" = "您已完成所有任務！目前沒有分配給您的任務。";
-"empty_state.today" = "今天沒有安排！享受空閒時間，或添加新任務。";
 "empty_state.public_list" = "與世界分享您的想法！添加任務 - 任何人都可以看到此公開清單。";
-"empty_state.shared_list" = "開始協作！添加任務以啟動此共享清單。";
-"empty_state.list_with_name" = "讓我們填滿 \"%@\"！添加您的第一個任務開始吧。";
-"empty_state.default" = "準備好記錄您的想法了嗎？創建您的第一個任務開始吧！";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "還沒有任務！稍後再來或為團隊建立任務。";
+"empty.default" = "讓我們填滿「%1$@」！新增你的第一個任務開始吧。";
+"empty.default_no_name" = "是時候整理一下了！新增你的第一個任務開始吧。";
+"empty.featured" = "這個列表目前是空的！複製它並開始新增任務吧。";
+"empty.my_tasks" = "全部完成！目前沒有指派給你的任務。休息一下吧！";
+"empty.no_lists" = "還沒有列表。建立你的第一個列表開始吧！";
+"empty.not_in_list" = "沒有孤立任務！所有任務都已歸類到列表中。";
+"empty.personal" = "準備記錄想法了嗎？點擊新增任務建立你的第一個任務！";
+"empty.project" = "這個專案裡還沒有任何內容！新增一個任務來開始吧。";
+"empty.public" = "與世界分享你的想法！新增任務 - 所有人都能看到這個公開列表。";
+"empty.shared" = "開始協作吧！新增一個任務來啟動這個共享列表。";
+"empty.today" = "今天沒有安排！享受空閒時間，或新增新任務。";
 "empty_state.board.inbox" = "沒有需要整理的新任務！沒有狀態的任務會出現在這裡。";
 "empty_state.board.ready" = "佇列是空的！任務準備好開始時，把它移到這裡。";
 "empty_state.board.doing" = "沒有進行中的任務。從「就緒」中挑一個開始吧！";
@@ -198,7 +205,6 @@
 "board.card.new_question" = "新問題";
 "board.card.waiting_on_you" = "等待您處理 · %@";
 "empty_state.board.custom" = "這裡還沒有任務！拖一個任務進來推進它吧。";
-"empty_state.no_lists" = "暫無清單。創建您的第一個清單開始吧！";
 
 /* Contacts */
 "contacts.synced_contacts" = "已同步聯絡人";
@@ -1233,14 +1239,8 @@
 "selection.touch.delete" = "刪除 %d 項";
 "selection.touch.deselect_all" = "取消全選";
 "mac.delete_list_named" = "刪除「%@」";
-"mac.empty.chat" = "開始對話 — 打個招呼或 @%1$@。";
-"mac.empty.filtered_out" = "沒有符合此列表篩選條件的內容。";
-"mac.empty.filtered_out_detail" = "調整篩選條件（漏斗按鈕）以查看更多。";
 "mac.empty.no_list_selected" = "選擇一個列表以查看任務。";
-"mac.empty.no_tasks" = "全部完成！在下方新增任務開始吧。";
 "mac.list_default_is" = "列表預設 (%@)";
-"mac.empty.search_none" = "沒有符合該搜尋的任務。";
-"mac.empty.search_prompt" = "搜尋你的任務";
 
 "board.full_screen" = "全螢幕";
 "filter.button.active" = "已篩選";
@@ -1649,8 +1649,8 @@
 "tradeoff.very_good" = "決定性";
 "tradeoff.unrated" = "未評分";
 "tasks.tradeoff_grid.full_screen" = "全螢幕";
-"tasks.tradeoff_grid.rotate_landscape" = "橫向顯示";
-"tasks.tradeoff_grid.rotate_upright" = "直向顯示";
+"tasks.tradeoff_grid.rotate_left" = "向左旋轉";
+"tasks.tradeoff_grid.rotate_right" = "向右旋轉";
 
 /* AITD-613: board status pill on list rows */
 "board.status.inbox" = "點子/收件匣";
@@ -1721,7 +1721,6 @@
 "projects.color_invalid" = "無法使用該顏色。請從色票中選擇。";
 "projects.name_required" = "專案需要一個名稱。";
 "projects.sort_list" = "列表";
-"projects.view_empty" = "此專案的列表中沒有任務";
 "project_view.add_to_list" = "加入列表";
 "project_view.adding_to" = "加入到 %@";
 "project_view.default_list" = "%@，預設列表";
@@ -2099,3 +2098,9 @@
 "view_mode.list" = "列表";
 "view_mode.board" = "看板";
 "view_mode.messages" = "訊息";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "看板狀態";
+"lists.board_state.all" = "所有狀態";
+"lists.board_state.shown" = "%2$d 個狀態中的 %1$d 個";
+"lists.board_state.show_all" = "顯示所有狀態";

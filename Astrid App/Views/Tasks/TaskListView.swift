@@ -75,6 +75,9 @@ struct TaskListView: View {
     @StateObject private var search = TaskSearchModel()
     /// The list's rows, answered by astrid-core (AITD-460) — the same model the Mac uses.
     @StateObject private var listRows = ListRowsModel()
+    /// Each list's board-state filter (ADEV-969), kept on this device — for the filter button;
+    /// `listRows` applies it to the rows itself.
+    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
@@ -126,18 +129,15 @@ struct TaskListView: View {
             return true
         }
 
-        // Special case: the deployment's Bugs & Feedback list allows anyone to add tasks
-        if let feedbackListId = ServerCapabilityService.shared.capabilities.brand.feedbackListId,
-           selectedListId == feedbackListId {
-            return true
-        }
+        // The deployment's Bugs & Feedback list allows anyone to add tasks, even before it loads.
+        let feedbackListId = ServerCapabilityService.shared.capabilities.brand.feedbackListId
+        if let feedbackListId, selectedListId == feedbackListId { return true }
 
-        guard let list = selectedList,
-              let currentUserId = AuthManager.shared.userId else {
-            return false
-        }
+        guard let list = selectedList else { return false }
 
-        return ListPermissions.canAddTasks(list, userId: currentUserId)
+        // The core composer's gate (ADEV-962), the same model the quick add draws from.
+        return ComposerRule.mayAdd(on: list, currentUserId: AuthManager.shared.userId,
+                                   feedbackListId: feedbackListId)
     }
 
     /// Any member can open list settings (sort/filter/leave) — `ListPermissions` decides (ADEV-955).
@@ -447,7 +447,8 @@ struct TaskListView: View {
             } else if let list = selectedList, canShowListSettings {
                 // "Filters are on" (ADEV-702): the same state as a list and as a board,
                 // which follows the list's filters since core ADEV-695.
-                let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
+                let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board,
+                                                          hiddenStatuses: statusFilters.hidden(listId: list.id))
                 Button {
                     showingListSettings = true
                 } label: {
@@ -947,7 +948,8 @@ struct TaskListView: View {
 
     /// Get contextual empty state message based on list type
     private func getEmptyStateMessage() -> String {
-        EmptyStateMessage.decide(selectedListId: selectedListId, searchText: searchText, list: selectedList).text
+        EmptyListCopy.taskList(selectedListId: selectedListId, searchText: searchText, list: selectedList,
+                               featured: isViewingFromFeatured)
     }
 
     // MARK: - Actions

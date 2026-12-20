@@ -115,7 +115,7 @@ struct MacProjectBoardView: View {
         return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: .zero) {
                 if sections.allSatisfy({ $0.tasks.isEmpty }) {
-                    Text(NSLocalizedString("projects.view_empty", comment: ""))
+                    Text(EmptyListCopy.project(ProjectService.shared.project(id: projectId)))
                         .macFont(.callout).foregroundStyle(Theme.textMuted)
                         .padding(AstridTokens.Space.s16)
                 }

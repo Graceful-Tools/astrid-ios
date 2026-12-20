@@ -110,4 +110,30 @@ enum ComposerRule {
                                   viewer: Viewer(userId: currentUserId), widthClass: widthClass),
                           as: Composer.self)
     }
+
+    /// The gate on a list's own page (ADEV-962): may this person add a task there? For a real
+    /// list it is the core composer's `canAdd`. The app's TaskList carries everything the core's
+    /// access rule reads (owner, privacy, public type, members and their roles), so this is the
+    /// answer `ListPermissions.canAddTasks` gave, from the composer the page draws anyway.
+    /// My Tasks and a saved filter have no list of their own (nil or virtual) and always take a
+    /// task. The deployment's Bugs & Feedback list takes anyone's, a brand rule the core does not
+    /// hold. When the core cannot answer, the list's access does.
+    static func mayAdd(on list: TaskList?, currentUserId: String?, feedbackListId: String?) -> Bool {
+        guard let list, list.isVirtual != true else { return true }
+        if let feedbackListId, list.id == feedbackListId { return true }
+        guard let composer = try? ask(surface: .list, list: list, currentUserId: currentUserId) else {
+            return ListPermissions.canAddTasks(list, userId: currentUserId)
+        }
+        return composer.canAdd
+    }
+
+    /// The global entry's composer (ADEV-962): the Mac ⌥Space window, which files into any list.
+    /// Every real list is a destination on offer; a saved filter is not one, so it is never sent.
+    /// The core narrows the rest to the lists this person may add to. No pick is My Tasks
+    /// (`defaults.listId` nil), and a create opens the new task.
+    static func globalEntry(lists: [TaskList], currentUserId: String?,
+                            widthClass: WidthClass = .regular) throws -> Composer {
+        try ask(surface: .globalEntry, lists: lists.filter { $0.isVirtual != true },
+                currentUserId: currentUserId, widthClass: widthClass)
+    }
 }

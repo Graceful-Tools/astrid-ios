@@ -63,7 +63,6 @@ final class BrandTests: XCTestCase {
     func testBrandBearingKeysRenderWithoutLeftoverSpecifiers() {
         let noArgumentKeys = [
             "welcome.title",
-            "empty_state.my_tasks",
             "settings.ai.about_description",
             "settings.ai.encryption_info",
             "reminders.access_footer",
