@@ -7,11 +7,13 @@ import SwiftUI
 
 struct BoardAttentionLine: View {
     let task: Task
+    /// Its type; nil takes the surrounding one (the Mac card's row, ADEV-955).
+    var font: Font? = Theme.Typography.caption1()
 
     var body: some View {
         if let line = TaskAttention.line(for: task) {
             Label(line, systemImage: "exclamationmark.circle")
-                .font(Theme.Typography.caption1())
+                .typed(font)
                 .foregroundStyle(Theme.warningInk)
                 .lineLimit(2)
                 .accessibilityLabel(Text(NSLocalizedString("board.card.attention_label", comment: "") + ": " + line))
@@ -29,13 +31,15 @@ struct BoardWorkingLine: View {
     static let style = AstridPill.Style.solid(fill: Theme.accent, text: Theme.accentText)
 
     let task: Task
+    /// Its type; nil takes the surrounding one (the Mac card's row, ADEV-955).
+    var font: Font? = Theme.Typography.caption1()
 
     var body: some View {
         // Re-read every minute so the age moves while the board is open.
         TimelineView(.periodic(from: .now, by: 60)) { context in
             if let line = TaskWorkingLine.line(for: task, now: context.date) {
                 AstridPill(text: line.text, style: Self.style)
-                    .font(Theme.Typography.caption1())
+                    .typed(font)
                     .accessibilityIdentifier("board-working-line")
             }
         }
