@@ -333,39 +333,13 @@ struct InlineAssigneePicker: View {
     @ViewBuilder private var editor: some View {
         ScrollView {
             VStack(spacing: Theme.spacing12) {
-                // Unassigned option
-                assigneeOption(
-                    id: nil,
-                    name: "Unassigned",
-                    email: nil,
-                    image: nil,
-                    icon: "person.slash",
-                    isAIAgent: false
-                )
-
-                // Loading indicator for AI agents
-                if isLoadingAgents {
-                    HStack {
-                        ProgressView()
-                            .scaleEffect(0.8)
-                        Text(NSLocalizedString("picker.loading_agents", comment: "Loading AI agents..."))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(palette.textMuted)
-                    }
-                    .padding(.vertical, Theme.spacing8)
-                }
-
-                // Available members (includes AI agents)
-                ForEach(availableMembers) { member in
-                    assigneeOption(
-                        id: member.id,
-                        name: member.displayName,
-                        email: member.email,
-                        image: member.image,
-                        icon: nil,
-                        isAIAgent: member.isAIAgent == true
-                    )
-                }
+                // No one, then the members and agents: the shared Who editor (ADEV-959).
+                AssigneeEditor(rows: AssigneeRow.rows(people: availableMembers,
+                                                      currentUserId: authManager.currentUser?.id),
+                               layout: .detail,
+                               isLoadingAgents: isLoadingAgents,
+                               isSelected: { isSelected($0.userId) },
+                               onPick: { pick($0.userId) })
 
                 // Someone else — assign to a person who is not on this list yet, by email or
                 // from your contacts (42013da7). Web has had this; iOS only ever offered the
@@ -522,9 +496,8 @@ struct InlineAssigneePicker: View {
         // Note: aiAgents initialized from cache at declaration to prevent flash on first render
     }
 
-    @ViewBuilder
-    private func assigneeOption(id: String?, name: String, email: String?, image: String?, icon: String?, isAIAgent: Bool = false) -> some View {
-        Button {
+    /// A tap on a row of the editor.
+    private func pick(_ id: String?) {
             // Several assignees (AITD-491): a tap adds or removes this one person, and the editor
             // stays open for the next. The whole list is the edit, so it goes through the service
             // itself rather than the single-id `onSave`.
@@ -557,73 +530,6 @@ struct InlineAssigneePicker: View {
                     await saveAction(id)
                 }
             }
-        } label: {
-            HStack(spacing: Theme.spacing12) {
-                // Avatar or icon
-                if let icon = icon {
-                    ZStack {
-                        Circle()
-                            .fill(palette.bgSecondary)
-                            .frame(width: 32, height: 32)
-                        Image(systemName: icon)
-                            .font(.system(size: 14))
-                            .foregroundColor(palette.textMuted)
-                    }
-                } else {
-                    CachedAsyncImage(url: image.flatMap { URL(string: $0) }) { image in
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } placeholder: {
-                        ZStack {
-                            Circle()
-                                .fill(Theme.accent)
-                            // Compute initials: first+last initial if space exists, else first 2 chars
-                            Text({
-                                let components = name.split(separator: " ")
-                                if components.count >= 2 {
-                                    return String(components[0].prefix(1) + components[1].prefix(1)).uppercased()
-                                } else {
-                                    return String(name.prefix(2)).uppercased()
-                                }
-                            }())
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                        }
-                    }
-                    .frame(width: 32, height: 32)
-                    .clipShape(Circle())
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                        .font(Theme.Typography.body())
-                        .foregroundColor(palette.textPrimary)
-
-                    if let currentUser = authManager.currentUser, id == currentUser.id {
-                        Text(NSLocalizedString("assignee.you", comment: "You"))
-                            .font(Theme.Typography.caption2())
-                            .foregroundColor(palette.textMuted)
-                    } else if isAIAgent {
-                        Text(NSLocalizedString("picker.ai_agent", comment: "AI Agent"))
-                            .font(Theme.Typography.caption2())
-                            .foregroundColor(palette.textMuted)
-                    }
-                }
-
-                Spacer()
-
-                if isSelected(id) {
-                    Image(systemName: "checkmark")
-                        .foregroundColor(Theme.accent)
-                }
-            }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing8)
-            .background(palette.bgSecondary)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSmall))
-        }
-        .buttonStyle(.plain)
     }
 }
 
