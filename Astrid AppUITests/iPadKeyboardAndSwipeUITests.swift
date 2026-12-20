@@ -244,6 +244,39 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertTrue(shown, "a left-to-right swipe on a row did not bring back the hidden picker pane")
     }
 
+    /// ADEV-1000, Jon's photo of the iPad: "Close message pane icon should stay in pane." With the
+    /// messages pane hidden to its rail, its show/hide button was drawn left of the rail, over the
+    /// list's header card. The button belongs to the pane: inside the rail when hidden, inside the
+    /// pane when shown.
+    @MainActor
+    func test_ADEV1000_theMessagesPaneButtonStaysInThePane() throws {
+        launchLocal(.landscapeLeft)
+        let toggle = app.buttons["messages.togglePane"]
+        guard toggle.waitForExistence(timeout: 10) else {
+            attach("ADEV-1000 no messages pane")
+            throw XCTSkip("No messages pane beside the list on this simulator.")
+        }
+        let window = app.windows.firstMatch.frame
+        // Hidden first: the state in Jon's photo. The hide is remembered on the device. UI tests
+        // run in English ("chat.show_messages").
+        if toggle.label != "Show messages" { toggle.tap(); Thread.sleep(forTimeInterval: 1) }
+        XCTAssertEqual(toggle.label, "Show messages", "the pane did not hide")
+        attach("ADEV-1000 pane hidden")
+        let rail: CGFloat = 48
+        XCTAssertGreaterThanOrEqual(toggle.frame.minX, window.maxX - rail - 1,
+                                    "the hidden pane's button is drawn left of its rail (\(toggle.frame) in \(window))")
+        XCTAssertLessThanOrEqual(toggle.frame.maxX, window.maxX + 1, "the button runs off the window")
+
+        toggle.tap()
+        Thread.sleep(forTimeInterval: 1)
+        attach("ADEV-1000 pane shown")
+        XCTAssertEqual(toggle.label, "Hide messages", "the pane did not show")
+        // Shown, the button rides the pane's leading edge, left of where the rail was, and stays
+        // on screen.
+        XCTAssertLessThan(toggle.frame.minX, window.maxX - rail - 1, "the button did not move with the pane")
+        XCTAssertLessThanOrEqual(toggle.frame.maxX, window.maxX + 1, "the button runs off the window")
+    }
+
     @MainActor
     private func addThreeTasks() throws {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
