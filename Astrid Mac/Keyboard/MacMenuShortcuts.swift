@@ -107,6 +107,16 @@ enum MacViewMode {
         }
     }
 
+    /// Each mode's name's string key — the iOS header's keys, Chat being its Messages (ADEV-1024:
+    /// the two-view toggle's label names the view it switches to).
+    static func titleKey(for mode: MacRootView.ContentMode) -> String {
+        switch mode {
+        case .list:  return HeaderToggleSegment.list.titleKey
+        case .board: return HeaderToggleSegment.board.titleKey
+        case .chat:  return HeaderToggleSegment.messages.titleKey
+        }
+    }
+
     /// Whether the picker is worth drawing at all.
     ///
     /// A segmented control with one segment is a switch with nothing to switch to — which is what
