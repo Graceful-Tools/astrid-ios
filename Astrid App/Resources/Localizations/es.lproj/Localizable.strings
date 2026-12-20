@@ -1663,8 +1663,8 @@
 "tradeoff.very_good" = "Decisivo";
 "tradeoff.unrated" = "Sin valorar";
 "tasks.tradeoff_grid.full_screen" = "Pantalla completa";
-"tasks.tradeoff_grid.rotate_landscape" = "Girar en horizontal";
-"tasks.tradeoff_grid.rotate_upright" = "Girar en vertical";
+"tasks.tradeoff_grid.rotate_left" = "Girar a la izquierda";
+"tasks.tradeoff_grid.rotate_right" = "Girar a la derecha";
 
 /* AITD-613: board status pill on list rows */
 "board.status.inbox" = "Ideas/Bandeja de entrada";

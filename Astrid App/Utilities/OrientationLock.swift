@@ -1,6 +1,6 @@
 //  OrientationLock.swift
 //  Which way the app may face (ADEV-233). An iPhone stays upright everywhere, as Info.plist says,
-//  except while a trade-off grid opened full screen asks for landscape: a wide decision matrix is
+//  except while a trade-off grid opened full screen asks to turn (a quarter either way, ADEV-991): a wide decision matrix is
 //  read sideways, and the app otherwise never turns (Jon, 2026-11-23: "we should enable a rotate
 //  it ... through a button"). The iPad turns freely, as before.
 //
@@ -12,25 +12,39 @@ import UIKit
 
 @MainActor
 enum OrientationLock {
-    /// A full-screen grid has asked to be read sideways.
-    private(set) static var landscapeRequested = false
+    /// Which way a full-screen grid has asked to face (ADEV-991: any quarter turn, either way).
+    private(set) static var turn: TradeOffGridTurn = .upright
 
-    static func mask(idiom: UIUserInterfaceIdiom, landscape: Bool) -> UIInterfaceOrientationMask {
+    static func mask(idiom: UIUserInterfaceIdiom, turn: TradeOffGridTurn) -> UIInterfaceOrientationMask {
         if idiom == .pad { return .all }
-        return landscape ? .landscape : [.portrait, .portraitUpsideDown]
+        switch turn {
+        case .right: return .landscapeRight
+        case .left: return .landscapeLeft
+        case .upright, .upsideDown: return [.portrait, .portraitUpsideDown]
+        }
+    }
+
+    /// The orientation a turn asks UIKit for. Upside down stays upright: a Face ID iPhone refuses
+    /// `.portraitUpsideDown`, so the grid is drawn turned instead (`TradeOffGridTurn.gridRotation`).
+    static func interfaceOrientation(for turn: TradeOffGridTurn) -> UIInterfaceOrientation {
+        switch turn {
+        case .right: return .landscapeRight
+        case .left: return .landscapeLeft
+        case .upright, .upsideDown: return .portrait
+        }
     }
 
     static var current: UIInterfaceOrientationMask {
-        mask(idiom: UIDevice.current.userInterfaceIdiom, landscape: landscapeRequested)
+        mask(idiom: UIDevice.current.userInterfaceIdiom, turn: turn)
     }
 
-    /// Only an iPhone needs the button; an iPad already turns.
+    /// Only an iPhone needs the buttons; an iPad already turns.
     static var canRotateOnRequest: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-    /// Turn to landscape, or back upright, and tell UIKit the allowed set has changed.
-    static func setLandscape(_ landscape: Bool) {
-        guard landscapeRequested != landscape else { return }
-        landscapeRequested = landscape
+    /// Face the way `turn` says, and tell UIKit the allowed set has changed.
+    static func set(_ turn: TradeOffGridTurn) {
+        guard self.turn != turn else { return }
+        self.turn = turn
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }) else { return }
@@ -39,7 +53,12 @@ enum OrientationLock {
             shown.setNeedsUpdateOfSupportedInterfaceOrientations()
             controller = shown.presentedViewController
         }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscapeRight : .portrait)) { error in
+        let request: UIInterfaceOrientationMask = switch interfaceOrientation(for: turn) {
+        case .landscapeRight: .landscapeRight
+        case .landscapeLeft: .landscapeLeft
+        default: .portrait
+        }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: request)) { error in
             AppLog.debug("⚠️ [OrientationLock] Rotation refused: \(error)")
         }
     }
