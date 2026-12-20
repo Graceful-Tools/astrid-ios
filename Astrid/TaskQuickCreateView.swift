@@ -13,6 +13,15 @@ struct TaskQuickCreateView: View {
     @State private var selectedPriority: Int = 0
     @FocusState private var isTitleFocused: Bool
 
+    /// Core's share composer as the app left it (ADEV-962); nil until the app has run once, and
+    /// then the sheet files into the default list with no Due row, as it always did.
+    private let composer: SharedComposer? = ShareDataManager.shared.loadComposer()
+    /// The List row's pick; nil is the app's default list.
+    @State private var selectedListId: String?
+    @State private var didPickList = false
+    @State private var hasDueDate = false
+    @State private var dueDate = Date()
+
     // The extension's own Astrid/<lang>.lproj/Localizable.strings (ADEV-956): it is its own
     // bundle and cannot read the app's catalogue.
     private let priorities: [(value: Int, name: LocalizedStringKey, icon: String)] = [
@@ -64,25 +73,54 @@ struct TaskQuickCreateView: View {
                     Text("share.task_details")
                 }
 
-                // Priority section
-                Section {
-                    Picker("share.priority", selection: $selectedPriority) {
-                        ForEach(priorities, id: \.value) { priority in
-                            Label(priority.name, systemImage: priority.icon)
-                                .tag(priority.value)
+                // The List row, when core's share composer offers one (ADEV-962)
+                if let composer, composer.offersListPick {
+                    Section {
+                        Picker("share.list", selection: listSelection) {
+                            if composer.defaultListId == nil {
+                                Text("share.list_default").tag(String?.none)
+                            }
+                            ForEach(composer.lists) { list in
+                                Text(list.name).tag(String?.some(list.id))
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("share.priority")
+                }
+
+                // Priority section (the composer offers it on every share; drawn without one too)
+                if composer?.offers("priority") ?? true {
+                    Section {
+                        Picker("share.priority", selection: $selectedPriority) {
+                            ForEach(priorities, id: \.value) { priority in
+                                Label(priority.name, systemImage: priority.icon)
+                                    .tag(priority.value)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("share.priority")
+                    }
+                }
+
+                // The Due row, when the composer offers it: a day, all-day (ADEV-962)
+                if composer?.offers("due") == true {
+                    Section {
+                        Toggle("share.due", isOn: $hasDueDate)
+                        if hasDueDate {
+                            DatePicker("share.due", selection: $dueDate, displayedComponents: .date)
+                                .labelsHidden()
+                        }
+                    }
                 }
 
                 // Info section
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("share.default_list_note", systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                        if !(composer?.offersListPick ?? false) {
+                            Label("share.default_list_note", systemImage: "info.circle")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
 
                         if fileData != nil {
                             Label("share.upload_note", systemImage: "arrow.up.circle")
@@ -126,9 +164,17 @@ struct TaskQuickCreateView: View {
 
     // MARK: - Actions
 
+    /// The List row's selection: the composer's default until the person picks.
+    private var listSelection: Binding<String?> {
+        Binding(get: { didPickList ? selectedListId : composer?.defaultListId },
+                set: { selectedListId = $0; didPickList = true })
+    }
+
     private func saveTask() {
+        let listId = (composer?.offersListPick ?? false) ? listSelection.wrappedValue : nil
         guard let taskData = SharedTaskDraft.taskData(
-            title: taskTitle, notes: taskDescription, priority: selectedPriority, file: fileData
+            title: taskTitle, notes: taskDescription, priority: selectedPriority, file: fileData,
+            listId: listId, dueDate: hasDueDate ? dueDate : nil
         ) else { return }
         AppLog.debug("✅ [TaskQuickCreateView] Task created: \(taskData.title)")
         onSave(taskData)

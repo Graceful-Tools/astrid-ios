@@ -159,4 +159,25 @@ enum ComposerRule {
         try ask(surface: .globalEntry, lists: lists.filter { $0.isVirtual != true },
                 currentUserId: currentUserId, widthClass: widthClass)
     }
+
+    /// The share extension's composer (ADEV-962), asked here because the extension cannot reach
+    /// the core: every real list is on offer, and the core narrows them to the ones this person
+    /// may add to. The app leaves the answer in the App Group for the extension to draw.
+    static func shareComposer(lists: [TaskList], currentUserId: String?) throws -> SharedComposer {
+        let composer = try ask(surface: .share, lists: lists.filter { $0.isVirtual != true },
+                               currentUserId: currentUserId, widthClass: .compact)
+        return SharedComposer(
+            rows: composer.rowIds.map(\.rawValue),
+            lists: composer.listChoices.map { .init(id: $0.id, name: $0.name, color: $0.color) },
+            defaultListId: composer.defaults.listId)
+    }
+
+    /// Asks for the share composer and leaves it in the App Group; a sign-out (no person) clears
+    /// it. When the core cannot answer, the last good answer stays.
+    @MainActor static func publishShareComposer(lists: [TaskList], currentUserId: String?,
+                                                to shares: ShareDataManager = .shared) {
+        guard currentUserId != nil else { shares.clearComposer(); return }
+        guard let composer = try? shareComposer(lists: lists, currentUserId: currentUserId) else { return }
+        try? shares.saveComposer(composer)
+    }
 }

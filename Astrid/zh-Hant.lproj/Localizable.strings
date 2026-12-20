@@ -14,3 +14,6 @@
 "share.priority_high" = "高";
 "share.default_list_note" = "任務將建立在你的預設列表中";
 "share.upload_note" = "檔案將在背景上傳";
+"share.list" = "列表";
+"share.list_default" = "預設列表";
+"share.due" = "截止日期";

@@ -47,6 +47,7 @@ struct SharedTaskInbox {
                 title: share.title,
                 description: share.description ?? "",
                 priority: share.priority,
+                whenDate: share.dueDate,  // the share's Due row: a day, all-day (ADEV-962)
                 assigneeId: assigneeId()
             )
             if let fileURL = share.fileURL, let fileName = share.fileName, let mimeType = share.mimeType {
