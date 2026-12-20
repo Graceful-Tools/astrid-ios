@@ -15,7 +15,8 @@ enum MacSelectionStyle {
     }
 
     static func borderColor(isSelected: Bool, hovering: Bool = false) -> Color {
-        if isSelected { return Theme.accent.opacity(0.55) }      // subtle accent
+        // The selection outline's opacity is the register's (DS5), as iOS's DetailPanelChrome reads it.
+        if isSelected { return Theme.accent.opacity(AstridTokens.State.selectionOutlineOpacity) }
         if hovering { return Theme.borderHover }                 // hover: slightly stronger hairline
         return Theme.border                                      // faint hairline
     }

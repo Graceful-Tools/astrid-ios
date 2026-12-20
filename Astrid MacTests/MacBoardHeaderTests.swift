@@ -51,6 +51,26 @@ final class MacBoardHeaderTests: XCTestCase {
         XCTAssertEqual(MacQuickAddBar.horizontalPadding(.list), AstridTokens.Layout.Compact.rowPaddingX)
     }
 
+    /// ADEV-1004: the list's add bar is the composer's field at the compact density, so its insets,
+    /// corners, stroke and face come from the core's compact composer tokens (DS45), as iOS's
+    /// field reads the comfortable ones (DS44, ADEV-962).
+    func testADEV1004_listAddBarReadsTheCompactComposerTokens() {
+        let compact = AstridTokens.Layout.Compact.self
+        XCTAssertEqual(MacQuickAddBar.horizontalPadding(.list), compact.composerFieldPaddingX)
+        XCTAssertEqual(MacQuickAddBar.verticalPadding(.list), compact.composerFieldPaddingY)
+        XCTAssertEqual(MacQuickAddBar.cornerRadius(.list), compact.composerFieldRadius)
+        XCTAssertEqual(MacQuickAddBar.borderWidth, compact.composerFieldBorderWidth)
+        XCTAssertEqual(MacQuickAddBar.controlSize(scale: 1.5),
+                       MacTaskVisuals.rowCheckboxSize(scale: 1.5) * compact.composerAssigneeScale,
+                       accuracy: 0.001)
+        // The numbers the Mac drew before the tokens existed: nothing moves.
+        XCTAssertEqual(compact.composerFieldPaddingX, 12)
+        XCTAssertEqual(compact.composerFieldPaddingY, 9)
+        XCTAssertEqual(compact.composerFieldRadius, 8)
+        XCTAssertEqual(compact.composerFieldBorderWidth, 0.5)
+        XCTAssertEqual(compact.composerAssigneeScale, 1)
+    }
+
     /// Every symbol iOS draws is compiled into the Mac app too, as a template the theme colours.
     func testADEV_490EverySymbolIsInTheMacApp() throws {
         for symbol in BoardColumnSymbol.allCases {

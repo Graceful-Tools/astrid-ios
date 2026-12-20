@@ -11,8 +11,9 @@ import Foundation
 /// right (`TwoColumnRow`), so the sheet reads like the details it fills in.
 enum QuickAddSheetRows {
     /// How much of the screen the sheet opens to on iPhone and iPad: taller than the half it used
-    /// to take (ADEV-927 follow-up), and it still pulls up to full height.
-    static let openHeightFraction = 0.75
+    /// to take (ADEV-927 follow-up), and it still pulls up to full height. Core's
+    /// `state.quick-add-sheet-detent` (ADEV-1015), so web's sheet opens to the same height.
+    static let openHeightFraction = AstridTokens.State.quickAddSheetDetent
 
     enum Row: Equatable {
         case list, who, priority, due
