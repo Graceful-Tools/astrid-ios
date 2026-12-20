@@ -17,7 +17,7 @@ extension AssigneeEditorLayout {
     /// name and a small checkmark.
     static var mac: Self {
         Self(avatarSize: 22, rowSpacing: 0, itemSpacing: 8, rowHorizontalPadding: 10,
-             rowVerticalPadding: 5, cornerRadius: 0, fill: .none, subtitle: .inlineYou,
+             rowVerticalPadding: 5, cornerRadius: Theme.radiusSmall, fill: .none, subtitle: .inlineYou,
              minMarkGap: 12, nameSize: 12, subtitleSize: 11, markSize: 10)
     }
 }
