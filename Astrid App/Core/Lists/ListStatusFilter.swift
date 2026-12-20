@@ -1,22 +1,22 @@
 //  ListStatusFilter.swift
-//  Showing only some board states in a list (ADEV-969).
+//  Showing only some board states in a list (ADEV-969, ADEV-993).
 //
 //  Jon: "Add task state, multi-select as filter for lists. Ability to show only ideas, ready,
 //  doing, or just waiting and ideas." A multi-select over the board's columns — Ideas/Inbox, the
 //  built-in states, the board's custom ones and Done — every one ticked until you untick it.
 //
-//  This is web's rule (astrid-web `lib/status-filter.ts`, ADEV-397) word for word, so the two
-//  agree on a stored value: the HIDDEN column ids, comma-separated, with `__inbox__` for a task
-//  with no state and `__done__` for a completed one, nil for "show all". A state added to a board
-//  later is therefore shown by default.
+//  The value is web's (astrid-web `lib/status-filter.ts`, ADEV-397): the list's
+//  `filterHiddenStatuses`, the HIDDEN column ids, comma-separated, with `__inbox__` for a task with
+//  no state and `__done__` for a completed one, nil for "show all". A state added to a board later
+//  is therefore shown by default. It is this person's view of the list, saved on the server like
+//  the other filters (`ListService.setHiddenStatuses`, through `ListSettingsPayload`), and the
+//  core applies it — `rowsForList` and the board's cards (astrid-core ADEV-993,
+//  `contracts/fixtures/status-filter.json`). What is left here is the picker: its choices, its
+//  summary and its toggle.
 //
-//  Where it is stored: on this device, per person and list (`ListStatusFilterStore`). The server
-//  has the field (`filterHiddenStatuses` on the viewer's list view, web ADEV-397), but the apps
-//  read and write lists through astrid-core, whose list model does not carry it yet — a value
-//  written through it would be dropped on the way. When the core carries it, the store's value is
-//  already in the server's shape, and the rule here moves into the core's `rowsForList`.
+//  ADEV-969 kept the value on the device, while the core could not carry it.
+//  `ListStatusFilterDeviceValues` moves each of those up to its list once.
 
-import Combine
 import Foundation
 
 enum ListStatusFilter {
@@ -28,27 +28,9 @@ enum ListStatusFilter {
 
     private static let builtInRoles = ["ready", "doing", "waiting"]
 
-    /// Which column a task sits in: Done when completed, whatever its role; otherwise its role,
-    /// and Inbox when it has none (web `taskColumnId`).
-    static func columnId(completed: Bool, statusRole: String?) -> String {
-        if completed { return doneColumnId }
-        guard let role = statusRole?.trimmingCharacters(in: .whitespaces), !role.isEmpty else {
-            return inboxColumnId
-        }
-        return role
-    }
-
-    static func columnId(of task: Task) -> String {
-        columnId(completed: task.completed, statusRole: task.statusRole)
-    }
-
-    /// Whether `task` is shown: nothing hidden shows everything.
-    ///
-    /// It narrows what the completion filter lets through, never widens it — hide Done and no
-    /// completed task shows; keep only Done and you see the completed tasks "Task Completion"
-    /// lets in (by default, the recently completed ones).
-    static func matches(_ task: Task, hidden: [String]) -> Bool {
-        hidden.isEmpty || !hidden.contains(columnId(of: task))
+    /// The column ids `list` hides; empty shows everything.
+    static func hidden(in list: TaskList?) -> [String] {
+        parse(list?.filterHiddenStatuses)
     }
 
     /// The hidden ids a stored value names. Tolerant: anything unreadable hides nothing.
@@ -101,6 +83,12 @@ enum ListStatusFilter {
             + [Column(id: doneColumnId, name: L("board.status.done"))]
     }
 
+    /// The columns `list`'s picker offers: its board's, when it is on one.
+    static func columns(for list: TaskList, projects: [Project]) -> [Column] {
+        let board = list.projectId.flatMap { id in projects.first { $0.id == id } }
+        return columns(customStates: board?.customStates ?? [])
+    }
+
     /// The picker's summary: "All states", the one state shown, or "2 of 5 states".
     static func summary(hidden: [String], columns: [Column]) -> String {
         let shown = columns.filter { !hidden.contains($0.id) }
@@ -112,43 +100,34 @@ enum ListStatusFilter {
     private static func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 }
 
-/// Where each list's board-state filter is kept: this device, per person and list (ADEV-969).
-/// See `ListStatusFilter` for why it is not the server's field yet.
-@MainActor
-final class ListStatusFilterStore: ObservableObject {
-    static let shared = ListStatusFilterStore()
+/// The board-state filters ADEV-969 kept on this device, per person and list, before the core
+/// carried the list's `filterHiddenStatuses` (ADEV-993). Each is moved up to its list once: sent
+/// when the list holds no value of its own, and forgotten either way — a value already on the
+/// server (set on web, or on another device) wins over this device's older copy.
+struct ListStatusFilterDeviceValues {
+    let defaults: UserDefaults
+    let userId: String?
 
-    /// Bumped on every change, so a view that reads `hidden(listId:)` draws again.
-    @Published private(set) var revision = 0
+    /// ADEV-969's key: `list.hiddenStatuses.<userId>.<listId>`.
+    static let prefix = "list.hiddenStatuses."
 
-    private let defaults: UserDefaults
-    private let userId: @MainActor () -> String?
-
-    init(defaults: UserDefaults = .standard,
-         userId: @escaping @MainActor () -> String? = { AuthManager.shared.userId }) {
-        self.defaults = defaults
-        self.userId = userId
-    }
-
-    /// The column ids hidden in `listId`; empty shows everything.
-    func hidden(listId: String) -> [String] {
-        ListStatusFilter.parse(defaults.string(forKey: key(listId)))
-    }
-
-    func setHidden(_ hidden: [String], listId: String) {
-        let value = ListStatusFilter.format(hidden)
-        guard value != defaults.string(forKey: key(listId)) else { return }
-        if let value { defaults.set(value, forKey: key(listId)) } else { defaults.removeObject(forKey: key(listId)) }
-        revision += 1
-    }
-
-    /// The columns `list`'s picker offers: its board's, when it is on one.
-    static func columns(for list: TaskList, projects: [Project]) -> [ListStatusFilter.Column] {
-        let board = list.projectId.flatMap { id in projects.first { $0.id == id } }
-        return ListStatusFilter.columns(customStates: board?.customStates ?? [])
-    }
-
-    private func key(_ listId: String) -> String {
-        "list.hiddenStatuses.\(userId() ?? "anonymous").\(listId)"
+    /// The value each list should be given, by list id, for the lists in `lists` this person has a
+    /// device value for. Every device value for one of those lists is forgotten here, so it moves
+    /// once; one for a list not in `lists` (not synced yet) waits for it.
+    func takeMoves(lists: [TaskList]) -> [String: String] {
+        guard let userId, !userId.isEmpty else { return [:] }
+        let mine = Self.prefix + userId + "."
+        let byId = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var moves: [String: String] = [:]
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(mine) {
+            let listId = String(key.dropFirst(mine.count))
+            guard let list = byId[listId] else { continue }
+            let stored = ListStatusFilter.format(ListStatusFilter.parse(defaults.string(forKey: key)))
+            defaults.removeObject(forKey: key)
+            if let stored, ListStatusFilter.hidden(in: list).isEmpty {
+                moves[listId] = stored
+            }
+        }
+        return moves
     }
 }

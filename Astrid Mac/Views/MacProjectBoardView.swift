@@ -161,7 +161,8 @@ struct MacProjectBoardView: View {
     /// picks. No "Adding to" menu over it (ADEV-876, `MacProjectViewPlan.offersAddToListMenu`): the
     /// project's default list is where a new task goes, as a list's own views have no such menu.
     @ViewBuilder private var addBar: some View {
-        if let target = newTaskList {
+        // Only where the composer's gate lets this person add (ADEV-962); nothing in its place.
+        if let target = newTaskList, MacAddTaskBar.mayAdd(to: target, choosingFrom: listRow) {
             MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
                            placement: MacProjectViewPlan.addBarPlacement,
                            focusKey: "\(projectId)|\(target.id)",

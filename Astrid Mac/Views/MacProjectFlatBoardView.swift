@@ -76,7 +76,8 @@ struct MacProjectFlatBoardView: View {
             onDrop: { drop($0, onto: column) },
             cards: { ForEach(cards) { task in card(task, in: col) } },
             footer: {
-                if let list = newTaskList {
+                // Only where the composer's gate lets this person add (ADEV-962).
+                if let list = newTaskList, MacAddTaskBar.mayAdd(to: list, choosingFrom: listChoices) {
                     MacQuickAddBar(selectedListId: list.id, selectionIsVirtual: false, list: list,
                                    column: col, style: .boardColumn,
                                    onOpen: { created in onOpenTask(created.id, nil) },

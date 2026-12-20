@@ -2,7 +2,8 @@
 //  Astrid for Mac — the iOS due-date control, ported.
 //
 //  A trigger that reads the date (or "No due date"), and a popover carrying the
-//  quick picks and the calendar. See MacWhenRow.swift for what this replaced and
+//  Mac's typed field above the shared `DueEditor` — the quick picks and the calendar iOS's
+//  sheet draws too (ADEV-959). See MacWhenRow.swift for what this replaced and
 //  why; MacWhenRowTests pins the composition.
 
 #if os(macOS)
@@ -27,11 +28,8 @@ struct MacDueDatePicker: View {
     /// around a hand-picked number (task d4f663a3); the estimate covers the first pass.
     @State private var calendarWidth = MacFieldPicker.calendarNaturalEstimate.width
                                      * MacFieldPicker.calendarScale
-    /// The quick picks, from the core (AITD-461), asked as the trigger appears.
-    @ObservedObject private var duePicks = DuePicks.shared
-    private var quickPicks: [DueOptions.DatePick] {
-        DuePicks.options(date, isAllDay: isAllDay)?.dates ?? []
-    }
+    // The quick picks are the shared editor's (`DueEditor`); they are asked for as the trigger
+    // appears, so they are there the moment the popover opens.
 
     /// Accept a typed date, or leave the field showing what is actually set.
     private func commitTyped() {
@@ -54,71 +52,35 @@ struct MacDueDatePicker: View {
         .macPointingHand()
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(alignment: .center, spacing: MacFieldPicker.rowSpacing) {
-                ForEach(Array(MacDueDatePopover.rows(quickPicks).enumerated()), id: \.offset) { _, row in
-                    switch row {
-                    case .typedEntry:
-                        // OUR field, not NSDatePicker's. `.field` types but drags
-                        // the system's own calendar overlay in on top of ours;
-                        // `.graphical` can be sized and centred but cannot be
-                        // typed into at all. Owning the text field decouples the
-                        // two, and MacDateEntry makes the parsing testable.
-                        TextField(MacDateEntry.format(Date()), text: $typed)
-                            .textFieldStyle(.roundedBorder)
-                            .macFont(.system(size: 12))
-                            .multilineTextAlignment(.center)
-                            .onSubmit(commitTyped)
-                            .frame(maxWidth: .infinity)
-                            .onAppear {
-                                typed = date.map { MacDateEntry.format($0) } ?? ""
-                                preview = nil
-                            }
-                            .onChange(of: date) { _, newValue in
-                                typed = newValue.map { MacDateEntry.format($0) } ?? ""
-                                preview = nil
-                            }
-                            // The calendar FOLLOWS the typing: each keystroke that
-                            // parses moves the grid to that day, so you can see
-                            // where you are landing before committing. Nothing is
-                            // saved until Return or a click on the calendar.
-                            .onChange(of: typed) { _, text in
-                                if let parsed = MacDateEntry.parse(text) { preview = parsed }
-                            }
-                    case .clear:
-                        // A CHOICE, first, in red — not a toolbar escape hatch.
-                        MacPickerRow(title: NSLocalizedString("picker.no_due_date", comment: ""),
-                                     isDestructive: true,
-                                     isChecked: date == nil) {
-                            date = nil
-                            isPresented = false
-                            onCommit()
-                        }
-                    case .quickPick(let option):
-                        MacPickerRow(title: NSLocalizedString(option.titleKey, comment: ""),
-                                     isChecked: option.isSelected) {
-                            // The quick pick names a DAY, counted from today, and is stored as
-                            // iOS stores it: an all-day date at UTC midnight (CONTRACTS D48).
-                            guard let picked = option.date else { return }
-                            isAllDay = true
-                            date = picked
-                            onCommit()
-                            isPresented = false
-                        }
-                    case .calendar:
-                        Divider().padding(.vertical, 2)
-                        // Scaled and centred. `scaleEffect` does not change layout,
-                        // so MacScaled measures the natural size and reserves
-                        // scale x that — otherwise the grid overlaps what sits
-                        // above it or gets clipped by a guessed frame.
-                        MacScaled(scale: MacFieldPicker.calendarScale,
-                                  onReserve: { calendarWidth = $0.width }) {
-                            DatePicker("", selection: calendarSelection,
-                                       displayedComponents: [.date])
-                                .datePickerStyle(.graphical)
-                                .labelsHidden()
-                        }
-                        .frame(maxWidth: .infinity, alignment: .center)
+                // The Mac's own row first: OUR field, not NSDatePicker's. `.field` types but drags
+                // the system's own calendar overlay in on top of ours; `.graphical` can be sized
+                // and centred but cannot be typed into at all. Owning the text field decouples the
+                // two, and MacDateEntry makes the parsing testable.
+                TextField(MacDateEntry.format(Date()), text: $typed)
+                    .textFieldStyle(.roundedBorder)
+                    .macFont(.system(size: 12))
+                    .multilineTextAlignment(.center)
+                    .onSubmit(commitTyped)
+                    .frame(maxWidth: .infinity)
+                    .onAppear {
+                        typed = date.map { MacDateEntry.format($0) } ?? ""
+                        preview = nil
                     }
-                }
+                    .onChange(of: date) { _, newValue in
+                        typed = newValue.map { MacDateEntry.format($0) } ?? ""
+                        preview = nil
+                    }
+                    // The calendar FOLLOWS the typing: each keystroke that
+                    // parses moves the grid to that day, so you can see
+                    // where you are landing before committing. Nothing is
+                    // saved until Return or a click on the calendar.
+                    .onChange(of: typed) { _, text in
+                        if let parsed = MacDateEntry.parse(text) { preview = parsed }
+                    }
+                // Then the shared editor (ADEV-959): "No due date", the core's quick picks and the
+                // calendar, which iOS's sheet draws too, and its rule for what each stores.
+                DueEditor(date: date, isAllDay: isAllDay, shownDay: preview,
+                          onCalendarWidth: { calendarWidth = $0 }, onChoose: choose)
             }
             .padding(MacFieldPicker.padding)
             // The popover follows the CALENDAR, so the calendar fills it. A fixed 300 left the
@@ -128,32 +90,28 @@ struct MacDueDatePicker: View {
         .task(id: DuePicks.key(date, isAllDay: isAllDay)) { await DuePicks.ask(date, isAllDay: isAllDay) }
     }
 
-    /// What the calendar shows and sets — always a LOCAL day, converted to and
-    /// from storage form on the way through.
-    private var calendarSelection: Binding<Date> {
-        Binding(
-            get: {
-                if let preview { return preview }
-                guard let date else { return Date() }
-                return isAllDay ? MacWhenDate.localDay(ofAllDay: date) : date
-            },
-            set: { preview = nil; select(localDay: $0) }
-        )
+    /// Store what the editor chose. Clearing and a quick pick close the popover; a day on the
+    /// calendar saves and leaves it open, as it always has.
+    private func choose(_ choice: DueEditor.Choice) {
+        preview = nil
+        // The all-day flag before the date: the date's binding reads it (task 0b057b7a).
+        isAllDay = choice.isAllDay
+        date = choice.date
+        switch choice.pick {
+        case .clear:
+            isPresented = false
+            onCommit()
+        case .quickPick:
+            onCommit()
+            isPresented = false
+        case .day:
+            onCommit()
+        }
     }
 
-    /// Store a local calendar day, preserving whatever the task's other half
-    /// holds: an all-day task keeps its UTC-midnight form, a timed one keeps
-    /// its time.
+    /// A typed day goes through the editor's rule, as a day on its calendar does.
     private func select(localDay day: Date) {
-        // Decide BEFORE writing the date, since the rule turns on whether one existed.
-        let allDay = MacNewDueDate.isAllDay(existingDate: date, currentIsAllDay: isAllDay)
-        isAllDay = allDay
-        if allDay {
-            date = MacWhenDate.utcMidnight(ofLocalDay: day)
-        } else {
-            date = MacWhenDate.combining(day: day, timeFrom: date)
-        }
-        onCommit()
+        if let choice = DueEditor.choose(.day(day), date: date, isAllDay: isAllDay) { choose(choice) }
     }
 
 }

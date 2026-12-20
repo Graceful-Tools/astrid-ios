@@ -1,6 +1,6 @@
 {
   "about": "ADEV-956: the iOS and Mac views that draw the same thing twice. check:contracts (twins-change-together) fails when a change touches one side of a twin and not the other, unless the same change adds a line to that twin's `platform` list saying why the difference belongs to the platform. `budget` is the number of twins: it only goes down. Merge a twin into one shared view, delete its entry, and lower the budget. ASTRID.md §1, \"Fix the pattern, not the place\".",
-  "budget": 12,
+  "budget": 11,
   "twins": [
     {
       "pattern": "quick-add",
@@ -9,7 +9,8 @@
       "mac": ["Astrid Mac/Views/MacQuickAddBar.swift"],
       "platform": [
         "ADEV-959: the iOS sheet's priority row draws the shared PriorityEditor, the editor MacPriorityPicker now wraps, which the Mac composer reaches through MacDraftDefaultsPicker; both composers draw one editor, so MacQuickAddBar itself has nothing to change",
-        "ADEV-962: MacQuickAddBar's ⊕ asks the core composer's afterCreate, as QuickAddTaskView's plus has since ADEV-957: the Mac catching up to iOS; nothing changes on iOS"
+        "ADEV-962: MacQuickAddBar's ⊕ asks the core composer's afterCreate, as QuickAddTaskView's plus has since ADEV-957: the Mac catching up to iOS; nothing changes on iOS",
+        "ADEV-962: QuickAddTaskView's field reads the core's composer-field tokens (DS44), which exist for the comfortable (touch) density only; MacQuickAddBar is the compact row-shaped bar on the compact row tokens, and the core has no compact composer tokens for it to read"
       ]
     },
     {
@@ -31,13 +32,6 @@
       "what": "the Who field's editor",
       "ios": ["Astrid App/Views/Components/InlineAssigneePicker.swift"],
       "mac": ["Astrid Mac/Views/MacAssigneePicker.swift"],
-      "platform": []
-    },
-    {
-      "pattern": "due-date-picker",
-      "what": "the When field's editor",
-      "ios": ["Astrid App/Views/Components/InlineDatePicker.swift"],
-      "mac": ["Astrid Mac/Views/MacDueDatePicker.swift"],
       "platform": []
     },
     {

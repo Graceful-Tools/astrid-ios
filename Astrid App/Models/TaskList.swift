@@ -70,6 +70,10 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     var filterRepeating: String?
     var filterPriority: String?
     var filterInLists: String?
+    /// The board states this person's view of the list hides (web ADEV-397, Apple ADEV-993): the
+    /// hidden column ids, comma-separated, `__inbox__` and `__done__` among them; nil shows all.
+    /// The core filters by it; `ListStatusFilter` reads and writes it.
+    var filterHiddenStatuses: String?
 
     // ── Project status board (added 2026-05-12 for board parity) ─────
     //
@@ -103,7 +107,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         case isFavorite, favoriteOrder, isVirtual, virtualListType, sortBy, manualSortOrder
         case showSubtasks, supports, backend, followsDefaultView
         case filterCompletion, filterDueDate, filterAssignee, filterAssignedBy
-        case filterRepeating, filterPriority, filterInLists
+        case filterRepeating, filterPriority, filterInLists, filterHiddenStatuses
         case projectId, listType, statusRole, statusOrder
         case statusDescription, statusCompleted, recentlyCompletedWindow
     }
@@ -331,6 +335,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         filterRepeating = try c.decodeIfPresent(String.self, forKey: .filterRepeating)
         filterPriority = try c.decodeIfPresent(String.self, forKey: .filterPriority)
         filterInLists = try c.decodeIfPresent(String.self, forKey: .filterInLists)
+        filterHiddenStatuses = try c.decodeIfPresent(String.self, forKey: .filterHiddenStatuses)
         projectId = try c.decodeIfPresent(String.self, forKey: .projectId)
         listType = try c.decodeIfPresent(String.self, forKey: .listType)
         statusRole = try c.decodeIfPresent(String.self, forKey: .statusRole)

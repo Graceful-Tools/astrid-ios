@@ -192,4 +192,43 @@ final class ComposerRuleTests: XCTestCase {
         XCTAssertTrue(ComposerRule.mayAdd(on: recipes, currentUserId: "me", feedbackListId: "p"))
         XCTAssertFalse(ComposerRule.mayAdd(on: work, currentUserId: nil, feedbackListId: nil))
     }
+    // MARK: - ADEV-962: board columns and project add bars ask the same gate
+
+    /// A project's add bar with a List row takes a task when any of its lists does (the core's
+    /// `project` composer): a read-only default list still adds, through the row's other lists.
+    /// With nothing to choose it is the one list's gate.
+    func testADEV962_aProjectWithChoicesTakesATaskWhenAnyOfItsListsDoes() {
+        let stranger = list("x", "Stranger's", owner: "someone-else", privacy: .PRIVATE)
+        XCTAssertTrue(ComposerRule.mayAdd(on: recipes, choosingFrom: [recipes, work],
+                                          currentUserId: "me", feedbackListId: nil))
+        XCTAssertFalse(ComposerRule.mayAdd(on: recipes, choosingFrom: [recipes, stranger],
+                                           currentUserId: "me", feedbackListId: nil))
+        XCTAssertFalse(ComposerRule.mayAdd(on: recipes, choosingFrom: [],
+                                           currentUserId: "me", feedbackListId: nil))
+        XCTAssertTrue(ComposerRule.mayAdd(on: work, choosingFrom: [],
+                                          currentUserId: "me", feedbackListId: nil))
+        XCTAssertTrue(ComposerRule.mayAdd(on: recipes, choosingFrom: [recipes, stranger],
+                                          currentUserId: "me", feedbackListId: "p"),
+                      "the deployment's Bugs & Feedback list takes anyone's task")
+        XCTAssertFalse(ComposerRule.mayAdd(on: work, choosingFrom: [work, home],
+                                           currentUserId: nil, feedbackListId: nil))
+    }
+
+    /// A board column's "+ Add task" shows only where the person may add (ADEV-962), never on
+    /// Done, and not without a list to add to. Hidden silently: no message takes its place.
+    func testADEV962_aBoardColumnOnAListThePersonMayNotAddToHasNoFooter() {
+        let ready = ProjectBoardColumn(id: "ready", name: "Ready", description: "", kind: .inbox)
+        let done = ProjectBoardColumn(id: "done", name: "Done", description: "", kind: .done)
+        let stranger = list("x", "Stranger's", owner: "someone-else", privacy: .PRIVATE)
+        func shows(_ column: ProjectBoardColumn, _ list: TaskList?, _ choices: [TaskList] = []) -> Bool {
+            BoardColumnView.showsFooter(column: column, list: list, listChoices: choices,
+                                        currentUserId: "me", feedbackListId: nil)
+        }
+        XCTAssertTrue(shows(ready, work))
+        XCTAssertFalse(shows(ready, recipes), "a read-only list's column takes no task")
+        XCTAssertFalse(shows(done, work))
+        XCTAssertFalse(shows(ready, nil))
+        XCTAssertTrue(shows(ready, recipes, [recipes, work]), "a project board picks another list")
+        XCTAssertFalse(shows(ready, recipes, [recipes, stranger]))
+    }
 }

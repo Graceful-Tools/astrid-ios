@@ -43,7 +43,14 @@ class ListService: ObservableObject {
 
     func coreDidChange(_ change: CoreChange) {
         switch change {
-        case .list, .synced, .delivered, .unknown, .settings:
+        case .synced:
+            // After a sync the lists hold the server's own board-state filters, so a device's
+            // older copy can be moved up without overwriting one set elsewhere (ADEV-993).
+            _Concurrency.Task {
+                await self.reload()
+                await self.moveDeviceStatusFiltersUp()
+            }
+        case .list, .delivered, .unknown, .settings:
             _Concurrency.Task { await self.reload() }
         default:
             break
@@ -285,6 +292,33 @@ class ListService: ObservableObject {
     @discardableResult
     func returnToListDefaultView(listId: String) async throws -> TaskList {
         try await runListCommand(CoreCommand(kind: "returnToListDefaultView", ["listId": .value(listId)]))
+    }
+
+    /// Show only some board states in a list (ADEV-969): `hidden` names the columns to hide,
+    /// nothing hides nothing. Saved as the list's `filterHiddenStatuses`, through the same diff as
+    /// every list setting (`ListSettingsPayload`), so it syncs with web and the other devices and
+    /// the core filters by it at once (ADEV-993). Journaled, so it works offline.
+    @discardableResult
+    func setHiddenStatuses(_ hidden: [String], listId: String) async throws -> TaskList {
+        let original = listsById[listId] ?? TaskList(id: listId, name: "")
+        var updated = original
+        updated.filterHiddenStatuses = ListStatusFilter.format(hidden)
+        let updates = ListSettingsPayload.updates(original: original, updated: updated)
+        guard !updates.isEmpty else { return original }
+        return try await updateListAdvanced(listId: listId, updates: updates)
+    }
+
+    /// Move ADEV-969's device-kept board-state filters up to their lists, once each (ADEV-993).
+    func moveDeviceStatusFiltersUp(defaults: UserDefaults = .standard, userId: String? = nil) async {
+        let moves = ListStatusFilterDeviceValues(defaults: defaults, userId: userId ?? AuthManager.shared.userId)
+            .takeMoves(lists: lists)
+        for (listId, value) in moves.sorted(by: { $0.key < $1.key }) {
+            do {
+                try await setHiddenStatuses(ListStatusFilter.parse(value), listId: listId)
+            } catch {
+                AppLog.debug("❌ [ListService] Could not move the board-state filter of \(listId) up: \(error)")
+            }
+        }
     }
 
     private func runListCommand(_ command: CoreCommand) async throws -> TaskList {

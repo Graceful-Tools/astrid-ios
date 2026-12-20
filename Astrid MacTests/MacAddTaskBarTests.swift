@@ -73,6 +73,23 @@ final class MacAddTaskBarTests: XCTestCase {
         XCTAssertTrue(MacAddTaskBar.isVisible(isVirtualSelection: false, hasSelection: true, mayAdd: true))
     }
 
+    /// A Mac board column's and a project's add bar ask the composer's gate (ADEV-962): a
+    /// read-only list's column has none, a project with a List row adds when any list does.
+    @MainActor func testADEV962_boardAndProjectBarsAskTheComposersGate() {
+        var work = TaskList(id: "a", name: "Work")
+        work.ownerId = "me"
+        var recipes = TaskList(id: "p", name: "Recipes")
+        recipes.ownerId = "someone-else"
+        recipes.privacy = .PUBLIC
+        func may(_ list: TaskList?, _ choices: [TaskList] = []) -> Bool {
+            MacAddTaskBar.mayAdd(to: list, choosingFrom: choices, currentUserId: "me", feedbackListId: nil)
+        }
+        XCTAssertTrue(may(work))
+        XCTAssertFalse(may(recipes))
+        XCTAssertTrue(may(recipes, [recipes, work]))
+        XCTAssertFalse(may(recipes, [recipes]))
+    }
+
     func testADEV962_theBarsSurface() {
         XCTAssertEqual(MacAddTaskBar.surface(inColumn: false, hasListChoices: false), .list)
         XCTAssertEqual(MacAddTaskBar.surface(inColumn: false, hasListChoices: true), .project)

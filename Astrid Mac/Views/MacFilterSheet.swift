@@ -45,8 +45,7 @@ struct MacListSortFiltersContent: View {
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
     /// For `followsDefaultView`, which the sheet's controls depend on (ADEV-698).
     @ObservedObject private var listService = ListService.shared
-    /// The board-state filter (ADEV-969), kept on this device rather than on the list.
-    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
+    /// For the board-state row's columns (ADEV-969).
     @ObservedObject private var projectService = ProjectService.shared
 
     init(list: TaskList, showsSort: Bool = true) {
@@ -127,10 +126,11 @@ struct MacListSortFiltersContent: View {
     }
 
     /// Board state (ADEV-969): the board's columns with checkmarks, every one ticked until you
-    /// untick it. The menu is iOS's; unticking the last one shows all.
+    /// untick it. The menu is iOS's; unticking the last one shows all. The list's own
+    /// `filterHiddenStatuses`, saved like the other filters (ADEV-993).
     private var boardStateRow: some View {
-        let columns = ListStatusFilterStore.columns(for: list, projects: projectService.projects)
-        let hidden = statusFilters.hidden(listId: list.id)
+        let columns = ListStatusFilter.columns(for: list, projects: projectService.projects)
+        let hidden = ListStatusFilter.hidden(in: currentList)
         return GridRow {
             MacFilterRows.label(NSLocalizedString("lists.board_state", comment: ""))
             Menu(ListStatusFilter.summary(hidden: hidden, columns: columns)) {
@@ -138,14 +138,13 @@ struct MacListSortFiltersContent: View {
                     Toggle(column.name, isOn: Binding(
                         get: { !hidden.contains(column.id) },
                         set: { _ in
-                            statusFilters.setHidden(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns),
-                                                    listId: list.id)
+                            saveHiddenStatuses(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns))
                         }))
                 }
                 if !hidden.isEmpty {
                     Divider()
                     Button(NSLocalizedString("lists.board_state.show_all", comment: "")) {
-                        statusFilters.setHidden([], listId: list.id)
+                        saveHiddenStatuses([])
                     }
                 }
             }
@@ -172,14 +171,12 @@ struct MacListSortFiltersContent: View {
     /// Clear is offered with something to clear — or, on a list with a default, while the person
     /// has a view of their own to leave.
     private var canClear: Bool {
-        activeFilters > 0 || !statusFilters.hidden(listId: list.id).isEmpty
+        activeFilters > 0 || !ListStatusFilter.hidden(in: currentList).isEmpty
             || (ListDefaultView.clearAction(for: currentList) == .returnToDefault
                 && currentList.followsDefaultView == false)
     }
 
     private func clearFilters() {
-        // The board-state filter is this device's, so it clears either way (ADEV-969).
-        statusFilters.setHidden([], listId: list.id)
         switch ListDefaultView.clearAction(for: currentList) {
         case .returnToDefault:
             AppActions.perform("Return to list default view") {
@@ -191,6 +188,16 @@ struct MacListSortFiltersContent: View {
             completion = "default"; priority = "all"; dueDate = "all"; assignee = "all"
             repeatingFilter = "all"; assignedBy = "all"
             save()
+            // The board-state filter is the list's too (ADEV-993); returning to the default
+            // drops it with the rest.
+            saveHiddenStatuses([])
+        }
+    }
+
+    /// The board-state filter, through the list service (ADEV-993).
+    private func saveHiddenStatuses(_ hidden: [String]) {
+        AppActions.perform("Update board state filter") {
+            _ = try await ListService.shared.setHiddenStatuses(hidden, listId: list.id)
         }
     }
 

@@ -48,8 +48,15 @@ enum MacDueDatePopoverRow: Equatable {
 }
 
 enum MacDueDatePopover {
+    /// The Mac's typed field, then the shared editor's rows (`DueEditor`, ADEV-959).
     static func rows(_ picks: [DueOptions.DatePick]) -> [MacDueDatePopoverRow] {
-        [.typedEntry, .clear] + picks.map { .quickPick($0) } + [.calendar]
+        [.typedEntry] + DueEditor.rows(picks).map { row in
+            switch row {
+            case .clear: return .clear
+            case .quickPick(let pick): return .quickPick(pick)
+            case .calendar: return .calendar
+            }
+        }
     }
 
     /// The calendars in the popover. There must be exactly one — two is a bug
@@ -119,39 +126,17 @@ enum MacNewDueDate {
 }
 
 extension MacWhenDate {
-    private static var utcCalendar: Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "UTC")!
-        return c
-    }
-
     /// Storage form for an all-day task: midnight UTC on the LOCAL calendar day
     /// of `date`. Picking the 8th in the calendar must store the 8th, whatever
-    /// the user's offset from UTC.
+    /// the user's offset from UTC. The shared conversion (`DayPick`, ADEV-959).
     static func utcMidnight(ofLocalDay date: Date, calendar: Calendar = .current) -> Date {
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
-        var components = DateComponents()
-        components.year = day.year
-        components.month = day.month
-        components.day = day.day
-        components.hour = 0
-        components.minute = 0
-        components.second = 0
-        return utcCalendar.date(from: components) ?? date
+        DayPick.utcMidnight(ofLocalDay: date, calendar: calendar)
     }
 
     /// The inverse: the local-calendar date matching the UTC calendar day an
     /// all-day task is stored on, so a date picker highlights the right square.
     static func localDay(ofAllDay date: Date, calendar: Calendar = .current) -> Date {
-        let day = utcCalendar.dateComponents([.year, .month, .day], from: date)
-        var components = DateComponents()
-        components.year = day.year
-        components.month = day.month
-        components.day = day.day
-        components.hour = 0
-        components.minute = 0
-        components.second = 0
-        return calendar.date(from: components) ?? date
+        DayPick.localDay(ofAllDay: date, calendar: calendar)
     }
 }
 #endif

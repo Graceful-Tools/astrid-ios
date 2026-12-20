@@ -37,7 +37,8 @@ final class PickerRowMetricsTests: XCTestCase {
     /// Shared numbers only help if both pickers read them (AITD-536): relating the constants to
     /// each other passes just as well with a picker back on its own literals.
     func testBothPickersConsumeTheSharedMetrics() throws {
-        for path in ["Astrid App/Views/Components/InlineDatePicker.swift",
+        // The date picker's rows are the shared DueEditor's (ADEV-959).
+        for path in ["Astrid App/Views/Components/DueEditor.swift",
                      "Astrid App/Views/Components/InlineTimePicker.swift"] {
             let source = try String(contentsOf: RepositoryLocator.root.appendingPathComponent(path), encoding: .utf8)
             for metric in ["sectionSpacing", "rowSpacing", "rowHorizontalPadding",
