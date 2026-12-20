@@ -57,6 +57,24 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
             lists: lists, projects: projects)
     }
 
+    /// The pill a LIST ROW draws, on either app (ADEV-955): the project's answer in a project
+    /// view, the list view's otherwise. iOS `TaskRowView` and Mac `MacTaskRow` both ask this, so a
+    /// project's list view cannot draw the pill on one platform and not the other, which it did
+    /// until the Mac row stopped asking `inView` alone. A board card asks nothing: its column
+    /// header already says it.
+    ///
+    /// A project row's `lists` are the core's chips, which leave out the section's own list, so
+    /// the project's answer reads the cached task.
+    @MainActor
+    static func onRow(_ task: Task, viewingProjectId: String?, viewingListIds: Set<String>,
+                      lists: [TaskList], projects: [Project]) -> TaskBoardStatus? {
+        if let viewingProjectId {
+            return inProject(TaskService.shared.tasksById[task.id] ?? task, projectId: viewingProjectId,
+                             lists: lists, projects: projects)
+        }
+        return inView(task, viewingListIds: viewingListIds, lists: lists, projects: projects)
+    }
+
     // MARK: - Asking core
 
     private struct View: Encodable {
