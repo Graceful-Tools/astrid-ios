@@ -22,10 +22,13 @@
 #
 # Environment:
 #   FIXALL_MODEL        model for the unattended run (default: opus)
-#   FIXALL_MAX_MINUTES  watchdog, kills a wedged run (default: 120)
+#   FIXALL_MAX_TASKS    Ready tasks one run may claim and build side by side (default: 3)
+#   FIXALL_MAX_MINUTES  watchdog, kills a wedged run (default: 120, 180 for a batch)
 #   FIXALL_SOFT_MINUTES after this the run takes no new work, only finishes its gate and lands
-#                       (default: 90; kept before the watchdog). `npm run fixall:clock` reads it
-#   FIXALL_MAX_USD      hard spend cap for one run (default: 10; empty = no cap)
+#                       (default: 90, 120 for a batch; kept before the watchdog). `npm run fixall:clock` reads it
+#   FIXALL_MAX_USD      hard spend cap for one run (default: $10 a task; empty = no cap)
+#   FIXALL_GB_PER_TASK  free disk a task in the batch needs (default: 15); fewer tasks when short
+#   FIXALL_FREE_GB      free disk to assume instead of asking df (testing only)
 #   CLAUDE_BIN          path to the claude CLI (default: ~/.local/bin/claude)
 #   FIXALL_FORCE=1      skip the dirty-tree/branch guard (testing only)
 #   FIXALL_TSX          path to tsx (default: astrid-web's). scripts/test-fixall-loop.sh
@@ -117,10 +120,22 @@ MODEL="${FIXALL_MODEL:-opus}"
 # 120, not 75: on 2026-11-16 a one-task iOS run was killed twice inside predeploy
 # (build, partner-brand audit, ~2,400 unit tests), which alone can take over an hour,
 # and the second kill handed the finished task back to the Inbox.
-MAX_MINUTES="${FIXALL_MAX_MINUTES:-120}"
-# ADEV-855: after this many minutes the run takes no new work; it finishes its gate and lands.
-SOFT_MINUTES="${FIXALL_SOFT_MINUTES:-90}"
-MAX_USD="${FIXALL_MAX_USD-10}"
+# A batch (Jon, 2026-12-20): up to FIXALL_MAX_TASKS Ready tasks a run, each built by its own
+# subagent in its own worktree, then ONE merged gate and ONE land. One task a run was about one
+# task every 1-2 hours while five waited, and the gate (predeploy, ~1 hour) was most of every run;
+# the 2026-12-19 interactive batch did four in two hours the same way. The bounds below grow with
+# the batch: one gate still fits, and the spend cap stays $10 a task.
+MAX_TASKS="${FIXALL_MAX_TASKS:-3}"
+if [[ "$MAX_TASKS" != <-> ]] || [ "$MAX_TASKS" -lt 1 ]; then MAX_TASKS=1; fi
+if [ "$MAX_TASKS" -gt 1 ]; then
+  MAX_MINUTES="${FIXALL_MAX_MINUTES:-180}"
+  SOFT_MINUTES="${FIXALL_SOFT_MINUTES:-120}"
+else
+  MAX_MINUTES="${FIXALL_MAX_MINUTES:-120}"
+  # ADEV-855: after this many minutes the run takes no new work; it finishes its gate and lands.
+  SOFT_MINUTES="${FIXALL_SOFT_MINUTES:-90}"
+fi
+MAX_USD="${FIXALL_MAX_USD-$((10 * MAX_TASKS))}"
 IOS_LIST_ID="aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36"
 # Home board first, then the web board's work when this Mac is idle (ADEV-469, web ADEV-452/481).
 # The server decides when web work is offered: only when the iOS queue and its attention are
@@ -447,10 +462,36 @@ fi
 # agent's own `acquire` would return 2 and it would stop before reading the
 # queue. fixall.md checks this variable and skips the acquire when it is set.
 export ASTRID_FIXALL_LOCK_HELD=1
-# One Ready task per run (docs/FIXALL_WORKFLOW.md → *One task per scheduled run*).
-# A run that takes the whole queue does not fit the watchdog; the next tick takes
-# the next task. Same rule as astrid-web/scripts/fixall-loop.sh.
-export ASTRID_FIXALL_MAX_TASKS="${FIXALL_MAX_TASKS:-1}"
+# Up to MAX_TASKS Ready tasks per run, built side by side and gated once (fixall.md →
+# *A batch run*). Not the whole queue: that would not fit the watchdog; the next tick takes
+# the rest. Each task in flight needs its own DerivedData and simulator clone, and four of them
+# filled this disk on 2026-12-19 (117 MB free, ENOSPC mid-build). So before the run, prune
+# Astrid DerivedData and worktree build folders older than a day when the disk is short, then
+# take only as many tasks as the free space holds, never fewer than one.
+GB_PER_TASK="${FIXALL_GB_PER_TASK:-15}"
+[[ "$GB_PER_TASK" == <-> ]] && [ "$GB_PER_TASK" -gt 0 ] || GB_PER_TASK=15
+free_gb() {
+  if [ -n "${FIXALL_FREE_GB:-}" ]; then echo "$FIXALL_FREE_GB"; return; fi
+  df -k "$REPO" 2>/dev/null | awk 'NR==2 { printf "%d", $4 / 1048576 }'
+}
+FREE_GB=$(free_gb)
+if [[ "$FREE_GB" == <-> ]] && [ "$FREE_GB" -lt $((GB_PER_TASK * MAX_TASKS)) ] && [ -z "${FIXALL_FREE_GB:-}" ]; then
+  echo "  disk: ${FREE_GB} GB free, short of ${MAX_TASKS} x ${GB_PER_TASK} GB; pruning build folders older than a day"
+  find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 1 -name 'Astrid*' -mtime +1 \
+    -exec rm -rf {} + 2>/dev/null
+  find "${REPO:h}/astrid-ios-worktrees" -maxdepth 1 -name 'dd-*' -mtime +1 \
+    -exec rm -rf {} + 2>/dev/null
+  FREE_GB=$(free_gb)
+fi
+if [[ "$FREE_GB" == <-> ]]; then
+  FITS=$((FREE_GB / GB_PER_TASK))
+  [ "$FITS" -lt 1 ] && FITS=1
+  if [ "$FITS" -lt "$MAX_TASKS" ]; then
+    echo "  disk: ${FREE_GB} GB free holds ${FITS} task(s), not ${MAX_TASKS}"
+    MAX_TASKS=$FITS
+  fi
+fi
+export ASTRID_FIXALL_MAX_TASKS="$MAX_TASKS"
 
 # ── Guard 1b: stand down while someone is working ────────────────────────────
 # The lock above is per WORKING TREE; contention is per MACHINE. On 2026-10-11 a
