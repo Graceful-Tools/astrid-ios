@@ -44,12 +44,13 @@ final class WebKeyboardCheckUITests: XCTestCase {
 
     @MainActor
     func testADEV984_listQuickAdd() throws {
-        let app = try open("/lists/\(fixtures.lists.main.id)", waitingFor: try openTask().title)
+        let taskTitle = try openTask().title
+        let app = try open("/lists/\(fixtures.lists.main.id)", waitingFor: taskTitle)
         let field = try input(app, where: "elementType == %d", XCUIElement.ElementType.textView.rawValue,
                               named: "the list's quick add")
         try check(app, field, named: "list quick add") {
             XCTAssertTrue(self.onScreen(app, app.webViews.staticTexts[self.fixtures.lists.main.name].firstMatch)
-                          || app.webViews.staticTexts[try self.openTask().title].exists,
+                          || app.webViews.staticTexts[taskTitle].exists,
                           "The list no longer shows after typing in its quick add")
         }
     }
