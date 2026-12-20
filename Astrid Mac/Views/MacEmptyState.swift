@@ -6,27 +6,45 @@
 #if os(macOS)
 import SwiftUI
 
-/// Pure copy per empty context (testable).
-enum MacEmptyCopy {
-    case noTasks, filteredOut, noListSelected, chatEmpty, searchPrompt, searchNoResults
+/// What an empty surface says (testable). An empty list's words are astrid-core's `emptyState`
+/// answer, the same iOS and web say (ADEV-958); the Mac's own `mac.empty.*` lines for a list, a
+/// filtered list, a search and the chat are gone, and the others say iOS's words.
+enum MacEmptyCopy: Equatable {
+    /// An empty list, filtered empty or not: `EmptyListCopy`'s words for it.
+    case list(String)
+    case noListSelected, chatEmpty, searchPrompt, searchNoResults
 
-    // Astrid's own voice is part of the product, so these are localized like every other string
-    // (task 2eb3a080) — they were the last hardcoded English left on Mac.
     var message: String {
         switch self {
-        case .noTasks:        return NSLocalizedString("mac.empty.no_tasks", comment: "")
-        case .filteredOut:    return NSLocalizedString("mac.empty.filtered_out", comment: "")
-        case .noListSelected: return NSLocalizedString("mac.empty.no_list_selected", comment: "")
-        case .chatEmpty:      return Brand.localized("mac.empty.chat")
-        case .searchPrompt:   return NSLocalizedString("mac.empty.search_prompt", comment: "")
-        case .searchNoResults: return NSLocalizedString("mac.empty.search_none", comment: "")
+        case .list(let words):  return words
+        case .noListSelected:   return NSLocalizedString("mac.empty.no_list_selected", comment: "")
+        case .chatEmpty:        return NSLocalizedString("chat.empty", comment: "")
+        case .searchPrompt:     return NSLocalizedString("tasks.search_tasks_placeholder", comment: "")
+        case .searchNoResults:  return NSLocalizedString("messages.no_results", comment: "")
         }
     }
     var detail: String? {
         switch self {
-        case .filteredOut: return NSLocalizedString("mac.empty.filtered_out_detail", comment: "")
+        case .chatEmpty: return NSLocalizedString("chat.empty.hint", comment: "")
         case .searchPrompt: return NSLocalizedString("mac.search_hint", comment: "")
         default: return nil
+        }
+    }
+    /// The open list's words, filtered empty or not, as iOS says them (ADEV-958). The Mac's My
+    /// Tasks selection has an id of its own.
+    static func list(_ selectedListId: String?, in lists: [TaskList], myTasksId: String) -> MacEmptyCopy {
+        .list(EmptyListCopy.taskList(selectedListId: selectedListId == myTasksId ? "my-tasks" : selectedListId,
+                                     searchText: "", list: lists.first { $0.id == selectedListId }))
+    }
+
+    /// Which empty state, for the UI suite — the copy is localized (AITD-526).
+    var identifier: String {
+        switch self {
+        case .list: return "emptyState.noTasks"
+        case .noListSelected: return "emptyState.noListSelected"
+        case .chatEmpty: return "emptyState.chatEmpty"
+        case .searchPrompt: return "emptyState.searchPrompt"
+        case .searchNoResults: return "emptyState.searchNoResults"
         }
     }
 }
@@ -38,8 +56,7 @@ struct MacEmptyState: View {
 
     var body: some View {
         AstridSpeechBubble(message: copy.message, detail: copy.detail, density: .compact,
-                           // Which empty state, for the UI suite — the copy is localized (AITD-526).
-                           messageIdentifier: "emptyState.\(copy)")
+                           messageIdentifier: copy.identifier)
             .padding(.horizontal, Theme.spacing24)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

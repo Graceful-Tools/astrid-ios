@@ -176,13 +176,20 @@
 "messages.something_went_wrong" = "問題が発生しました";
 
 /* Empty States */
-"empty_state.my_tasks" = "%1$@へようこそ！最初のタスクを追加して始めましょう。";
-"empty_state.my_tasks_caught_up" = "すべて完了しました！現在割り当てられているタスクはありません。";
-"empty_state.today" = "今日の予定はありません！自由な時間を楽しむか、新しい予定を追加しましょう。";
 "empty_state.public_list" = "アイデアを世界と共有しましょう！タスクを追加してください。誰でもこのリストを見ることができます。";
-"empty_state.shared_list" = "コラボレーションを始めましょう！タスクを追加して共有リストを開始しましょう。";
-"empty_state.list_with_name" = "\"%@\"を埋めましょう！最初のタスクを追加して始めましょう。";
-"empty_state.default" = "考えを記録する準備はできましたか？最初のタスクを作成して始めましょう！";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "まだ割り当てられたタスクはありません！後で確認するか、チームのタスクを作成してください。";
+"empty.default" = "「%1$@」を埋めましょう！最初のタスクを追加して始めましょう。";
+"empty.default_no_name" = "整理整頓の時間です！最初のタスクを追加して始めましょう。";
+"empty.featured" = "このリストは現在空です！コピーして自分のものにし、タスクを追加し始めましょう。";
+"empty.my_tasks" = "全て完了しています！現在割り当てられたタスクはありません。リラックスする時間です！";
+"empty.no_lists" = "まだリストがありません。最初のリストを作成して始めましょう！";
+"empty.not_in_list" = "孤立したタスクはありません！すべてのタスクはリストに整理されています。";
+"empty.personal" = "考えを記録する準備は？タスクを追加をタップして最初のタスクを作成しましょう！";
+"empty.project" = "このプロジェクトにはまだ何もありません！タスクを追加して始めましょう。";
+"empty.public" = "アイデアを世界と共有しましょう！タスクを追加 - 誰でもこの公開リストを見ることができます。";
+"empty.shared" = "コラボレーションを始めましょう！この共有リストを開始するためにタスクを追加してください。";
+"empty.today" = "今日の予定はありません！自由時間を楽しむか、何か新しいことを追加しましょう。";
 "empty_state.board.inbox" = "整理するものはありません！ステータスのないタスクはここに入ります。";
 "empty_state.board.ready" = "待機中のタスクはありません！始められるタスクをここに移動しましょう。";
 "empty_state.board.doing" = "進行中のタスクはありません。「準備完了」から選んで始めましょう！";
@@ -198,7 +205,6 @@
 "board.card.new_question" = "新しい質問";
 "board.card.waiting_on_you" = "あなたを待っています · %@";
 "empty_state.board.custom" = "まだ何もありません！タスクをドラッグして進めましょう。";
-"empty_state.no_lists" = "リストがまだありません。最初のリストを作成して始めましょう！";
 
 /* Contacts */
 "contacts.synced_contacts" = "同期された連絡先";
@@ -1231,14 +1237,8 @@
 "selection.touch.delete" = "%d件を削除";
 "selection.touch.deselect_all" = "すべての選択を解除";
 "mac.delete_list_named" = "「%@」を削除";
-"mac.empty.chat" = "会話を始めましょう — あいさつするか、@%1$@ にメンションを。";
-"mac.empty.filtered_out" = "このリストのフィルタに一致するものはありません。";
-"mac.empty.filtered_out_detail" = "フィルタ（じょうごボタン）を調整すると、さらに表示されます。";
 "mac.empty.no_list_selected" = "リストを選ぶとタスクが表示されます。";
-"mac.empty.no_tasks" = "すべて完了！下からタスクを追加して始めましょう。";
 "mac.list_default_is" = "リストの既定 (%@)";
-"mac.empty.search_none" = "その検索に一致するタスクはありません。";
-"mac.empty.search_prompt" = "タスクを検索";
 
 "board.full_screen" = "フルスクリーン";
 "filter.button.active" = "フィルター適用中";
@@ -1719,7 +1719,6 @@
 "projects.color_invalid" = "この色は使えません。見本から選んでください。";
 "projects.name_required" = "プロジェクトには名前が必要です。";
 "projects.sort_list" = "リスト";
-"projects.view_empty" = "このプロジェクトのリストにタスクはありません";
 "project_view.add_to_list" = "リストに追加";
 "project_view.adding_to" = "%@ に追加";
 "project_view.default_list" = "%@（デフォルトのリスト）";

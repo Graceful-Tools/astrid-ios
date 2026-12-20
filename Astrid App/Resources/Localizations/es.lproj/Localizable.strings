@@ -173,13 +173,20 @@
 "messages.something_went_wrong" = "Algo salió mal";
 
 /* Empty States */
-"empty_state.my_tasks" = "¡Bienvenido a %1$@! Agrega tu primera tarea para comenzar.";
-"empty_state.my_tasks_caught_up" = "¡Estás al día! No hay tareas asignadas ahora. ¡Hora de relajarse!";
-"empty_state.today" = "¡Nada programado para hoy! Disfruta el tiempo libre o agrega algo nuevo.";
 "empty_state.public_list" = "¡Comparte tus ideas con el mundo! Agrega tareas - todos pueden ver esta lista pública.";
-"empty_state.shared_list" = "¡Comienza a colaborar! Agrega una tarea para iniciar esta lista compartida.";
-"empty_state.list_with_name" = "¡Llenemos \"%@\"! Agrega tu primera tarea para comenzar.";
-"empty_state.default" = "¿Listo para capturar tus pensamientos? ¡Crea tu primera tarea para comenzar!";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "¡No hay tareas asignadas aún! Vuelve más tarde o crea tareas para tu equipo.";
+"empty.default" = "¡Llenemos \"%1$@\"! Agrega tu primera tarea para comenzar.";
+"empty.default_no_name" = "¡Hora de organizarse! Agrega tu primera tarea para comenzar.";
+"empty.featured" = "¡Esta lista está vacía ahora! Cópiala para hacerla tuya y empezar a agregar tareas.";
+"empty.my_tasks" = "¡Estás al día! No hay tareas asignadas ahora. ¡Hora de relajarse!";
+"empty.no_lists" = "Aún no hay listas. ¡Crea tu primera lista para comenzar!";
+"empty.not_in_list" = "¡No hay tareas huérfanas! Todas tus tareas están organizadas en listas.";
+"empty.personal" = "¿Listo para capturar tus pensamientos? ¡Toca agregar tarea para crear tu primera tarea!";
+"empty.project" = "¡Aún no hay nada en este proyecto! Agrega una tarea para ponerlo en marcha.";
+"empty.public" = "¡Comparte tus ideas con el mundo! Agrega tareas - todos pueden ver esta lista pública.";
+"empty.shared" = "¡Comienza a colaborar! Agrega una tarea para iniciar esta lista compartida.";
+"empty.today" = "¡Nada programado para hoy! Disfruta el tiempo libre o agrega algo nuevo.";
 "empty_state.board.inbox" = "¡Nada nuevo que ordenar! Las tareas sin estado aparecen aquí.";
 "empty_state.board.ready" = "¡Nada en cola! Mueve una tarea aquí cuando esté lista para empezar.";
 "empty_state.board.doing" = "Nada en curso. ¡Elige algo de Listo y ponte en marcha!";
@@ -195,7 +202,6 @@
 "board.card.new_question" = "Nueva pregunta";
 "board.card.waiting_on_you" = "Esperando por ti · %@";
 "empty_state.board.custom" = "¡Aún no hay nada aquí! Arrastra una tarea para hacerla avanzar.";
-"empty_state.no_lists" = "Aún no hay listas. ¡Crea tu primera lista para comenzar!";
 
 /* Contacts */
 "contacts.synced_contacts" = "Contactos Sincronizados";
@@ -1247,14 +1253,8 @@
 "selection.touch.delete" = "Eliminar %d";
 "selection.touch.deselect_all" = "Deseleccionar todo";
 "mac.delete_list_named" = "Eliminar “%@”";
-"mac.empty.chat" = "Empieza la conversación: saluda o menciona a @%1$@.";
-"mac.empty.filtered_out" = "Nada coincide con los filtros de esta lista.";
-"mac.empty.filtered_out_detail" = "Ajusta los filtros (botón de embudo) para ver más.";
 "mac.empty.no_list_selected" = "Elige una lista para ver tus tareas.";
-"mac.empty.no_tasks" = "¡Todo listo! Añade una tarea abajo para empezar.";
 "mac.list_default_is" = "Predeterminado de la lista (%@)";
-"mac.empty.search_none" = "Ninguna tarea coincide con esa búsqueda.";
-"mac.empty.search_prompt" = "Busca en tus tareas";
 
 "board.full_screen" = "Pantalla completa";
 "filter.button.active" = "Filtrado";
@@ -1735,7 +1735,6 @@
 "projects.color_invalid" = "Ese color no se puede usar. Elige una de las muestras.";
 "projects.name_required" = "Un proyecto necesita un nombre.";
 "projects.sort_list" = "Lista";
-"projects.view_empty" = "No hay tareas en las listas de este proyecto";
 "project_view.add_to_list" = "Añadir a la lista";
 "project_view.adding_to" = "Añadiendo a %@";
 "project_view.default_list" = "%@, lista predeterminada";

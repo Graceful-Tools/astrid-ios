@@ -175,13 +175,20 @@
 "messages.something_went_wrong" = "Qualcosa è andato storto";
 
 /* Empty States */
-"empty_state.my_tasks" = "Benvenuto su %1$@! Aggiungi il tuo primo compito per iniziare.";
-"empty_state.my_tasks_caught_up" = "Sei in pari! Nessun compito assegnato al momento.";
-"empty_state.today" = "Nulla in programma per oggi! Goditi il tempo libero.";
 "empty_state.public_list" = "Condividi le tue idee! Aggiungi compiti - chiunque può vedere questa lista.";
-"empty_state.shared_list" = "Inizia a collaborare! Aggiungi un compito a questa lista condivisa.";
-"empty_state.list_with_name" = "Riempiamo \"%@\"! Aggiungi il tuo primo compito.";
-"empty_state.default" = "Pronto a catturare i tuoi pensieri? Crea il tuo primo compito!";
+/* The empty list (core emptyState, ADEV-945 / ADEV-958): astrid-core's strings, verbatim. */
+"empty.assigned" = "Nessuna attività assegnata ancora! Controlla più tardi o crea attività per il tuo team.";
+"empty.default" = "Riempiamo \"%1$@\"! Aggiungi la tua prima attività per iniziare.";
+"empty.default_no_name" = "È ora di organizzarsi! Aggiungi la tua prima attività per iniziare.";
+"empty.featured" = "Questa lista è vuota al momento! Copiala per farla tua e inizia ad aggiungere attività.";
+"empty.my_tasks" = "Sei in pari! Nessuna attività assegnata al momento. È ora di rilassarsi!";
+"empty.no_lists" = "Ancora nessuna lista. Crea la tua prima lista per iniziare!";
+"empty.not_in_list" = "Nessuna attività orfana! Tutte le tue attività sono organizzate in liste.";
+"empty.personal" = "Pronto a catturare i tuoi pensieri? Tocca aggiungi attività per creare la tua prima attività!";
+"empty.project" = "Ancora niente in questo progetto! Aggiungi un'attività per avviarlo.";
+"empty.public" = "Condividi le tue idee con il mondo! Aggiungi attività - chiunque può vedere questa lista pubblica.";
+"empty.shared" = "Inizia a collaborare! Aggiungi un'attività per far partire questa lista condivisa.";
+"empty.today" = "Niente in programma per oggi! Goditi il tempo libero o aggiungi qualcosa di nuovo.";
 "empty_state.board.inbox" = "Niente di nuovo da smistare! Le attività senza stato arrivano qui.";
 "empty_state.board.ready" = "Niente in coda! Sposta qui un'attività quando è pronta per iniziare.";
 "empty_state.board.doing" = "Niente in corso. Scegli qualcosa da Pronto e inizia!";
@@ -197,7 +204,6 @@
 "board.card.new_question" = "Nuova domanda";
 "board.card.waiting_on_you" = "In attesa di te · %@";
 "empty_state.board.custom" = "Ancora niente qui! Trascina un'attività per farla avanzare.";
-"empty_state.no_lists" = "Nessuna lista ancora. Crea la tua prima lista!";
 
 /* Contacts */
 "contacts.synced_contacts" = "Contatti sincronizzati";
@@ -1231,14 +1237,8 @@
 "selection.touch.delete" = "Elimina %d";
 "selection.touch.deselect_all" = "Deseleziona tutto";
 "mac.delete_list_named" = "Elimina “%@”";
-"mac.empty.chat" = "Inizia la conversazione: saluta o menziona @%1$@.";
-"mac.empty.filtered_out" = "Nessun elemento corrisponde ai filtri di questo elenco.";
-"mac.empty.filtered_out_detail" = "Modifica i filtri (pulsante imbuto) per vedere altro.";
 "mac.empty.no_list_selected" = "Scegli un elenco per vedere le tue attività.";
-"mac.empty.no_tasks" = "Tutto fatto! Aggiungi un'attività qui sotto per iniziare.";
 "mac.list_default_is" = "Predefinito dell'elenco (%@)";
-"mac.empty.search_none" = "Nessuna attività corrisponde a questa ricerca.";
-"mac.empty.search_prompt" = "Cerca tra le tue attività";
 
 "board.full_screen" = "Schermo intero";
 "filter.button.active" = "Filtrato";
@@ -1719,7 +1719,6 @@
 "projects.color_invalid" = "Questo colore non si può usare. Scegline uno tra i campioni.";
 "projects.name_required" = "Un progetto deve avere un nome.";
 "projects.sort_list" = "Lista";
-"projects.view_empty" = "Nessuna attività nelle liste di questo progetto";
 "project_view.add_to_list" = "Aggiungi alla lista";
 "project_view.adding_to" = "Aggiunta a %@";
 "project_view.default_list" = "%@, lista predefinita";
