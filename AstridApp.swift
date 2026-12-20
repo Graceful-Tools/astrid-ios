@@ -87,6 +87,23 @@ struct AstridApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            // The web keyboard check (ADEV-984): the web app in place of the native one, so the
+            // native quick add never takes the keyboard. Debug and UI-test runs only.
+            if let check = WebKeyboardCheck.configuration(arguments: ProcessInfo.processInfo.arguments,
+                                                          cookie: UITestSession.injectedCookie,
+                                                          serverBaseURL: Constants.API.baseURL) {
+                WebKeyboardCheckView(configuration: check)
+            } else {
+                rootView
+            }
+            #else
+            rootView
+            #endif
+        }
+    }
+
+    private var rootView: some View {
             contentView
                 .preferredColorScheme(themeMode.colorScheme)
                 // "A new Astrid is ready" (AITD-383). Silent unless the backend says otherwise,
@@ -244,7 +261,6 @@ struct AstridApp: App {
                 } message: {
                     Text("We're sorry to hear that. Would you like to report an issue or send us feedback?")
                 }
-        }
     }
 
     @ViewBuilder
