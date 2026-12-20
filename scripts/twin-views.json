@@ -7,7 +7,9 @@
       "what": "the composer at the foot of a list, board and project",
       "ios": ["Astrid App/Views/Tasks/QuickAddTaskView.swift", "Astrid App/Views/Tasks/QuickAddPickerSheet.swift"],
       "mac": ["Astrid Mac/Views/MacQuickAddBar.swift"],
-      "platform": []
+      "platform": [
+        "ADEV-962: MacQuickAddBar's ⊕ asks the core composer's afterCreate, as QuickAddTaskView's plus has since ADEV-957: the Mac catching up to iOS; nothing changes on iOS"
+      ]
     },
     {
       "pattern": "task-row",

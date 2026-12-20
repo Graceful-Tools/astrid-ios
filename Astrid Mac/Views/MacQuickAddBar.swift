@@ -36,7 +36,8 @@ struct MacQuickAddBar: View {
     /// appear and whenever `focusKey` changes.
     var takesFocus = false
     var focusKey: String = ""
-    /// ⊕ adds the task AND opens it (iOS / web parity); Return just adds.
+    /// ⊕ adds the task AND opens it where the core's composer opens one (a list; ADEV-962, as
+    /// iOS); Return just adds.
     var onOpen: ((Task) -> Void)? = nil
     /// A project's lists, offered in the defaults popover (ADEV-927); empty outside a project.
     /// The caller owns the choice and passes the chosen list back in as `list`.
@@ -148,8 +149,8 @@ struct MacQuickAddBar: View {
             }
 
             // Right: one slot, as on iOS (ADEV-808): the mic while the field is empty, ⊕ once
-            // there is something to add. ⊕ adds the task AND opens its details (iOS / web
-            // parity); Return just adds.
+            // there is something to add. ⊕ adds the task and, where the core's composer opens
+            // one (a list, ADEV-962), opens its details, as iOS; Return just adds.
             switch VoiceAdd.trailingControl(
                 text: draftTitle,
                 micAvailable: VoiceAdd.showsMic(speechAvailable: VoiceAddRecorder.isSupported, enabled: voiceAddEnabled),
@@ -354,24 +355,21 @@ struct MacQuickAddBar: View {
             listChoices: offeredLists, chosenListId: list?.id, onChooseList: onChooseList)
     }
 
-    /// Where this bar is, for the core's composer model (ADEV-957): a board column, a project
-    /// (it was handed the project's lists), or a list.
+    /// Where this bar is, for the core's composer model (ADEV-957).
     private var surface: ComposerRule.Surface {
-        switch (column != nil, listChoices.isEmpty) {
-        case (true, true): return .boardColumn
-        case (true, false): return .projectBoardColumn
-        case (false, false): return .project
-        case (false, true): return .list
-        }
+        MacAddTaskBar.surface(inColumn: column != nil, hasListChoices: !listChoices.isEmpty)
+    }
+
+    /// The core's composer for this bar: on its list, or on the project's lists.
+    private var composer: ComposerRule.Composer? {
+        try? ComposerRule.ask(surface: surface, list: listChoices.isEmpty ? list : nil,
+                              lists: listChoices, currentUserId: auth.userId, widthClass: .wide)
     }
 
     /// The List row's lists: the project's lists narrowed by the core's composer model to the ones
     /// this person may add to, in its order; empty when it draws no List row (ADEV-957).
     private var offeredLists: [TaskList] {
-        guard !listChoices.isEmpty,
-              let composer = try? ComposerRule.ask(surface: surface, lists: listChoices,
-                                                   currentUserId: auth.userId,
-                                                   widthClass: .wide) else { return [] }
+        guard !listChoices.isEmpty, let composer else { return [] }
         return composer.listChoices(in: listChoices)
     }
 
@@ -441,6 +439,9 @@ struct MacQuickAddBar: View {
         draftAssigneeOverride = nil
         let assigneeId = assigneeOverride == "unassigned" ? nil : (assigneeOverride ?? args.assigneeId)
         let onOpen = onOpen
+        // ⊕ opens the new task where the core's composer says a create opens it, as iOS's plus
+        // does (ADEV-962): a list, not a board column or a project. Return only adds.
+        let opensAfter = openDetails && MacAddTaskBar.plusOpensTask(composer, on: surface)
         AppActions.perform(column == nil ? "Add task" : "Add card") {
             // Typed into the Waiting column, the core asks what it waits for (AITD-631): the
             // prompt creates it with the answer, and Cancel creates nothing.
@@ -457,7 +458,7 @@ struct MacQuickAddBar: View {
                 if complete {
                     _ = try await TaskService.shared.completeTask(id: created.id, completed: true, task: created)
                 }
-                if openDetails { onOpen?(created) }
+                if opensAfter { onOpen?(created) }
             }
         }
     }
