@@ -75,6 +75,9 @@ struct TaskListView: View {
     @StateObject private var search = TaskSearchModel()
     /// The list's rows, answered by astrid-core (AITD-460) — the same model the Mac uses.
     @StateObject private var listRows = ListRowsModel()
+    /// Each list's board-state filter (ADEV-969), kept on this device — for the filter button;
+    /// `listRows` applies it to the rows itself.
+    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
@@ -447,7 +450,8 @@ struct TaskListView: View {
             } else if let list = selectedList, canShowListSettings {
                 // "Filters are on" (ADEV-702): the same state as a list and as a board,
                 // which follows the list's filters since core ADEV-695.
-                let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
+                let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board,
+                                                          hiddenStatuses: statusFilters.hidden(listId: list.id))
                 Button {
                     showingListSettings = true
                 } label: {

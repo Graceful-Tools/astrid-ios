@@ -2097,3 +2097,9 @@
 "view_mode.list" = "Elenco";
 "view_mode.board" = "Bacheca";
 "view_mode.messages" = "Messaggi";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "Stato della bacheca";
+"lists.board_state.all" = "Tutti gli stati";
+"lists.board_state.shown" = "%1$d stati su %2$d";
+"lists.board_state.show_all" = "Mostra tutti gli stati";

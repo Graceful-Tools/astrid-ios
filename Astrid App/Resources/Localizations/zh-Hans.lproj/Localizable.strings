@@ -2097,3 +2097,9 @@
 "view_mode.list" = "列表";
 "view_mode.board" = "看板";
 "view_mode.messages" = "消息";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "看板状态";
+"lists.board_state.all" = "所有状态";
+"lists.board_state.shown" = "%2$d 个状态中的 %1$d 个";
+"lists.board_state.show_all" = "显示所有状态";

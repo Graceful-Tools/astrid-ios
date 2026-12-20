@@ -23,13 +23,15 @@ enum ListViewFilters {
     }
 
     /// The list view also hides by completion.
-    static func hidesTasksInList(_ list: TaskList) -> Bool {
-        hidesTasksOnBoard(list) || isOn(list.filterCompletion, off: "default")
+    /// It also hides by board state (ADEV-969): `hiddenStatuses` is the list's
+    /// `ListStatusFilterStore` value, kept on this device, so it is passed in.
+    static func hidesTasksInList(_ list: TaskList, hiddenStatuses: [String] = []) -> Bool {
+        hidesTasksOnBoard(list) || isOn(list.filterCompletion, off: "default") || !hiddenStatuses.isEmpty
     }
 
     /// Which applies to the view on screen.
-    static func hidesTasks(_ list: TaskList, onBoard: Bool) -> Bool {
-        onBoard ? hidesTasksOnBoard(list) : hidesTasksInList(list)
+    static func hidesTasks(_ list: TaskList, onBoard: Bool, hiddenStatuses: [String] = []) -> Bool {
+        onBoard ? hidesTasksOnBoard(list) : hidesTasksInList(list, hiddenStatuses: hiddenStatuses)
     }
 
     /// My Tasks hides tasks (ADEV-740): a priority subset (all four is everything), a due date, an

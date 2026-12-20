@@ -7,6 +7,9 @@ struct ListSortFiltersTab: View {
     @ObservedObject private var memberService = ListMemberService.shared
     /// Whether a trade-off policy applies, which offers the Policy sort (ADEV-321).
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
+    /// The board-state filter (ADEV-969), kept on this device rather than on the list.
+    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
+    @ObservedObject private var projectService = ProjectService.shared
 
     let list: TaskList
     let onUpdate: (TaskList) -> Void
@@ -157,6 +160,8 @@ struct ListSortFiltersTab: View {
                     }
                 }
                 .onChange(of: filterInLists) { saveSettings() }
+
+                boardStatePicker
             }
 
             // Clear Filters — and, on a list whose server knows about a shared default view, the
@@ -270,6 +275,40 @@ struct ListSortFiltersTab: View {
         .task(id: list.id) { await tradeoffPolicy.load(listId: list.id) }
     }
 
+    /// Board state (ADEV-969): a multi-select over the board's columns, every one ticked until
+    /// you untick it — "only Ideas", or "Waiting and Ideas". Unticking the last one shows all.
+    private var boardStatePicker: some View {
+        let columns = ListStatusFilterStore.columns(for: list, projects: projectService.projects)
+        let hidden = statusFilters.hidden(listId: list.id)
+        return Menu {
+            ForEach(columns) { column in
+                Toggle(column.name, isOn: Binding(
+                    get: { !hidden.contains(column.id) },
+                    set: { _ in
+                        statusFilters.setHidden(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns),
+                                                listId: list.id)
+                    }))
+            }
+            if !hidden.isEmpty {
+                Divider()
+                Button(NSLocalizedString("lists.board_state.show_all", comment: "")) {
+                    statusFilters.setHidden([], listId: list.id)
+                }
+            }
+        } label: {
+            HStack {
+                Text(NSLocalizedString("lists.board_state", comment: ""))
+                    .foregroundColor(palette.textPrimary)
+                Spacer()
+                Text(ListStatusFilter.summary(hidden: hidden, columns: columns))
+                    .foregroundColor(palette.textMuted)
+            }
+        }
+        // Several taps to pick "Waiting and Ideas": the menu stays open between them.
+        .menuActionDismissBehavior(.disabled)
+        .accessibilityIdentifier("boardStateFilter")
+    }
+
     private var hasActiveFilters: Bool {
         return sortBy != "auto"
             || filterCompletion != "default"
@@ -279,6 +318,7 @@ struct ListSortFiltersTab: View {
             || filterAssignedBy != "all"
             || filterRepeating != "all"
             || filterInLists != "dont_filter"
+            || !statusFilters.hidden(listId: list.id).isEmpty
     }
 
     /// The list as the cache holds it now: `followsDefaultView` changes under this view as the
@@ -288,6 +328,8 @@ struct ListSortFiltersTab: View {
     }
 
     private func clearFilters() {
+        // The board-state filter is this device's, so it clears either way (ADEV-969).
+        statusFilters.setHidden([], listId: list.id)
         switch ListDefaultView.clearAction(for: currentList) {
         case .returnToDefault:
             _Concurrency.Task {

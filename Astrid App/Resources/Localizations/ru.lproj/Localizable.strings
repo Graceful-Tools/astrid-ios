@@ -2097,3 +2097,9 @@
 "view_mode.list" = "Список";
 "view_mode.board" = "Доска";
 "view_mode.messages" = "Сообщения";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "Состояние доски";
+"lists.board_state.all" = "Все состояния";
+"lists.board_state.shown" = "%1$d из %2$d состояний";
+"lists.board_state.show_all" = "Показать все состояния";
