@@ -425,7 +425,12 @@ struct iPadTaskManagerView: View {
         // input sat under the docked keyboard (ADEV-963, builds 1756/1757). It keeps the room the
         // app measures, as every stack's screens do.
         .ignoresFloatingKeyboard()
-        .frame(width: width)
+        // Leading, and clipped: content wider than the pane (the chat panel still leaving while
+        // the pane shrinks to its rail) used to be centred on the pane, which pushed the button
+        // out of the rail and over the list (ADEV-1000). The button belongs to the pane, so it
+        // stays at the pane's own edge and nothing of the pane draws outside it.
+        .frame(width: width, alignment: .topLeading)
+        .clipped()
         .background(themeBackground)
         .overlay(alignment: .leading) { Divider() }
     }
