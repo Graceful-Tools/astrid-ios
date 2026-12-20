@@ -107,36 +107,17 @@ struct QuickAddPickerSheet: View {
     /// Who: unassigned, then the members and agents. Scrolls for a large team.
     private var assigneeList: some View {
         ScrollView {
-            VStack(spacing: Theme.spacing8) {
-                // Unassigned option
-                AssigneeOptionButton(
-                    user: nil,
-                    isSelected: selectedAssigneeId == nil,
-                    isCurrentUser: false,
-                    colorScheme: colorScheme
-                ) {
-                    let impact = UIImpactFeedbackGenerator(style: .light)
-                    impact.impactOccurred()
-                    selectedAssigneeId = nil
-                    dismiss()
-                }
-
-                // Member options (including AI agents)
-                ForEach(allMembers) { member in
-                    AssigneeOptionButton(
-                        user: member,
-                        isSelected: selectedAssigneeId == member.id,
-                        isCurrentUser: member.id == authManager.currentUser?.id,
-                        isAIAgent: member.isAIAgent == true,
-                        colorScheme: colorScheme
-                    ) {
-                        let impact = UIImpactFeedbackGenerator(style: .light)
-                        impact.impactOccurred()
-                        selectedAssigneeId = member.id
-                        dismiss()
-                    }
-                }
-            }
+            // The task details' own Who editor, in quick add's layout (ADEV-959). Every tap
+            // chooses and closes the sheet.
+            AssigneeEditor(rows: AssigneeRow.rows(people: allMembers,
+                                                  currentUserId: authManager.currentUser?.id),
+                           layout: .quickAdd,
+                           isSelected: { $0.userId == selectedAssigneeId },
+                           onPick: { row in
+                               UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                               selectedAssigneeId = row.userId
+                               dismiss()
+                           })
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -187,89 +168,4 @@ struct QuickAddPickerSheet: View {
         .accessibilityIdentifier("quickAdd.listPicker")
     }
 
-}
-
-// MARK: - Assignee Option Button
-
-private struct AssigneeOptionButton: View {
-    let user: User?
-    let isSelected: Bool
-    let isCurrentUser: Bool
-    var isAIAgent: Bool = false
-    let colorScheme: ColorScheme
-    @ThemedPalette private var palette
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Theme.spacing12) {
-                // Avatar or icon
-                if let user = user {
-                    CachedAsyncImage(url: user.image.flatMap { URL(string: $0) }) { image in
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } placeholder: {
-                        ZStack {
-                            Circle()
-                                .fill(Theme.accent)
-                            Text(user.name?.prefix(1).uppercased() ?? user.email?.prefix(1).uppercased() ?? "?")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(Theme.accentText)
-                        }
-                    }
-                    .frame(width: 36, height: 36)
-                    .clipShape(Circle())
-                } else {
-                    ZStack {
-                        Circle()
-                            .fill(palette.bgSecondary)
-                            .frame(width: 36, height: 36)
-                        Image(systemName: "person.slash")
-                            .font(.system(size: 16))
-                            .foregroundColor(palette.textMuted)
-                    }
-                }
-
-                // Name and subtitle
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(user?.displayName ?? NSLocalizedString("assignee.unassigned", comment: ""))
-                        .font(Theme.Typography.body())
-                        .foregroundColor(palette.textPrimary)
-
-                    if isCurrentUser {
-                        Text(NSLocalizedString("assignee.you", comment: ""))
-                            .font(Theme.Typography.caption2())
-                            .foregroundColor(palette.textMuted)
-                    } else if user?.isAIAgent == true {
-                        Text(NSLocalizedString("profile.ai_agent", comment: ""))
-                            .font(Theme.Typography.caption2())
-                            .foregroundColor(palette.textMuted)
-                    }
-                }
-
-                Spacer()
-
-                // Checkmark
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundColor(Theme.accent)
-                        .font(.system(size: 16, weight: .semibold))
-                }
-            }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing8)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                    .fill(isSelected
-                          ? (palette.bgSecondary)
-                          : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                    .stroke(isSelected ? Theme.accent : Color.clear, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-    }
 }
