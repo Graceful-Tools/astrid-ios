@@ -519,7 +519,14 @@ With a cap of 1, work the task in the loop tree as before and skip this section.
    files, claim one and leave the other for the next run. Post each task's strategy comment.
 3. **One worktree per task**, from the loop's main:
    `git worktree add ../astrid-ios-worktrees/<KEY> -b fix/<key>-<slug> $ASTRID_FIXALL_MAIN_BRANCH`.
-4. **One subagent per task, all started in one message** (the Agent tool, in the background).
+4. **One subagent per task, all started in one message, in the foreground** (the Agent tool,
+   never `run_in_background`). Several Agent calls in one message already run side by side, and
+   the turn waits for every one. In `claude -p` the process ends when the main turn does, and a
+   background subagent dies with it: on 2026-12-20 a run started three in the background, ended
+   13 minutes later, and left all three tasks uncommitted in their worktrees with their leases
+   lapsing. If a subagent stops early, resume it with SendMessage before the turn ends.
+   **A task whose worktree already exists** (its comments name it) is resumed from there: the
+   brief says to commit what is in it first, then carry on.
    A subagent knows only its brief, so the brief says:
    - the task id and uuid, and its worktree's absolute path;
    - work only in that worktree, with Read, Grep, Edit and Write by absolute path; run git as
@@ -534,7 +541,8 @@ With a cap of 1, work the task in the loop tree as before and skip this section.
    - commit on its branch (the message in `../astrid-ios-worktrees/<KEY>.msg`, passed with `-F`)
      and report the sha, the tests it ran, and what is left. A slice that is left goes in the
      report, not in an uncommitted file.
-   While they work, the main session starts no build of its own.
+   While they work, the main session starts no build of its own, and **does not end its turn
+   until every subagent has reported** and its branch is committed.
 5. **Merge each branch as its subagent reports.** Read its diff, then
    `git merge --no-ff fix/<key>-<slug>` in the loop tree. A small conflict is resolved there.
    A large one leaves that task out: push its branch, comment where it stopped, and put it back

@@ -256,9 +256,24 @@ export function hookOutput(behavior, message) {
 }
 
 /** The claims file holds one task id per claim, newest last. */
-export function taskFromClaims(text) {
+export function taskFromClaims(text, request) {
   const lines = String(text ?? '').split('\n').map(s => s.trim()).filter(Boolean);
+  const key = worktreeTaskKey(request);
+  const named = key && lines.find(l => l.toUpperCase() === key);
+  if (named) return named;
   return lines.length ? lines[lines.length - 1] : null;
+}
+
+/**
+ * The task a request's worktree is named for: `../astrid-ios-worktrees/ADEV-984`, or
+ * `…-worktrees/adev-1024-two-view`, gives ADEV-984 / ADEV-1024. A batch run builds each task in its
+ * own worktree (2026-12-20), so this says which of the run's claims the request belongs to.
+ */
+export function worktreeTaskKey(request) {
+  const input = request?.tool_input ?? {};
+  const text = String(input.command ?? input.file_path ?? input.path ?? '');
+  const m = /astrid-(?:ios|web|core)-worktrees\/(?:[a-z]+-)?([a-z]+)-(\d+)\b/i.exec(text);
+  return m ? `${m[1].toUpperCase()}-${m[2]}` : null;
 }
 
 // ── Allowed without asking ─────────────────────────────────────────────────────────────────────

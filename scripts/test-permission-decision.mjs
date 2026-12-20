@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait, timeoutMessage, givesBackAfterWait, APPROVAL_WAIT_DEFAULT_SECONDS,
+  requestSignature, decisionComment, readAnswer, nextStep, hookOutput, taskFromClaims, worktreeTaskKey, approversOf, plainForm, AGENT_ID, waitingHandBack, resumeAfterWait, timeoutMessage, givesBackAfterWait, APPROVAL_WAIT_DEFAULT_SECONDS,
 } from './lib/permission-decision.mjs';
 
 const bash = { tool_name: 'Bash', tool_input: { command: 'curl -s https://example.com', description: 'Fetch it' } };
@@ -125,6 +125,25 @@ test('ADEV-249 the hook prints the PermissionRequest decision shape', () => {
 test('ADEV-249 the task asked on is the run\'s latest claim', () => {
   assert.equal(taskFromClaims('a\nb\n'), 'b');
   assert.equal(taskFromClaims(''), null);
+});
+
+// 2026-12-20: a batch run's subagents each work one task in their own worktree. Their requests were
+// all asked on the run's latest claim, a web task Jon had already closed, so the cards for ADEV-1024,
+// ADEV-984 and ADEV-1004 sat on ADEV-1015. A request that names a task's worktree is asked there.
+test('a request in a task\'s worktree is asked on that task', () => {
+  const claims = 'ADEV-1024\nADEV-984\nc911f74a-fb48-44ea-988c-507eb55472da\n';
+  const req = cmd => ({ tool_name: 'Bash', tool_input: { command: cmd } });
+  assert.equal(taskFromClaims(claims, req('git -C ../astrid-ios-worktrees/ADEV-984 add -A')), 'ADEV-984');
+  assert.equal(taskFromClaims(claims, req('git -C ../astrid-ios-worktrees/adev-1024-two-view commit -F x')), 'ADEV-1024');
+  assert.equal(taskFromClaims(claims, { tool_name: 'Edit', tool_input: { file_path: '/u/mycode/astrid-ios-worktrees/ADEV-1024/a.swift' } }), 'ADEV-1024');
+  // No worktree in the request: the latest claim, as before.
+  assert.equal(taskFromClaims(claims, req('npm run predeploy')), 'c911f74a-fb48-44ea-988c-507eb55472da');
+  // Claims hold uuids in a real run: the hook looks the worktree's identifier up (worktreeTaskKey).
+  assert.equal(worktreeTaskKey(req('git -C ../astrid-ios-worktrees/ADEV-984 add -A')), 'ADEV-984');
+  assert.equal(worktreeTaskKey(req('git -C ../astrid-web-worktrees/android-ADEV-729 push')), 'ADEV-729');
+  assert.equal(worktreeTaskKey(req('git -C ../astrid-ios-worktrees/fixall-batch status')), null);
+  // A worktree for a task that is not the run's: never asked there.
+  assert.equal(taskFromClaims(claims, req('git -C ../astrid-ios-worktrees/ADEV-7 add -A')), 'c911f74a-fb48-44ea-988c-507eb55472da');
 });
 
 // --- What stalled ADEV-328 for 13 hours (2026-11-27) -------------------------------------------
