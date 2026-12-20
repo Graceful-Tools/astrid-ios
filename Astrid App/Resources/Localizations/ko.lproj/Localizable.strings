@@ -2099,3 +2099,9 @@
 "view_mode.list" = "목록";
 "view_mode.board" = "보드";
 "view_mode.messages" = "메시지";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "보드 상태";
+"lists.board_state.all" = "모든 상태";
+"lists.board_state.shown" = "상태 %2$d개 중 %1$d개";
+"lists.board_state.show_all" = "모든 상태 표시";

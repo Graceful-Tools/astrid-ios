@@ -45,6 +45,9 @@ struct MacListSortFiltersContent: View {
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
     /// For `followsDefaultView`, which the sheet's controls depend on (ADEV-698).
     @ObservedObject private var listService = ListService.shared
+    /// The board-state filter (ADEV-969), kept on this device rather than on the list.
+    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
+    @ObservedObject private var projectService = ProjectService.shared
 
     init(list: TaskList, showsSort: Bool = true) {
         self.list = list
@@ -81,6 +84,7 @@ struct MacListSortFiltersContent: View {
                 filterPicker(NSLocalizedString("tasks.assignee", comment: ""), selection: $assignee, options: MacListFilter.assignee)
                 filterPicker(NSLocalizedString("lists.assigned_by", comment: ""), selection: $assignedBy, options: MacListFilter.assignedBy)
                 filterPicker(NSLocalizedString("lists.repeating", comment: ""), selection: $repeatingFilter, options: MacListFilter.repeating)
+                boardStateRow
             }
 
             // Saved filter: converts THIS list, exactly as web's checkbox and iOS's toggle do.
@@ -122,6 +126,35 @@ struct MacListSortFiltersContent: View {
         }
     }
 
+    /// Board state (ADEV-969): the board's columns with checkmarks, every one ticked until you
+    /// untick it. The menu is iOS's; unticking the last one shows all.
+    private var boardStateRow: some View {
+        let columns = ListStatusFilterStore.columns(for: list, projects: projectService.projects)
+        let hidden = statusFilters.hidden(listId: list.id)
+        return GridRow {
+            MacFilterRows.label(NSLocalizedString("lists.board_state", comment: ""))
+            Menu(ListStatusFilter.summary(hidden: hidden, columns: columns)) {
+                ForEach(columns) { column in
+                    Toggle(column.name, isOn: Binding(
+                        get: { !hidden.contains(column.id) },
+                        set: { _ in
+                            statusFilters.setHidden(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns),
+                                                    listId: list.id)
+                        }))
+                }
+                if !hidden.isEmpty {
+                    Divider()
+                    Button(NSLocalizedString("lists.board_state.show_all", comment: "")) {
+                        statusFilters.setHidden([], listId: list.id)
+                    }
+                }
+            }
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityIdentifier("boardStateFilter")
+        }
+    }
+
     /// How many of the SIX controls this sheet offers are set. Gates the save link and Clear,
     /// so all three agree about what "has a filter" means (task 70d849f8).
     private var activeFilters: Int {
@@ -139,12 +172,14 @@ struct MacListSortFiltersContent: View {
     /// Clear is offered with something to clear — or, on a list with a default, while the person
     /// has a view of their own to leave.
     private var canClear: Bool {
-        activeFilters > 0
+        activeFilters > 0 || !statusFilters.hidden(listId: list.id).isEmpty
             || (ListDefaultView.clearAction(for: currentList) == .returnToDefault
                 && currentList.followsDefaultView == false)
     }
 
     private func clearFilters() {
+        // The board-state filter is this device's, so it clears either way (ADEV-969).
+        statusFilters.setHidden([], listId: list.id)
         switch ListDefaultView.clearAction(for: currentList) {
         case .returnToDefault:
             AppActions.perform("Return to list default view") {
@@ -238,11 +273,16 @@ enum MacFilterRows {
         }
     }
 
+    /// A row's label, in the first column.
+    static func label(_ title: String) -> some View {
+        Text(title).foregroundStyle(Theme.textPrimary)
+            .gridColumnAlignment(.leading)
+    }
+
     static func row(_ title: String, selection: Binding<String>,
                     options: [MacListFilter.Option]) -> some View {
         GridRow {
-            Text(title).foregroundStyle(Theme.textPrimary)
-                .gridColumnAlignment(.leading)
+            label(title)
             Picker(title, selection: selection) {
                 ForEach(options) { Text($0.label).tag($0.value) }
             }

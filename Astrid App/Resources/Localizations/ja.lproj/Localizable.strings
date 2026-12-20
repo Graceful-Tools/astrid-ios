@@ -2097,3 +2097,9 @@
 "view_mode.list" = "リスト";
 "view_mode.board" = "ボード";
 "view_mode.messages" = "メッセージ";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "ボード状態";
+"lists.board_state.all" = "すべての状態";
+"lists.board_state.shown" = "%2$d件中%1$d件の状態";
+"lists.board_state.show_all" = "すべての状態を表示";

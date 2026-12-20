@@ -2113,3 +2113,9 @@
 "view_mode.list" = "Liste";
 "view_mode.board" = "Tableau";
 "view_mode.messages" = "Messages";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "État du tableau";
+"lists.board_state.all" = "Tous les états";
+"lists.board_state.shown" = "%1$d états sur %2$d";
+"lists.board_state.show_all" = "Afficher tous les états";

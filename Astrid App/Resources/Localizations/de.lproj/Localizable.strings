@@ -2097,3 +2097,9 @@
 "view_mode.list" = "Liste";
 "view_mode.board" = "Board";
 "view_mode.messages" = "Nachrichten";
+
+// List filter by board state (ADEV-969; web listSettings.filters.statusFilter, ADEV-397)
+"lists.board_state" = "Board-Status";
+"lists.board_state.all" = "Alle Status";
+"lists.board_state.shown" = "%1$d von %2$d Status";
+"lists.board_state.show_all" = "Alle Status anzeigen";
