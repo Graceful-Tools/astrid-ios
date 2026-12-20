@@ -1214,19 +1214,24 @@ export const rules = [
   },
   {
     id: 'board-card-meta-shared',
-    why: 'ADEV-955: BoardCardMeta says what a board card\'s meta row shows and in what order, but only the Mac card called it; iOS rebuilt the same items inline from the id, completed, question, working and escalation helpers, so the two cards could drift. A card or row asks BoardCardMeta.items; only the item views themselves (BoardAttentionLine, AstridPill) read the helpers behind it.',
+    why: 'ADEV-955: BoardCardMeta says what a board card\'s meta row shows and in what order, but only the Mac card called it; iOS rebuilt the same items inline from the id, completed, question, working and escalation helpers, so the two cards could drift. A card or row asks BoardCardMeta.items; only the item views themselves (BoardAttentionLine, AstridPill) read the helpers behind it. And each card draws the items through BoardCardMetaItemView: the Mac card\'s own switch over them had drifted (a working pill that stopped ageing, an escalation note without its icon).',
     dirs: ['Astrid App/Views', 'Astrid Mac'],
-    itemViews: ['/BoardAttentionLine.swift', '/AstridPill.swift'],
+    itemViews: ['/BoardAttentionLine.swift', '/AstridPill.swift', '/BoardCardMetaItemView.swift'],
     run(ctx) {
       const violations = []
       for (const file of ctx.files(this.dirs)) {
         if (this.itemViews.some((name) => file.endsWith(name))) continue
-        ctx.lines(file).forEach((l, i) => {
+        const lines = ctx.lines(file)
+        const drawsMeta = lines.some((l) => !isComment(l) && /\bBoardCardMeta\.items\(/.test(l))
+        lines.forEach((l, i) => {
           if (isComment(l)) return
           const code = l.replace(/\/\/.*$/, '')
           if (/\b(TaskIdentifiers\.boardCardLabel|CompletedOnLabel\.text|TaskAttention\.(badge|line)|TaskWorkingLine\.line)\(/.test(code)) {
             violations.push({ file, line: i + 1,
               message: 'builds a board card\'s meta row by hand — draw BoardCardMeta.items' })
+          } else if (drawsMeta && /\bcase \.(identifier|completedOn|question|working|attention)\b/.test(code)) {
+            violations.push({ file, line: i + 1,
+              message: 'switches over a card\'s meta items by hand — draw each through BoardCardMetaItemView' })
           }
         })
       }
