@@ -29,8 +29,6 @@ struct QuickAddPickerSheet: View {
     @State private var lastMembers: [User]?
     @ObservedObject private var assigneePicks = AssigneePicks.shared
 
-    private let priorities: [Task.Priority] = [.none, .low, .medium, .high]
-
     /// A board that refuses a priority (AITD-491) is not offered one: the new task would drop it.
     private var offersPriority: Bool {
         TaskCapabilities.allows(.priority, listIds: listIds ?? [], lists: ListService.shared.lists)
@@ -94,19 +92,13 @@ struct QuickAddPickerSheet: View {
         case .priority:
             TwoColumnRow(label: NSLocalizedString("tasks.priority", comment: ""),
                          icon: row.mark.symbolName, glyph: row.mark.glyphText) {
-                HStack(spacing: Theme.spacing12) {
-                    ForEach(priorities, id: \.self) { priority in
-                        QuickAddPriorityButton(
-                            priority: priority,
-                            isSelected: selectedPriority == priority,
-                            colorScheme: colorScheme
-                        ) {
-                            let impact = UIImpactFeedbackGenerator(style: .light)
-                            impact.impactOccurred()
-                            selectedPriority = priority
-                            dismiss()
-                        }
-                    }
+                // The details' own editor, spread across the row (ADEV-959). Every tap chooses and
+                // closes the sheet, the current priority included.
+                PriorityEditor(selection: selectedPriority, layout: .quickAdd) { priority in
+                    let impact = UIImpactFeedbackGenerator(style: .light)
+                    impact.impactOccurred()
+                    selectedPriority = priority
+                    dismiss()
                 }
             }
         }
@@ -195,47 +187,6 @@ struct QuickAddPickerSheet: View {
         .accessibilityIdentifier("quickAdd.listPicker")
     }
 
-}
-
-// MARK: - Quick Add Priority Button (matches task details design)
-
-private struct QuickAddPriorityButton: View {
-    let priority: Task.Priority
-    let isSelected: Bool
-    let colorScheme: ColorScheme
-    @ThemedPalette private var palette
-    let action: () -> Void
-
-    private var priorityColor: Color { palette.priorityColor(priority) }
-
-    /// Symbol matching mobile web design
-    private var symbol: String {
-        switch priority {
-        case .none: return "○"   // Circle (U+25CB)
-        case .low: return "!"
-        case .medium: return "!!"
-        case .high: return "!!!"
-        }
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Text(symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .frame(width: 48, height: 44)
-                .foregroundColor(isSelected ? .white : priorityColor)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .fill(isSelected ? priorityColor : Color.clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .stroke(priorityColor, lineWidth: 1.5)
-                )
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-    }
 }
 
 // MARK: - Assignee Option Button

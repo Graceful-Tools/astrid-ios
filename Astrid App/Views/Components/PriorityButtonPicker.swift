@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// Horizontal 4-button priority picker matching mobile web design
-/// Displays: ○ (none), ! (low), !! (medium), !!! (high)
+/// The task details' priority control on iOS: the shared `PriorityEditor` (ADEV-959) with an
+/// optimistic save. Displays: ○ (none), ! (low), !! (medium), !!! (high)
 struct PriorityButtonPicker: View {
-    @Environment(\.colorScheme) var colorScheme
-    @ThemedPalette private var palette
     @Binding var priority: Task.Priority
     let onSave: ((Task.Priority) async throws -> Void)?
     /// Shows ONLY the selected priority; tap to change (Task 42013da7). Four 40pt buttons ate a
@@ -13,8 +11,6 @@ struct PriorityButtonPicker: View {
 
     @State private var showingPicker = false
 
-    private let priorities: [Task.Priority] = [.none, .low, .medium, .high]
-
     var body: some View {
         if compact {
             // A POPOVER of the real buttons, not a Menu. A menu renders its rows in the system's
@@ -22,33 +18,16 @@ struct PriorityButtonPicker: View {
             // this control (42013da7). The popover shows the same four coloured buttons the
             // full-width picker has always used.
             Button { showingPicker = true } label: {
-                Text(priority.symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .frame(minWidth: 30, minHeight: 28)
-                    .foregroundColor(priority == .none ? palette.priorityColor(priority) : .white)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                            .fill(priority == .none ? Color.clear : palette.priorityColor(priority))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                            .stroke(palette.priorityColor(priority), lineWidth: 1.5)
-                    )
+                PriorityFace.current(priority, layout: .detailCompact)
             }
             .buttonStyle(.plain)
             .fixedSize()
             .accessibilityLabel(Text(priority.pickerTitle))
             .popover(isPresented: $showingPicker) {
-                HStack(spacing: Theme.spacing12) {
-                    ForEach(priorities, id: \.self) { priorityLevel in
-                        PriorityButton(
-                            priority: priorityLevel,
-                            isSelected: priority == priorityLevel,
-                            colorScheme: colorScheme
-                        ) {
-                            await handlePriorityChange(priorityLevel)
-                            showingPicker = false
-                        }
+                PriorityEditor(selection: priority, layout: .detail) { tapped in
+                    _Concurrency.Task {
+                        await handlePriorityChange(tapped)
+                        showingPicker = false
                     }
                 }
                 .padding(Theme.spacing16)
@@ -57,16 +36,8 @@ struct PriorityButtonPicker: View {
                 .presentationCompactAdaptation(.popover)
             }
         } else {
-            HStack(spacing: Theme.spacing12) {
-                ForEach(priorities, id: \.self) { priorityLevel in
-                    PriorityButton(
-                        priority: priorityLevel,
-                        isSelected: priority == priorityLevel,
-                        colorScheme: colorScheme
-                    ) {
-                        await handlePriorityChange(priorityLevel)
-                    }
-                }
+            PriorityEditor(selection: priority, layout: .detail) { tapped in
+                _Concurrency.Task { await handlePriorityChange(tapped) }
             }
         }
     }
@@ -101,64 +72,6 @@ struct PriorityButtonPicker: View {
             }
         }
     }
-}
-
-/// Individual priority button
-struct PriorityButton: View {
-    let priority: Task.Priority
-    let isSelected: Bool
-    let colorScheme: ColorScheme
-    let action: () async -> Void
-    @ThemedPalette private var palette
-
-    var body: some View {
-        Button {
-            _Concurrency.Task {
-                await action()
-            }
-        } label: {
-            Text(priority.symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .frame(width: 40, height: 40)
-                .foregroundColor(isSelected ? .white : themeColor)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .fill(isSelected ? themeColor : Color.clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.radiusSmall)
-                        .stroke(themeColor, lineWidth: 1.5)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var themeColor: Color { palette.priorityColor(priority) }
-}
-
-// MARK: - Extension for Priority Symbols
-
-extension Task.Priority {
-    /// Symbol matching mobile web design
-    var symbol: String {
-        switch self {
-        case .none: return "○"   // Circle dot (U+25CB)
-        case .low: return "!"
-        case .medium: return "!!"
-        case .high: return "!!!"
-        }
-    }
-
-    /// Spoken/menu name — the ! symbols are unreadable in a menu and to VoiceOver.
-    var pickerTitle: String {
-        switch self {
-        case .none:   return NSLocalizedString("priority.none", comment: "")
-        case .low:    return NSLocalizedString("priority.low", comment: "")
-        case .medium: return NSLocalizedString("priority.medium", comment: "")
-        case .high:   return NSLocalizedString("priority.high", comment: "")
-        }
-    }
-    // Its colour is the theme's: `palette.priorityColor(_:)` (ADEV-954).
 }
 
 // MARK: - Preview

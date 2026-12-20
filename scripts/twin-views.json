@@ -7,7 +7,7 @@
       "what": "the composer at the foot of a list, board and project",
       "ios": ["Astrid App/Views/Tasks/QuickAddTaskView.swift", "Astrid App/Views/Tasks/QuickAddPickerSheet.swift"],
       "mac": ["Astrid Mac/Views/MacQuickAddBar.swift"],
-      "platform": []
+      "platform": ["ADEV-959: the iOS sheet's priority row draws the shared PriorityEditor, the editor MacPriorityPicker now wraps, which the Mac composer reaches through MacDraftDefaultsPicker; both composers draw one editor, so MacQuickAddBar itself has nothing to change"]
     },
     {
       "pattern": "task-row",
