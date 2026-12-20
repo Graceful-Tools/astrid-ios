@@ -767,6 +767,12 @@ struct TaskListView: View {
                                              outdentBandRowId: $outdentBandRowId,
                                              draggingTaskId: $draggingTaskId,
                                              onDrop: applyNesting))
+                // Swipe-to-delete only where core's delete plan applies it (ADEV-1025, D80).
+                // A featured public list is not held here, so it reads as editable; like the
+                // selection menu above, it offers nothing.
+                .deleteDisabled(isViewingFromFeatured
+                    || !BulkSelection.offersDelete(task, lists: listService.lists,
+                                                   userId: AuthManager.shared.userId))
             }
             .onDelete(perform: deleteTasks)
             .onMove(perform: moveTask)

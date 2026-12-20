@@ -46,13 +46,21 @@ func isRightwardSwipeGesture(
 ) -> Bool {
     let isHorizontal = translationWidth > abs(translationHeight)
     let isRight = translationWidth > 0
-    let meetsThreshold = translationWidth > 80 || predictedEndTranslationWidth > 200
+    let meetsThreshold = translationWidth > AstridTokens.Gesture.swipeCommitDistance
+        || predictedEndTranslationWidth > AstridTokens.Gesture.swipeCommitPredicted
     return isHorizontal && isRight && meetsThreshold
+}
+
+/// The open sidebar drawer's drag-to-close: far enough left, or flung left hard enough.
+/// One rule for the phone shell and the iPad drawer layouts (ADEV-1025).
+func isDrawerCloseSwipe(translationWidth: CGFloat, predictedEndTranslationWidth: CGFloat) -> Bool {
+    translationWidth < -AstridTokens.Gesture.drawerCloseDistance
+        || predictedEndTranslationWidth < -AstridTokens.Gesture.drawerClosePredicted
 }
 
 /// How far in from the screen's leading edge a swipe still counts as "back" over a
 /// sideways-scrolling grid (AITD-595, as web's edge swipe).
-let taskPanelEdgeSwipeWidth: CGFloat = 20
+let taskPanelEdgeSwipeWidth = CGFloat(AstridTokens.Gesture.edgeZone)
 
 /// The iPad task panel's swipe-to-close (AITD-594). A swipe that starts on content
 /// that scrolls sideways, a decision matrix, scrolls it instead of closing the task —
@@ -82,7 +90,8 @@ func shouldTriggerLeadingEdgeSwipe(
     velocityWidth: CGFloat
 ) -> Bool {
     guard translationWidth > 0 else { return false }
-    return translationWidth > 80 || velocityWidth > 300
+    return translationWidth > AstridTokens.Gesture.swipeCommitDistance
+        || velocityWidth > AstridTokens.Gesture.edgeCommitVelocity
 }
 
 /// The list view's swipe to open the sidebar, one rule for a list and a project (ADEV-931): on a

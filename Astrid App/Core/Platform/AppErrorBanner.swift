@@ -30,7 +30,8 @@ struct AppErrorBanner: View {
                 .accessibilityIdentifier("error.banner")
             }
         }
-        .animation(ReducedMotion.spring(response: AstridTokens.Motion.panelDuration, dampingFraction: 1), value: center.current)
+        .animation(ReducedMotion.spring(response: AstridTokens.Motion.bannerSpringDuration,
+                                        dampingFraction: AstridTokens.Motion.bannerSpringDamping), value: center.current)
         .allowsHitTesting(center.current != nil)
     }
 }

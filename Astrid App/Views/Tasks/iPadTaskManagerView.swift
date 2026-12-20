@@ -59,10 +59,7 @@ private struct SlidingPickerChrome: ViewModifier {
         let offset = isAvailable ? (isOpen ? drawerWidth + dragOffset : dragOffset) : 0
         content
             .offset(x: offset)
-            .shadow(color: .black.opacity(0.3 * progress), radius: 10, x: -5, y: 0)
-            .opacity(1.0 - (0.3 * progress))
-            .saturation(1.0 - (0.5 * progress))
-            .allowsHitTesting(progress < 0.95)
+            .sidebarDrawerContentLook(progress: progress)
     }
 }
 
@@ -497,13 +494,13 @@ struct iPadTaskManagerView: View {
                             .environmentObject(authManager)
                             .ignoresFloatingKeyboard()
                             .simultaneousGesture(
-                                DragGesture(minimumDistance: 20)
+                                DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)
                                     .onEnded { value in
-                                        let isHorizontal = value.translation.width > abs(value.translation.height)
-                                        let isRight = value.translation.width > 0
-                                        let meetsThreshold = value.translation.width > 80
-                                            || value.predictedEndTranslation.width > 200
-                                        if isHorizontal && isRight && meetsThreshold {
+                                        if isRightwardSwipeGesture(
+                                            translationWidth: value.translation.width,
+                                            translationHeight: value.translation.height,
+                                            predictedEndTranslationWidth: value.predictedEndTranslation.width
+                                        ) {
                                             openSidebar()
                                         }
                                     }
@@ -555,7 +552,7 @@ struct iPadTaskManagerView: View {
             // that starts over the open task's panel is handled by the panel's own
             // gesture, so it's excluded here.
             .simultaneousGesture(
-                DragGesture(minimumDistance: 20)
+                DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)
                     .onEnded { value in
                         guard !showingSidebar else { return }
                         guard isRightwardSwipeGesture(
@@ -652,9 +649,7 @@ struct iPadTaskManagerView: View {
         }
         .frame(width: width)
         // Subtle rise animation synced with drag progress
-        .scaleEffect(0.95 + (0.05 * sidebarProgress(drawerWidth: width)))
-        .offset(y: 20 - (20 * sidebarProgress(drawerWidth: width)))
-        .opacity(0.8 + (0.2 * sidebarProgress(drawerWidth: width)))
+        .sidebarDrawerRise(progress: sidebarProgress(drawerWidth: width))
     }
 
     /// The open drawer's close area. Must match `iPadKeyboardAndSwipeUITests`.
@@ -674,7 +669,7 @@ struct iPadTaskManagerView: View {
                 .frame(width: total - drawerWidth)
                 .contentShape(Rectangle())
                 .gesture(
-                    DragGesture(minimumDistance: 10)
+                    DragGesture(minimumDistance: SidebarDrawer.closeDragMinDistance)
                         .onChanged { value in
                             if !hasScrolledDuringDrag && value.translation.width < 0 {
                                 shouldScrollSidebarToTop = true
@@ -686,12 +681,15 @@ struct iPadTaskManagerView: View {
                         }
                         .onEnded { value in
                             hasScrolledDuringDrag = false
-                            if value.translation.width < -100 || value.predictedEndTranslation.width < -200 {
+                            if isDrawerCloseSwipe(
+                                translationWidth: value.translation.width,
+                                predictedEndTranslationWidth: value.predictedEndTranslation.width
+                            ) {
                                 withAnimation(Self.drawerAnimation) {
                                     showingSidebar = false
                                     dragOffset = 0
                                 }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + SidebarDrawer.settleDelay) {
                                     shouldScrollSidebarToTop = false
                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 }
@@ -800,7 +798,7 @@ struct iPadTaskManagerView: View {
             // view, so this gesture is what dismisses it. Not from a decision
             // matrix, whose sideways scroll it would otherwise steal (AITD-594).
             .simultaneousGesture(
-                DragGesture(minimumDistance: 20, coordinateSpace: .global)
+                DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance, coordinateSpace: .global)
                     .onEnded { value in
                         if shouldSwipeCloseTaskPanel(
                             start: value.startLocation,

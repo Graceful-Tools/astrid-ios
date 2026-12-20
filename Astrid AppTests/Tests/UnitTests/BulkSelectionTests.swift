@@ -34,6 +34,19 @@ final class BulkSelectionTests: XCTestCase {
         XCTAssertNil(answer.notice)
     }
 
+    /// ADEV-1025 (D80): the list's swipe-to-delete offered Delete on every row. It is offered only
+    /// where core's `selection::plan(Delete, [row])` applies it — the viewer may edit the task.
+    func testADEV1025_swipeDeleteIsOfferedOnlyWhereCoreDeletePlanAppliesIt() {
+        let theirs = TestHelpers.createTestTask(id: "a", creatorId: owner, listIds: ["L"])
+        let mine = TestHelpers.createTestTask(id: "c", creatorId: "me", listIds: nil)
+
+        XCTAssertFalse(BulkSelection.offersDelete(theirs, lists: [list], userId: "me"),
+                       "a task in a list the viewer may not edit offers no Delete")
+        XCTAssertTrue(BulkSelection.offersDelete(theirs, lists: [list], userId: owner),
+                      "the list's owner may delete it")
+        XCTAssertTrue(BulkSelection.offersDelete(mine, lists: [list], userId: "me"))
+    }
+
     func testADEV706_aListThisDeviceDoesNotHoldReadsAsEditable() {
         let t = TestHelpers.createTestTask(id: "a", listIds: ["unknown"])
         XCTAssertTrue(BulkSelection.target(t, id: "a", lists: [list], userId: "me").canEdit)
