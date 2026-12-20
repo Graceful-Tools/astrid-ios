@@ -49,4 +49,14 @@ final class MacProjectBoardParityTests: XCTestCase {
         XCTAssertFalse(source.contains("viewControls\n            Spacer()"), "no strip of view controls over the board")
         XCTAssertTrue(source.contains("MacViewMode.symbol(for: .board)"), "the list picker's glyphs")
     }
+
+    /// ADEV-955: a project's list view draws each row's board column, as iOS's does. The Mac row
+    /// asked only the list-view rule and was never told the project, so it drew no pill there.
+    func testAProjectListRowDrawsItsBoardStatus_ADEV955() throws {
+        let row = try RepositoryLocator.source(at: "Astrid Mac/Views/MacTaskRow.swift")
+        XCTAssertTrue(row.contains("TaskBoardStatus.onRow("), "the row asks the rule iOS's row asks")
+        XCTAssertFalse(row.contains("TaskBoardStatus.inView("), "not a list-view-only copy")
+        let project = try RepositoryLocator.source(at: "Astrid Mac/Views/MacProjectBoardView.swift")
+        XCTAssertTrue(project.contains("viewingProjectId: projectId"), "the project list view names its project")
+    }
 }

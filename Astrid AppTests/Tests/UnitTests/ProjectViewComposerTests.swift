@@ -68,6 +68,26 @@ final class ProjectViewComposerTests: XCTestCase {
         XCTAssertNil(TaskBoardStatus.inProject(task(in: ["ios"], statusRole: "doing"), projectId: "p2",
                                                lists: lists, projects: []))
     }
+
+    /// ADEV-955: one answer for "which pill does a row draw", asked by the iOS row and the Mac row
+    /// alike. The Mac row asked only `inView`, so the Mac project list view drew no pill while
+    /// iOS's drew one on every row.
+    @MainActor
+    func testADEV955_aRowsPillIsTheProjectsInAProjectViewAndTheListsOtherwise() {
+        let doing = task(in: ["ios"], statusRole: "doing")
+        XCTAssertEqual(TaskBoardStatus.onRow(doing, viewingProjectId: "p1", viewingListIds: [],
+                                             lists: lists, projects: [])?.kind, .doing,
+                       "a project view's row draws the task's column")
+        XCTAssertEqual(TaskBoardStatus.onRow(doing, viewingProjectId: nil, viewingListIds: ["ios"],
+                                             lists: lists, projects: [])?.kind, .doing,
+                       "a list view of the board draws it too")
+        XCTAssertNil(TaskBoardStatus.onRow(doing, viewingProjectId: nil, viewingListIds: [],
+                                           lists: lists, projects: []),
+                     "My Tasks, search and the like draw none (ADEV-720)")
+        XCTAssertNil(TaskBoardStatus.onRow(doing, viewingProjectId: "p2", viewingListIds: [],
+                                           lists: lists, projects: []),
+                     "another project's view draws none")
+    }
 }
 
 /// ADEV-765: the default list is saved with the person's project view, through the core.

@@ -180,15 +180,12 @@ struct TaskRowView: View {
                     : []
                 // The board column as a coloured pill, on list rows only (AITD-613) — a board
                 // card's column header already says it — and only in a view of the task's own
-                // board, never My Tasks (ADEV-720).
+                // board, never My Tasks (ADEV-720). The rule the Mac row asks too (ADEV-955).
                 let boardStatus = surface == .boardCard ? nil
-                    : viewingProjectId.map { projectId in
-                        TaskBoardStatus.inProject(TaskService.shared.tasksById[task.id] ?? task, projectId: projectId,
-                                                  lists: listService.lists,
-                                                  projects: ProjectService.shared.projects)
-                    } ?? TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
-                                             lists: listService.lists,
-                                             projects: ProjectService.shared.projects)
+                    : TaskBoardStatus.onRow(task, viewingProjectId: viewingProjectId,
+                                            viewingListIds: hiddenListIds,
+                                            lists: listService.lists,
+                                            projects: ProjectService.shared.projects)
                 if !chipLists.isEmpty || hasDateToShow || !boardMeta.isEmpty || boardStatus != nil {
                     // Wraps to a second line when the items don't fit, and an item wider than the
                     // whole row truncates (ADEV-690: as one HStack the id and pill kept their

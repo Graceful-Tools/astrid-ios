@@ -13,6 +13,9 @@ struct MacTaskRow: View {
     /// List ids the surrounding view already conveys (the currently-viewed list) — filtered out
     /// of the chip set so the row doesn't repeat the list you're already looking at.
     var hiddenListIds: Set<String> = []
+    /// The project whose list view this row is in, if any: its board column is the row's pill
+    /// (ADEV-955), as on iOS's `TaskRowView`.
+    var viewingProjectId: String? = nil
     let isEditing: Bool
     @Binding var editingTitle: String
     var indent: Int = 0                  // subtask nesting depth (0 = top level)
@@ -193,10 +196,12 @@ struct MacTaskRow: View {
 
                 let chips = chipLists   // computed ONCE per row render (was 3 references = 3 computations)
                 // The board column as a coloured pill (AITD-613); this row is never a board card.
-                // Only in a view of the task's own board, never My Tasks (ADEV-720).
-                let boardStatus = TaskBoardStatus.inView(task, viewingListIds: hiddenListIds,
-                                                         lists: listService.lists,
-                                                         projects: ProjectService.shared.projects)
+                // Only in a view of the task's own board, never My Tasks (ADEV-720). The rule iOS's
+                // row asks, so a project's list view draws it here too (ADEV-955).
+                let boardStatus = TaskBoardStatus.onRow(task, viewingProjectId: viewingProjectId,
+                                                        viewingListIds: hiddenListIds,
+                                                        lists: listService.lists,
+                                                        projects: ProjectService.shared.projects)
                 if dueText != nil || !chips.isEmpty || boardStatus != nil {
                     HStack(spacing: AstridTokens.Space.s8) {
                         if let dueText {
