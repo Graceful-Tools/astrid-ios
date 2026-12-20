@@ -55,6 +55,16 @@ test('the routine commands behind the 2026-12 cards run without a card', () => {
   for (const cmd of routine) assert.ok(bashAllowed(cmd), `still asks: ${cmd}`);
 });
 
+// ADEV-1001: Claude Code's `Bash(scripts/:*)` did not match a nested script path, so the rebuild
+// predeploy step 6 names for a stale local framework raised a card and handed ADEV-955 back.
+// A nested script the loop runs gets its own rule, as release-xcframework.sh already had.
+test('nested core scripts the loop runs have their own rule (ADEV-1001)', () => {
+  for (const s of ['scripts/core/build-xcframework.sh', 'scripts/core/release-xcframework.sh', 'scripts/core/worktree.sh']) {
+    assert.ok(allow.includes(`Bash(${s}:*)`), `no rule of its own: ${s}`);
+  }
+  assert.ok(bashAllowed('scripts/core/build-xcframework.sh'));
+});
+
 test('board writes the runs make are allowed', () => {
   for (const t of ['mcp__astrid__add_blocker', 'mcp__astrid__remove_blocker', 'mcp__astrid__handoff_task', 'mcp__astrid__claim_task']) {
     assert.ok(toolAllowed(t), `still asks: ${t}`);
