@@ -339,24 +339,10 @@ struct MacBoardCard: View {
                 if !meta.isEmpty {
                     // Wraps when the items don't fit; one wider than the card truncates (ADEV-690).
                     FlowLayout(spacing: 6, rowSpacing: Theme.spacing2) {
+                        // Each item through the view the iOS card draws too (ADEV-955), at the
+                        // row's type.
                         ForEach(Array(meta.enumerated()), id: \.offset) { _, item in
-                            switch item {
-                            case .identifier(let identifier):
-                                Text(identifier).lineLimit(1)
-                                    .accessibilityIdentifier("board.card.taskId")
-                            case .completedOn(let completedOn):
-                                // "✓ on Dec 9" (Jon, 2026-11-19). A finished card is only ever in Done.
-                                CompletedOnPill(text: completedOn)
-                            case .question:
-                                BoardQuestionBadge(task: t)
-                            case .working(let working):
-                                // "In progress · 14m" or "Waiting to land" (ADEV-723), a solid pill (ADEV-753).
-                                AstridPill(text: working.text, style: BoardWorkingLine.style)
-                                    .accessibilityIdentifier("board.card.working")
-                            case .attention(let attention):
-                                // Why the server escalated the card (`TaskAttention`).
-                                Text(attention).lineLimit(2).foregroundStyle(Theme.warningInk)
-                            case .due:
+                            BoardCardMetaItemView(item: item, task: t, density: .compact) {
                                 // The row's short format, not `style: .date` ("October 3, 2027") (AITD-520).
                                 if let due = MacDueText.text(for: t.dueDateTime, isAllDay: t.isAllDay) {
                                     Text(due).lineLimit(1)

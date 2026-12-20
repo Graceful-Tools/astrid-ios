@@ -305,7 +305,9 @@ const trips = {
   'board-card-meta-shared': () => fixture({
     'Astrid App/Views/Tasks/TaskRowView.swift': '// TaskAttention.badge(for:) was read inline here\nlet meta = BoardCardMeta.items(for: task)\nlet q = TaskAttention.badge(for: task, viewerId: v)\n',
     'Astrid App/Views/Board/BoardAttentionLine.swift': 'if let line = TaskAttention.line(for: task) {}\n',
-    'Astrid Mac/Views/MacBoardView.swift': 'let meta = BoardCardMeta.items(for: t)\nif let id = TaskIdentifiers.boardCardLabel(for: t) {}\n',
+    'Astrid Mac/Views/MacBoardView.swift': 'let meta = BoardCardMeta.items(for: t)\nif let id = TaskIdentifiers.boardCardLabel(for: t) {}\nswitch item {\ncase .working(let working):\n    // case .attention: was drawn here\n}\n',
+    'Astrid App/Views/Board/BoardCardMetaItemView.swift': 'switch item {\ncase .working:\ncase .attention:\n}\n',
+    'Astrid Mac/Views/MacTaskRowMenu.swift': 'switch action {\ncase .working:\n}\n',
   }),
   'title-chips-shared': () => fixture({
     'Astrid App/Views/Tasks/TaskRowView.swift': '// ClosedReason.chipLabelKey was drawn inline here\nTaskTitleChips(task: task, muted: m)\ntitleChip(ClosedReason.chipLabelKey, identifier: "x")\n',
@@ -410,7 +412,8 @@ test('ADEV-955 one-surface-header flags a header built from the chrome by hand, 
 test('ADEV-955 board-card-meta-shared flags a card meta row built from the helpers, never BoardCardMeta, an item view or a comment', () => {
   const found = violations(trips['board-card-meta-shared'](), 'board-card-meta-shared')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
-    'Astrid App/Views/Tasks/TaskRowView.swift:3', 'Astrid Mac/Views/MacBoardView.swift:2'])
+    'Astrid App/Views/Tasks/TaskRowView.swift:3', 'Astrid Mac/Views/MacBoardView.swift:2',
+    'Astrid Mac/Views/MacBoardView.swift:4'])
 })
 
 test('ADEV-955 title-chips-shared flags a title chip drawn by hand, never TaskTitleChips itself or a comment', () => {

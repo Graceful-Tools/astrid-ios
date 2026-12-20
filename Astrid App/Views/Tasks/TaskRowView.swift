@@ -195,26 +195,10 @@ struct TaskRowView: View {
                     // width and the date wrapped one letter per line).
                     FlowLayout(spacing: Theme.spacing8, rowSpacing: Theme.spacing4) {
                         if surface == .boardCard {
+                            // Each item through the view the Mac card draws too (ADEV-955).
                             ForEach(Array(boardMeta.enumerated()), id: \.offset) { _, item in
-                                switch item {
-                                case .identifier(let identifier):
-                                    Text(identifier)
-                                        .font(Theme.Typography.subheadline())
-                                        .foregroundColor(palette.textMuted)
-                                        .lineLimit(1)
-                                case .completedOn(let completedOn):
-                                    CompletedOnPill(text: completedOn)
-                                        .font(Theme.Typography.subheadline())
-                                case .question:
-                                    BoardQuestionBadge(task: task)
-                                        .font(Theme.Typography.caption2())
-                                case .working:
-                                    BoardWorkingLine(task: task)
-                                case .attention:
-                                    BoardAttentionLine(task: task)
-                                case .due:
-                                    dueLabel
-                                }
+                                BoardCardMetaItemView(item: item, task: task, density: .comfortable,
+                                                      muted: palette.textMuted) { dueLabel }
                             }
                         } else if !isPublicListTask {
                             // Date/Time (left side, plain text) - hidden for public list tasks
