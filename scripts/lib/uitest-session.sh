@@ -93,12 +93,14 @@ write_uitest_session() {
     # not survive PlistBuddy's command parsing.
     local json_tmp
     json_tmp="$(mktemp -t uitest-session)"
+    # `keyboardCheck` turns on WebKeyboardCheckUITests, which skips in every other run (ADEV-984).
     UITEST_COOKIE="$cookie" UITEST_FIXTURES="$fixtures" UITEST_RUN="$UITEST_RUN_ID" \
-    UITEST_BASE_URL="${ASTRID_UITEST_BASE_URL:-}" node -e '
+    UITEST_BASE_URL="${ASTRID_UITEST_BASE_URL:-}" UITEST_KEYBOARD_CHECK="${ASTRID_KEYBOARD_CHECK:-}" node -e '
         const out = { sessionCookie: process.env.UITEST_COOKIE }
         if (process.env.UITEST_FIXTURES && process.env.UITEST_FIXTURES !== "null") out.fixtures = process.env.UITEST_FIXTURES
         if (process.env.UITEST_RUN) out.runId = process.env.UITEST_RUN
         if (process.env.UITEST_BASE_URL) out.baseURL = process.env.UITEST_BASE_URL
+        if (process.env.UITEST_KEYBOARD_CHECK === "1") out.keyboardCheck = true
         process.stdout.write(JSON.stringify(out))' > "$json_tmp"
     plutil -convert xml1 -o "$SESSION_PLIST" "$json_tmp"
     rm -f "$json_tmp"

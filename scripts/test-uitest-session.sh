@@ -46,5 +46,30 @@ if [ "$status" -ne 0 ] || [[ "$out" != "npx tsx --env-file=.env.local scripts/ui
   fail=1
 fi
 
+# ADEV-984: `ASTRID_KEYBOARD_CHECK=1` (scripts/keyboard-check.sh) writes `keyboardCheck`, and
+# nothing else does — WebKeyboardCheckUITests skips in every run without it.
+write_session() {
+  PATH="$tmp/bin:$PATH" ASTRID_UITEST_COOKIE="name=value" /bin/bash -c '
+    set -euo pipefail
+    PROJECT_DIR="$1"; ASTRID_WEB_DIR="$2"; SESSION_PLIST="$3"
+    source "$1/scripts/lib/uitest-session.sh"
+    write_uitest_session >/dev/null
+  ' _ "$REPO" "$tmp/web" "$tmp/session.plist" 2>&1
+}
+read_keyboard_check() {
+  plutil -extract keyboardCheck raw -o - "$tmp/session.plist" 2>/dev/null || echo absent
+}
+
+out="$(ASTRID_KEYBOARD_CHECK=1 write_session)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$(read_keyboard_check)" != "true" ]]; then
+  echo "✗ ASTRID_KEYBOARD_CHECK=1 must write keyboardCheck=true; got ($status): $out / $(read_keyboard_check)"
+  fail=1
+fi
+out="$(ASTRID_KEYBOARD_CHECK= write_session)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$(read_keyboard_check)" != "absent" ]]; then
+  echo "✗ without ASTRID_KEYBOARD_CHECK the session must carry no keyboardCheck; got ($status): $(read_keyboard_check)"
+  fail=1
+fi
+
 [ "$fail" -eq 0 ] || exit 1
-echo "✓ uitest-session: the mint runs with and without .env.local under set -u"
+echo "✓ uitest-session: the mint runs with and without .env.local under set -u; keyboardCheck only when asked"
