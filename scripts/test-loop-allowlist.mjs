@@ -59,7 +59,7 @@ test('the routine commands behind the 2026-12 cards run without a card', () => {
 // predeploy step 6 names for a stale local framework raised a card and handed ADEV-955 back.
 // A nested script the loop runs gets its own rule, as release-xcframework.sh already had.
 test('nested core scripts the loop runs have their own rule (ADEV-1001)', () => {
-  for (const s of ['scripts/core/build-xcframework.sh', 'scripts/core/release-xcframework.sh', 'scripts/core/worktree.sh']) {
+  for (const s of ['scripts/core/build-xcframework.sh', 'scripts/core/check-framework.sh', 'scripts/core/release-xcframework.sh', 'scripts/core/worktree.sh']) {
     assert.ok(allow.includes(`Bash(${s}:*)`), `no rule of its own: ${s}`);
   }
   assert.ok(bashAllowed('scripts/core/build-xcframework.sh'));
