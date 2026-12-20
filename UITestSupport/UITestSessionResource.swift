@@ -52,6 +52,10 @@ enum UITestSessionResource {
         return value
     }()
 
+    /// Whether this run is `npm run keyboard:check` (ADEV-984). `WebKeyboardCheckUITests` drives the
+    /// WEB app on a live server and skips in every other run.
+    static let keyboardCheck: Bool = plist["keyboardCheck"] as? Bool ?? false
+
     private static let plist: [String: Any] = {
         let bundle = Bundle(for: UITestSessionBundleToken.self)
         guard let url = bundle.url(forResource: resourceName, withExtension: "plist"),
