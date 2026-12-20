@@ -1,6 +1,6 @@
 {
   "about": "ADEV-956: the iOS and Mac views that draw the same thing twice. check:contracts (twins-change-together) fails when a change touches one side of a twin and not the other, unless the same change adds a line to that twin's `platform` list saying why the difference belongs to the platform. `budget` is the number of twins: it only goes down. Merge a twin into one shared view, delete its entry, and lower the budget. ASTRID.md §1, \"Fix the pattern, not the place\".",
-  "budget": 12,
+  "budget": 11,
   "twins": [
     {
       "pattern": "quick-add",
@@ -31,13 +31,6 @@
       "what": "the Who field's editor",
       "ios": ["Astrid App/Views/Components/InlineAssigneePicker.swift"],
       "mac": ["Astrid Mac/Views/MacAssigneePicker.swift"],
-      "platform": []
-    },
-    {
-      "pattern": "due-date-picker",
-      "what": "the When field's editor",
-      "ios": ["Astrid App/Views/Components/InlineDatePicker.swift"],
-      "mac": ["Astrid Mac/Views/MacDueDatePicker.swift"],
       "platform": []
     },
     {

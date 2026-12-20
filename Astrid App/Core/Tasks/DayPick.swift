@@ -31,4 +31,35 @@ nonisolated enum DayPick {
         combined.second = time.second
         return calendar.date(from: combined) ?? day
     }
+
+    private static var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    /// Storage form for an all-day date: midnight UTC on the LOCAL calendar day of `date` — the
+    /// 8th picked in the calendar stores the 8th, whatever the reader's offset from UTC. Both
+    /// platforms' due editor (`DueEditor`, ADEV-959) store a calendar day this way.
+    static func utcMidnight(ofLocalDay date: Date, calendar: Calendar = .current) -> Date {
+        return utcCalendar.date(from: midnight(of: calendar.dateComponents([.year, .month, .day], from: date))) ?? date
+    }
+
+    /// The inverse: the local-calendar date on the UTC day an all-day date is stored on, so a
+    /// calendar highlights the right square.
+    static func localDay(ofAllDay date: Date, calendar: Calendar = .current) -> Date {
+        return calendar.date(from: midnight(of: utcCalendar.dateComponents([.year, .month, .day], from: date))) ?? date
+    }
+
+    /// Midnight on `day`'s year, month and day, each set explicitly.
+    private static func midnight(of day: DateComponents) -> DateComponents {
+        var components = DateComponents()
+        components.year = day.year
+        components.month = day.month
+        components.day = day.day
+        components.hour = 0
+        components.minute = 0
+        components.second = 0
+        return components
+    }
 }
