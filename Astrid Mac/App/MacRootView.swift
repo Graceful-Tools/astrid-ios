@@ -646,26 +646,7 @@ struct MacRootView: View {
     private func titleBarControl(_ control: MacListChrome.TitleBarControl) -> some View {
         switch control {
         case .modePicker:
-            // Two views: one button naming the view a click switches to; three: the segmented
-            // picker (ADEV-1024, the decision iOS's header reads too).
-            switch viewModeSwitchPresentation(options: availableContentModes, current: contentMode) {
-            case .hidden:
-                EmptyView()
-            case .toggle(let other):
-                Button { contentMode = other } label: {
-                    Label(NSLocalizedString(MacViewMode.titleKey(for: other), comment: ""),
-                          systemImage: MacViewMode.symbol(for: other))
-                }
-                .help(NSLocalizedString(MacViewMode.titleKey(for: other), comment: ""))
-                .accessibilityValue(Text(NSLocalizedString(MacViewMode.titleKey(for: contentMode), comment: "")))
-            case .menu(let modes):
-                Picker(NSLocalizedString("mac.view", comment: ""), selection: $contentMode) {
-                    ForEach(modes, id: \.self) { mode in
-                        Image(systemName: MacViewMode.symbol(for: mode)).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
+            MacViewModeSwitch(modes: availableContentModes, mode: $contentMode)  // ADEV-1024
         case .sort: sortMenu
         case .myTasksFilter: myTasksFilterButton
         case .listSettings:
