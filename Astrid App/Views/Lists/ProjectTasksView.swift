@@ -303,7 +303,9 @@ struct ProjectTasksView: View {
     @ViewBuilder
     private var composer: some View {
         let lists = listService.lists
-        if let quickAdd, let target = quickAdd.list(in: lists) {
+        // Only where the composer's gate lets this person add (ADEV-962); nothing in its place.
+        if let quickAdd, let target = quickAdd.list(in: lists),
+           ComposerRule.viewerMayAdd(on: target, choosingFrom: quickAdd.listRow(lists: lists)) {
             QuickAddTaskView(selectedList: target, surface: .project, listChoices: quickAdd.listRow(lists: lists),
                              onChooseList: { pickedListId = $0 })
         }

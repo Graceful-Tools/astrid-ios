@@ -22,10 +22,17 @@ enum MacAddTaskBar {
     }
 
     /// The composer's gate for the list column's selection (ADEV-962), asked as iOS's list page
-    /// asks it: nil (My Tasks) always adds.
-    @MainActor static func mayAdd(to list: TaskList?) -> Bool {
-        ComposerRule.mayAdd(on: list, currentUserId: AuthManager.shared.userId,
-                            feedbackListId: ServerCapabilityService.shared.capabilities.brand.feedbackListId)
+    /// asks it: nil (My Tasks) always adds. A board column's bar and a project's ask it too, with
+    /// the List row's lists when there is one (any of them takes the task).
+    @MainActor static func mayAdd(to list: TaskList?, choosingFrom lists: [TaskList] = []) -> Bool {
+        ComposerRule.viewerMayAdd(on: list, choosingFrom: lists)
+    }
+
+    /// The same gate for a given person and deployment (the testable half).
+    static func mayAdd(to list: TaskList?, choosingFrom lists: [TaskList], currentUserId: String?,
+                       feedbackListId: String?) -> Bool {
+        ComposerRule.mayAdd(on: list, choosingFrom: lists, currentUserId: currentUserId,
+                            feedbackListId: feedbackListId)
     }
 
     /// Where an add bar is, for the core's composer model (ADEV-957): a board column, a project

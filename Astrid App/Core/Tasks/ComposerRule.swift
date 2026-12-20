@@ -127,6 +127,29 @@ enum ComposerRule {
         return composer.canAdd
     }
 
+    /// The gate where the add bar may file into one of several lists (ADEV-962): a project's bar
+    /// or board column with a List row. With choices it is the core's `project` composer, which
+    /// takes a task when the person may add to any one of them; with none it is the gate on the
+    /// one list (`mayAdd(on:)`), which a list's board column and a one-list project ask too.
+    static func mayAdd(on list: TaskList?, choosingFrom lists: [TaskList],
+                       currentUserId: String?, feedbackListId: String?) -> Bool {
+        guard !lists.isEmpty else {
+            return mayAdd(on: list, currentUserId: currentUserId, feedbackListId: feedbackListId)
+        }
+        if let feedbackListId, lists.contains(where: { $0.id == feedbackListId }) { return true }
+        guard let composer = try? ask(surface: .project, lists: lists, currentUserId: currentUserId) else {
+            return lists.contains { ListPermissions.canAddTasks($0, userId: currentUserId) }
+        }
+        return composer.canAdd
+    }
+
+    /// The gate for whoever is signed in, on this deployment: what a view asks before it draws an
+    /// add bar. A view that may not add draws none (hidden silently, ADEV-962).
+    @MainActor static func viewerMayAdd(on list: TaskList?, choosingFrom lists: [TaskList] = []) -> Bool {
+        mayAdd(on: list, choosingFrom: lists, currentUserId: AuthManager.shared.userId,
+               feedbackListId: ServerCapabilityService.shared.capabilities.brand.feedbackListId)
+    }
+
     /// The global entry's composer (ADEV-962): the Mac ⌥Space window, which files into any list.
     /// Every real list is a destination on offer; a saved filter is not one, so it is never sent.
     /// The core narrows the rest to the lists this person may add to. No pick is My Tasks

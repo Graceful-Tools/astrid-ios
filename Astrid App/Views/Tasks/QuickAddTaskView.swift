@@ -101,6 +101,13 @@ struct QuickAddTaskView: View {
     // Height constraints for expandable input
     private let minHeight: CGFloat = 36
 
+    /// The composer's field, from the core's tokens (DS44, ADEV-962): 13 across and 12 down, an
+    /// 8 radius and a 1pt `input-border` stroke. iOS was the reference and typed these numbers.
+    private static let fieldPaddingX = AstridTokens.Layout.Comfortable.composerFieldPaddingX
+    private static let fieldPaddingY = AstridTokens.Layout.Comfortable.composerFieldPaddingY
+    private static let fieldRadius = AstridTokens.Layout.Comfortable.composerFieldRadius
+    private static let fieldBorderWidth = AstridTokens.Layout.Comfortable.composerFieldBorderWidth
+
     /// The bar's own vertical trim around the input: 12pt padding top and
     /// bottom, plus a little breathing room so a maxed-out field doesn't butt
     /// against the top safe area.
@@ -152,8 +159,8 @@ struct QuickAddTaskView: View {
                 Text(taskTitle.isEmpty ? " " : taskTitle)
                     .font(Theme.Typography.body())
                     .foregroundColor(.clear)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Self.fieldPaddingX)
+                    .padding(.vertical, Self.fieldPaddingY)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 // Placeholder text
@@ -161,8 +168,8 @@ struct QuickAddTaskView: View {
                     Text(NSLocalizedString("tasks.add_task_placeholder", comment: ""))
                         .font(Theme.Typography.body())
                         .foregroundColor(placeholderColor)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, Self.fieldPaddingX)
+                        .padding(.vertical, Self.fieldPaddingY)
                         .allowsHitTesting(false)
                 }
 
@@ -201,10 +208,10 @@ struct QuickAddTaskView: View {
             .frame(minHeight: minHeight, maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
             .background(inputBackgroundColor)
-            .cornerRadius(Theme.radiusMedium)
+            .cornerRadius(Self.fieldRadius)
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.radiusMedium)
-                    .stroke(inputBorderColor, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Self.fieldRadius)
+                    .stroke(inputBorderColor, lineWidth: Self.fieldBorderWidth)
             )
 
             // One slot, as in WhatsApp (ADEV-808): the mic while the field is empty, the plus
