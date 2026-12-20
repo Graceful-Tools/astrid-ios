@@ -37,7 +37,11 @@
 #   FIXALL_CAFFEINATE   caffeinate binary that holds the Mac awake for the run
 #                       (default: caffeinate; empty = do not assert, as the test does)
 #   FIXALL_STALL_STATE  where the consecutive-skip count lives (default: beside the log)
-#   FIXALL_STALL_ALERT_AFTER  how many skips in a row before saying so (default: 3)
+#   FIXALL_STALL_ALERT_AFTER  how many skips in a row before saying so (default: 15, about 90
+#                       minutes of five-minute ticks)
+#   FIXALL_HOUSEKEEPING_MINUTES  run the web tooling update, prod sync and build closer at most
+#                       this often (default: 25; 0 = every tick). Ticks come every five minutes
+#   FIXALL_HOUSEKEEPING_STATE  when they last ran (default: beside the log)
 #   FIXALL_PROD_SYNC    the ios-prod/mac-prod sync run each tick (default:
 #                       scripts/sync-prod-branches.sh; empty = skip, as the test does)
 #   FIXALL_CLOSE_BUILT  closes Doing tasks whose TestFlight build is VALID (default:
@@ -151,7 +155,9 @@ if [ "${FIXALL_SPILL:-1}" != "0" ]; then
   export ASTRID_FIXALL_CAPABILITIES="$SPILL_CAPABILITIES"
 fi
 STALL_STATE="${FIXALL_STALL_STATE:-$HOME/Library/Logs/astrid-fixall-stall.state}"
-STALL_ALERT_AFTER="${FIXALL_STALL_ALERT_AFTER:-3}"
+# 15, not 3: ticks come every five minutes since 2026-12-20, and three of them is a quarter hour,
+# not the hour and a half the alert was tuned for.
+STALL_ALERT_AFTER="${FIXALL_STALL_ALERT_AFTER:-15}"
 PROD_SYNC="${FIXALL_PROD_SYNC-$REPO/scripts/sync-prod-branches.sh}"
 CLOSE_BUILT="${FIXALL_CLOSE_BUILT-node $REPO/scripts/close-built-tasks.mjs}"
 WAKE_UNBLOCKED="${FIXALL_WAKE_UNBLOCKED-node $REPO/scripts/wake-unblocked-tasks.mjs}"
@@ -238,6 +244,27 @@ Log: \`~/Library/Logs/astrid-fixall.log\`"
   echo "$count $alerted $since" > "$STALL_STATE" 2>/dev/null
   echo "RESULT: SKIPPED — $reason"
 }
+
+# ── Housekeeping every ~25 minutes, not every tick ────────────────────────────
+# Ticks come every five minutes (2026-12-20), so a task that reaches Ready is started within
+# five minutes rather than thirty. The web tooling update, prod sync and build closer below
+# read GitHub and App Store Connect, and twice an hour was always enough for them, so they keep
+# that pace. The Waiting-task wake runs every tick: a woken task should be worked at once.
+HOUSEKEEPING_MINUTES="${FIXALL_HOUSEKEEPING_MINUTES:-25}"
+[[ "$HOUSEKEEPING_MINUTES" == <-> ]] || HOUSEKEEPING_MINUTES=25
+HOUSEKEEPING_STATE="${FIXALL_HOUSEKEEPING_STATE:-$HOME/Library/Logs/astrid-fixall-housekeeping.state}"
+HOUSEKEEPING_DUE=1
+LAST_HOUSEKEEPING=$(cat "$HOUSEKEEPING_STATE" 2>/dev/null)
+if [ "$HOUSEKEEPING_MINUTES" -gt 0 ] && [[ "$LAST_HOUSEKEEPING" == <-> ]] \
+   && [ $(( $(date +%s) - LAST_HOUSEKEEPING )) -lt $((HOUSEKEEPING_MINUTES * 60)) ]; then
+  HOUSEKEEPING_DUE=0
+fi
+if [ "$HOUSEKEEPING_DUE" -eq 1 ] && [ -n "$WEB_UPDATE$PROD_SYNC$CLOSE_BUILT" ]; then
+  date +%s > "$HOUSEKEEPING_STATE" 2>/dev/null || true
+fi
+if [ "$HOUSEKEEPING_DUE" -eq 0 ]; then
+  WEB_UPDATE="" PROD_SYNC="" CLOSE_BUILT=""
+fi
 
 # ── Before anything uses them: keep the helpers' checkout current ────────────
 # Every helper below runs from astrid-web, and nothing moved that checkout: on 2026-11-27 it was
