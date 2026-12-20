@@ -102,14 +102,14 @@ struct ProjectTasksView: View {
     }
 
     /// Which controls the project header draws: astrid-core's `surfaceHeader` answer, in its
-    /// order. The full-screen button is iOS's own, beside the switch.
+    /// order, full screen included (a board in the split layout, ADEV-997).
     private var headerControls: [SurfaceHeaderPlan.ProjectControl] {
         let canManage = project.map {
             ListProjectControl.offersEdit(of: $0, userId: AuthManager.shared.userId, offered: ListProjectControl.isOffered)
         } ?? false
         return SurfaceHeaderPlan.projectHeader(
             canManage: canManage, onBoard: viewSegment == .board,
-            boardFullScreen: usesSplitLayout && iPadPaneLayout.offersFullScreen(viewMode: viewSegment),
+            wide: usesSplitLayout,
             // Project settings, where a list's header has List Settings (ADEV-915).
             settingsOffered: ProjectSettings.showsGear(project: project, offered: ListProjectControl.isOffered))
     }
