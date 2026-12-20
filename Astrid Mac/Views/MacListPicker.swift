@@ -19,9 +19,12 @@ struct MacListPicker: View {
     /// Owned by the caller so the "focus lists" keyboard shortcut can open it.
     @Binding var isPresented: Bool
 
-    private var selectedLists: [TaskList] {
-        selectedIds.compactMap { id in lists.first { $0.id == id } }
+    /// The chips: the chosen lists in the sidebar's order, the rule iOS's badges draw (ADEV-959).
+    static func chips(for ids: [String], in lists: [TaskList]) -> [TaskList] {
+        ListsEditor.chosen(ids, in: lists)
     }
+
+    private var selectedLists: [TaskList] { Self.chips(for: selectedIds, in: lists) }
 
     @ObservedObject private var picks = ListPicks.shared
 
@@ -72,53 +75,23 @@ struct MacListPicker: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var picker: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if selectableLists.isEmpty {
-                Text(NSLocalizedString("picker.no_lists", comment: ""))
-                    .macFont(.system(size: 12))
-                    .foregroundStyle(Theme.textMuted)
-                    .padding(8)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(selectableLists) { list in
-                            listRow(list)
-                        }
-                    }
-                }
-                .frame(maxHeight: 260)
-            }
-        }
-        .padding(10)
-        .frame(width: 240)
+    /// The rows are the shared `ListsEditor` (ADEV-959), the checklist iOS task details draws.
+    /// The popover STAYS open: membership is multi-select, and closing after each pick would make
+    /// adding a task to three lists three round trips.
+    private var picker: some View {
+        ListsEditor(lists: selectableLists, selectedIds: Set(selectedIds), layout: .mac, onToggle: onToggle)
+            .padding(10)
+            .frame(width: 240, alignment: .leading)
     }
+}
 
-    private func listRow(_ list: TaskList) -> some View {
-        let isOn = selectedIds.contains(list.id)
-        // The popover STAYS open: membership is multi-select, and closing after
-        // each pick would make adding a task to three lists three round trips.
-        return Button { onToggle(list.id) } label: {
-            HStack(spacing: 6) {
-                MacListIcon(list: list, size: 12)
-                Text(list.name).macFont(.system(size: 12)).foregroundStyle(Theme.textPrimary)
-                Spacer(minLength: 0)
-                if isOn {
-                    Image(systemName: "checkmark")
-                        .macFont(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(isOn ? Theme.accent.opacity(0.10) : Color.clear)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .macPointingHand()
-    }
+extension ListsEditor.Layout {
+    /// The Mac popover's rows, as MacListPicker always drew them.
+    static let mac = ListsEditor.Layout(iconSize: 12, rowSpacing: 2, iconSpacing: 6,
+                                        rowHorizontalPadding: 8, rowVerticalPadding: 5,
+                                        cornerRadius: 5, maxHeight: 260, mark: .check,
+                                        fontSize: 12, markSize: 10, chosenTint: 0.10,
+                                        emptyStatePadding: EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8),
+                                        centersEmptyState: false)
 }
 #endif

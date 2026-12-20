@@ -26,7 +26,7 @@ struct InlineListsPicker: View {
     }
 
     var selectedLists: [TaskList] {
-        availableLists.filter { selectedListIds.contains($0.id) }
+        ListsEditor.chosen(selectedListIds, in: availableLists)
     }
 
     var body: some View {
@@ -54,28 +54,10 @@ struct InlineListsPicker: View {
                             .stroke(palette.inputBorder, lineWidth: 1)
                     )
 
-                    // List selection
-                    ScrollView {
-                        VStack(spacing: Theme.spacing4) {
-                            if filteredLists.isEmpty {
-                                Text(NSLocalizedString("picker.no_lists", comment: "No lists found"))
-                                    .font(Theme.Typography.body())
-                                    .foregroundColor(palette.textMuted)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, Theme.spacing24)
-                            } else {
-                                ForEach(filteredLists) { list in
-                                    ListSelectionRow(
-                                        list: list,
-                                        isSelected: tempSelection.contains(list.id)
-                                    ) {
-                                        toggleListSelection(list.id)
-                                    }
-                                }
-                            }
-                        }
+                    // List selection — the shared editor (ADEV-959), the Mac popover's rows too.
+                    ListsEditor(lists: filteredLists, selectedIds: tempSelection, layout: .detail) { id in
+                        tempSelection = ListsEditor.toggled(tempSelection, id)
                     }
-                    .frame(maxHeight: 300)
 
                     // Selected count
                     if !tempSelection.isEmpty {
@@ -177,14 +159,6 @@ struct InlineListsPicker: View {
         }
     }
 
-    private func toggleListSelection(_ listId: String) {
-        if tempSelection.contains(listId) {
-            tempSelection.remove(listId)
-        } else {
-            tempSelection.insert(listId)
-        }
-    }
-
     private func saveLists() {
         isSaving = true
         _Concurrency.Task {
@@ -195,42 +169,6 @@ struct InlineListsPicker: View {
             isSaving = false
             isEditing = false
         }
-    }
-}
-
-// MARK: - List Selection Row
-
-struct ListSelectionRow: View {
-    let list: TaskList
-    let isSelected: Bool
-    @ThemedPalette private var palette
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack {
-                ListImageView(list: list, size: 12)
-
-                Text(list.name)
-                    .font(Theme.Typography.body())
-                    .foregroundColor(palette.textPrimary)
-
-                Spacer()
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(Theme.accent)
-                } else {
-                    Image(systemName: "circle")
-                        .foregroundColor(palette.textMuted)
-                }
-            }
-            .padding(.horizontal, Theme.spacing12)
-            .padding(.vertical, Theme.spacing8)
-            .background(palette.bgSecondary)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSmall))
-        }
-        .buttonStyle(.plain)
     }
 }
 
