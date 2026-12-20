@@ -96,28 +96,48 @@ struct ProjectTasksView: View {
                 .foregroundColor(palette.textPrimary)
                 .lineLimit(1)
         } actions: {
+            // Core's controls in core's order (ADEV-958), each drawn as iOS's own button.
+            ForEach(headerControls, id: \.self) { headerControl($0) }
+        }
+    }
+
+    /// Which controls the project header draws: astrid-core's `surfaceHeader` answer, in its
+    /// order. The full-screen button is iOS's own, beside the switch.
+    private var headerControls: [SurfaceHeaderPlan.ProjectControl] {
+        let canManage = project.map {
+            ListProjectControl.offersEdit(of: $0, userId: AuthManager.shared.userId, offered: ListProjectControl.isOffered)
+        } ?? false
+        return SurfaceHeaderPlan.projectHeader(
+            canManage: canManage, onBoard: viewSegment == .board,
+            boardFullScreen: usesSplitLayout && iPadPaneLayout.offersFullScreen(viewMode: viewSegment),
+            // Project settings, where a list's header has List Settings (ADEV-915).
+            settingsOffered: ProjectSettings.showsGear(project: project, offered: ListProjectControl.isOffered))
+    }
+
+    @ViewBuilder
+    private func headerControl(_ control: SurfaceHeaderPlan.ProjectControl) -> some View {
+        switch control {
+        case .viewSwitch:
             // The list/board switch a list has, without messages: a project has no chat of its own.
             ViewModeRotatorButton(mode: Binding(
                 get: { viewSegment },
                 set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
                 hasBoard: true, includesMessages: false)
-            if usesSplitLayout, iPadPaneLayout.offersFullScreen(viewMode: viewSegment) {
-                BoardFullScreenButton()
-            }
+        case .boardFullScreen:
+            BoardFullScreenButton()
+        case .sort:
             sortMenu
-            // Project settings, where a list's header has List Settings (ADEV-915).
-            if ProjectSettings.showsGear(project: project, offered: ListProjectControl.isOffered) {
-                Button {
-                    showingSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(Theme.Typography.headline())
-                        .foregroundColor(palette.textPrimary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(NSLocalizedString("project_mode.settings_title", comment: ""))
-                .accessibilityIdentifier("projectView.settings")
+        case .settings:
+            Button {
+                showingSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(Theme.Typography.headline())
+                    .foregroundColor(palette.textPrimary)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(NSLocalizedString("project_mode.settings_title", comment: ""))
+            .accessibilityIdentifier("projectView.settings")
         }
     }
 

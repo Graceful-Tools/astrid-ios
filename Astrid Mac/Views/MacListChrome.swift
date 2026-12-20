@@ -16,6 +16,7 @@
 //  wrong place.
 
 #if os(macOS)
+import AstridCore
 import Foundation
 
 enum MacListChrome {
@@ -146,6 +147,18 @@ enum MacListChrome {
         case modePicker, sort, myTasksFilter, listSettings
         /// A project's List/Board switch and sort (`MacProjectViewControls`, ADEV-876).
         case projectView
+
+        /// The astrid-core `surfaceHeader` id each stands in for (ADEV-958): the title bar draws
+        /// them in core's order. Sort and My Tasks' filter are core's funnel; the gear is core's
+        /// gear (a real list's filters are its Filters tab). Which ones show stays the Mac's call:
+        /// core's share has no Mac control, and its funnel shows on a board, where the Mac has none.
+        var coreSlot: HeaderControl.ID {
+            switch self {
+            case .modePicker, .projectView: return .viewSwitch
+            case .sort, .myTasksFilter: return .funnel
+            case .listSettings: return .gear
+            }
+        }
     }
 
     /// A real list has no filter button of its own (AITD-553: "remove the separate filter menu on
@@ -203,7 +216,8 @@ enum MacListChrome {
         if titleBarShowsListMenu(isRealList: isRealList, isListMode: isListMode) {
             controls.append(.listSettings)
         }
-        return [showsModePicker ? [.modePicker] : [], controls].filter { !$0.isEmpty }
+        let ordered = SurfaceHeaderPlan.arrange(controls.map { (slot: $0.coreSlot, control: $0) })
+        return [showsModePicker ? [.modePicker] : [], ordered].filter { !$0.isEmpty }
     }
 
     /// Undo DOES belong in the window toolbar (AITD-374), and this constant is here beside the

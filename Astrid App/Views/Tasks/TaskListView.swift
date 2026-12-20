@@ -388,63 +388,73 @@ struct TaskListView: View {
                 .font(Theme.Typography.headline())
                 .accessibilityIdentifier("taskList.title")
         } actions: {
-            // Copy List button for featured public lists
-            if isViewingFromFeatured && selectedList != nil {
-                Button {
-                    _Concurrency.Task {
-                        await copyList()
-                    }
-                } label: {
-                    if isCopyingList {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle())
-                            .scaleEffect(0.8)
-                    } else {
-                        Image(systemName: "doc.on.doc")
-                            .font(Theme.Typography.headline())
-                            .foregroundColor(Theme.accent)
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(isCopyingList)
-            }
+            // Core's controls in core's order (ADEV-958), each drawn as iOS's own button.
+            ForEach(headerControls, id: \.self) { headerControl($0) }
+        }
+    }
 
-            // Unified view-mode rotator: list → messages → board → list.
-            // Replaces the old 2-way ChatToggleButton. The board step is
-            // skipped automatically when the current list has no project
-            // board attached, matching getHeaderViewToggle()'s rules.
+    /// Which controls the list header draws, in astrid-core's `surfaceHeader` order. Which ones
+    /// show is still iOS's call (iOS wins; the differences are in `SurfaceHeaderPlan`).
+    private var headerControls: [SurfaceHeaderPlan.ListControl] {
+        SurfaceHeaderPlan.listHeader(
+            // Copy List for featured public lists.
+            copyList: isViewingFromFeatured && selectedList != nil,
+            // Unified view-mode rotator: list → messages → board → list. The board step is
+            // skipped when the list has no project board, matching getHeaderViewToggle()'s rules.
             // Hidden when it would rotate to itself: no board, and messages already pinned
             // in their own pane beside this one (a34d0163).
-            if !isViewingFromFeatured, let _ = selectedListId,
-               selectedList?.projectId != nil || !messagesArePinnedBeside {
-                ViewModeRotatorButton(
-                    mode: $taskViewMode,
-                    hasBoard: selectedList?.projectId != nil,
-                    includesMessages: !messagesArePinnedBeside
-                )
-            }
+            viewModeRotator: !isViewingFromFeatured && selectedListId != nil
+                && (selectedList?.projectId != nil || !messagesArePinnedBeside),
+            // Board full screen (a34d0163, item 4): drops the picker and the messages pane so the
+            // board fills the window. Board-only — on a list it would just hide the picker.
+            boardFullScreen: messagesArePinnedBeside && iPadPaneLayout.offersFullScreen(viewMode: taskViewMode),
+            myTasksFilter: selectedListId == "my-tasks",
+            listSettings: selectedListId != "my-tasks" && selectedList != nil && canShowListSettings)
+    }
 
-            // Board full screen (a34d0163, item 4): drops the picker and the messages pane
-            // so the board fills the window. Board-only — on a list it would just hide the
-            // picker for no reason.
-            if messagesArePinnedBeside, iPadPaneLayout.offersFullScreen(viewMode: taskViewMode) {
-                BoardFullScreenButton()
-            }
-
-            // Settings/Filter button
-            // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
-            if selectedListId == "my-tasks" {
-                let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
-                Button {
-                    showingMyTasksFilter = true
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                        .font(Theme.Typography.headline())
-                        .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+    @ViewBuilder
+    private func headerControl(_ control: SurfaceHeaderPlan.ListControl) -> some View {
+        switch control {
+        case .copyList:
+            Button {
+                _Concurrency.Task {
+                    await copyList()
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
-            } else if let list = selectedList, canShowListSettings {
+            } label: {
+                if isCopyingList {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle())
+                        .scaleEffect(0.8)
+                } else {
+                    Image(systemName: "doc.on.doc")
+                        .font(Theme.Typography.headline())
+                        .foregroundColor(Theme.accent)
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(isCopyingList)
+        case .viewModeRotator:
+            ViewModeRotatorButton(
+                mode: $taskViewMode,
+                hasBoard: selectedList?.projectId != nil,
+                includesMessages: !messagesArePinnedBeside
+            )
+        case .boardFullScreen:
+            BoardFullScreenButton()
+        case .myTasksFilter:
+            // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
+            let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
+            Button {
+                showingMyTasksFilter = true
+            } label: {
+                Image(systemName: "line.3.horizontal.decrease.circle")
+                    .font(Theme.Typography.headline())
+                    .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
+        case .listSettings:
+            if let list = selectedList {
                 // "Filters are on" (ADEV-702): the same state as a list and as a board,
                 // which follows the list's filters since core ADEV-695.
                 let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board,
