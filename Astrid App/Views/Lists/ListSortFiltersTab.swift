@@ -7,8 +7,7 @@ struct ListSortFiltersTab: View {
     @ObservedObject private var memberService = ListMemberService.shared
     /// Whether a trade-off policy applies, which offers the Policy sort (ADEV-321).
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
-    /// The board-state filter (ADEV-969), kept on this device rather than on the list.
-    @ObservedObject private var statusFilters = ListStatusFilterStore.shared
+    /// For the board-state picker's columns (ADEV-969).
     @ObservedObject private var projectService = ProjectService.shared
 
     let list: TaskList
@@ -277,22 +276,22 @@ struct ListSortFiltersTab: View {
 
     /// Board state (ADEV-969): a multi-select over the board's columns, every one ticked until
     /// you untick it — "only Ideas", or "Waiting and Ideas". Unticking the last one shows all.
+    /// The list's own `filterHiddenStatuses`, saved like the other filters (ADEV-993).
     private var boardStatePicker: some View {
-        let columns = ListStatusFilterStore.columns(for: list, projects: projectService.projects)
-        let hidden = statusFilters.hidden(listId: list.id)
+        let columns = ListStatusFilter.columns(for: list, projects: projectService.projects)
+        let hidden = ListStatusFilter.hidden(in: currentList)
         return Menu {
             ForEach(columns) { column in
                 Toggle(column.name, isOn: Binding(
                     get: { !hidden.contains(column.id) },
                     set: { _ in
-                        statusFilters.setHidden(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns),
-                                                listId: list.id)
+                        saveHiddenStatuses(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns))
                     }))
             }
             if !hidden.isEmpty {
                 Divider()
                 Button(NSLocalizedString("lists.board_state.show_all", comment: "")) {
-                    statusFilters.setHidden([], listId: list.id)
+                    saveHiddenStatuses([])
                 }
             }
         } label: {
@@ -318,7 +317,7 @@ struct ListSortFiltersTab: View {
             || filterAssignedBy != "all"
             || filterRepeating != "all"
             || filterInLists != "dont_filter"
-            || !statusFilters.hidden(listId: list.id).isEmpty
+            || !ListStatusFilter.hidden(in: currentList).isEmpty
     }
 
     /// The list as the cache holds it now: `followsDefaultView` changes under this view as the
@@ -328,8 +327,6 @@ struct ListSortFiltersTab: View {
     }
 
     private func clearFilters() {
-        // The board-state filter is this device's, so it clears either way (ADEV-969).
-        statusFilters.setHidden([], listId: list.id)
         switch ListDefaultView.clearAction(for: currentList) {
         case .returnToDefault:
             _Concurrency.Task {
@@ -351,6 +348,9 @@ struct ListSortFiltersTab: View {
             filterInLists = "dont_filter"
             // Keep favorite status (user intent to favorite should persist)
             saveSettings()
+            // The board-state filter is the list's too (ADEV-993); returning to the default
+            // drops it with the rest.
+            saveHiddenStatuses([])
         }
     }
 
@@ -388,6 +388,17 @@ struct ListSortFiltersTab: View {
             } catch {
                 AppLog.debug("❌ [ListSortFiltersTab] Failed to save showSubtasks: \(error)")
                 showSubtasks = !newValue   // revert, as the favorite toggle does
+            }
+        }
+    }
+
+    /// The board-state filter, through the list service (ADEV-993).
+    private func saveHiddenStatuses(_ hidden: [String]) {
+        _Concurrency.Task {
+            do {
+                try await listService.setHiddenStatuses(hidden, listId: list.id)
+            } catch {
+                AppLog.debug("❌ [ListSortFiltersTab] Failed to save the board-state filter: \(error)")
             }
         }
     }

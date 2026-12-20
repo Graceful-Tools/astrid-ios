@@ -2,6 +2,11 @@
 //  ADEV-969 — "Add task state, multi-select as filter for lists. Ability to show only ideas,
 //  ready, doing, or just waiting and ideas." The rule is web's `lib/status-filter.ts` (ADEV-397):
 //  the stored value names the HIDDEN board columns, nothing hidden shows all.
+//
+//  ADEV-993 — the value is the list's `filterHiddenStatuses`, saved on the server like every
+//  filter, and the core applies it (`rowsForList`, the board's cards). The rule's own cases live
+//  in astrid-core (`contracts/fixtures/status-filter.json`); these pin the Apple half: what is
+//  sent, what is read, the device values moved up once, and the core's answer reaching the rows.
 
 import XCTest
 import Combine
@@ -19,12 +24,10 @@ final class ListStatusFilterTests: XCTestCase {
         return t
     }
 
-    private var ideas: Task { task("ideas") }
-    private var ready: Task { task("ready", role: "ready") }
-    private var doing: Task { task("doing", role: "doing") }
-    private var waiting: Task { task("waiting", role: "waiting") }
-    private var done: Task { task("done", role: "doing", completed: true) }
-    private var all: [Task] { [ideas, ready, doing, waiting, done] }
+    private var all: [Task] {
+        [task("ideas"), task("ready", role: "ready"), task("doing", role: "doing"),
+         task("waiting", role: "waiting"), task("done", role: "doing", completed: true)]
+    }
     private let columns = ListStatusFilter.columns()
 
     /// Hide every column but `shown` — what unticking the rest in the picker leaves.
@@ -32,43 +35,126 @@ final class ListStatusFilterTests: XCTestCase {
         columns.map(\.id).filter { !shown.contains($0) }
     }
 
-    private func visible(_ hidden: [String]) -> [String] {
-        all.filter { ListStatusFilter.matches($0, hidden: hidden) }.map(\.id)
+    private func list(hiding hidden: [String], completion: String = "all") -> TaskList {
+        var list = TaskList(id: "l1", name: "l1")
+        list.filterCompletion = completion
+        list.filterHiddenStatuses = ListStatusFilter.format(hidden)
+        return list
     }
 
-    // MARK: - The rule
-
-    func testADEV969_nothingHiddenShowsEveryState() {
-        XCTAssertEqual(visible([]), ["ideas", "ready", "doing", "waiting", "done"])
+    private func rows(_ list: TaskList, session: CoreSession) async -> Set<String> {
+        let model = ListRowsModel(session: session, tasksChanged: Empty().eraseToAnyPublisher())
+        await model.load(.init(listId: list.id, list: list, subtaskDisplay: "under_parent", currentUserId: "me"))
+        return Set(model.ids(for: list.id) ?? [])
     }
 
-    func testADEV969_eachStateCanBeShownAlone() {
-        XCTAssertEqual(visible(showOnly([ListStatusFilter.inboxColumnId])), ["ideas"], "only ideas")
-        XCTAssertEqual(visible(showOnly(["ready"])), ["ready"])
-        XCTAssertEqual(visible(showOnly(["doing"])), ["doing"])
-        XCTAssertEqual(visible(showOnly(["waiting"])), ["waiting"])
-        XCTAssertEqual(visible(showOnly([ListStatusFilter.doneColumnId])), ["done"])
+    // MARK: - The core filters (ADEV-993)
+
+    /// The list shows only the states picked — answered by the core from the list's own value,
+    /// with nothing filtered after it — and Task Completion still decides which completed tasks
+    /// Done can show.
+    func testADEV993_theCoreShowsOnlyThePickedStates() async throws {
+        let session = try CoreSearchFixture.session(seeding: all)
+        let waitingAndIdeas = await rows(list(hiding: showOnly(["waiting", ListStatusFilter.inboxColumnId])),
+                                         session: session)
+        XCTAssertEqual(waitingAndIdeas, ["ideas", "waiting"], "Waiting and Ideas")
+        let onlyDone = await rows(list(hiding: showOnly([ListStatusFilter.doneColumnId])), session: session)
+        XCTAssertEqual(onlyDone, ["done"], "a completed task is Done whatever its role")
+        let everything = await rows(list(hiding: []), session: session)
+        XCTAssertEqual(everything, ["ideas", "ready", "doing", "waiting", "done"])
+        let narrowed = await rows(list(hiding: showOnly([ListStatusFilter.doneColumnId]), completion: "incomplete"),
+                                  session: session)
+        XCTAssertEqual(narrowed, [], "only Done, but the list hides completed tasks: nothing")
     }
 
-    func testADEV969_severalStatesTogether_waitingAndIdeas() {
-        XCTAssertEqual(visible(showOnly(["waiting", ListStatusFilter.inboxColumnId])), ["ideas", "waiting"])
+    /// What the settings save is what the core keeps and filters the cached list by: the
+    /// payload's key, through the list service's fields, into the core's `updateList`.
+    func testADEV993_aSavedFilterIsKeptByTheCoreAndFiltersTheCachedList() async throws {
+        // One seed: the core seeds only an empty cache, so the list goes in with the tasks.
+        let session = try CoreSession(cachePath: ":memory:", baseURL: CoreSearchFixture.server,
+                                      credentials: CoreSearchFixture.NoCredentials(), background: false)
+        var seed = CoreCommand(kind: "seedCache")
+        seed.set("tasks", all)
+        seed.set("lists", [TaskList(id: "l1", name: "l1")])
+        struct Seeded: Decodable { let seeded: Bool }
+        XCTAssertTrue(try session.runBlocking(seed, as: Seeded.self).seeded)
+
+        let original = TaskList(id: "l1", name: "l1")
+        var picked = original
+        picked.filterCompletion = "all"
+        picked.filterHiddenStatuses = "waiting,__done__"
+        let updates = ListSettingsPayload.updates(original: original, updated: picked)
+        let saved = try await session.run(
+            CoreCommand(kind: "updateList", ["listId": .value("l1"), "changes": .value(ListService.fields(from: updates))]),
+            as: TaskList.self)
+        XCTAssertEqual(saved.filterHiddenStatuses, "waiting,__done__", "the core keeps it on the list")
+
+        let model = ListRowsModel(session: session, tasksChanged: Empty().eraseToAnyPublisher())
+        await model.load(.init(listId: "l1", subtaskDisplay: "under_parent", currentUserId: "me"))
+        XCTAssertEqual(Set(model.ids(for: "l1") ?? []), ["ideas", "ready", "doing"], "from the cache alone")
+
+        let cleared = try await session.run(
+            CoreCommand(kind: "updateList", ["listId": .value("l1"), "changes": .value(ListService.fields(
+                from: ListSettingsPayload.updates(original: saved, updated: { var l = saved; l.filterHiddenStatuses = nil; return l }())))]),
+            as: TaskList.self)
+        XCTAssertNil(cleared.filterHiddenStatuses, "show all clears it")
     }
 
-    /// A completed task is Done whatever role it kept, as on the board — so hiding Done hides
-    /// every completed task, and showing only Doing never brings a finished one back.
-    func testADEV969_aCompletedTaskIsDoneWhateverItsRole() {
-        XCTAssertEqual(ListStatusFilter.columnId(of: done), ListStatusFilter.doneColumnId)
-        XCTAssertEqual(visible([ListStatusFilter.doneColumnId]), ["ideas", "ready", "doing", "waiting"])
-        XCTAssertEqual(visible(showOnly(["doing"])), ["doing"])
+    // MARK: - Saved and read (ADEV-993)
+
+    /// Only a change is sent, and "show all" is sent as null — an omitted key would leave the old
+    /// filter on the server.
+    func testADEV993_listSettingsSendTheBoardStateFilter() {
+        let plain = TaskList(id: "l1", name: "l1")
+        var picked = plain
+        picked.filterHiddenStatuses = "waiting,__done__"
+        XCTAssertEqual(ListSettingsPayload.updates(original: plain, updated: picked)["filterHiddenStatuses"] as? String,
+                       "waiting,__done__")
+        XCTAssertTrue(ListSettingsPayload.updates(original: picked, updated: plain)["filterHiddenStatuses"] is NSNull)
+        XCTAssertNil(ListSettingsPayload.updates(original: picked, updated: picked)["filterHiddenStatuses"])
+        var renamed = picked
+        renamed.name = "Renamed"
+        XCTAssertNil(ListSettingsPayload.updates(original: picked, updated: renamed)["filterHiddenStatuses"],
+                     "a rename does not carry the filter")
     }
 
-    func testADEV969_aBlankRoleIsIdeasAndACustomRoleIsItsOwnColumn() {
-        XCTAssertEqual(ListStatusFilter.columnId(completed: false, statusRole: ""), ListStatusFilter.inboxColumnId)
-        XCTAssertEqual(ListStatusFilter.columnId(completed: false, statusRole: nil), ListStatusFilter.inboxColumnId)
-        let review = task("review", role: "custom-review")
-        XCTAssertFalse(ListStatusFilter.matches(review, hidden: ["custom-review"]))
-        XCTAssertTrue(ListStatusFilter.matches(review, hidden: ["waiting"]))
+    func testADEV993_aListReadsItsBoardStateFilterFromTheServer() throws {
+        let json = #"{"id":"l1","name":"Work","filterHiddenStatuses":"waiting, __done__,,"}"#
+        let list = try JSONDecoder().decode(TaskList.self, from: Data(json.utf8))
+        XCTAssertEqual(list.filterHiddenStatuses, "waiting, __done__,,")
+        XCTAssertEqual(ListStatusFilter.hidden(in: list), ["waiting", "__done__"])
+        XCTAssertEqual(ListStatusFilter.hidden(in: TaskList(id: "l2", name: "Home")), [])
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(list)) as? [String: Any]
+        XCTAssertEqual(encoded?["filterHiddenStatuses"] as? String, "waiting, __done__,,",
+                       "the list handed to the core carries it")
     }
+
+    // MARK: - The device's values, moved up once (ADEV-993)
+
+    func testADEV993_eachDeviceValueMovesUpToItsListOnce() {
+        let defaults = UserDefaults(suiteName: "ADEV993-\(UUID().uuidString)")!
+        defaults.set("waiting", forKey: "list.hiddenStatuses.u1.l1")
+        defaults.set("doing", forKey: "list.hiddenStatuses.u1.l2")
+        defaults.set("__done__", forKey: "list.hiddenStatuses.u1.later")
+        defaults.set("ready", forKey: "list.hiddenStatuses.u2.l1")
+        defaults.set(" , ", forKey: "list.hiddenStatuses.u1.junk")
+        var l2 = TaskList(id: "l2", name: "l2")
+        l2.filterHiddenStatuses = "ready"   // set on web already: the server's value wins
+        let lists = [TaskList(id: "l1", name: "l1"), l2, TaskList(id: "junk", name: "junk")]
+        let values = ListStatusFilterDeviceValues(defaults: defaults, userId: "u1")
+
+        XCTAssertEqual(values.takeMoves(lists: lists), ["l1": "waiting"])
+        XCTAssertEqual(values.takeMoves(lists: lists), [:], "once")
+        XCTAssertNil(defaults.string(forKey: "list.hiddenStatuses.u1.l1"))
+        XCTAssertNil(defaults.string(forKey: "list.hiddenStatuses.u1.l2"), "forgotten either way")
+        XCTAssertEqual(defaults.string(forKey: "list.hiddenStatuses.u1.later"), "__done__",
+                       "a list not synced yet keeps its value until it arrives")
+        XCTAssertEqual(defaults.string(forKey: "list.hiddenStatuses.u2.l1"), "ready", "another person's is theirs")
+        XCTAssertEqual(values.takeMoves(lists: [TaskList(id: "later", name: "later")]), ["later": "__done__"])
+        XCTAssertEqual(ListStatusFilterDeviceValues(defaults: defaults, userId: nil).takeMoves(lists: lists), [:])
+    }
+
+    // MARK: - The choices
 
     /// Unticking the last state shown is an empty selection, and an empty selection is all.
     func testADEV969_anEmptySelectionIsAllStates() {
@@ -88,8 +174,6 @@ final class ListStatusFilterTests: XCTestCase {
         XCTAssertEqual(ListStatusFilter.inboxColumnId, "__inbox__")
         XCTAssertEqual(ListStatusFilter.doneColumnId, "__done__")
     }
-
-    // MARK: - The choices
 
     func testADEV969_theChoicesAreTheBoardsColumnsInTheBoardsWords() {
         XCTAssertEqual(columns.map(\.id), ["__inbox__", "ready", "doing", "waiting", "__done__"])
@@ -113,69 +197,15 @@ final class ListStatusFilterTests: XCTestCase {
                        String(format: NSLocalizedString("lists.board_state.shown", comment: ""), 2, 5))
     }
 
-    // MARK: - The store
-
-    func testADEV969_theStoreKeepsEachPersonsFilterPerList() {
-        let defaults = UserDefaults(suiteName: "ADEV969-\(UUID().uuidString)")!
-        var user = "u1"
-        let store = ListStatusFilterStore(defaults: defaults, userId: { user })
-        store.setHidden(["waiting"], listId: "l1")
-        XCTAssertEqual(store.hidden(listId: "l1"), ["waiting"])
-        XCTAssertEqual(store.hidden(listId: "l2"), [], "another list is untouched")
-        user = "u2"
-        XCTAssertEqual(store.hidden(listId: "l1"), [], "another person's filter is theirs")
-        user = "u1"
-        let before = store.revision
-        store.setHidden([], listId: "l1")
-        XCTAssertEqual(store.hidden(listId: "l1"), [])
-        XCTAssertGreaterThan(store.revision, before, "a change redraws what reads it")
-    }
-
-    // MARK: - The list's rows
-
-    /// The list shows only the states picked, on top of the core's filters — and the completion
-    /// filter still decides which completed tasks Done can show.
-    func testADEV969_theListsRowsShowOnlyThePickedStates() async throws {
-        let tasks = all
-        let session = try CoreSearchFixture.session(seeding: tasks)
-        let byId = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
-        var hidden: [String: [String]] = ["l1": showOnly(["waiting", ListStatusFilter.inboxColumnId])]
-        let picked = PassthroughSubject<Void, Never>()
-        let model = ListRowsModel(session: session, tasksChanged: Empty().eraseToAnyPublisher(),
-                                  hiddenStatuses: { hidden[$0] ?? [] },
-                                  statusFiltersChanged: picked.eraseToAnyPublisher(),
-                                  tasksById: { byId })
-        var list = TaskList(id: "l1", name: "l1")
-        list.filterCompletion = "all"
-        let query = ListRowsModel.Query(listId: "l1", list: list, subtaskDisplay: "under_parent", currentUserId: "me")
-
-        await model.load(query)
-        XCTAssertEqual(Set(model.ids(for: "l1") ?? []), ["ideas", "waiting"], "Waiting and Ideas")
-
-        hidden["l1"] = []
-        picked.send()
-        try await waitFor { Set(model.ids(for: "l1") ?? []).count == 5 }
-        XCTAssertEqual(Set(model.ids(for: "l1") ?? []), ["ideas", "ready", "doing", "waiting", "done"],
-                       "nothing hidden: every state, asked again on the pick")
-
-        list.filterCompletion = "incomplete"
-        hidden["l1"] = showOnly([ListStatusFilter.doneColumnId])
-        await model.load(.init(listId: "l1", list: list, subtaskDisplay: "under_parent", currentUserId: "me"))
-        XCTAssertEqual(model.ids(for: "l1"), [], "only Done, but the list hides completed tasks: nothing")
-    }
-
-    private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<100 where !condition() {
-            try await _Concurrency.Task.sleep(nanoseconds: 20_000_000)
-        }
-    }
-
     // MARK: - The filter button
 
-    func testADEV969_aStateFilterLightsTheListsFilterButton() {
-        let list = TaskList(id: "l1", name: "l1")
-        XCTAssertFalse(ListViewFilters.hidesTasksInList(list))
-        XCTAssertTrue(ListViewFilters.hidesTasksInList(list, hiddenStatuses: ["waiting"]))
-        XCTAssertTrue(ListViewFilters.hidesTasks(list, onBoard: false, hiddenStatuses: ["waiting"]))
+    /// The list's own value lights the button, on the list and — since the core hides those
+    /// cards there too — on the board.
+    func testADEV993_aStateFilterLightsTheFilterButtonInBothViews() {
+        let plain = TaskList(id: "l1", name: "l1")
+        XCTAssertFalse(ListViewFilters.hidesTasksInList(plain))
+        let picked = list(hiding: ["waiting"], completion: "default")
+        XCTAssertTrue(ListViewFilters.hidesTasks(picked, onBoard: false))
+        XCTAssertTrue(ListViewFilters.hidesTasks(picked, onBoard: true))
     }
 }

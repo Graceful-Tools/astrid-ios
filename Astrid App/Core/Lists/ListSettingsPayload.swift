@@ -80,6 +80,10 @@ enum ListSettingsPayload {
         if updated.filterInLists != original.filterInLists {
             updates["filterInLists"] = updated.filterInLists ?? "dont_filter"
         }
+        // The board-state filter (ADEV-993): nil is "show every state", sent as null.
+        if updated.filterHiddenStatuses != original.filterHiddenStatuses {
+            updates["filterHiddenStatuses"] = updated.filterHiddenStatuses ?? NSNull()
+        }
 
         if updated.privacy != original.privacy {
             updates["privacy"] = updated.privacy?.rawValue ?? "PRIVATE"
