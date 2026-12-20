@@ -127,7 +127,8 @@ struct MacProjectBoardView: View {
                             .accessibilityAddTraits(.isHeader)
                     }
                     ForEach(section.tasks) { task in
-                        MacTaskRow(task: task, isEditing: false, editingTitle: .constant(""),
+                        MacTaskRow(task: task, viewingProjectId: projectId,
+                                   isEditing: false, editingTitle: .constant(""),
                                    isSelected: task.id == selectedTaskId,
                                    onToggle: { toggle(task) }, onCommitEdit: {}, onCancelEdit: {},
                                    onSelect: { onOpenTask(task.id, nil) })
