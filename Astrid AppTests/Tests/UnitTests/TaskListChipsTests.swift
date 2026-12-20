@@ -153,4 +153,38 @@ final class TaskListChipsTests: XCTestCase {
         XCTAssertEqual(split.shown.map(\.id), ["l0", "l1"])
         XCTAssertEqual(split.overflow, 3)
     }
+
+    // MARK: - ADEV-955: one chip icon for every row
+
+    /// ADEV-955: the iOS row drew a chip's icon from the list's kind and privacy, and the Mac row
+    /// drew the list's image instead. Divergences follow iOS, so both rows ask
+    /// `TaskListChipIcon.kind(of:)`: a tag's own glyph, then a globe for a public list, two people
+    /// for a shared one, and "#" for a private one.
+    func testADEV955AChipsIconIsTheTagGlyphThenThePrivacyGlyph() {
+        XCTAssertEqual(TaskListChipIcon.kind(of: makeList(id: "bug", name: "Bug", listType: "label")),
+                       .tag("tag"))
+        XCTAssertEqual(TaskListChipIcon.kind(of: makeList(id: "s4", name: "Sprint 4", listType: "iteration")),
+                       .tag("calendar"))
+
+        var publicList = makeList(id: "pub", name: "Public", listType: "regular")
+        publicList.privacy = .PUBLIC
+        XCTAssertEqual(TaskListChipIcon.kind(of: publicList), .publicList)
+
+        var shared = makeList(id: "sh", name: "Shared", listType: "regular")
+        shared.listMembers = [
+            ListMember(id: "m1", listId: "sh", userId: "u-1", role: "owner"),
+            ListMember(id: "m2", listId: "sh", userId: "u-2", role: "member"),
+        ]
+        XCTAssertEqual(TaskListChipIcon.kind(of: shared), .shared)
+
+        var solo = makeList(id: "solo", name: "Solo", listType: "regular")
+        solo.listMembers = [ListMember(id: "m1", listId: "solo", userId: "u-1", role: "owner")]
+        XCTAssertEqual(TaskListChipIcon.kind(of: solo), .privateList)
+        XCTAssertEqual(TaskListChipIcon.kind(of: makeList(id: "ios", name: "iOS To-do")), .privateList)
+
+        XCTAssertEqual(TaskListChipIcon.Kind.tag("flag").symbolName, "flag")
+        XCTAssertEqual(TaskListChipIcon.Kind.publicList.symbolName, "globe")
+        XCTAssertEqual(TaskListChipIcon.Kind.shared.symbolName, "person.2")
+        XCTAssertEqual(TaskListChipIcon.Kind.privateList.symbolName, "number")
+    }
 }

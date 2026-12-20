@@ -216,25 +216,8 @@ struct TaskRowView: View {
                         if !chipLists.isEmpty {
                                 TaskListChips(lists: chipLists, overflowColor: palette.textMuted) { list in
                                     HStack(spacing: AstridTokens.Space.s4) {
-                                        // A tag (label, milestone, sprint) draws its own glyph
-                                        // (AITD-506); a list's icon follows its privacy.
-                                        if let tagSymbol = list.tagSymbolName {
-                                            Image(systemName: tagSymbol)
-                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
-                                                .foregroundColor(Color(hex: list.displayColor) ?? Theme.accent)
-                                        } else if list.privacy == .PUBLIC {
-                                            Image(systemName: "globe")
-                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
-                                                .foregroundColor(.green)
-                                        } else if let members = list.listMembers, members.count > 1 {
-                                            Image(systemName: "person.2")
-                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
-                                                .foregroundColor(Theme.accent)
-                                        } else {
-                                            Image(systemName: "number")
-                                                .font(.system(size: AstridTokens.TypeSize.Comfortable.caption1.size))
-                                                .foregroundColor(Color(hex: list.displayColor) ?? Theme.accent)
-                                        }
+                                        // The one chip icon both rows draw (ADEV-955).
+                                        TaskListChipIcon(list: list, size: AstridTokens.TypeSize.Comfortable.caption1.size)
 
                                         Text(list.name)
                                             .font(Theme.Typography.subheadline()) // 15pt (was 12pt)

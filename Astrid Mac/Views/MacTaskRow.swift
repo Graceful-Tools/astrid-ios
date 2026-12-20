@@ -216,7 +216,8 @@ struct MacTaskRow: View {
                         // Two, then "+N": `TaskListChips`, the strip iOS draws (ADEV-955).
                         TaskListChips(lists: chips, overflowColor: Theme.textMuted) { list in
                             HStack(spacing: AstridTokens.Space.s4) {
-                                MacListIcon(list: list, size: 11)
+                                // The one chip icon both rows draw: iOS's (ADEV-955).
+                                TaskListChipIcon(list: list, size: AstridTokens.TypeSize.Compact.rowMeta.size)
                                 Text(list.name).macFont(MacTypography.rowMeta).lineLimit(1)
                             }
                             .foregroundStyle(Theme.textSecondary)
