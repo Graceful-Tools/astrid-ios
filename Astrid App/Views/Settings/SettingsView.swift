@@ -359,13 +359,13 @@ struct SettingsView: View {
             SettingsPageView(page: page)
         }
         .simultaneousGesture(
-            DragGesture(minimumDistance: 20)
+            DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)
                 .onEnded { value in
-                    let isHorizontal = value.translation.width > abs(value.translation.height)
-                    let isRight = value.translation.width > 0
-                    let meetsThreshold = value.translation.width > 80
-                        || value.predictedEndTranslation.width > 200
-                    if isHorizontal && isRight && meetsThreshold {
+                    if isRightwardSwipeGesture(
+                        translationWidth: value.translation.width,
+                        translationHeight: value.translation.height,
+                        predictedEndTranslationWidth: value.predictedEndTranslation.width
+                    ) {
                         onMenuTap?()
                     }
                 }

@@ -38,8 +38,11 @@ struct AgentTypingIndicator: View {
     }
 
     private func startAnimation() {
-        withAnimation(.easeInOut(duration: 0.4).repeatForever(autoreverses: true)) { dot1 = true }
-        withAnimation(.easeInOut(duration: 0.4).repeatForever(autoreverses: true).delay(0.15)) { dot2 = true }
-        withAnimation(.easeInOut(duration: 0.4).repeatForever(autoreverses: true).delay(0.3)) { dot3 = true }
+        let pulse = Animation.easeInOut(duration: AstridTokens.Motion.typingDotDuration)
+            .repeatForever(autoreverses: true)
+        let stagger = AstridTokens.Timing.typingDotStaggerMs / 1000
+        withAnimation(pulse) { dot1 = true }
+        withAnimation(pulse.delay(stagger)) { dot2 = true }
+        withAnimation(pulse.delay(stagger * 2)) { dot3 = true }
     }
 }

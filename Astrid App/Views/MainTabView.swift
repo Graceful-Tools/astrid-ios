@@ -210,9 +210,7 @@ struct MainTabView: View {
             }
             .frame(width: UIScreen.main.bounds.width * 0.85)
             // Subtle rise animation - synced with drag progress
-            .scaleEffect(0.95 + (0.05 * sidebarProgress))  // 0.95 → 1.0
-            .offset(y: 20 - (20 * sidebarProgress))  // 20 → 0
-            .opacity(0.8 + (0.2 * sidebarProgress))  // 0.8 → 1.0
+            .sidebarDrawerRise(progress: sidebarProgress)
 
             // Main content - slides to the right to reveal sidebar underneath
             NavigationStack {
@@ -225,13 +223,13 @@ struct MainTabView: View {
                         .environmentObject(authManager)
                         .ignoresFloatingKeyboard()
                         .simultaneousGesture(
-                            DragGesture(minimumDistance: 20)
+                            DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)
                                 .onEnded { value in
-                                    let isHorizontal = value.translation.width > abs(value.translation.height)
-                                    let isRight = value.translation.width > 0
-                                    let meetsThreshold = value.translation.width > 80
-                                        || value.predictedEndTranslation.width > 200
-                                    if isHorizontal && isRight && meetsThreshold {
+                                    if isRightwardSwipeGesture(
+                                        translationWidth: value.translation.width,
+                                        translationHeight: value.translation.height,
+                                        predictedEndTranslationWidth: value.predictedEndTranslation.width
+                                    ) {
                                         openSidebar()
                                     }
                                 }
@@ -253,11 +251,8 @@ struct MainTabView: View {
             }
             .frame(width: UIScreen.main.bounds.width)
             .offset(x: showSidebar ? UIScreen.main.bounds.width * 0.85 + dragOffset : dragOffset)
-            .shadow(color: .black.opacity(0.3 * sidebarProgress), radius: 10, x: -5, y: 0)
-            // Disabled look when sidebar is visible - muted colors and reduced opacity
-            .opacity(1.0 - (0.3 * sidebarProgress))  // Fade out as sidebar opens
-            .saturation(1.0 - (0.5 * sidebarProgress))  // Desaturate as sidebar opens
-            .allowsHitTesting(sidebarProgress < 0.95) // Disable task interactions when sidebar is nearly/fully open
+            // Disabled look when sidebar is visible - muted, faded, inert once nearly open
+            .sidebarDrawerContentLook(progress: sidebarProgress)
 
             // Overlay with FIXED 85/15 split - left passes through, right captures gestures
             if showSidebar {
@@ -272,7 +267,7 @@ struct MainTabView: View {
                         .frame(width: UIScreen.main.bounds.width * 0.15)
                         .contentShape(Rectangle())
                         .gesture(
-                            DragGesture(minimumDistance: 10)
+                            DragGesture(minimumDistance: SidebarDrawer.closeDragMinDistance)
                                 .onChanged { value in
                                     // Scroll to top on first drag movement
                                     if !hasScrolledDuringDrag && value.translation.width < 0 {
@@ -289,8 +284,10 @@ struct MainTabView: View {
                                     // Reset drag scroll flag
                                     hasScrolledDuringDrag = false
 
-                                    // If dragged left more than 100 points or high velocity, dismiss
-                                    if value.translation.width < -100 || value.predictedEndTranslation.width < -200 {
+                                    if isDrawerCloseSwipe(
+                                        translationWidth: value.translation.width,
+                                        predictedEndTranslationWidth: value.predictedEndTranslation.width
+                                    ) {
                                         SidebarDrawer.close(onSettled: { shouldScrollSidebarToTop = false }) {
                                             showSidebar = false
                                             dragOffset = 0

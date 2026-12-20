@@ -53,7 +53,7 @@ struct TaskDetailViewNew: View {
     /// Decide (slightly debounced) whether the comment bar should collapse:
     /// keyboard up + focus not on the comment input = some other editor owns
     /// it. The delay outlasts the keyboardWillShow ↔ focus-report race.
-    private func reevaluateCommentBar(after delay: Double = 0.15) {
+    private func reevaluateCommentBar(after delay: Double = AstridTokens.Timing.commentBarSettleMs / 1000) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             withAnimation(.easeOut(duration: AstridTokens.Motion.mediumDuration)) {
                 hideCommentBar = keyboardVisible && !commentInputFocused

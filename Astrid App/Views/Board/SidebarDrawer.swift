@@ -11,7 +11,11 @@ enum SidebarDrawer {
     typealias Work = @MainActor @Sendable () -> Void
 
     /// How long the drawer spring takes to settle; the haptic waits for it.
-    static let settleDelay: TimeInterval = 0.25
+    static let settleDelay: TimeInterval = AstridTokens.Motion.drawerSpringDuration
+
+    /// The open swipe's and the close drag's minimum distances (core gesture tokens, ADEV-1025).
+    static let openSwipeMinDistance = CGFloat(AstridTokens.Gesture.swipeMinDistance)
+    static let closeDragMinDistance = CGFloat(AstridTokens.Gesture.drawerDragMinDistance)
 
     /// The side effects, injectable so the order can be tested.
     struct Effects {
@@ -58,6 +62,32 @@ enum SidebarDrawer {
             onSettled()
             haptic()
         }
+    }
+}
+
+/// The drawer's look, one source for the phone shell, the iPad drawer layouts and Settings
+/// (ADEV-1025: each copied these numbers). `progress` runs 0 (closed) → 1 (open).
+extension View {
+    /// The content the drawer slides over: shadowed, dimmed and desaturated as it opens, and
+    /// inert once nearly open.
+    func sidebarDrawerContentLook(progress: CGFloat) -> some View {
+        self
+            .shadow(color: .black.opacity(AstridTokens.State.drawerContentShadowOpacity * progress),
+                    radius: 10, x: -5, y: 0)
+            .opacity(1.0 - (AstridTokens.State.drawerContentDim * progress))
+            .saturation(1.0 - (AstridTokens.State.drawerContentDesaturate * progress))
+            .allowsHitTesting(progress < AstridTokens.State.drawerContentInertProgress)
+    }
+
+    /// The sidebar underneath: rises, grows and fades in as the drawer opens.
+    func sidebarDrawerRise(progress: CGFloat) -> some View {
+        let scale = AstridTokens.State.drawerSidebarScale
+        let rise = AstridTokens.State.drawerSidebarRise
+        let opacity = AstridTokens.State.drawerSidebarOpacity
+        return self
+            .scaleEffect(scale + ((1 - scale) * progress))
+            .offset(y: rise - (rise * progress))
+            .opacity(opacity + ((1 - opacity) * progress))
     }
 }
 #endif

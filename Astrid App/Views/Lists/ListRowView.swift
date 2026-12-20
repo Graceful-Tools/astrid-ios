@@ -18,7 +18,7 @@ struct ListRowButtonStyle: ButtonStyle {
                                 : Color.clear)
                     )
             )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .scaleEffect(configuration.isPressed ? AstridTokens.State.pressScale : 1.0)
             .animation(.easeInOut(duration: AstridTokens.Motion.pressDuration), value: configuration.isPressed)
     }
 }
@@ -87,7 +87,7 @@ struct ListRowView: View {
             moves: listService.projectMoves(listId: list.id),
             projects: ProjectService.shared.projects)
         if choices.isEmpty {
-            row.onLongPressGesture(minimumDuration: 0.5) {
+            row.onLongPressGesture(minimumDuration: AstridTokens.Gesture.longPressMs / 1000) {
                 toggleFavorite()
             }
         } else {
