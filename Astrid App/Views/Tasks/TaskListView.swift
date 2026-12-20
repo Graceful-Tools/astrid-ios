@@ -390,23 +390,20 @@ struct TaskListView: View {
         }
     }
 
-    /// Which controls the list header draws, in astrid-core's `surfaceHeader` order. Which ones
-    /// show is still iOS's call (iOS wins; the differences are in `SurfaceHeaderPlan`).
+    /// Which controls the list header draws: astrid-core's `surfaceHeader` answer, in its order
+    /// (ADEV-997: core's rule is iOS's header). The rotator (list → messages → board) is offered
+    /// while it has somewhere to turn to; full screen drops the picker and the messages pane.
     private var headerControls: [SurfaceHeaderPlan.ListControl] {
-        SurfaceHeaderPlan.listHeader(
-            // Copy List for featured public lists.
-            copyList: isViewingFromFeatured && selectedList != nil,
-            // Unified view-mode rotator: list → messages → board → list. The board step is
-            // skipped when the list has no project board, matching getHeaderViewToggle()'s rules.
-            // Hidden when it would rotate to itself: no board, and messages already pinned
-            // in their own pane beside this one (a34d0163).
-            viewModeRotator: !isViewingFromFeatured && selectedListId != nil
-                && (selectedList?.projectId != nil || !messagesArePinnedBeside),
-            // Board full screen (a34d0163, item 4): drops the picker and the messages pane so the
-            // board fills the window. Board-only — on a list it would just hide the picker.
-            boardFullScreen: messagesArePinnedBeside && iPadPaneLayout.offersFullScreen(viewMode: taskViewMode),
-            myTasksFilter: selectedListId == "my-tasks",
-            listSettings: selectedListId != "my-tasks" && selectedList != nil && canShowListSettings)
+        guard selectedListId != nil else { return [] }
+        return SurfaceHeaderPlan.listHeader(
+            isMyTasks: selectedListId == "my-tasks",
+            hasList: selectedListId != "my-tasks" && selectedList != nil,
+            featured: isViewingFromFeatured,
+            isPublic: selectedList?.privacy == .PUBLIC,
+            canOpenSettings: canShowListSettings,
+            hasBoard: selectedList?.projectId != nil,
+            onBoard: taskViewMode == .board,
+            messagesPinnedBeside: messagesArePinnedBeside)
     }
 
     @ViewBuilder

@@ -664,7 +664,7 @@ struct MacRootView: View {
     }
 
     private func titleBarGroup(_ controls: [MacListChrome.TitleBarControl]) -> some View {
-        HStack(spacing: 8) { ForEach(controls, id: \.self) { titleBarControl($0) } }
+        HStack(spacing: AstridTokens.Layout.Compact.headerControlGap) { ForEach(controls, id: \.self) { titleBarControl($0) } }
         .labelStyle(.iconOnly)
     }
 

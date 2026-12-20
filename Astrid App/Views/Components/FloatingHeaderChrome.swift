@@ -73,7 +73,8 @@ struct SurfaceHeader<Title: View, Actions: View>: View {
             title
                 .padding(.leading, showsMenu ? .zero : Theme.spacing16)
             Spacer(minLength: .zero)
-            HStack(spacing: Theme.spacing16) {
+            // Core's comfortable header gap (ADEV-997), iOS's 16.
+            HStack(spacing: AstridTokens.Layout.Comfortable.headerControlGap) {
                 actions
             }
         }

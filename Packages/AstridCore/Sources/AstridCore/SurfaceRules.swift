@@ -68,32 +68,41 @@ public struct SurfaceHeaderRequest: Encodable, Equatable, Sendable {
     public var width: Width
     /// The viewer owns or administers the list (or the project).
     public var canManage: Bool
+    /// The viewer has a role on the list without administering it. Only a public list asks: a
+    /// passer-by (no role) gets no gear (ADEV-997).
+    public var member: Bool
     public var `public`: Bool
     /// Browsing someone else's featured list, read-only.
     public var featured: Bool
     /// The sidebar is collapsed (a wide screen).
     public var sidebarCollapsed: Bool
-    /// The list's messages pane is hidden.
+    /// The list's messages are not pinned in their own pane beside it.
     public var chatPaneHidden: Bool
     /// The list can be drawn as a board. A project always can.
     public var hasBoard: Bool
+    /// A project's settings are offered (Project Mode is on).
+    public var projectModeOffered: Bool
 
     public init(surface: Surface, view: View = .list, width: Width = .regular, canManage: Bool = false,
-                public: Bool = false, featured: Bool = false, sidebarCollapsed: Bool = false,
-                chatPaneHidden: Bool = false, hasBoard: Bool = false) {
+                member: Bool = false, public: Bool = false, featured: Bool = false,
+                sidebarCollapsed: Bool = false, chatPaneHidden: Bool = false, hasBoard: Bool = false,
+                projectModeOffered: Bool = true) {
         self.surface = surface
         self.view = view
         self.width = width
         self.canManage = canManage
+        self.member = member
         self.public = `public`
         self.featured = featured
         self.sidebarCollapsed = sidebarCollapsed
         self.chatPaneHidden = chatPaneHidden
         self.hasBoard = hasBoard
+        self.projectModeOffered = projectModeOffered
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, surface, view, width, canManage, `public`, featured, sidebarCollapsed, chatPaneHidden, hasBoard
+        case kind, surface, view, width, canManage, member, `public`, featured, sidebarCollapsed, chatPaneHidden,
+             hasBoard, projectModeOffered
     }
 }
 
@@ -101,7 +110,9 @@ public struct SurfaceHeaderRequest: Encodable, Equatable, Sendable {
 /// as `.unknown`, so the caller can skip it instead of failing the whole header.
 public struct HeaderControl: Decodable, Equatable, Sendable {
     public enum ID: String, Decodable, Sendable {
-        case sidebarToggle, title, viewSwitch, funnel, gear, share, chatToggle, unknown
+        /// `share` and `chatToggle` left the header in ADEV-997 (a core that still sends them
+        /// decodes them as `.unknown`).
+        case sidebarToggle, title, copy, viewSwitch, fullScreen, funnel, gear, unknown
 
         public init(from decoder: Decoder) throws {
             self = ID(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
@@ -109,8 +120,8 @@ public struct HeaderControl: Decodable, Equatable, Sendable {
     }
 
     public let id: ID
-    /// What it opens: `sidebar`, `view`, `sortAndFilters`, `listSettings`, `projectSettings`,
-    /// `share`, `chatPane`. Absent for the title.
+    /// What it opens: `sidebar`, `copyList`, `view`, `fullScreen`, `sortAndFilters`,
+    /// `listSettings`, `projectSettings`. Absent for the title.
     public let opens: String?
 
     public init(_ id: ID, opens: String? = nil) {

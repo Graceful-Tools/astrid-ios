@@ -2,81 +2,95 @@ import AstridCore
 import XCTest
 @testable import Astrid_App
 
-/// ADEV-958: the list and project headers draw astrid-core's `surfaceHeader` controls (core
-/// ADEV-945) in core's order, each as the control iOS already has. Where iOS and core disagree,
-/// iOS wins; the `divergence` tests pin each difference so a core that moves to iOS's header
-/// turns one red, and the Swift exception can go.
+/// ADEV-958 / ADEV-997: the list and project headers draw astrid-core's `surfaceHeader` controls
+/// (core ADEV-945) in core's order, each as the control iOS already has. Since ADEV-997 core's rule
+/// is iOS's header, so core decides which show: these tests are iOS's header, asked through core.
 final class SurfaceHeaderPlanTests: XCTestCase {
 
     // MARK: core's order
 
-    func testADEV958_theOrderIsCoresOneOrder() {
-        XCTAssertEqual(SurfaceHeaderPlan.slotOrder,
-                       [.sidebarToggle, .title, .viewSwitch, .funnel, .gear, .share, .chatToggle])
+    func testADEV997_everyCoreAnswerIsInTheOneSlotOrder() {
+        let requests: [SurfaceHeaderRequest] = [
+            .init(surface: .list, view: .board, width: .compact, canManage: true, chatPaneHidden: true, hasBoard: true),
+            .init(surface: .list, view: .board, canManage: true, hasBoard: true),
+            .init(surface: .list, featured: true),
+            .init(surface: .project, view: .board, canManage: true),
+            .init(surface: .systemList, chatPaneHidden: true),
+        ]
+        for request in requests {
+            guard let ids = SurfaceHeaderPlan.offered(request) else { return XCTFail("core answers \(request)") }
+            let ranks = ids.map { SurfaceHeaderPlan.slotOrder.firstIndex(of: $0) ?? -1 }
+            XCTAssertFalse(ranks.contains(-1), "\(ids) has an id outside the order")
+            XCTAssertEqual(ranks, ranks.sorted(), "\(ids)")
+        }
     }
 
     func testADEV958_controlsAreDrawnInCoresOrderWhateverOrderTheyAreGiven() {
         XCTAssertEqual(SurfaceHeaderPlan.arrange([(.gear, "gear"), (.viewSwitch, "switch"), (.funnel, "funnel"),
-                                                  (.viewSwitch, "fullScreen"), (.title, "copy")]),
+                                                  (.fullScreen, "fullScreen"), (.copy, "copy")]),
                        ["copy", "switch", "fullScreen", "funnel", "gear"])
     }
 
     // MARK: the iOS list header
 
-    func testADEV958_listHeader_isCopyThenRotatorThenFullScreenThenSettings() {
-        XCTAssertEqual(SurfaceHeaderPlan.listHeader(copyList: true, viewModeRotator: true, boardFullScreen: true,
-                                                    myTasksFilter: false, listSettings: true),
-                       [.copyList, .viewModeRotator, .boardFullScreen, .listSettings])
-        XCTAssertEqual(SurfaceHeaderPlan.listHeader(copyList: false, viewModeRotator: true, boardFullScreen: false,
-                                                    myTasksFilter: true, listSettings: false),
-                       [.viewModeRotator, .myTasksFilter])
+    private func list(isMyTasks: Bool = false, hasList: Bool = true, featured: Bool = false, isPublic: Bool = false,
+                      canOpenSettings: Bool = true, hasBoard: Bool = false, onBoard: Bool = false,
+                      pinned: Bool = false) -> [SurfaceHeaderPlan.ListControl] {
+        SurfaceHeaderPlan.listHeader(isMyTasks: isMyTasks, hasList: hasList, featured: featured, isPublic: isPublic,
+                                     canOpenSettings: canOpenSettings, hasBoard: hasBoard, onBoard: onBoard,
+                                     messagesPinnedBeside: pinned)
     }
 
-    // MARK: the iOS project header — iOS and core agree, so core decides
+    func testADEV997_listHeader_aListIsTheRotatorAndOneSettingsButton() {
+        XCTAssertEqual(list(), [.viewModeRotator, .listSettings], "messages not beside: the rotator turns to them")
+        XCTAssertEqual(list(pinned: true), [.listSettings], "no board and messages beside: nothing to rotate to")
+        XCTAssertEqual(list(hasBoard: true, pinned: true), [.viewModeRotator, .listSettings])
+    }
 
-    func testADEV958_projectHeader_isTheSwitchThenSortThenTheGear() {
-        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: false, boardFullScreen: false,
-                                                       settingsOffered: true),
+    func testADEV997_listHeader_aBoardBesideItsMessagesGoesFullScreen() {
+        XCTAssertEqual(list(hasBoard: true, onBoard: true, pinned: true),
+                       [.viewModeRotator, .boardFullScreen, .listSettings])
+        XCTAssertEqual(list(hasBoard: true, onBoard: true, pinned: false), [.viewModeRotator, .listSettings],
+                       "iPhone: no full screen")
+    }
+
+    func testADEV997_listHeader_aFeaturedListOffersCopyAlone() {
+        XCTAssertEqual(list(featured: true, isPublic: true, canOpenSettings: false, hasBoard: true), [.copyList])
+    }
+
+    func testADEV997_listHeader_aPublicListsPasserByHasTheRotatorAndItsMemberSettingsToo() {
+        XCTAssertEqual(list(isPublic: true, canOpenSettings: false), [.viewModeRotator])
+        XCTAssertEqual(list(isPublic: true, canOpenSettings: true), [.viewModeRotator, .listSettings])
+    }
+
+    func testADEV997_listHeader_myTasksHasItsFilterAndTheRotator() {
+        XCTAssertEqual(list(isMyTasks: true, hasList: false), [.viewModeRotator, .myTasksFilter])
+        XCTAssertEqual(list(isMyTasks: true, hasList: false, pinned: true), [.myTasksFilter])
+    }
+
+    func testADEV997_listHeader_noSettingsBeforeTheListLoads() {
+        XCTAssertEqual(list(hasList: false), [.viewModeRotator])
+    }
+
+    // MARK: the iOS project header
+
+    func testADEV997_projectHeader_isTheSwitchThenFullScreenThenSortThenTheGear() {
+        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: false, wide: true, settingsOffered: true),
                        [.viewSwitch, .sort, .settings])
-        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: false, onBoard: true, boardFullScreen: true,
-                                                       settingsOffered: true),
+        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: false, onBoard: true, wide: true, settingsOffered: true),
                        [.viewSwitch, .boardFullScreen, .sort, .settings], "a member keeps the gear")
-        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: false, boardFullScreen: false,
-                                                       settingsOffered: false),
+        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: true, wide: false, settingsOffered: true),
+                       [.viewSwitch, .sort, .settings], "no full screen on an iPhone")
+        XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: false, wide: true, settingsOffered: false),
                        [.viewSwitch, .sort], "no gear without Project Mode")
     }
 
-    // MARK: divergences — iOS wins; each is a core change to make
+    // MARK: no core
 
-    private func offered(_ request: SurfaceHeaderRequest) -> [HeaderControl.ID]? {
-        SurfaceHeaderPlan.offered(request)
-    }
-
-    func testADEV958_divergence_coreSharesFromTheHeaderAndSplitsFunnelFromGear() {
-        // iOS draws one settings button and no share here.
-        XCTAssertEqual(offered(.init(surface: .list, canManage: true, hasBoard: true)),
-                       [.title, .viewSwitch, .funnel, .gear, .share])
-        XCTAssertEqual(offered(.init(surface: .project, canManage: true)),
-                       [.title, .viewSwitch, .funnel, .gear, .share])
-    }
-
-    func testADEV958_divergence_coreOffersMessagesOnlyOnABoard() {
-        // iOS's rotator reaches messages from a list without a board too.
-        XCTAssertEqual(offered(.init(surface: .list, canManage: true, chatPaneHidden: true)),
-                       [.title, .funnel, .gear, .share])
-    }
-
-    func testADEV958_divergence_coreGivesAFeaturedListItsTitleAlone() {
-        // iOS draws Copy.
-        XCTAssertEqual(offered(.init(surface: .list, featured: true)), [.title])
-    }
-
-    func testADEV958_divergence_coreGivesAPublicListsMemberNoSettings() {
-        // iOS: a member opens List Settings (`ListPermissions.canOpenSettings`), and the rotator
-        // reaches messages without a board.
-        XCTAssertEqual(offered(.init(surface: .list, canManage: false, public: true, hasBoard: true)),
-                       [.title, .viewSwitch])
-        XCTAssertEqual(offered(.init(surface: .list, canManage: false, public: true, chatPaneHidden: true)),
-                       [.title])
+    func testADEV997_withoutTheCoreTheHeaderKeepsEveryControlItCouldHave() {
+        XCTAssertEqual(SurfaceHeaderPlan.fallback(.init(surface: .list, view: .board)),
+                       [.title, .viewSwitch, .fullScreen, .gear])
+        XCTAssertEqual(SurfaceHeaderPlan.fallback(.init(surface: .list, featured: true)), [.title, .copy])
+        XCTAssertEqual(SurfaceHeaderPlan.fallback(.init(surface: .systemList)), [.title, .funnel])
     }
 }

@@ -150,8 +150,9 @@ enum MacListChrome {
 
         /// The astrid-core `surfaceHeader` id each stands in for (ADEV-958): the title bar draws
         /// them in core's order. Sort and My Tasks' filter are core's funnel; the gear is core's
-        /// gear (a real list's filters are its Filters tab). Which ones show stays the Mac's call:
-        /// core's share has no Mac control, and its funnel shows on a board, where the Mac has none.
+        /// gear (a real list's filters are its Filters tab). Which ones show is still the Mac's
+        /// call: since ADEV-997 core gives a named list no funnel (iOS has no sort there), while
+        /// the Mac keeps its sort beside the gear.
         var coreSlot: HeaderControl.ID {
             switch self {
             case .modePicker, .projectView: return .viewSwitch
