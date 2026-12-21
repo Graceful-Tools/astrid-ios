@@ -110,4 +110,87 @@ final class WebKeyboardCheckTests: XCTestCase {
                                                 server: "http://localhost:3000"))
         XCTAssertNil(local.twinHttpCookie)
     }
+
+    // MARK: - Is the focused field inside the visual viewport?
+
+    /// The second live run (2026-12-20) failed the message composer on its AX frame (y=629 vs keys
+    /// at y=590) while the screenshot showed the field above the keyboard: WebKit's AX frames do
+    /// not follow the page when the keyboard scrolls it. The page's own visual viewport does.
+    func testADEV984_aFieldInsideTheVisualViewportIsVisible() {
+        let reading: [String: Any] = ["focused": true, "top": 427.0, "bottom": 467.0,
+                                      "viewTop": 120.0, "viewHeight": 400.0]
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(reading), "visible: field 427–467, viewport 120–520")
+    }
+
+    func testADEV984_aFieldBelowOrAboveTheVisualViewportIsHidden() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 600, "bottom": 640,
+                                                         "viewTop": 0, "viewHeight": 400]),
+                       "hidden: field 600–640, viewport 0–400")
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": -50, "bottom": -10,
+                                                         "viewTop": 0, "viewHeight": 400]),
+                       "hidden: field -50–-10, viewport 0–400")
+    }
+
+    /// The third live run: the iPhone quick add showed its text, its last 7 px under the bar.
+    func testADEV984_aFieldWhoseBottomEdgeIsUnderTheKeysIsVisibleAndSaysBy() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 631, "bottom": 677,
+                                                         "viewTop": 1, "viewHeight": 669, "text": "Kbcheck"]),
+                       "visible: field 631–677, viewport 1–670, bottom 7 px under the keys text \"Kbcheck\"")
+        // Its middle under the keys is hidden.
+        XCTAssertTrue(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 640, "bottom": 720,
+                                                        "viewTop": 0, "viewHeight": 670]).hasPrefix("hidden"))
+    }
+
+    /// A textarea taller than what the keyboard leaves counts as visible when its top line is.
+    func testADEV984_aFieldTallerThanTheViewportNeedsOnlyItsTopInside() {
+        XCTAssertTrue(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 10, "bottom": 900,
+                                                        "viewTop": 0, "viewHeight": 400]).hasPrefix("visible"))
+    }
+
+    /// The iPad run typed into the comment composer, and WebKit's AX tree showed the text in no
+    /// field: the page says what the focused field holds.
+    func testADEV984_theVerdictSaysWhatTheFieldHolds() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 10, "bottom": 50,
+                                                         "viewTop": 0, "viewHeight": 400, "text": "Kbcheck"]),
+                       "visible: field 10–50, viewport 0–400 text \"Kbcheck\"")
+    }
+
+    /// The third live run: the board's Doing column was on screen and its AX frame said x=464 on
+    /// a 402 pt phone, so the test paged straight past it.
+    func testADEV984_theWatchedTextSaysWhereItReallyIs() {
+        let card: [String: Any] = ["left": 20.0, "right": 380.0, "top": 284.0, "bottom": 343.0, "visible": true]
+        XCTAssertEqual(WebKeyboardCheck.watchVerdict(["focused": false, "watch": card]),
+                       "watch visible: x 20–380, y 284–343")
+        var hidden = card
+        hidden["visible"] = false
+        hidden["left"] = 406.0
+        hidden["right"] = 768.0
+        XCTAssertEqual(WebKeyboardCheck.watchVerdict(["focused": false, "watch": hidden]),
+                       "watch hidden: x 406–768, y 284–343")
+        XCTAssertEqual(WebKeyboardCheck.watchVerdict(["focused": false, "watch": NSNull()]), "watch not found")
+        XCTAssertEqual(WebKeyboardCheck.watchVerdict(["focused": false]), "watch not found")
+    }
+
+    func testADEV984_theWatchSaysWhetherTheFocusedFieldIsInItsColumn() {
+        let card: [String: Any] = ["left": 20.0, "right": 380.0, "top": 284.0, "bottom": 343.0, "visible": true]
+        XCTAssertTrue(WebKeyboardCheck.watchVerdict(["focused": true, "left": 78.0, "right": 318.0, "watch": card])
+            .hasSuffix(", field in its column"))
+        XCTAssertTrue(WebKeyboardCheck.watchVerdict(["focused": true, "left": 464.0, "right": 704.0, "watch": card])
+            .hasSuffix(", field in another column"))
+    }
+
+    func testADEV984_theWatchArgumentReachesTheScriptAsAStringLiteral() throws {
+        let check = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/",
+                                                 WebKeyboardCheck.watchArgument, "Board \"doing\" card"]))
+        XCTAssertEqual(check.watch, "Board \"doing\" card")
+        XCTAssertTrue(WebKeyboardCheck.viewportScript(watch: check.watch)
+            .contains(#"var WATCH = "Board \"doing\" card";"#))
+        XCTAssertTrue(WebKeyboardCheck.viewportScript(watch: nil).contains("var WATCH = null;"))
+        XCTAssertNil(try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"])).watch)
+    }
+
+    func testADEV984_noFocusedFieldSaysSo() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": false]), "no field focused")
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict("garbage"), "no field focused")
+    }
 }
