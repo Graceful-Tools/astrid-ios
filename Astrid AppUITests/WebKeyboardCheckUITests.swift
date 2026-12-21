@@ -107,10 +107,9 @@ final class WebKeyboardCheckUITests: XCTestCase {
                           "The Doing column left the screen after tapping its add bar: focus moved to another column (\(after.line))")
             XCTAssertTrue(after.line.hasSuffix("field in its column"),
                           "The focused field is not in the Doing column (\(after.line))")
-            if let now = after.frame {
-                XCTAssertEqual(now.midX, cardFrame.midX, accuracy: 40,
-                               "The board scrolled sideways when the Doing add bar took focus")
-            }
+            // Not asserted: where the column sits. An iPad scrolls a half-clipped Doing column fully
+            // into view when its add bar takes focus (the fourth live run: 440 -> 190 pt), which is
+            // the browser revealing the focused field, not focus moving to another column.
         }
     }
 
@@ -231,7 +230,12 @@ final class WebKeyboardCheckUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)  // WebKit scrolls the field into view after the keyboard lands
         attach(app, "\(name) - keyboard up")
 
-        app.typeText(typed)
+        // A key at a time at a person's pace: one `typeText` call sends them all at once, and on
+        // the iPad the comment composer and the title kept only "Kb" of them (fourth live run).
+        for key in typed {
+            app.typeText(String(key))
+            Thread.sleep(forTimeInterval: 0.15)
+        }
         Thread.sleep(forTimeInterval: 0.5)
         attach(app, "\(name) - typed")
 
