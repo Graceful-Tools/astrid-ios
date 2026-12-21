@@ -449,8 +449,7 @@ struct MacRootView: View {
     private var favoriteLists: [TaskList] {
         SidebarFavorites.ordered(listService.lists)
     }
-    /// A–Z, as iOS draws them — one shared order (ADEV-1036).
-    private var regularLists: [TaskList] {
+    private var regularLists: [TaskList] {   // A–Z, iOS's order (ADEV-1036)
         SidebarRegularLists.ordered(listService.lists)
     }
 
