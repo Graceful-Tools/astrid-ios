@@ -289,7 +289,7 @@ struct AutocompletePopupView: View {
                                 }
                                 Spacer()
                                 if item.isAIAgent {
-                                    Text("AI")
+                                    Text(NSLocalizedString("mac.ai", comment: "AI"))
                                         .font(Theme.Typography.caption2())
                                         .foregroundColor(palette.agentInk)
                                         .padding(.horizontal, 6)
@@ -321,9 +321,9 @@ struct AutocompletePopupView: View {
 
     private var headerText: String {
         switch activeTrigger {
-        case .mention: return "People"
-        case .list: return "Lists"
-        case .task: return "Tasks"
+        case .mention: return NSLocalizedString("autocomplete.people", comment: "People")
+        case .list: return NSLocalizedString("navigation.lists", comment: "Lists")
+        case .task: return NSLocalizedString("tasks.tasks", comment: "Tasks")
         case .none: return ""
         }
     }

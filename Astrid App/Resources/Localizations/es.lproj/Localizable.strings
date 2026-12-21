@@ -804,6 +804,12 @@
 "comments.send_error" = "Comentario no enviado";
 "comments.pending_offline" = "Pendiente - Sin conexión";
 "comments.tap_to_sync" = "Toca para sincronizar";
+/* Comment thread, chat composer, autocomplete and board copy (ADEV-1039) */
+"comments.offline" = "Sin conexión";
+"comments.replying_to" = "Respondiendo a %@";
+"comments.delete_confirm_message" = "¿Seguro que quieres eliminar este comentario?";
+"autocomplete.people" = "Personas";
+"board.move_failed" = "No se pudo mover la tarea";
 
 /* Task Edit */
 "task_edit.add_to_list" = "Añadir a lista";

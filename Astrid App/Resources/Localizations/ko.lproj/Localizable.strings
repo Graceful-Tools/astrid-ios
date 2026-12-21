@@ -790,6 +790,12 @@
 "comments.send_error" = "댓글을 보내지 못했습니다";
 "comments.pending_offline" = "대기 중 - 오프라인";
 "comments.tap_to_sync" = "탭하여 동기화";
+/* Comment thread, chat composer, autocomplete and board copy (ADEV-1039) */
+"comments.offline" = "오프라인";
+"comments.replying_to" = "%@님에게 답장 중";
+"comments.delete_confirm_message" = "이 댓글을 삭제하시겠습니까?";
+"autocomplete.people" = "사람";
+"board.move_failed" = "작업을 이동할 수 없습니다";
 
 /* Task Edit */
 "task_edit.add_to_list" = "목록에 추가";

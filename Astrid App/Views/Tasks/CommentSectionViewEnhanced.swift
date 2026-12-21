@@ -196,34 +196,18 @@ struct CommentSectionViewEnhanced: View {
 
     // MARK: - Autocomplete (@ # !)
 
+    /// The trigger the comment box opens for `text`: astrid-core's `mentionTrigger` through the
+    /// shared `detectAutocompleteTrigger`, the same answer every other composer gets (ADEV-1035).
+    /// The box had its own scan that only treated a space or a newline as closing a trigger.
+    static func commentTrigger(in text: String) -> (type: AutocompleteItem.AutocompleteType, position: String.Index, search: String)? {
+        detectAutocompleteTrigger(in: text)
+    }
+
     private func detectCommentTrigger(in text: String) {
-        let triggerChars: [(Character, AutocompleteItem.AutocompleteType)] = [
-            ("@", .mention), ("#", .list), ("!", .task),
-        ]
-
-        var bestTrigger: AutocompleteItem.AutocompleteType?
-        var bestPos: String.Index?
-        var bestSearch: String = ""
-
-        for (char, type) in triggerChars {
-            guard let idx = text.lastIndex(of: char) else { continue }
-            if idx != text.startIndex {
-                let charBefore = text[text.index(before: idx)]
-                if !charBefore.isWhitespace && charBefore != "\n" { continue }
-            }
-            let afterTrigger = String(text[text.index(after: idx)...])
-            if afterTrigger.contains(" ") || afterTrigger.contains("\n") { continue }
-            if bestPos == nil || idx > bestPos! {
-                bestTrigger = type
-                bestPos = idx
-                bestSearch = afterTrigger
-            }
-        }
-
-        if let trigger = bestTrigger, let pos = bestPos {
-            activeTrigger = trigger
-            triggerPosition = pos
-            filterCommentAutocomplete(type: trigger, search: bestSearch)
+        if let trigger = Self.commentTrigger(in: text) {
+            activeTrigger = trigger.type
+            triggerPosition = trigger.position
+            filterCommentAutocomplete(type: trigger.type, search: trigger.search)
         } else {
             clearCommentAutocomplete()
         }
@@ -355,7 +339,8 @@ struct CommentSectionViewEnhanced: View {
                     Button(action: {
                         showSystemComments.toggle()
                     }) {
-                        Text(showSystemComments ? "Hide system" : "Show system")
+                        Text(NSLocalizedString(showSystemComments ? "mac.system_comments_hide" : "mac.system_comments_show",
+                                               comment: "Toggle for system comments"))
                             .font(Theme.Typography.caption1())
                             .foregroundColor(palette.textMuted)
                     }
@@ -368,7 +353,7 @@ struct CommentSectionViewEnhanced: View {
                     HStack(spacing: Theme.spacing4) {
                         Image(systemName: "wifi.slash")
                             .font(.system(size: 12))
-                        Text("Offline")
+                        Text(NSLocalizedString("comments.offline", comment: "Offline"))
                             .font(Theme.Typography.caption2())
                     }
                     .foregroundColor(palette.textMuted)
@@ -459,7 +444,8 @@ struct CommentSectionViewEnhanced: View {
 
                 if let replyingTo = replyingTo {
                     HStack {
-                        Text("Replying to \(replyingTo.authorDisplayName ?? "Unknown")")
+                        Text(String(format: NSLocalizedString("comments.replying_to", comment: "Replying to %@"),
+                                    replyingTo.authorDisplayName ?? NSLocalizedString("mac.unknown_author", comment: "Unknown")))
                             .font(Theme.Typography.caption1())
                             .foregroundColor(palette.textSecondary)
 
@@ -504,7 +490,7 @@ struct CommentSectionViewEnhanced: View {
 
                         // Placeholder text
                         if newCommentText.isEmpty {
-                            Text("Add a comment...")
+                            Text(NSLocalizedString("comments.add_placeholder", comment: "Add a comment..."))
                                 .font(Theme.Typography.body())
                                 .foregroundColor(palette.textMuted)
                                 .padding(Theme.spacing12)
@@ -650,7 +636,7 @@ struct CommentSectionViewEnhanced: View {
             get: { sendError != nil },
             set: { if !$0 { sendError = nil } }
         )) {
-            Button("OK", role: .cancel) { sendError = nil }
+            Button(NSLocalizedString("actions.ok", comment: "OK"), role: .cancel) { sendError = nil }
         } message: {
             Text(sendError ?? "")
         }
@@ -658,7 +644,7 @@ struct CommentSectionViewEnhanced: View {
             get: { uploadError != nil },
             set: { if !$0 { uploadError = nil } }
         )) {
-            Button("OK", role: .cancel) {
+            Button(NSLocalizedString("actions.ok", comment: "OK"), role: .cancel) {
                 uploadError = nil
             }
         } message: {
@@ -1290,7 +1276,7 @@ struct CommentRowViewEnhanced: View {
             Button {
                 onReply()
             } label: {
-                Label("Reply", systemImage: "arrowshape.turn.up.left")
+                Label(NSLocalizedString("mac.reply", comment: "Reply"), systemImage: "arrowshape.turn.up.left")
             }
 
             if isCurrentUser {
@@ -1387,7 +1373,7 @@ struct CommentRowViewEnhanced: View {
                         Spacer().frame(width: 40)
                     }
 
-                    Text(isCurrentUser ? NSLocalizedString("assignee.you", comment: "You") : (comment.authorDisplayName ?? "Unknown"))
+                    Text(isCurrentUser ? NSLocalizedString("assignee.you", comment: "You") : (comment.authorDisplayName ?? NSLocalizedString("mac.unknown_author", comment: "Unknown")))
                         .font(Theme.Typography.caption2())
                         .fontWeight(.medium)
                         .foregroundColor(palette.textMuted)
@@ -1442,7 +1428,7 @@ struct CommentRowViewEnhanced: View {
                     }
                 }
             } message: {
-                Text("Are you sure you want to delete this comment?")
+                Text(NSLocalizedString("comments.delete_confirm_message", comment: "Are you sure you want to delete this comment?"))
             }
             .sheet(isPresented: $isEditingComment) {
                 NavigationStack {

@@ -788,6 +788,12 @@
 "comments.send_error" = "评论未发送";
 "comments.pending_offline" = "待处理 - 离线";
 "comments.tap_to_sync" = "点击同步";
+/* Comment thread, chat composer, autocomplete and board copy (ADEV-1039) */
+"comments.offline" = "离线";
+"comments.replying_to" = "回复 %@";
+"comments.delete_confirm_message" = "确定要删除此评论吗？";
+"autocomplete.people" = "人员";
+"board.move_failed" = "无法移动任务";
 
 /* Task Edit */
 "task_edit.add_to_list" = "添加到列表";
