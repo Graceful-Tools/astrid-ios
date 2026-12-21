@@ -43,80 +43,6 @@ struct CommentSectionViewEnhanced: View {
     @State private var triggerPosition: String.Index?
     @State private var autocompleteItems: [AutocompleteItem] = []
     @State private var insertedReferences: [InsertedReference] = []
-    // Legacy mention state kept for compatibility
-    @State private var mentionSearch: String?
-    @State private var cachedMentionableUsers: [User] = []
-    @State private var filteredMentionResults: [User] = []
-    @State private var mentionSearchTask: _Concurrency.Task<Void, Never>?
-
-    /// Build the mentionable users list from task and list data
-    /// Called once on appear and when task/list data changes
-    private func updateMentionableUsers() {
-        guard let task = TaskService.shared.tasks.first(where: { $0.id == taskId }) else {
-            cachedMentionableUsers = []
-            return
-        }
-
-        var users: [String: User] = [:]
-
-        if let creator = task.creator {
-            users[creator.id] = creator
-        }
-
-        if let assignee = task.assignee {
-            users[assignee.id] = assignee
-        }
-
-        for list in task.lists ?? [] {
-            if let fullList = ListService.shared.lists.first(where: { $0.id == list.id }) {
-                if let owner = fullList.owner {
-                    users[owner.id] = owner
-                }
-                // `listMembers` is the source of truth (ASTRID.md §8 row 3). The legacy
-                // `admins` / `members` arrays used to be read here too; they are not populated by
-                // the endpoints iOS consumes, so branching on them can only produce a mention list
-                // that disagrees with web's (AITD-316).
-                for lm in fullList.listMembers ?? [] {
-                    if let user = lm.user {
-                        users[user.id] = user
-                    }
-                }
-            }
-        }
-
-        let currentUserId = AuthManager.shared.userId
-        cachedMentionableUsers = Array(users.values).filter { $0.id != currentUserId }
-    }
-
-    /// Filter mentionable users with debounce to prevent main thread blocking
-    private func filterMentionableUsers(search: String?) {
-        // Cancel any pending search
-        mentionSearchTask?.cancel()
-
-        guard let search = search, !search.isEmpty else {
-            filteredMentionResults = []
-            return
-        }
-
-        // Debounce: wait 100ms before filtering to batch rapid keystrokes
-        mentionSearchTask = _Concurrency.Task {
-            try? await _Concurrency.Task.sleep(nanoseconds: 100_000_000)  // 100ms
-
-            guard !_Concurrency.Task.isCancelled else { return }
-
-            let lowercasedSearch = search.lowercased()
-            let results = cachedMentionableUsers.filter {
-                $0.displayName.lowercased().contains(lowercasedSearch) ||
-                ($0.email?.lowercased().contains(lowercasedSearch) ?? false)
-            }
-
-            await MainActor.run {
-                guard !_Concurrency.Task.isCancelled else { return }
-                filteredMentionResults = results
-            }
-        }
-    }
-
     /// The agent writing a reply on this task right now, from the core's live stream.
     private var agentTypingName: String? { commentService.typingAgent[taskId] }
 
@@ -186,14 +112,6 @@ struct CommentSectionViewEnhanced: View {
         return uniqueFiles
     }
 
-    private func insertMention(_ user: User) {
-        guard let lastAtRange = newCommentText.range(of: "@", options: .backwards) else { return }
-
-        let mentionText = "@[\(user.displayName)](\(user.id)) "
-        newCommentText = newCommentText.replacingCharacters(in: lastAtRange.lowerBound..<newCommentText.endIndex, with: mentionText)
-        mentionSearch = nil
-    }
-
     // MARK: - Autocomplete (@ # !)
 
     /// The trigger the comment box opens for `text`: astrid-core's `mentionTrigger` through the
@@ -213,74 +131,11 @@ struct CommentSectionViewEnhanced: View {
         }
     }
 
+    /// The rows are astrid-core's `mentionCandidates` for this task, the answer every composer
+    /// draws (ADEV-1046) — this box had its own copy of the people, list and task builders.
     private func filterCommentAutocomplete(type: AutocompleteItem.AutocompleteType, search: String) {
-        let results: [AutocompleteItem]
-        switch type {
-        case .mention:
-            results = filterCommentMentions(search: search)
-        case .list:
-            results = filterCommentLists(search: search)
-        case .task:
-            results = filterCommentTasks(search: search)
-        }
-        autocompleteItems = results
-    }
-
-    private func filterCommentMentions(search: String) -> [AutocompleteItem] {
-        // Use existing cachedMentionableUsers + AI agents
-        var users = cachedMentionableUsers
-        if let agents = AIAgentCache.shared.load() {
-            let currentUserId = AuthManager.shared.userId
-            for agent in agents where agent.id != currentUserId && !users.contains(where: { $0.id == agent.id }) {
-                users.append(agent)
-            }
-        }
-        let lowered = search.lowercased()
-        let filtered = lowered.isEmpty ? users : users.filter {
-            $0.displayName.lowercased().contains(lowered) ||
-            ($0.email?.lowercased().contains(lowered) ?? false)
-        }
-        return filtered.map { user in
-            AutocompleteItem(
-                id: user.id, type: .mention, label: user.displayName,
-                secondaryLabel: user.email, image: user.image,
-                isAIAgent: user.isAIAgent == true, isShared: false, privacy: nil, completed: false
-            )
-        }
-    }
-
-    private func filterCommentLists(search: String) -> [AutocompleteItem] {
-        let lists = ListService.shared.lists.filter { $0.isVirtual != true }
-        let lowered = search.lowercased()
-        let filtered = lowered.isEmpty ? lists : lists.filter { $0.name.lowercased().contains(lowered) }
-        return Array(filtered.prefix(10)).map { list in
-            let isShared = list.privacy == .SHARED || list.privacy == .PUBLIC
-            return AutocompleteItem(
-                id: list.id, type: .list, label: list.name,
-                secondaryLabel: list.privacy?.rawValue.capitalized, image: nil,
-                isAIAgent: false, isShared: isShared, privacy: list.privacy?.rawValue, completed: false
-            )
-        }
-    }
-
-    private func filterCommentTasks(search: String) -> [AutocompleteItem] {
-        let allTasks = TaskService.shared.tasks
-        let lowered = search.lowercased()
-        var filtered = lowered.isEmpty ? allTasks : allTasks.filter { $0.title.lowercased().contains(lowered) }
-        filtered.sort { a, b in
-            if a.completed != b.completed { return !a.completed }
-            return (a.updatedAt ?? a.createdAt ?? .distantPast) > (b.updatedAt ?? b.createdAt ?? .distantPast)
-        }
-        return Array(filtered.prefix(15)).map { task in
-            let listName = task.lists?.first?.name ?? task.listIds?.compactMap { id in
-                ListService.shared.lists.first(where: { $0.id == id })?.name
-            }.first
-            return AutocompleteItem(
-                id: task.id, type: .task, label: task.title,
-                secondaryLabel: listName, image: nil,
-                isAIAgent: false, isShared: false, privacy: nil, completed: task.completed
-            )
-        }
+        let task = TaskService.shared.tasks.first(where: { $0.id == taskId })
+        autocompleteItems = mentionAutocompleteItems(for: type, search: search, task: task)
     }
 
     private func insertAutocompleteItem(_ item: AutocompleteItem) {
@@ -567,8 +422,6 @@ struct CommentSectionViewEnhanced: View {
             } // end if !hideInput
         }
         .task {
-            // Cache mentionable users on first load
-            updateMentionableUsers()
             await loadComments()
         }
         .onChange(of: networkMonitor.isConnected) { oldValue, newValue in

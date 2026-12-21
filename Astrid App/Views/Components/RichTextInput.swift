@@ -339,27 +339,14 @@ struct RichTextInput: View {
             activeTrigger = trigger.type
             triggerPosition = trigger.position
             selectedIndex = 0
-            let results: [AutocompleteItem]
-            switch trigger.type {
-            case .mention:
-                var users = buildMentionableUsers(listId: listId)
-                AppLog.debug("🔍 [RichTextInput] @mention: listId=\(listId ?? "nil"), buildMentionable=\(users.count), agents=\(availableAgents.count), memberService=\(ListMemberService.shared.members.count)")
-                for agent in availableAgents where !users.contains(where: { $0.id == agent.id }) {
-                    users.append(agent)
+            let results = mentionAutocompleteItems(for: trigger.type, search: trigger.search,
+                                                   listId: listId, extraAgents: availableAgents)
+            // If no one came back, fetch the list's members in the background for next time.
+            if trigger.type == .mention, results.isEmpty, let listId = listId {
+                AppLog.debug("🔍 [RichTextInput] @mention empty, fetching members for list \(listId)")
+                _Concurrency.Task {
+                    try? await ListMemberService.shared.fetchMembers(listId: listId)
                 }
-                results = filterMentionItems(users: users, search: trigger.search)
-                AppLog.debug("🔍 [RichTextInput] @mention results after filter: \(results.count) (users total: \(users.count))")
-                // If no users found, try fetching members in background for next trigger
-                if results.isEmpty, let listId = listId {
-                    AppLog.debug("🔍 [RichTextInput] @mention empty, fetching members for list \(listId)")
-                    _Concurrency.Task {
-                        try? await ListMemberService.shared.fetchMembers(listId: listId)
-                    }
-                }
-            case .list:
-                results = filterListItems(search: trigger.search)
-            case .task:
-                results = filterTaskItems(search: trigger.search, selectedListId: listId)
             }
             autocompleteItems = results
         } else {

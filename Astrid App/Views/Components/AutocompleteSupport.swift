@@ -72,97 +72,64 @@ func detectAutocompleteTrigger(in text: String) -> (type: AutocompleteItem.Autoc
     return (type, position, hit.query)
 }
 
-// MARK: - Filtering
+// MARK: - Candidates
 
-/// Filter @mentions from users list
-func filterMentionItems(users: [User], search: String) -> [AutocompleteItem] {
-    let currentUserId = AuthManager.shared.userId
-    var seen = Set<String>()
-    var unique: [User] = []
-    for user in users {
-        if user.id != currentUserId && !seen.contains(user.id) {
-            seen.insert(user.id)
-            unique.append(user)
+/// The popup's rows for a trigger — astrid-core's `mentionCandidates` through `MentionSuggestions`
+/// (ADEV-1046), the one answer every iOS and Mac composer draws. Who, which and in what order is
+/// the core's; this adds only what a row looks like (avatar, list image, sharing flags).
+///
+/// - task: the task being commented on; nil for a chat or quick add, which then stand for
+///   `listId`'s list (or every cached list).
+/// - listId: the list open on screen.
+/// - extraAgents: agents the composer already holds beyond the cache.
+func mentionAutocompleteItems(for type: AutocompleteItem.AutocompleteType, search: String,
+                       task: Task? = nil, listId: String? = nil,
+                       extraAgents: [User] = []) -> [AutocompleteItem] {
+    let lists = ListService.shared.lists
+    let members = listId.flatMap { ListMemberService.shared.membersByList[$0] } ?? []
+    let agents = (AIAgentCache.shared.load() ?? []) + extraAgents
+    let kind: MentionCandidate.Kind
+    switch type {
+    case .mention: kind = .mention
+    case .list: kind = .list
+    case .task: kind = .task
+    }
+    let rows = MentionSuggestions.rows(kind: kind, query: search, task: task, listId: listId,
+                                       members: members, tasks: TaskService.shared.tasks,
+                                       lists: lists, agents: agents, me: AuthManager.shared.userId)
+    return rows.map { row in
+        switch row.kind {
+        case .mention:
+            return AutocompleteItem(
+                id: row.id, type: .mention, label: row.label, secondaryLabel: row.secondary,
+                image: knownUser(row.id, agents: agents, members: members, lists: lists, task: task)?.image,
+                isAIAgent: row.isAgent, isShared: false, privacy: nil, completed: false)
+        case .list:
+            let list = lists.first(where: { $0.id == row.id })
+            return AutocompleteItem(
+                id: row.id, type: .list, label: row.label, secondaryLabel: row.secondary,
+                image: list?.imageUrl, isAIAgent: false,
+                isShared: list?.privacy == .SHARED || list?.privacy == .PUBLIC,
+                privacy: list?.privacy?.rawValue, completed: false)
+        case .task:
+            return AutocompleteItem(
+                id: row.id, type: .task, label: row.label, secondaryLabel: row.secondary,
+                image: nil, isAIAgent: false, isShared: false, privacy: nil, completed: row.completed)
         }
     }
-    let lowered = search.lowercased()
-    let filtered = lowered.isEmpty ? unique : unique.filter {
-        $0.displayName.lowercased().contains(lowered) ||
-        ($0.email?.lowercased().contains(lowered) ?? false)
-    }
-    return filtered.map { user in
-        AutocompleteItem(
-            id: user.id, type: .mention, label: user.displayName,
-            secondaryLabel: user.email, image: user.image,
-            isAIAgent: user.isAIAgent == true, isShared: false, privacy: nil, completed: false
-        )
-    }
 }
 
-/// Filter #lists
-func filterListItems(search: String) -> [AutocompleteItem] {
-    let lists = ListService.shared.lists.filter { $0.isVirtual != true }
-    let lowered = search.lowercased()
-    let filtered = lowered.isEmpty ? lists : lists.filter { $0.name.lowercased().contains(lowered) }
-    return Array(filtered.prefix(10)).map { list in
-        let isShared = list.privacy == .SHARED || list.privacy == .PUBLIC
-        return AutocompleteItem(
-            id: list.id, type: .list, label: list.name,
-            secondaryLabel: list.privacy?.rawValue.capitalized, image: list.imageUrl,
-            isAIAgent: false, isShared: isShared, privacy: list.privacy?.rawValue, completed: false
-        )
+/// The cached record of someone the core offered, for their avatar.
+private func knownUser(_ id: String, agents: [User], members: [ListMember], lists: [TaskList], task: Task?) -> User? {
+    if let agent = agents.first(where: { $0.id == id }) { return agent }
+    if let creator = task?.creator, creator.id == id { return creator }
+    if let assignee = task?.assignee, assignee.id == id { return assignee }
+    if let member = members.first(where: { $0.userId == id })?.user { return member }
+    for list in lists {
+        if let owner = list.owner, owner.id == id { return owner }
+        if let user = list.listMembers?.first(where: { $0.userId == id })?.user { return user }
     }
-}
-
-/// Filter !tasks, prioritizing selectedListId
-func filterTaskItems(search: String, selectedListId: String? = nil) -> [AutocompleteItem] {
-    let allTasks = TaskService.shared.tasks
-    let lowered = search.lowercased()
-    var filtered = lowered.isEmpty ? allTasks : allTasks.filter { $0.title.lowercased().contains(lowered) }
-    filtered.sort { a, b in
-        let aInList = a.listIds?.contains(selectedListId ?? "") == true
-        let bInList = b.listIds?.contains(selectedListId ?? "") == true
-        if aInList != bInList { return aInList }
-        if a.completed != b.completed { return !a.completed }
-        return (a.updatedAt ?? a.createdAt ?? .distantPast) > (b.updatedAt ?? b.createdAt ?? .distantPast)
-    }
-    return Array(filtered.prefix(15)).map { task in
-        let listName = task.lists?.first?.name ?? task.listIds?.compactMap { id in
-            ListService.shared.lists.first(where: { $0.id == id })?.name
-        }.first
-        return AutocompleteItem(
-            id: task.id, type: .task, label: task.title,
-            secondaryLabel: listName, image: nil,
-            isAIAgent: false, isShared: false, privacy: nil, completed: task.completed
-        )
-    }
-}
-
-/// Build mentionable users from list members + AI agents
-func buildMentionableUsers(listId: String? = nil) -> [User] {
-    var users: [User] = []
-    let listsToScan: [TaskList]
-    if let listId = listId, listId != "my-tasks",
-       let list = ListService.shared.lists.first(where: { $0.id == listId }) {
-        listsToScan = [list]
-    } else {
-        listsToScan = ListService.shared.lists
-    }
-    for list in listsToScan {
-        if let owner = list.owner { users.append(owner) }
-        // Canonical source: `listMembers`. Legacy admins/members arrays are
-        // not populated by the lists endpoints iOS calls.
-        for lm in list.listMembers ?? [] {
-            if let user = lm.user { users.append(user) }
-        }
-    }
-    // Also include members from ListMemberService (loaded separately via /members endpoint)
-    // This catches cases where listMembers[].user is nil but the member data is available
-    users.append(contentsOf: ListMemberService.shared.members)
-    if let agents = AIAgentCache.shared.load() {
-        users.append(contentsOf: agents)
-    }
-    return users
+    return nil
 }
 
 /// The references still present in `text`. Run on every keystroke: a reference whose text was

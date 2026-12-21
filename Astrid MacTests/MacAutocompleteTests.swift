@@ -52,22 +52,28 @@ final class MacAutocompleteTests: XCTestCase {
                        "hey #[Work](l-work) ")
     }
 
-    // Shared suggestion builder (chat + task-detail comments) — Task eda86d23.
-    func testTaskSuggestionsFilterIncompleteAndQuery() {
-        func t(_ id: String, _ title: String, done: Bool = false) -> Task {
-            var x = Task(id: id, title: title, completed: done); return x
-        }
-        let tasks = [t("1", "Buy milk"), t("2", "Buy bread", done: true), t("3", "Call bank")]
-        let hit = MacAutocomplete.detectTrigger(in: "see !buy")!
-        let s = MacAutocomplete.suggestions(for: hit, members: [], lists: [], tasks: tasks)
-        // Only incomplete tasks whose title matches "buy" → "Buy milk" (not the completed "Buy bread").
-        XCTAssertEqual(s.map(\.label), ["Buy milk"])
-        XCTAssertEqual(s.first?.icon, "circle")
+    // Shared suggestion builder (chat + task-detail comments) — Task eda86d23. Who and what is
+    // astrid-core's `mentionCandidates` since ADEV-1046, the answer iOS draws.
+    private func suggestions(_ text: String, tasks: [Task] = [], lists: [TaskList] = []) -> [MacAutocomplete.Suggestion] {
+        MacAutocomplete.suggestions(for: MacAutocomplete.detectTrigger(in: text)!, task: nil, listId: nil,
+                                    members: [], lists: lists, tasks: tasks, agents: [], me: nil)
     }
 
-    func testSuggestionsRespectLimit() {
-        let tasks = (0..<10).map { Task(id: "\($0)", title: "task \($0)", completed: false) }
-        let hit = MacAutocomplete.detectTrigger(in: "!task")!
-        XCTAssertEqual(MacAutocomplete.suggestions(for: hit, members: [], lists: [], tasks: tasks, limit: 6).count, 6)
+    /// The Mac dropped completed tasks; the core keeps them, after the unfinished ones (iOS).
+    func testADEV1046_taskSuggestionsMatchTheQueryWithCompletedLast() {
+        let tasks = [Task(id: "1", title: "Buy milk", completed: false),
+                     Task(id: "2", title: "Buy bread", completed: true),
+                     Task(id: "3", title: "Call bank", completed: false)]
+        let s = suggestions("see !buy", tasks: tasks)
+        XCTAssertEqual(s.map(\.label), ["Buy milk", "Buy bread"])
+        XCTAssertEqual(s.map(\.icon), ["circle", "checkmark.circle"])
+    }
+
+    /// The Mac offered six of each; the core's limits are fifteen tasks and ten lists.
+    func testADEV1046_theCoresLimitsNotSix() {
+        let tasks = (0..<20).map { Task(id: "\($0)", title: "task \($0)", completed: false) }
+        XCTAssertEqual(suggestions("!task", tasks: tasks).count, 15)
+        let lists = (0..<12).map { TaskList(id: "l\($0)", name: "List \($0)") }
+        XCTAssertEqual(suggestions("#list", lists: lists).count, 10)
     }
 }
