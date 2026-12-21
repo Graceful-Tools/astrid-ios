@@ -4,8 +4,9 @@
 //  Jon, 2026-11-19: "add a 'since x date' on the Done count… with a quick way to tap and pick the
 //  date to go back to… saved per-list-per user". The header reads "Done · 15 ✓ This week": the
 //  count is the Done cards finished since the period started, and the cards are those same ones.
-//  Quick picks look backwards — Today, This week (Monday–Sunday, whatever the locale's first
-//  weekday), This month, This year — then a picked date, or All time. Presets roll with the clock;
+//  Quick picks look backwards — Today, This week (always Monday–Sunday: the locale's first weekday
+//  is deliberately ignored, as web's `doneSinceCutoff` does; astrid-core only receives the instant
+//  — ADEV-1037), This month, This year — then a picked date, or All time. Presets roll with the clock;
 //  a picked date stays until it is changed. A card's time is `CompletedOnLabel.completedAt` — the
 //  stamp its date pill shows and astrid-core sorts Done by. Saved on the device, per person and
 //  list, which the task allows ("can be on the interface").
