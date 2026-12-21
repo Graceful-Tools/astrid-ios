@@ -918,16 +918,8 @@ struct TaskDetailViewNew: View {
         if let trigger = detectAutocompleteTrigger(in: text) {
             activeTrigger = trigger.type
             triggerPosition = trigger.position
-            let results: [AutocompleteItem]
-            switch trigger.type {
-            case .mention:
-                results = filterMentionItems(users: buildMentionableUsers(), search: trigger.search)
-            case .list:
-                results = filterListItems(search: trigger.search)
-            case .task:
-                results = filterTaskItems(search: trigger.search)
-            }
-            autocompleteItems = results
+            // The task's own people, not everyone on every list (ADEV-1046).
+            autocompleteItems = mentionAutocompleteItems(for: trigger.type, search: trigger.search, task: task)
         } else {
             clearCommentAutocomplete()
         }
