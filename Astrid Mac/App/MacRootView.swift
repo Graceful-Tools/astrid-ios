@@ -43,6 +43,7 @@ struct MacRootView: View {
     @State private var sideEffectsTask: _Concurrency.Task<Void, Never>?   // coalesced badge/notify (c38b177b)
     @State private var lastDueSignature = 0
     @State private var myTasksCount = 0            // memoized sidebar badge (was O(n) per body eval)
+    @State private var sidebarMemo = Memo<SidebarSections.Inputs, SidebarSections>()
     @State private var listCounts: [String: Int] = [:]   // memoized per-list badges — see MacListCount
     @State private var selectedRowMidY: CGFloat?   // pop-out arrow tracks the selected row (a1cb6083)
     @State private var selectedCardFrame: CGRect?  // the open card's frame (global): the arrow follows it (AITD-679)
@@ -305,7 +306,7 @@ struct MacRootView: View {
 
     /// l — cycle the sidebar selection through My Tasks + favorites + regular lists.
     private func cycleList() {
-        let ids = [Self.myTasksId] + favoriteLists.map(\.id) + regularLists.map(\.id)
+        let ids = [Self.myTasksId] + sidebar.favorites.map(\.id) + sidebar.lists.map(\.id)
         guard !ids.isEmpty else { return }
         if let cur = selectedListId, let idx = ids.firstIndex(of: cur) {
             selectedListId = ids[(idx + 1) % ids.count]
@@ -444,13 +445,11 @@ struct MacRootView: View {
 
     static let myTasksId = "__mytasks__"    // virtual "My Tasks" selection (Task d0306aab)
 
-    // Favorites vs the rest is the only split in the sidebar. There is no name filter here
-    // (task 1b0f034d) — "Search" under My Tasks searches tasks, not list names.
-    private var favoriteLists: [TaskList] {
-        SidebarFavorites.ordered(listService.lists)
-    }
-    private var regularLists: [TaskList] {   // A–Z, iOS's order (ADEV-1036)
-        SidebarRegularLists.ordered(listService.lists)
+    // Every section, its order and caps, from core's `sidebar` rule as on iOS (ADEV-1047). No name filter (1b0f034d).
+    private var sidebar: SidebarSections {
+        let inputs = SidebarSections.Inputs(lists: listService.lists, publicLists: publicLists, publicListsEnabled:
+            featureFlags.isEnabled(.publicLists), viewerId: AuthManager.shared.userId, myTasksBadge: myTasksCount)
+        return sidebarMemo.value(for: inputs) { SidebarSections.make(inputs) }
     }
 
     /// The tasks the selection draws from, before its filters — what a row action finds the
@@ -1054,48 +1053,48 @@ struct MacRootView: View {
         .accessibilityIdentifier(action.id)
     }
 
+    @ViewBuilder private func sidebarSection(_ kind: SidebarSections.Kind) -> some View {
+        switch kind {
+        case .myTasks: Section {
+            // Use the SAME ForEach-row pattern as the lists below — a lone tagged Label
+            // isn't reliably selectable in List(selection:); ForEach gives it row identity.
+            ForEach([Self.myTasksId], id: \.self) { _ in
+                Label { Text(NSLocalizedString("navigation.my_tasks", comment: "")) } icon: {
+                    Circle().fill(Theme.accent).frame(width: 12, height: 12)
+                }
+                .badge(sidebar.myTasksBadge)   // memoized — was a full O(n) scan per body eval (c38b177b)
+                .macSidebarTag(Self.myTasksId, selection: selectedListId)   // + DS5 outline (ADEV-612)
+                .accessibilityIdentifier("sidebar.myTasks")
+            }
+            // Global search across ALL tasks incl. completed (Task 36587d3d).
+            ForEach([Self.searchId], id: \.self) { _ in
+                Label(NSLocalizedString("actions.search", comment: ""), systemImage: "magnifyingglass")
+                    .macSidebarTag(Self.searchId, selection: selectedListId)
+                    .accessibilityIdentifier("sidebar.search")
+            }
+        }
+        case .favorites: if !sidebar.favorites.isEmpty {   // Favorites and Lists hide and show like a project (ADEV-940)
+            MacCollapsibleSidebarSection(section: .favorites, collapse: sectionCollapse) { ForEach(sidebar.favorites) { listRow($0) } }
+        }
+        case .projects: MacProjectsSidebarSection(offered: projectsOffered,
+                                                  selection: $selectedListId, lists: listService.lists) { listRow($0) }
+        case .lists: MacCollapsibleSidebarSection(section: .lists, collapse: sectionCollapse) {
+            // Add List lives HERE, above the lists, the way iOS (ListSidebarView.addListButton) and web
+            // do — not as an unlabelled toolbar glyph (0fc546a8). Public Lists closes the public sections (AITD-569).
+            ForEach(MacSidebarActions.aboveLists, id: \.id) { sidebarActionRow($0) }
+            ForEach(sidebar.lists) { listRow($0) }
+        }
+        case .publicSharedLists, .publicLists:   // below your own (dfb037c7), as on iOS and web
+            MacPublicListsSidebarSection(kind: kind, rows: kind == .publicLists ? sidebar.publicLists : sidebar.publicSharedLists,
+                                         enabled: featureFlags.isEnabled(.publicLists), collapse: sectionCollapse,
+                                         onSeeAll: { showPublicLists = true }, listRow: { listRow($0) }, actionRow: { sidebarActionRow($0) })
+        }
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selectedListId) {
-                Section {
-                    // Use the SAME ForEach-row pattern as the lists below — a lone tagged Label
-                    // isn't reliably selectable in List(selection:); ForEach gives it row identity.
-                    ForEach([Self.myTasksId], id: \.self) { _ in
-                        Label {
-                            Text(NSLocalizedString("navigation.my_tasks", comment: ""))
-                        } icon: {
-                            Circle().fill(Theme.accent).frame(width: 12, height: 12)
-                        }
-                        .badge(myTasksCount)   // memoized — was a full O(n) scan per body eval (c38b177b)
-                        .macSidebarTag(Self.myTasksId, selection: selectedListId)   // + DS5 outline (ADEV-612)
-                        .accessibilityIdentifier("sidebar.myTasks")
-                    }
-                    // Global search across ALL tasks incl. completed (Task 36587d3d).
-                    ForEach([Self.searchId], id: \.self) { _ in
-                        Label(NSLocalizedString("actions.search", comment: ""), systemImage: "magnifyingglass")
-                            .macSidebarTag(Self.searchId, selection: selectedListId)
-                            .accessibilityIdentifier("sidebar.search")
-                    }
-                }
-                if !favoriteLists.isEmpty {   // Favorites and Lists hide and show like a project (ADEV-940)
-                    MacCollapsibleSidebarSection(section: .favorites, collapse: sectionCollapse) { ForEach(favoriteLists) { listRow($0) } }
-                }
-                MacProjectsSidebarSection(offered: projectsOffered,
-                                          selection: $selectedListId, lists: listService.lists) { listRow($0) }
-                MacCollapsibleSidebarSection(section: .lists, collapse: sectionCollapse) {
-                    // Add List lives HERE, above the lists, the way iOS
-                    // (ListSidebarView.addListButton) and web do — not as an unlabelled toolbar
-                    // glyph (0fc546a8). Public Lists closes the public sections below (AITD-569).
-                    ForEach(MacSidebarActions.aboveLists, id: \.id) { sidebarActionRow($0) }
-                    ForEach(regularLists) { listRow($0) }
-                }
-                // Public lists sit BELOW your own (dfb037c7), matching iOS and web.
-                MacPublicListsSidebarSections(publicLists: publicLists,
-                                              enabled: featureFlags.isEnabled(.publicLists),
-                                              collapse: sectionCollapse,
-                                              onSeeAll: { showPublicLists = true },
-                                              listRow: { listRow($0) },
-                                              actionRow: { sidebarActionRow($0) })
+                ForEach(sidebar.order, id: \.self) { sidebarSection($0) }   // the core's order, as iOS (ADEV-1047)
             }
             .macScrollBars(showScrollBars)               // hidden by default (task 01d8cfa1)
             .macSidebarNativeHighlightOff().scrollContentBackground(.hidden)   // rows outline (ADEV-612); pervasive theme background (Ocean cyan) in the sidebar
