@@ -51,21 +51,33 @@ enum MacAutocomplete {
     }
 
     /// Build the suggestion list for an active trigger — SHARED by chat and task-detail comments
-    /// so both inputs behave identically (Task eda86d23). Pure over the passed-in data.
-    static func suggestions(for hit: MacAutocompleteHit, members: [ListMember],
-                            lists: [TaskList], tasks: [Task], limit: Int = 6) -> [Suggestion] {
-        let q = hit.search.lowercased()
+    /// so both inputs behave identically (Task eda86d23). Who, which and in what order is
+    /// astrid-core's `mentionCandidates`, the answer iOS draws too (ADEV-1046): this offered six of
+    /// each, list members only, and dropped completed tasks. Only the icon is decided here.
+    ///
+    /// `task` is the task being commented on (nil in a list chat, which stands for `listId`'s
+    /// list); `members` is the `/members` fetch for that list. Pure over the passed-in data.
+    static func suggestions(for hit: MacAutocompleteHit, task: Task?, listId: String?,
+                            members: [ListMember], lists: [TaskList], tasks: [Task],
+                            agents: [User], me: String?) -> [Suggestion] {
+        let kind: MentionCandidate.Kind
         switch hit.kind {
-        case .list:
-            return lists.filter { q.isEmpty || $0.name.lowercased().contains(q) }
-                .prefix(limit).map { Suggestion(id: $0.id, label: $0.name, icon: "list.bullet") }
-        case .task:
-            return tasks.filter { !$0.completed && (q.isEmpty || $0.title.lowercased().contains(q)) }
-                .prefix(limit).map { Suggestion(id: $0.id, label: $0.title, icon: "circle") }
-        case .mention:
-            return members.filter { q.isEmpty || ($0.user?.displayName ?? $0.userId).lowercased().contains(q) }
-                .prefix(limit).map { Suggestion(id: $0.userId, label: $0.user?.displayName ?? $0.userId, icon: "person.crop.circle") }
+        case .mention: kind = .mention
+        case .list: kind = .list
+        case .task: kind = .task
         }
+        return MentionSuggestions.rows(kind: kind, query: hit.search, task: task, listId: listId,
+                                       members: members, tasks: tasks, lists: lists,
+                                       agents: agents, me: me)
+            .map { row in
+                let icon: String
+                switch row.kind {
+                case .mention: icon = row.isAgent ? "sparkles" : "person.crop.circle"
+                case .list: icon = "list.bullet"
+                case .task: icon = row.completed ? "checkmark.circle" : "circle"
+                }
+                return Suggestion(id: row.id, label: row.label, icon: icon)
+            }
     }
 }
 #endif

@@ -23,7 +23,7 @@ final class MacDesignParityTests: XCTestCase {
 
     func testSidebarSharesFavoritesOrderAndPrivacyGlyphWithIOS_ADEV60() throws {
         let source = try RepositoryLocator.source(at: "Astrid Mac/App/MacRootView.swift")
-        XCTAssertTrue(source.contains("SidebarFavorites.ordered("))
+        XCTAssertTrue(source.contains("SidebarSections.make("), "the core's sidebar answer, as on iOS (ADEV-1047)")
         XCTAssertTrue(source.contains("ListPrivacyGlyph("))
     }
 

@@ -35,12 +35,16 @@ final class MacCommentDraft: ObservableObject {
 
     // MARK: autocomplete (eda86d23)
 
-    func updateSuggestions(members: [ListMember]) {
+    /// `members` is the `/members` fetch for the task's list.
+    func updateSuggestions(taskId: String, members: [ListMember]) {
         guard let found = MacAutocomplete.detectTrigger(in: text) else { clearSuggestions(); return }
         hit = found
-        suggestions = MacAutocomplete.suggestions(for: found, members: members,
-                                                  lists: ListService.shared.lists,
-                                                  tasks: TaskService.shared.tasks)
+        let tasks = TaskService.shared.tasks
+        suggestions = MacAutocomplete.suggestions(for: found, task: tasks.first(where: { $0.id == taskId }),
+                                                  listId: nil, members: members,
+                                                  lists: ListService.shared.lists, tasks: tasks,
+                                                  agents: AIAgentCache.shared.load() ?? [],
+                                                  me: AuthManager.shared.userId)
     }
 
     func applySuggestion(_ s: MacAutocomplete.Suggestion) {
@@ -249,7 +253,7 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
                 TextField(NSLocalizedString("comments.add_placeholder", comment: ""), text: $draft.text)
                     .textFieldStyle(.plain)
                     .focused(focus)
-                    .onChange(of: draft.text) { draft.updateSuggestions(members: members) }
+                    .onChange(of: draft.text) { draft.updateSuggestions(taskId: taskId, members: members) }
                     .onSubmit(addComment)
                     .accessibilityIdentifier("comment.input")   // the Mac E2E journeys (AITD-529)
                 accessory()

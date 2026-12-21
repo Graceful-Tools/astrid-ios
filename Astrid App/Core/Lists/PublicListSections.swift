@@ -16,10 +16,6 @@ enum PublicListSections {
     /// a type from a newer server — is browse-only, because that is the safe direction to guess.
     static let collaborativeType = "collaborative"
 
-    /// How many rows a section shows before deferring to the full browser. A sidebar is about
-    /// YOUR lists; without a cap, other people's swamp it.
-    static let sidebarLimit = 2
-
     /// The public lists a sidebar may offer at all: none while the server's `public_lists` flag is
     /// off (ADEV-890, web ADEV-884).
     static func offered(_ lists: [TaskList], enabled: Bool) -> [TaskList] {
@@ -40,12 +36,6 @@ enum PublicListSections {
         lists.filter { !isCollaborative($0) }
     }
 
-    static func sidebarRows(_ section: [TaskList]) -> [TaskList] {
-        Array(section.prefix(sidebarLimit))
-    }
-
-    /// Is there anything the cap is hiding? Exactly `sidebarLimit` is not "more".
-    static func hasMore(_ section: [TaskList]) -> Bool {
-        section.count > sidebarLimit
-    }
+    // How many rows a sidebar section shows, and whether "See all" follows, are astrid-core's
+    // `sidebar` answer (ADEV-1047) — `SidebarSections`, not a cap kept here.
 }

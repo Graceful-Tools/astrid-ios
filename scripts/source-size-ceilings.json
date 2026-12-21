@@ -9,8 +9,8 @@
       "why": "Was 2090, then 1914. AITD-363 extracted the leading control into TaskDetailLeadingControl.swift rather than raising this; AITD-425 moved the custom header to TaskDetailHeaderBar.swift. Down to 1836, not up to 1928. AITD-577 moved the read-only description row to DescriptionReaderView.swift: 1832."
     },
     "Astrid App/Views/Tasks/CommentSectionViewEnhanced.swift": {
-      "lines": 1822,
-      "why": "Over the line on 2026-09-07, at this length."
+      "lines": 1604,
+      "why": "Over the line on 2026-09-07, at this length. Lowered 2026-12-21 when ADEV-1046 moved mention candidates to core."
     },
     "Astrid App/Views/Tasks/TaskListView.swift": {
       "lines": 1313,

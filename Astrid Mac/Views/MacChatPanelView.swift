@@ -136,9 +136,14 @@ struct MacChatPanelView: View {
     private func updateSuggestions() {
         guard let hit = MacAutocomplete.detectTrigger(in: text) else { suggestions = []; activeHit = nil; return }
         activeHit = hit
-        // Shared builder (same as task-detail comments) so both inputs behave identically.
-        suggestions = MacAutocomplete.suggestions(for: hit, members: members,
-                                                  lists: ListService.shared.lists, tasks: TaskService.shared.tasks)
+        // Shared builder (same as task-detail comments) so both inputs behave identically. A list
+        // chat stands for its list; My Tasks and friends for every list, as on iOS (ADEV-1046).
+        let listId: String?
+        if case .list(let id) = source { listId = id } else { listId = nil }
+        suggestions = MacAutocomplete.suggestions(for: hit, task: nil, listId: listId, members: members,
+                                                  lists: ListService.shared.lists, tasks: TaskService.shared.tasks,
+                                                  agents: AIAgentCache.shared.load() ?? [],
+                                                  me: AuthManager.shared.userId)
     }
 
     private func apply(_ s: MacAutocomplete.Suggestion) {

@@ -14,9 +14,15 @@ final class SidebarListPresentationTests: XCTestCase {
         return list
     }
 
+    /// The sidebar both apps draw, from astrid-core's `sidebar` rule (ADEV-1047).
+    private func sidebar(_ lists: [TaskList], viewerId: String? = "me", myTasksBadge: Int = 0) -> SidebarSections {
+        SidebarSections.make(.init(lists: lists, publicLists: [], publicListsEnabled: true,
+                                   viewerId: viewerId, myTasksBadge: myTasksBadge))
+    }
+
     func testFavoritesFollowTheOrderThePersonSetNotTheirNames_ADEV60() {
         let lists = [favorite("a", order: 2), favorite("b", order: 0), favorite("c", order: nil), favorite("d", order: 1)]
-        XCTAssertEqual(SidebarFavorites.ordered(lists).map(\.id), ["b", "d", "a", "c"])
+        XCTAssertEqual(sidebar(lists).favorites.map(\.id), ["b", "d", "a", "c"])
     }
 
     func testOnlyFavoriteDomainListsAreFavorites_ADEV60() {
@@ -24,7 +30,32 @@ final class SidebarListPresentationTests: XCTestCase {
         notFavorite.isFavorite = false
         var status = favorite("s", order: 0)
         status.listType = "status"
-        XCTAssertEqual(SidebarFavorites.ordered([notFavorite, status, favorite("f", order: 0)]).map(\.id), ["f"])
+        XCTAssertEqual(sidebar([notFavorite, status, favorite("f", order: 0)]).favorites.map(\.id), ["f"])
+    }
+
+    // MARK: - ADEV-1047: every section from the core's one answer
+
+    /// The sections top to bottom are the core's, not the order a view happens to list them in.
+    func testSectionsComeInTheCoresOrder_ADEV1047() {
+        XCTAssertEqual(sidebar([]).order, [.myTasks, .favorites, .projects, .lists, .publicSharedLists, .publicLists])
+    }
+
+    /// Lists keeps a public list the reader owns and drops one they do not manage (web's rule,
+    /// D80 §4); with no reader, nothing is dropped.
+    func testListsDropAPublicListTheReaderDoesNotManage_ADEV1047() {
+        var mine = regular("mine", name: "Mine"); mine.privacy = .PUBLIC; mine.ownerId = "me"
+        var theirs = regular("theirs", name: "Theirs"); theirs.privacy = .PUBLIC; theirs.ownerId = "other"
+        var administered = regular("club", name: "Club"); administered.privacy = .PUBLIC; administered.ownerId = "other"
+        administered.listMembers = [ListMember(id: "m", listId: "club", userId: "me", role: "admin",
+                                               createdAt: nil, updatedAt: nil, user: nil)]
+        let lists = [mine, theirs, administered, regular("plain", name: "Plain")]
+        XCTAssertEqual(sidebar(lists).lists.map(\.id), ["club", "mine", "plain"])
+        XCTAssertEqual(sidebar(lists, viewerId: nil).lists.map(\.id), ["club", "mine", "plain", "theirs"])
+    }
+
+    /// My Tasks' badge is placed by the core's answer, as every other entry's is (D80 §5).
+    func testMyTasksBadgeIsTheAnswersNumber_ADEV1047() {
+        XCTAssertEqual(sidebar([], myTasksBadge: 4).myTasksBadge, 4)
     }
 
     // MARK: - ADEV-1036: one order and one My Tasks badge on iOS and Mac
@@ -40,7 +71,7 @@ final class SidebarListPresentationTests: XCTestCase {
     func testRegularListsSortAToZIgnoringCaseWhateverTheCacheOrder_ADEV1036() {
         let lists = [regular("1", name: "groceries"), regular("2", name: "Work"),
                      regular("3", name: "astrid"), regular("4", name: "Books")]
-        XCTAssertEqual(SidebarRegularLists.ordered(lists).map(\.name), ["astrid", "Books", "groceries", "Work"])
+        XCTAssertEqual(sidebar(lists).lists.map(\.name), ["astrid", "Books", "groceries", "Work"])
     }
 
     /// Favorites and non-domain lists are not regular lists.
@@ -49,7 +80,7 @@ final class SidebarListPresentationTests: XCTestCase {
         status.listType = "status"
         let lists = [regular("f", name: "A favorite", favorite: true), status,
                      regular("n", name: "Not a favorite", favorite: false), regular("u", name: "Unset")]
-        XCTAssertEqual(SidebarRegularLists.ordered(lists).map(\.id), ["n", "u"])
+        XCTAssertEqual(sidebar(lists).lists.map(\.id), ["n", "u"])
     }
 
     /// My Tasks' badge is what its rows keep, asked of astrid-core — the Mac's source. iOS counted
