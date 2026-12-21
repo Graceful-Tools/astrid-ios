@@ -111,4 +111,50 @@ level "the log is captured at info by default, never debug" info ""
 level "debug is there when asked for, for a deliberate deep dive" debug debug
 level "an unknown level falls back to info" info verbose
 
+# ADEV-1054: the W52 weekly run filed "the ios app did not survive" when the app never ran.
+# Its default simulator, iPhone 17 Pro, had left this Mac's simulator set. The run exited
+# FAILED (1) before the test started, and the digest pasted in the previous week's findings.
+echo "monkey-test.sh simulator choice"
+cat > "$TMP/sims.json" <<'JSON'
+{"devices":{
+ "com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
+  {"name":"iPad Air 11-inch (M4)","udid":"IPAD"},
+  {"name":"iPhone 17","udid":"PLAIN"},
+  {"name":"iPhone 18 Pro","udid":"PRO18"}],
+ "com.apple.CoreSimulator.SimRuntime.watchOS-27-0":[
+  {"name":"Apple Watch Ultra 3","udid":"WATCH"}]}}
+JSON
+cat > "$TMP/ipads.json" <<'JSON'
+{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"name":"iPad (A16)","udid":"IPAD"}]}}
+JSON
+pick() {  # name, expected udid ("" for none), json, env NAME ("" for unset)
+  local got
+  if [ -n "$4" ]; then got=$(ASTRID_MONKEY_SIMULATOR_NAME="$4" ./scripts/monkey-test.sh --pick-simulator "$3" 2>/dev/null)
+  else got=$(env -u ASTRID_MONKEY_SIMULATOR_NAME ./scripts/monkey-test.sh --pick-simulator "$3" 2>/dev/null); fi
+  if [ "$got" = "$2" ]; then echo "  ✓ $1"; else echo "  ✗ $1 — expected \"$2\", got: \"$got\""; FAILS=$((FAILS+1)); fi
+}
+pick "ADEV-1054: a named simulator that exists is used" PLAIN "$TMP/sims.json" "iPhone 17"
+pick "ADEV-1054: a missing default falls back to an iPhone Pro" PRO18 "$TMP/sims.json" ""
+pick "ADEV-1054: a simulator named on purpose is never swapped" "" "$TMP/sims.json" "iPhone 17 Pro Max"
+pick "ADEV-1054: iPads only means no simulator" "" "$TMP/ipads.json" ""
+
+# No iPhone simulator at all is the machine, not the app: HARNESS (exit 3), and it leaves no
+# findings file behind for the weekly digest to report as this week's.
+echo "monkey-test.sh early exit"
+mkdir -p "$TMP/bin" "$TMP/out"
+cat > "$TMP/bin/xcrun" <<STUB
+#!/bin/bash
+cat "$TMP/ipads.json"
+STUB
+chmod +x "$TMP/bin/xcrun"
+echo "last week's findings" > "$TMP/out/findings-ios.txt"
+got=$(env -u ASTRID_MONKEY_SIMULATOR_NAME -u ASTRID_MONKEY_SIMULATOR_UDID PATH="$TMP/bin:$PATH" \
+  ASTRID_MONKEY_OUT="$TMP/out" ./scripts/monkey-test.sh ios --actions 1 2>&1)
+rc=$?
+if [ "$rc" -eq 3 ] && [[ "$(printf "%s\n" "$got" | tail -1)" == "RESULT: HARNESS — no iPhone simulator"* ]]; then
+  echo "  ✓ ADEV-1054: no iPhone simulator is HARNESS, not FAILED"
+else echo "  ✗ ADEV-1054: no simulator — rc $rc, got: \"$(printf "%s\n" "$got" | tail -1)\""; FAILS=$((FAILS+1)); fi
+if [ ! -e "$TMP/out/findings-ios.txt" ]; then echo "  ✓ ADEV-1054: an early exit leaves no stale findings file"
+else echo "  ✗ ADEV-1054: last week's findings file is still there"; FAILS=$((FAILS+1)); fi
+
 [ "$FAILS" -eq 0 ] && echo "RESULT: OK — monkey verdict" || { echo "RESULT: FAILED — $FAILS monkey verdict case(s)"; exit 1; }
