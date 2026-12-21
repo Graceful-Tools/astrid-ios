@@ -25,11 +25,23 @@ enum WebKeyboardCheck {
         let cookieDomain: String
         let cookieIsSecure: Bool
 
-        var httpCookie: HTTPCookie? {
+        var httpCookie: HTTPCookie? { cookie(domain: cookieDomain) }
+
+        /// The same session on the host's `www.` twin (or the bare host, from `www.`), so a
+        /// redirect between the two stays signed in.
+        var twinHttpCookie: HTTPCookie? {
+            let twin = cookieDomain.hasPrefix("www.") ? String(cookieDomain.dropFirst(4)) : "www." + cookieDomain
+            // An IP address or a one-label host such as localhost has no twin.
+            guard cookieDomain.contains("."), Double(cookieDomain.replacingOccurrences(of: ".", with: "")) == nil
+            else { return nil }
+            return cookie(domain: twin)
+        }
+
+        private func cookie(domain: String) -> HTTPCookie? {
             var properties: [HTTPCookiePropertyKey: Any] = [
                 .name: cookieName,
                 .value: cookieValue,
-                .domain: cookieDomain,
+                .domain: domain,
                 .path: "/",
             ]
             if cookieIsSecure { properties[.secure] = "TRUE" }
@@ -37,10 +49,12 @@ enum WebKeyboardCheck {
         }
 
         /// The main frame stays on the server in use; `about:blank` is WebKit's own first page.
+        /// The bare host and its `www.` twin are one site: production redirects between them, and
+        /// refusing that redirect left every page blank (ADEV-984, WebKitErrorDomain 102).
         func allowsNavigation(to target: URL?) -> Bool {
             guard let target else { return false }
             if target.absoluteString == "about:blank" { return true }
-            return WebKeyboardCheck.sameOrigin(target, url)
+            return WebKeyboardCheck.sameSite(target, url)
         }
     }
 
@@ -91,6 +105,16 @@ enum WebKeyboardCheck {
         else { return false }
         return schemeA == schemeB && hostA == hostB && a.port == b.port
     }
+
+    /// Same origin, or the same scheme and port on a host and its `www.` twin.
+    fileprivate static func sameSite(_ a: URL, _ b: URL) -> Bool {
+        if sameOrigin(a, b) { return true }
+        guard let schemeA = a.scheme?.lowercased(), let schemeB = b.scheme?.lowercased(),
+              let hostA = a.host?.lowercased(), let hostB = b.host?.lowercased(),
+              schemeA == schemeB, a.port == b.port
+        else { return false }
+        return hostA == "www." + hostB || hostB == "www." + hostA
+    }
 }
 #endif
 
@@ -107,7 +131,9 @@ struct WebKeyboardCheckView: View {
 
     var body: some View {
         VStack {
-            Text(verbatim: page.location)
+            // A page that never loads says why here, so a failed run names its cause (ADEV-984:
+            // the first live run showed a blank page on every device and nothing else).
+            Text(verbatim: page.problem.isEmpty ? page.location : page.problem)
                 .accessibilityIdentifier(WebKeyboardCheck.urlIdentifier)
             WebKeyboardCheckWebView(configuration: configuration, page: page)
         }
@@ -118,6 +144,8 @@ struct WebKeyboardCheckView: View {
 /// Where the web view is: path and query, which is what tells one list or task from another.
 final class WebKeyboardCheckPage: ObservableObject {
     @Published var location = ""
+    /// Why the page is not showing: a failed load, an error status or a blocked navigation.
+    @Published var problem = ""
 }
 
 private struct WebKeyboardCheckWebView: UIViewRepresentable {
@@ -137,12 +165,25 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         // A page load as Safari makes it: no `x-platform` header, since this is the WEB app being
         // looked at, not the iOS app calling its API (the analytics would count it as iOS).
         let request = URLRequest(url: configuration.url)
+        // Load once, after the session cookie is set. The cookie store's callback is not always
+        // called before a page has loaded, so after a few seconds load anyway and say so.
+        let coordinator = context.coordinator
         if let cookie = configuration.httpCookie {
-            webConfiguration.websiteDataStore.httpCookieStore.setCookie(cookie) {
-                webView.load(request)
+            let store = webView.configuration.websiteDataStore.httpCookieStore
+            if let twin = configuration.twinHttpCookie { store.setCookie(twin) }
+            store.setCookie(cookie) { [weak coordinator, weak webView] in
+                DispatchQueue.main.async {
+                    guard let webView else { return }
+                    coordinator?.loadOnce(request, in: webView, problem: nil)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak coordinator, weak webView] in
+                guard let webView else { return }
+                coordinator?.loadOnce(request, in: webView,
+                                      problem: "cookie store never answered; loaded without waiting")
             }
         } else {
-            webView.load(request)
+            coordinator.loadOnce(request, in: webView, problem: nil)
         }
         return webView
     }
@@ -153,6 +194,14 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         let configuration: WebKeyboardCheck.Configuration
         let page: WebKeyboardCheckPage
         private var observation: NSKeyValueObservation?
+        private var loaded = false
+
+        func loadOnce(_ request: URLRequest, in webView: WKWebView, problem: String?) {
+            guard !loaded else { return }
+            loaded = true
+            if let problem { page.problem = problem }
+            webView.load(request)
+        }
 
         init(configuration: WebKeyboardCheck.Configuration, page: WebKeyboardCheckPage) {
             self.configuration = configuration
@@ -172,7 +221,43 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let isMainFrame = action.targetFrame?.isMainFrame ?? true
-            decisionHandler(!isMainFrame || configuration.allowsNavigation(to: action.request.url) ? .allow : .cancel)
+            let allowed = !isMainFrame || configuration.allowsNavigation(to: action.request.url)
+            if !allowed { report("blocked navigation to \(action.request.url?.absoluteString ?? "nil")") }
+            decisionHandler(allowed ? .allow : .cancel)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
+                report("HTTP \(http.statusCode) for \(http.url?.absoluteString ?? "nil")")
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                     withError error: Error) {
+            report(Self.describe(error))
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            report(Self.describe(error))
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            report("web content process terminated")
+        }
+
+        /// The first problem stays: a blocked navigation is followed by its own "interrupted"
+        /// failure, which says less.
+        private func report(_ problem: String) {
+            DispatchQueue.main.async {
+                if self.page.problem.isEmpty { self.page.problem = problem }
+            }
+        }
+
+        private static func describe(_ error: Error) -> String {
+            let error = error as NSError
+            return "load failed: \(error.domain) \(error.code) \(error.localizedDescription)"
         }
     }
 }

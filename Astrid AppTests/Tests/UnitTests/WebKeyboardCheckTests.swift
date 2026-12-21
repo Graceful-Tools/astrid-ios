@@ -82,4 +82,32 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertFalse(check.allowsNavigation(to: URL(string: "http://www.astrid.cc/")))
         XCTAssertFalse(check.allowsNavigation(to: nil))
     }
+
+    /// The first live run (2026-12-20) showed a blank page on every input: production redirected
+    /// between www.astrid.cc and astrid.cc, the check refused it, and WebKit reported 102.
+    func testADEV984_theBareHostAndItsWwwTwinAreOneSite() throws {
+        let check = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"]))
+        XCTAssertTrue(check.allowsNavigation(to: URL(string: "https://astrid.cc/lists/abc")))
+        XCTAssertFalse(check.allowsNavigation(to: URL(string: "http://astrid.cc/")))
+        XCTAssertFalse(check.allowsNavigation(to: URL(string: "https://evilastrid.cc/")))
+        XCTAssertFalse(check.allowsNavigation(to: URL(string: "https://www.example.com/")))
+
+        let bare = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"],
+                                               server: "https://astrid.cc"))
+        XCTAssertTrue(bare.allowsNavigation(to: URL(string: "https://www.astrid.cc/lists/abc")))
+    }
+
+    func testADEV984_theSessionCookieIsSetOnBothHosts() throws {
+        let check = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"]))
+        XCTAssertEqual(check.twinHttpCookie?.domain, "astrid.cc")
+        XCTAssertEqual(check.twinHttpCookie?.value, check.httpCookie?.value)
+
+        let bare = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"],
+                                               server: "https://astrid.cc"))
+        XCTAssertEqual(bare.twinHttpCookie?.domain, "www.astrid.cc")
+
+        let local = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"],
+                                                server: "http://localhost:3000"))
+        XCTAssertNil(local.twinHttpCookie)
+    }
 }

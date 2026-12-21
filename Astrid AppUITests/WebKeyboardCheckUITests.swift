@@ -153,7 +153,10 @@ final class WebKeyboardCheckUITests: XCTestCase {
         }
         guard app.webViews.staticTexts[text].firstMatch.waitForExistence(timeout: 30) else {
             attach(app, "page did not load")
-            throw UITestFailure("\(path) never showed \"\(text)\" — signed out, or the page did not load")
+            // The app writes why a page did not load into its URL line (a failed load, an HTTP
+            // error, a blocked navigation), so the failure names the cause.
+            let status = app.staticTexts[Self.urlIdentifier].firstMatch.label
+            throw UITestFailure("\(path) never showed \"\(text)\" — signed out, or the page did not load (page says: \"\(status)\")")
         }
         return app
     }
