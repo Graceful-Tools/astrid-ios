@@ -56,6 +56,10 @@ enum UITestSessionResource {
     /// WEB app on a live server and skips in every other run.
     static let keyboardCheck: Bool = plist["keyboardCheck"] as? Bool ?? false
 
+    /// Whether this run is `npm run parity:check` (ADEV-1018). `WebParityCaptureUITests` captures
+    /// the native app and the web side by side and skips in every other run.
+    static let parityCheck: Bool = plist["parityCheck"] as? Bool ?? false
+
     private static let plist: [String: Any] = {
         let bundle = Bundle(for: UITestSessionBundleToken.self)
         guard let url = bundle.url(forResource: resourceName, withExtension: "plist"),

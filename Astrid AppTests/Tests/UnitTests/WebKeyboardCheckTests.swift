@@ -189,6 +189,27 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"])).watch)
     }
 
+    // MARK: - The parity check's full-bleed page (ADEV-1018)
+
+    /// `npm run parity:check` puts the web beside the native app at the same size. The check's
+    /// status lines sit above the page, which pushes it down and cuts it short, so every
+    /// capture would differ from the app by the lines alone. Full bleed keeps the lines (the
+    /// tests read them) but puts them behind the page.
+    func testADEV1018_fullBleedOnlyWhenAsked() throws {
+        let plain = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"]))
+        XCTAssertFalse(plain.fullBleed)
+        let parity = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/",
+                                                  WebKeyboardCheck.fullBleedArgument]))
+        XCTAssertTrue(parity.fullBleed)
+        // The flag alone never turns the web view on.
+        XCTAssertNil(configuration(["-uiTesting", WebKeyboardCheck.fullBleedArgument]))
+    }
+
+    func testADEV1018_theFullBleedArgumentMatchesTheUITests() {
+        // WebParityCaptureUITests passes this literal; the two must not drift.
+        XCTAssertEqual(WebKeyboardCheck.fullBleedArgument, "-keyboardCheckFullBleed")
+    }
+
     func testADEV984_noFocusedFieldSaysSo() {
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": false]), "no field focused")
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict("garbage"), "no field focused")
