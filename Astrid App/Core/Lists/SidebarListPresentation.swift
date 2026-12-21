@@ -15,6 +15,16 @@ enum SidebarFavorites {
     }
 }
 
+enum SidebarRegularLists {
+    /// The lists under Favorites, A–Z ignoring case. The Mac drew them in the cache's order while
+    /// iOS sorted them by name (ADEV-1036); iOS's order wins, from here, on both.
+    static func ordered(_ lists: [TaskList]) -> [TaskList] {
+        lists
+            .filter { $0.isDomainList && $0.isFavorite != true }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}
+
 /// The list row's privacy mark: a globe for a public list, two people for a shared one, nothing
 /// for a private list.
 struct ListPrivacyGlyph: View {

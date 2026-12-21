@@ -449,8 +449,9 @@ struct MacRootView: View {
     private var favoriteLists: [TaskList] {
         SidebarFavorites.ordered(listService.lists)
     }
+    /// A–Z, as iOS draws them — one shared order (ADEV-1036).
     private var regularLists: [TaskList] {
-        listService.lists.filter { $0.isDomainList && !($0.isFavorite ?? false) }
+        SidebarRegularLists.ordered(listService.lists)
     }
 
     /// The tasks the selection draws from, before its filters — what a row action finds the
