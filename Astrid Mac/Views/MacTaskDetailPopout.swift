@@ -31,6 +31,8 @@ struct MacTaskDetailPopout: View {
     let selectedRowMidY: CGFloat?
     /// The open board card's frame (global).
     let selectedCardFrame: CGRect?
+    /// View-only for this user (`MacTaskDetailAccess`, ADEV-1049).
+    var isReadOnly = false
     let onClose: () -> Void
 
     private var side: BoardCardCallout.Side { placed?.side ?? .trailing }
@@ -117,7 +119,7 @@ struct MacTaskDetailPopout: View {
 
     private var popout: some View {
         // ✕ / "Task Details" / ⋯ live in the detail's own web-style header (df22157f).
-        MacTaskDetailView(task: task, onClose: onClose)
+        MacTaskDetailView(task: task, isReadOnly: isReadOnly, onClose: onClose)
             .frame(width: panelWidth, alignment: .top)
             .frame(maxHeight: .infinity, alignment: .top)
             .background(MacDetailChrome.background)

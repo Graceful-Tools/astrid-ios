@@ -11,6 +11,10 @@ import QuickLook
 
 struct MacTaskDetailView: View {
     let task: Task
+    /// View-only for this user — iOS's answer, `MacTaskDetailAccess` (ADEV-1049). Matches iOS's
+    /// view-only detail: no ⋯ actions, no completion or field control, no subtask edits, no
+    /// comment composer; the comments, and the rows that have something to read, stay.
+    var isReadOnly = false
     var onClose: (() -> Void)? = nil   // shown as ✕ in the header when presented as a pop-out
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     /// Full-screen task details (42013da7). Shared with MacRootView through AppStorage rather than
@@ -129,6 +133,73 @@ struct MacTaskDetailView: View {
                 MacDetailPresentation.fullScreenTooltipKey(isFullScreen: detailFullScreen),
                 comment: ""))
             .accessibilityIdentifier("taskDetail.fullScreen")
+            // iOS's view-only header has no actions menu (TaskDetailHeaderBar, ADEV-1049).
+            if !isReadOnly { actionsMenu }
+        }
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+
+        Form {
+            // The task's fields — title, when, lists, description — and the leading
+            // control that holds priority, assignee and completion. The SAME view the
+            // board's inline card editor renders, so the two cannot drift apart the way
+            // they did when this panel's date control was rebuilt and the board kept the
+            // old toggle (MacTaskFieldsView).
+            Section {
+                MacTaskFieldsView(task: task, density: .detail, showsTitle: true, isReadOnly: isReadOnly)
+            }
+            sections
+        }
+        .formStyle(.grouped)
+        .macScrollBars(showScrollBars)
+        // A grouped Form ignores `scrollIndicators`, so the bar stayed on the right of the details
+        // whether or not there was anything to scroll (1a112a44). This reaches the NSScrollView.
+        .macFormScrollBars(showScrollBars)
+        .scrollContentBackground(.hidden)   // white detail card (like web); dark-safe via MacDetailChrome
+        // The grouped style draws each Section on the SYSTEM control background, which is not the
+        // card colour — so the panel read as a different shade from the pop-out arrow (which fills
+        // MacDetailChrome.background). Painting the rows with the same colour makes the whole card
+        // one flat surface, like the web, and the arrow matches by construction.
+        .environment(\.defaultMinListRowHeight, 0)
+        .listRowBackground(MacDetailChrome.background)
+
+        // A reader writes no comment: iOS hides its composer too (ADEV-1049).
+        if !isReadOnly { composer }
+        }
+        .background(MacDetailChrome.background)
+        .macTextSelection()
+        .quickLookPreview($previewURL)   // native macOS Quick Look for a downloaded attachment
+        // Field-focus bare keys (d/i/s/c) routed from MacAppModel (9a60b697). Only the
+        // comment field still lives here — description, date and lists moved into
+        // MacTaskFieldsView, which handles their half of the same request.
+        .onChange(of: appModel.shortcutRequest) { _, req in
+            guard !isReadOnly, let req, case .focus(let field) = req.kind else { return }
+            if field == .comment { commentFocused = true }
+        }
+        .task(id: task.id) { load() }
+        // Exclusivity, applied: when the session hands the editor over, the fields that lost it
+        // actually resign — and resigning is what saves, so the displaced edit is committed
+        // rather than dropped (55010e29).
+        .onChange(of: editing.activeEditor) { _, active in
+            if active != Self.titleEditor { titleFocused = false }
+            if active != Self.notesEditor { notesFocused = false }
+            if active != Self.commentEditor { commentFocused = false }
+        }
+        // Leaving the detail — closing it, or switching to another task — commits whatever was
+        // open. Same click-out rule, applied to the view going away.
+        .onDisappear { editing.commitAll() }
+        .sheet(item: $profileTarget) { target in MacUserProfileView(userId: target.id) }
+        .sheet(item: $editingComment) { _ in editSheet(title: NSLocalizedString("mac.edit_comment", comment: ""), text: $editingCommentText, onSave: saveEditedComment) }
+        .sheet(item: $editingSubtask) { _ in editSheet(title: NSLocalizedString("mac.rename_subtask", comment: ""), text: $editingSubtaskText, onSave: renameSubtask) }
+        .sheet(isPresented: $showCustomRepeat) {
+            MacCustomRepeatEditor(initial: customPattern, dueDate: hasDue ? due : nil, isAllDay: isAllDay) { pattern in
+                customPattern = pattern
+                saveRepeat()
+            }
+        }
+    }
+
+    /// The header's ⋯ menu: copy, share, file, timer, window, won't do, delete.
+    private var actionsMenu: some View {
             Menu {
                 Menu(NSLocalizedString("lists.copy_to_list", comment: "")) {
                     ForEach(MacTaskCopy.targets(lists: listService.lists)) { t in
@@ -177,19 +248,11 @@ struct MacTaskDetailView: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .foregroundStyle(Theme.textMuted)
             .accessibilityIdentifier("taskDetail.overflowMenu")
-        }
-        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+    }
 
-        Form {
-            // The task's fields — title, when, lists, description — and the leading
-            // control that holds priority, assignee and completion. The SAME view the
-            // board's inline card editor renders, so the two cannot drift apart the way
-            // they did when this panel's date control was rebuilt and the board kept the
-            // old toggle (MacTaskFieldsView).
-            Section {
-                MacTaskFieldsView(task: task, density: .detail, showsTitle: true)
-            }
-
+    /// The Form's sections after the fields: timer caption, subtasks, comments, timer,
+    /// attachments, share link.
+    @ViewBuilder private var sections: some View {
             Section {
                 // "Last: …" timer caption under the description (web parity — df22157f).
                 if let last = task.lastTimerValue, !last.isEmpty {
@@ -199,6 +262,9 @@ struct MacTaskDetailView: View {
                 }
             }
 
+            // A reader with no subtasks has nothing to read here, and cannot add one (iOS's
+            // SubtasksSectionView, ADEV-1049).
+            if !(isReadOnly && subtasks.isEmpty) {
             Section(NSLocalizedString("Subtasks", comment: "")) {
                 ForEach(subtasks) { st in
                     HStack(spacing: MacSubtaskRow.checkboxGap) {
@@ -212,6 +278,7 @@ struct MacTaskDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .macPointingHand()
+                        .disabled(isReadOnly)
                         Text(st.title)
                             .macFont(MacTypography.detailBody)
                             .strikethrough(st.completed)
@@ -220,13 +287,16 @@ struct MacTaskDetailView: View {
                     }
                     .contentShape(Rectangle())
                     .contextMenu {
-                        Button(NSLocalizedString("mac.rename_ellipsis", comment: "")) { editingSubtask = st; editingSubtaskText = st.title }
-                        Button(NSLocalizedString("actions.delete", comment: ""), role: .destructive) { deleteSubtask(st) }
+                        if !isReadOnly {
+                            Button(NSLocalizedString("mac.rename_ellipsis", comment: "")) { editingSubtask = st; editingSubtaskText = st.title }
+                            Button(NSLocalizedString("actions.delete", comment: ""), role: .destructive) { deleteSubtask(st) }
+                        }
                     }
                 }
                 // The add row IS a subtask row: same checkbox column, same text position.
                 // It was a labelled field plus an "Add" button, which lined up with neither
                 // the rows above it nor anything else in the panel.
+                if !isReadOnly {
                 HStack(spacing: MacSubtaskRow.checkboxGap) {
                     MacTaskCheckbox(completed: false,
                                     priority: MacSubtaskRow.placeholderPriority(
@@ -239,6 +309,8 @@ struct MacTaskDetailView: View {
                         .macFont(MacTypography.detailBody)
                         .onSubmit(addSubtask)
                 }
+                }
+            }
             }
 
             // Web-style comments (df22157f): "Comments (N)" header + Refresh; own comments as
@@ -300,8 +372,11 @@ struct MacTaskDetailView: View {
                         Button { previewAttachment(a) } label: { Image(systemName: "eye") }
                             .buttonStyle(.borderless).help(NSLocalizedString("attachments.quick_look", comment: ""))
                             .disabled(previewLoadingId == a.id)
-                        Button { deleteAttachment(a) } label: { Image(systemName: "trash") }
-                            .buttonStyle(.borderless).foregroundStyle(Theme.errorInk).help(NSLocalizedString("actions.delete", comment: ""))
+                        // A reader previews a file; deleting or adding one is a write (ADEV-1049).
+                        if !isReadOnly {
+                            Button { deleteAttachment(a) } label: { Image(systemName: "trash") }
+                                .buttonStyle(.borderless).foregroundStyle(Theme.errorInk).help(NSLocalizedString("actions.delete", comment: ""))
+                        }
                     }
                 }
                 // Secure files have no direct URL / delete API — show name + type icon only.
@@ -313,7 +388,9 @@ struct MacTaskDetailView: View {
                         Spacer()
                     }
                 }
-                Button { addFile() } label: { Label(NSLocalizedString("mac.add_file", comment: ""), systemImage: "paperclip") }
+                if !isReadOnly {
+                    Button { addFile() } label: { Label(NSLocalizedString("mac.add_file", comment: ""), systemImage: "paperclip") }
+                }
             }
             }
 
@@ -328,20 +405,9 @@ struct MacTaskDetailView: View {
                     }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .macScrollBars(showScrollBars)
-        // A grouped Form ignores `scrollIndicators`, so the bar stayed on the right of the details
-        // whether or not there was anything to scroll (1a112a44). This reaches the NSScrollView.
-        .macFormScrollBars(showScrollBars)
-        .scrollContentBackground(.hidden)   // white detail card (like web); dark-safe via MacDetailChrome
-        // The grouped style draws each Section on the SYSTEM control background, which is not the
-        // card colour — so the panel read as a different shade from the pop-out arrow (which fills
-        // MacDetailChrome.background). Painting the rows with the same colour makes the whole card
-        // one flat surface, like the web, and the arrow matches by construction.
-        .environment(\.defaultMinListRowHeight, 0)
-        .listRowBackground(MacDetailChrome.background)
+    }
 
+    @ViewBuilder private var composer: some View {
         // STICKY Add-a-comment footer (e13e4959) — board-editor design: pinned to the bottom with
         // the paperclip + timer visible, autocomplete popping above it. Never scrolls away.
         Divider()
@@ -366,38 +432,6 @@ struct MacTaskDetailView: View {
         }
         .onChange(of: commentFocused) { _, focused in
             if focused { editing.begin(Self.commentEditor) } else { editing.end(Self.commentEditor) }
-        }
-        }
-        .background(MacDetailChrome.background)
-        .macTextSelection()
-        .quickLookPreview($previewURL)   // native macOS Quick Look for a downloaded attachment
-        // Field-focus bare keys (d/i/s/c) routed from MacAppModel (9a60b697). Only the
-        // comment field still lives here — description, date and lists moved into
-        // MacTaskFieldsView, which handles their half of the same request.
-        .onChange(of: appModel.shortcutRequest) { _, req in
-            guard let req, case .focus(let field) = req.kind else { return }
-            if field == .comment { commentFocused = true }
-        }
-        .task(id: task.id) { load() }
-        // Exclusivity, applied: when the session hands the editor over, the fields that lost it
-        // actually resign — and resigning is what saves, so the displaced edit is committed
-        // rather than dropped (55010e29).
-        .onChange(of: editing.activeEditor) { _, active in
-            if active != Self.titleEditor { titleFocused = false }
-            if active != Self.notesEditor { notesFocused = false }
-            if active != Self.commentEditor { commentFocused = false }
-        }
-        // Leaving the detail — closing it, or switching to another task — commits whatever was
-        // open. Same click-out rule, applied to the view going away.
-        .onDisappear { editing.commitAll() }
-        .sheet(item: $profileTarget) { target in MacUserProfileView(userId: target.id) }
-        .sheet(item: $editingComment) { _ in editSheet(title: NSLocalizedString("mac.edit_comment", comment: ""), text: $editingCommentText, onSave: saveEditedComment) }
-        .sheet(item: $editingSubtask) { _ in editSheet(title: NSLocalizedString("mac.rename_subtask", comment: ""), text: $editingSubtaskText, onSave: renameSubtask) }
-        .sheet(isPresented: $showCustomRepeat) {
-            MacCustomRepeatEditor(initial: customPattern, dueDate: hasDue ? due : nil, isAllDay: isAllDay) { pattern in
-                customPattern = pattern
-                saveRepeat()
-            }
         }
     }
 
@@ -647,7 +681,12 @@ struct MacTaskWindowView: View {
 
     var body: some View {
         if let task {
-            MacTaskDetailView(task: task).frame(minWidth: 400, minHeight: 420)
+            // No sidebar selection here: the task's own list decides (ADEV-1049).
+            MacTaskDetailView(task: task,
+                              isReadOnly: MacTaskDetailAccess.isReadOnly(
+                                task, selectedListId: nil, myTasksId: MacRootView.myTasksId,
+                                lists: listService.lists, publicLists: [], userId: AuthManager.shared.userId))
+                .frame(minWidth: 400, minHeight: 420)
         } else {
             ContentUnavailableView("Task not found", systemImage: "questionmark.square.dashed")
         }

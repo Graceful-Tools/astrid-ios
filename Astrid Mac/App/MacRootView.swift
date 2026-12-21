@@ -542,7 +542,12 @@ struct MacRootView: View {
             task: task, placed: boardPopoutPlacement, viewport: contentFrame,
             panelWidth: MacLayout.resolvedDetailPanelWidth(chatColumnWidth: resolvedChatColumnWidth),
             besideBoard: isBoardDetail, selectedRowMidY: selectedRowMidY,
-            selectedCardFrame: selectedCardFrame, onClose: { selectedTaskIds.removeAll() })
+            selectedCardFrame: selectedCardFrame, isReadOnly: detailIsReadOnly(task), onClose: { selectedTaskIds.removeAll() })
+    }
+
+    private func detailIsReadOnly(_ task: Task) -> Bool {   // iOS's answer (ADEV-1049)
+        MacTaskDetailAccess.isReadOnly(task, selectedListId: selectedListId, myTasksId: Self.myTasksId,
+                                       lists: listService.lists, publicLists: publicLists, userId: AuthManager.shared.userId)
     }
 
     /// Global search results view (Task 36587d3d) — full-text over all tasks incl. completed.
@@ -1174,7 +1179,7 @@ struct MacRootView: View {
                         // Full screen (42013da7): the panel fills the content area so the
                         // description gets the whole window. No arrow — there is no row beside it
                         // to point at, and the fold-out transition would be pointing at nothing.
-                        MacTaskDetailView(task: task, onClose: { selectedTaskIds.removeAll() })
+                        MacTaskDetailView(task: task, isReadOnly: detailIsReadOnly(task), onClose: { selectedTaskIds.removeAll() })
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(MacDetailChrome.background)
                             .transition(.opacity)

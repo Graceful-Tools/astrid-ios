@@ -18,6 +18,9 @@ struct MacTaskFieldsView: View {
     var density: MacTaskFields.Density = .detail
     /// The board card already draws the title on the card face.
     var showsTitle: Bool = true
+    /// View-only for this user (`MacTaskDetailAccess`, ADEV-1049): the rows iOS's view-only detail
+    /// shows, as text or disabled, and no control that writes.
+    var isReadOnly: Bool = false
 
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
@@ -55,14 +58,18 @@ struct MacTaskFieldsView: View {
                                              isInProject: isInProject,
                                              hasOccurrenceLinks: !occurrenceLinks.isEmpty,
                                              refused: TaskCapabilities.refused(
-                                                listIds: task.listIds ?? [], lists: listService.lists)).enumerated()),
+                                                listIds: task.listIds ?? [], lists: listService.lists),
+                                             isReadOnly: isReadOnly,
+                                             hasDueDate: hasDue,
+                                             hasDescription: MacTaskFields.descriptionDisplay(notes) != .placeholder)
+                                .enumerated()),
                     id: \.offset) { _, row in
                 fieldRow(row)
             }
             // A GitHub board's project fields, one row each; none off a board (AITD-491).
-            MacTaskProjectFieldsRows(task: task)
+            MacTaskProjectFieldsRows(task: task, isReadOnly: isReadOnly)
             // Goals, estimate and Pending results; nothing where the project has none (ADEV-323).
-            MacTaskGoalSignalsRows(task: task)
+            MacTaskGoalSignalsRows(task: task, isReadOnly: isReadOnly)
         }
         .macTextSelection()
         .task(id: task.id) { await load() }
@@ -74,7 +81,8 @@ struct MacTaskFieldsView: View {
         .onDisappear { saveNotes() }
         // Field-focus bare keys (d/i/s/c) for the fields this view owns (9a60b697).
         .onChange(of: MacAppModel.shared.shortcutRequest) { _, req in
-            guard let req, case .focus(let field) = req.kind else { return }
+            // A reader has no field to focus (ADEV-1049).
+            guard !isReadOnly, let req, case .focus(let field) = req.kind else { return }
             switch field {
             case .description:
                 // The editor only EXISTS once the row is in edit mode now, so the
@@ -94,10 +102,13 @@ struct MacTaskFieldsView: View {
         case .title:
             titleRow
         case .when:
-            labeled(icon: "calendar", NSLocalizedString("tasks.when", comment: "")) { whenRow }
+            // A reader sees the date, time and repeat; the chips do not open (ADEV-1049).
+            labeled(icon: "calendar", NSLocalizedString("tasks.when", comment: "")) {
+                whenRow.disabled(isReadOnly)
+            }
         case .lists:
             labeled(icon: "list.bullet",
-                    NSLocalizedString("navigation.lists", comment: "Lists")) { listsRow }
+                    NSLocalizedString("navigation.lists", comment: "Lists")) { listsRow.disabled(isReadOnly) }
         case .description:
             descriptionRow
         case .priority:
@@ -118,8 +129,11 @@ struct MacTaskFieldsView: View {
                     NSLocalizedString("board.project_state", comment: "")) { projectStateRow }
         case .blockers:
             // Only reached for a task on a board — `MacTaskFields.rows` decides (AITD-430).
-            labeled(icon: "hourglass",
-                    NSLocalizedString("tasks.waitingOn.label", comment: "")) { MacTaskBlockersRow(task: task) }
+            // A reader's row asks the rule again once its blockers load, and draws nothing while
+            // there are none (ADEV-1049) — so it carries its own label.
+            MacTaskBlockersRow(task: task, isInProject: isInProject, isReadOnly: isReadOnly) { chips in
+                labeled(icon: "hourglass", NSLocalizedString("tasks.waitingOn.label", comment: "")) { chips }
+            }
         case .occurrences:
             // Only reached for a task in an occurrence chain — `MacTaskFields.rows` decides (AITD-491).
             labeled(icon: "repeat", NSLocalizedString("tasks.occurrences.label", comment: "")) {
@@ -168,7 +182,26 @@ struct MacTaskFieldsView: View {
 
     // MARK: - Title + the control that holds priority, assignee and completion
 
+    @ViewBuilder
     private var titleRow: some View {
+        if isReadOnly {
+            // iOS's view-only detail: the title as text, and no leading control — it holds
+            // priority, assignee and Complete, none of which a reader may write (ADEV-1049).
+            Text(title)
+                .macFont(MacTypography.detailTitle)
+                .strikethrough(task.completed)
+                .foregroundStyle(titleColour)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("taskDetail.title")
+        } else {
+            editableTitleRow
+        }
+    }
+
+    /// One colour for the title, read or edited.
+    private var titleColour: Color { task.completed ? Theme.textMuted : Theme.textPrimary }
+
+    private var editableTitleRow: some View {
         // Top-aligned now that the title wraps (task 4ce4baf9): centred, a three-line title
         // would leave the checkbox floating beside its middle line. The control belongs beside
         // the FIRST line, where the title starts. At 19pt against a 14pt line this shifts the
@@ -195,7 +228,7 @@ struct MacTaskFieldsView: View {
                 .macFont(MacTypography.detailTitle)
                 .macTextSelection()
                 .strikethrough(task.completed)
-                .foregroundStyle(task.completed ? Theme.textMuted : Theme.textPrimary)
+                .foregroundStyle(titleColour)
                 .focused($titleFocused)
                 .onSubmit(saveTitle)
                 .accessibilityIdentifier("taskDetail.title")   // the Mac E2E journeys (AITD-529)
@@ -305,7 +338,9 @@ struct MacTaskFieldsView: View {
                 .macFont(MacTypography.label)
                 .foregroundStyle(Theme.textMuted)
 
-            if editingNotes {
+            // A reader reads it, and a click does not open an editor (ADEV-1049). The row is only
+            // offered to a reader when there is a description (`MacTaskFields.rows`).
+            if editingNotes && !isReadOnly {
                 ZStack(alignment: .topLeading) {
                     // A clear copy of the text sizes the row, so the editor is
                     // always exactly as tall as its content — which is what
@@ -359,7 +394,7 @@ struct MacTaskFieldsView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: beginEditingNotes)
                 .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(.isButton)
+                .accessibilityAddTraits(isReadOnly ? [] : .isButton)
                 .accessibilityAction { beginEditingNotes() }
                 .macPointingHand()
             }
@@ -367,6 +402,7 @@ struct MacTaskFieldsView: View {
     }
 
     private func beginEditingNotes() {
+        guard !isReadOnly else { return }
         editingNotes = true
         notesFocused = true
     }
