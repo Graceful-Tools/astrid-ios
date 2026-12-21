@@ -199,6 +199,7 @@
 "lists.all_tasks" = "All Tasks";
 "lists.in_any_list" = "In Any List";
 "lists.not_in_any_list" = "Not in Any List";
+"filter.lists.public" = "In a public list";
 "lists.favorite" = "Favorite";
 "lists.favorite_description" = "This list will appear at the top of your lists";
 "lists.saved_filter" = "Saved Filter";

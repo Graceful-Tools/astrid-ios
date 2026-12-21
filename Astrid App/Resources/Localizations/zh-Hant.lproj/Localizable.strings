@@ -469,6 +469,7 @@
 "lists.all_tasks" = "所有任務";
 "lists.in_any_list" = "在任何列表中";
 "lists.not_in_any_list" = "不在任何列表中";
+"filter.lists.public" = "在公開清單中";
 "lists.favorite" = "收藏";
 "lists.favorite_description" = "此列表將顯示在您的列表頂端";
 "lists.saved_filter" = "已儲存的篩選器";

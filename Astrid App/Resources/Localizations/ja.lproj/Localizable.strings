@@ -469,6 +469,7 @@
 "lists.all_tasks" = "すべてのタスク";
 "lists.in_any_list" = "リストに含まれる";
 "lists.not_in_any_list" = "リストに含まれない";
+"filter.lists.public" = "公開リスト内";
 "lists.favorite" = "お気に入り";
 "lists.favorite_description" = "このリストはリストの一番上に表示されます";
 "lists.saved_filter" = "保存済みフィルター";
