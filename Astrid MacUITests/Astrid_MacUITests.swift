@@ -103,11 +103,12 @@ final class Astrid_MacUITests: XCTestCase {
         XCTAssertTrue(empty.waitForExistence(timeout: 10), "My Tasks should show the branded empty state")
     }
 
-    /// Sidebar Search opens the global search surface with its field focused-able.
+    /// The sidebar header's search button opens the global search surface with its field
+    /// focused-able. The sidebar has no Search row since ADEV-1051, as on iOS.
     @MainActor
     func testSearchSurfaceOpens() {
         let app = enterOfflineShell()
-        app.descendants(matching: .any).matching(identifier: "sidebar.search").firstMatch.click()
+        app.descendants(matching: .any).matching(identifier: "sidebar.headerSearch").firstMatch.click()
         let field = app.descendants(matching: .any).matching(identifier: "search.field").firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Search view should show its input field")
 
