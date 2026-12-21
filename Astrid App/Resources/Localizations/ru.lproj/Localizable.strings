@@ -469,6 +469,7 @@
 "lists.all_tasks" = "Все задачи";
 "lists.in_any_list" = "В любом списке";
 "lists.not_in_any_list" = "Не в списке";
+"filter.lists.public" = "В общедоступном списке";
 "lists.favorite" = "Избранное";
 "lists.favorite_description" = "Этот список будет отображаться вверху ваших списков";
 "lists.saved_filter" = "Сохранённый фильтр";

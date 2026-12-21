@@ -186,6 +186,7 @@
 "lists.all_tasks" = "Alle Aufgaben";
 "lists.in_any_list" = "In einer Liste";
 "lists.not_in_any_list" = "In keiner Liste";
+"filter.lists.public" = "In einer öffentlichen Liste";
 "lists.favorite" = "Favorit";
 "lists.favorite_description" = "Diese Liste erscheint oben in deinen Listen";
 "lists.saved_filter" = "Gespeicherter Filter";

@@ -469,6 +469,7 @@
 "lists.all_tasks" = "Alle taken";
 "lists.in_any_list" = "In een lijst";
 "lists.not_in_any_list" = "Niet in een lijst";
+"filter.lists.public" = "In een openbare lijst";
 "lists.favorite" = "Favoriet";
 "lists.favorite_description" = "Deze lijst verschijnt bovenaan je lijsten";
 "lists.saved_filter" = "Opgeslagen filter";

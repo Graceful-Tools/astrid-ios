@@ -1,3 +1,4 @@
+import AstridCore
 import SwiftUI
 
 /// Sort & Filters tab for list settings
@@ -46,23 +47,30 @@ struct ListSortFiltersTab: View {
         _isVirtual = State(initialValue: list.isVirtual ?? false)
     }
 
+    /// What each picker offers: astrid-core's `listFilterOptions` for the sheet as it is set now
+    /// (ADEV-1048, core ADEV-1053). Policy comes last where a trade-off policy is stated or it is
+    /// the saved sort; "In a public list" only while it is saved.
+    private var choices: [ListSortFilterChoices.Field: [ListSortFilterChoices.Choice]] {
+        ListSortFilterChoices.choices(
+            for: ListFilterSettings(
+                id: list.id, name: list.name, sortBy: sortBy, filterCompletion: filterCompletion,
+                filterPriority: filterPriority, filterDueDate: filterDueDate, filterAssignee: filterAssignee,
+                filterAssignedBy: filterAssignedBy, filterRepeating: filterRepeating, filterInLists: filterInLists),
+            policyStated: tradeoffPolicy.isStated(listId: list.id))
+    }
+
+    private func options(_ field: ListSortFilterChoices.Field) -> some View {
+        ForEach(choices[field] ?? []) { choice in
+            Text(choice.label).tag(choice.value)
+        }
+    }
+
     var body: some View {
         Form {
             // Sort By
             Section(NSLocalizedString("lists.sort_by", comment: "")) {
                 Picker(NSLocalizedString("lists.sort_order", comment: ""), selection: $sortBy) {
-                    Text(NSLocalizedString("lists.auto", comment: "")).tag("auto")
-                    Text(NSLocalizedString("lists.manual", comment: "")).tag("manual")
-                    Text(NSLocalizedString("lists.due_date", comment: "")).tag("when")
-                    Text(NSLocalizedString("tasks.priority", comment: "")).tag("priority")
-                    Text(NSLocalizedString("lists.created_date", comment: "")).tag("createdAt")
-                    // Web's sortBy value verbatim — the field round-trips through
-                    // PUT /api/v1/lists/:id and both platforms read the same key.
-                    Text(NSLocalizedString("lists.recently_completed", comment: "")).tag("completedAt")
-                    // The trade-off policy's order (web ADEV-281, core ADEV-324), only where one is stated.
-                    if tradeoffPolicy.isStated(listId: list.id) || sortBy == ListSortOptions.policy {
-                        Text(NSLocalizedString("lists.sort_policy", comment: "")).tag(ListSortOptions.policy)
-                    }
+                    options(.sortBy)
                 }
                 .onChange(of: sortBy) { oldValue, newValue in
                     AppLog.debug("🔄 [ListSortFiltersTab] sortBy changed: \(oldValue) → \(newValue)")
@@ -74,10 +82,7 @@ struct ListSortFiltersTab: View {
             Section(NSLocalizedString("lists.filters", comment: "")) {
                 // Task Completion
                 Picker(NSLocalizedString("lists.task_completion", comment: ""), selection: $filterCompletion) {
-                    Text(NSLocalizedString("lists.incomplete_completed_recently", comment: "")).tag("default")
-                    Text(NSLocalizedString("lists.all", comment: "")).tag("all")
-                    Text(NSLocalizedString("tasks.completed", comment: "")).tag("completed")
-                    Text(NSLocalizedString("tasks.incomplete", comment: "")).tag("incomplete")
+                    options(.filterCompletion)
                 }
                 .onChange(of: filterCompletion) { oldValue, newValue in
                     AppLog.debug("🔄 [ListSortFiltersTab] filterCompletion changed: \(oldValue) → \(newValue)")
@@ -86,10 +91,7 @@ struct ListSortFiltersTab: View {
 
                 // Assignee
                 Picker(NSLocalizedString("tasks.assignee", comment: ""), selection: $filterAssignee) {
-                    Text(NSLocalizedString("lists.all", comment: "")).tag("all")
-                    Text(NSLocalizedString("lists.me", comment: "")).tag("current_user")
-                    Text(NSLocalizedString("lists.not_me", comment: "")).tag("not_current_user")
-                    Text(NSLocalizedString("assignee.unassigned", comment: "")).tag("unassigned")
+                    options(.filterAssignee)
 
                     if !memberService.members.isEmpty {
                         Divider()
@@ -102,30 +104,19 @@ struct ListSortFiltersTab: View {
 
                 // Due Date
                 Picker(NSLocalizedString("tasks.due_date", comment: ""), selection: $filterDueDate) {
-                    Text(NSLocalizedString("lists.all", comment: "")).tag("all")
-                    Text(NSLocalizedString("lists.overdue", comment: "")).tag("overdue")
-                    Text(NSLocalizedString("time.today", comment: "")).tag("today")
-                    Text(NSLocalizedString("lists.this_week", comment: "")).tag("this_week")
-                    Text(NSLocalizedString("lists.this_month", comment: "")).tag("this_month")
-                    Text(NSLocalizedString("lists.no_date", comment: "")).tag("no_date")
+                    options(.filterDueDate)
                 }
                 .onChange(of: filterDueDate) { saveSettings() }
 
                 // Priority
                 Picker(NSLocalizedString("tasks.priority", comment: ""), selection: $filterPriority) {
-                    Text(NSLocalizedString("lists.all_priorities", comment: "")).tag("all")
-                    Text(NSLocalizedString("lists.highest_priority", comment: "")).tag("3")
-                    Text(NSLocalizedString("lists.high_priority", comment: "")).tag("2")
-                    Text(NSLocalizedString("lists.medium_priority", comment: "")).tag("1")
-                    Text(NSLocalizedString("lists.low_priority", comment: "")).tag("0")
+                    options(.filterPriority)
                 }
                 .onChange(of: filterPriority) { saveSettings() }
 
                 // Assigned By (Task Creator)
                 Picker(NSLocalizedString("lists.assigned_by", comment: ""), selection: $filterAssignedBy) {
-                    Text(NSLocalizedString("lists.all", comment: "")).tag("all")
-                    Text(NSLocalizedString("lists.me", comment: "")).tag("current_user")
-                    Text(NSLocalizedString("lists.not_me", comment: "")).tag("not_current_user")
+                    options(.filterAssignedBy)
 
                     if !memberService.members.isEmpty {
                         Divider()
@@ -138,21 +129,13 @@ struct ListSortFiltersTab: View {
 
                 // Repeating Status
                 Picker(NSLocalizedString("lists.repeating", comment: ""), selection: $filterRepeating) {
-                    Text(NSLocalizedString("lists.all", comment: "")).tag("all")
-                    Text(NSLocalizedString("lists.not_repeating", comment: "")).tag("not_repeating")
-                    Text(NSLocalizedString("lists.daily", comment: "")).tag("daily")
-                    Text(NSLocalizedString("lists.weekly", comment: "")).tag("weekly")
-                    Text(NSLocalizedString("lists.monthly", comment: "")).tag("monthly")
-                    Text(NSLocalizedString("lists.yearly", comment: "")).tag("yearly")
-                    Text(NSLocalizedString("lists.custom", comment: "")).tag("custom")
+                    options(.filterRepeating)
                 }
                 .onChange(of: filterRepeating) { saveSettings() }
 
                 // List Membership
                 Picker(NSLocalizedString("lists.list_membership", comment: ""), selection: $filterInLists) {
-                    Text(NSLocalizedString("lists.all_tasks", comment: "")).tag("dont_filter")
-                    Text(NSLocalizedString("lists.in_any_list", comment: "")).tag("in_list")
-                    Text(NSLocalizedString("lists.not_in_any_list", comment: "")).tag("not_in_list")
+                    options(.filterInLists)
                     // Also in one named list or label (ADEV-702, core D76): filters the list, and
                     // the board, by another list. Names are the lists' own, not copy.
                     ForEach(ListViewFilters.inListChoices(listService.lists, for: list.id)) { choice in

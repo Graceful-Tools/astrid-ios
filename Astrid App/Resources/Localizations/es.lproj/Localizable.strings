@@ -510,6 +510,7 @@
 "lists.all_tasks" = "Todas las tareas";
 "lists.in_any_list" = "En cualquier lista";
 "lists.not_in_any_list" = "Sin lista";
+"filter.lists.public" = "En una lista pública";
 "lists.favorite" = "Favorita";
 "lists.favorite_description" = "Esta lista aparecerá arriba de tus listas";
 "lists.saved_filter" = "Filtro guardado";

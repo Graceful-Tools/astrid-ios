@@ -496,6 +496,7 @@
 "lists.all_tasks" = "Toutes les tâches";
 "lists.in_any_list" = "Dans une liste";
 "lists.not_in_any_list" = "Dans aucune liste";
+"filter.lists.public" = "Dans une liste publique";
 "lists.favorite" = "Favoris";
 "lists.favorite_description" = "Cette liste apparaîtra en haut de vos listes";
 "lists.saved_filter" = "Filtre enregistré";
