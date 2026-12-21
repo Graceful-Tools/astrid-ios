@@ -78,6 +78,9 @@ struct iPadTaskManagerView: View {
     @Binding var selectedListId: String?
     @Binding var isViewingFromFeatured: Bool
     @Binding var featuredList: TaskList?
+    /// The lists this device knows, with full rosters: what the detail panel's read-only answer
+    /// is asked of (ADEV-1034).
+    @ObservedObject private var listService = ListService.shared
 
     // Search state (managed at this level, passed to sidebar and task list)
     @State private var searchText = ""
@@ -817,17 +820,17 @@ struct iPadTaskManagerView: View {
 
     // MARK: - Helper Methods
 
-    /// Determine if a task should be shown as read-only
+    /// Determine if a task should be shown as read-only. The same answer the iPhone list gives
+    /// (`TaskListView`): `ListPermissions.isTaskDetailReadOnly`. This used to check only "featured
+    /// and not the creator", so a user with no edit right on a shared list got an editable panel
+    /// on iPad (ADEV-1034).
     private func shouldShowTaskAsReadOnly(task: Task) -> Bool {
-        guard let currentUserId = AuthManager.shared.userId else {
-            return true
-        }
-
-        // Featured public lists are read-only unless you created the task
-        if isViewingFromFeatured && !task.isCreatedBy(currentUserId) {
-            return true
-        }
-
-        return false
+        let viewing = isViewingFromFeatured
+            ? featuredList
+            : selectedListId.flatMap { id in listService.lists.first { $0.id == id } }
+        return ListPermissions.isTaskDetailReadOnly(task, viewing: viewing, knownLists: listService.lists,
+                                                    isViewingFromFeatured: isViewingFromFeatured,
+                                                    isMyTasks: selectedListId == "my-tasks",
+                                                    userId: authManager.userId)
     }
 }

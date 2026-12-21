@@ -27,10 +27,13 @@ struct ListSidebarView: View {
     /// What each saved filter keeps, answered by astrid-core (AITD-460); asked again whenever
     /// the badges' inputs change.
     @State private var virtualCounts: [String: Int] = [:]
+    /// My Tasks' badge, answered by astrid-core by My Tasks' own filters (ADEV-1036).
+    @State private var myTasksCount = 0
+    @StateObject private var myTasksPreferences = MyTasksPreferencesService.shared
 
-    // Cached filtered lists to avoid recomputation on every render
-    @State private var _cachedCollaborativeLists: [TaskList] = []
-    @State private var _cachedSuggestedLists: [TaskList] = []
+    /// Every section, from astrid-core's `sidebar` rule (ADEV-1047), asked again only when its
+    /// inputs change.
+    @State private var sectionsMemo = Memo<SidebarSections.Inputs, SidebarSections>()
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: ThemeMode {
@@ -52,37 +55,21 @@ struct ListSidebarView: View {
         }
     }
 
-    // Split public lists by type - use cached values to avoid recomputation
-    private var collaborativePublicLists: [TaskList] {
-        return _cachedCollaborativeLists
+    /// The sidebar as the core draws it; the Mac draws the same answer (ADEV-1047).
+    private var sections: SidebarSections {
+        let inputs = SidebarSections.Inputs(lists: listService.lists, publicLists: publicLists,
+                                            publicListsEnabled: featureFlags.isEnabled(.publicLists),
+                                            viewerId: authManager.userId, myTasksBadge: myTasksCount)
+        return sectionsMemo.value(for: inputs) { SidebarSections.make(inputs) }
     }
-
-    private var suggestedPublicLists: [TaskList] {
-        return _cachedSuggestedLists
-    }
-
-    // Update cached lists when publicLists changes
-    private func updateCachedPublicLists() {
-        // The split is the SHARED rule (dfb037c7) — Mac shows the same two sections, and two
-        // copies of "what counts as collaborative" is how they come to disagree.
-        // Nothing public while the server's `public_lists` flag is off (ADEV-890).
-        let offered = PublicListSections.offered(publicLists, enabled: featureFlags.isEnabled(.publicLists))
-        _cachedCollaborativeLists = PublicListSections.collaborative(offered)
-        _cachedSuggestedLists = PublicListSections.browsable(offered)
-    }
-
 
     var body: some View {
         ScrollViewReader { proxy in
             List {
                 brandHeaderSection
                     .id("top")
-                myTasksSection
-                favoritesSection
-                projectsSection
-                yourListsSection
-                featuredCollaborativeSection
-                featuredSuggestedSection
+                // Top to bottom in the core's order; an empty section draws nothing.
+                ForEach(sections.order, id: \.self) { section($0) }
             }
             .listStyle(.sidebar)
             .sidebarRowHeights()  // Shorter rows, more lists on screen (ADEV-870)
@@ -109,6 +96,15 @@ struct ListSidebarView: View {
                     session: AppCore.shared.session)
                 if counts != virtualCounts { virtualCounts = counts }
             }
+            // My Tasks' badge is the core's count by its own filters, as on the Mac (ADEV-1036).
+            .task(id: myTasksBadgeKey) {
+                let key = myTasksBadgeKey
+                if let mine = await ListTaskCount.myTasksCount(myTasks: key.preferences, userId: key.userId,
+                                                               session: AppCore.shared.session),
+                   mine != myTasksCount {
+                    myTasksCount = mine
+                }
+            }
             // A public list badges the server's open count, so ask again when an open task on
             // one of them is completed or added (ADEV-888). Not on the first value: loadData has it.
             .onChange(of: ListTaskCount.publicRefreshSignature(taskService.tasks, listed: publicLists)) { _, _ in
@@ -131,7 +127,6 @@ struct ListSidebarView: View {
                     _Concurrency.Task { await fetchPublicLists() }
                 } else {
                     publicLists = []
-                    updateCachedPublicLists()
                 }
             }
             .onChange(of: selectedListId) { _, _ in
@@ -301,17 +296,27 @@ struct ListSidebarView: View {
 
     // MARK: - Sections
 
-    private var myTasksSection: some View {
-        Section {
-            myTasksRow
+    @ViewBuilder
+    private func section(_ kind: SidebarSections.Kind) -> some View {
+        switch kind {
+        case .myTasks: Section { myTasksRow }
+        case .favorites: favoritesSection
+        case .projects: projectsSection
+        case .lists: yourListsSection
+        case .publicSharedLists:
+            featuredSection(sections.publicSharedLists, in: .publicSharedLists,
+                            seeAll: NSLocalizedString("navigation.see_all_collaborative", comment: ""))
+        case .publicLists:
+            featuredSection(sections.publicLists, in: .publicLists,
+                            seeAll: NSLocalizedString("navigation.see_all_suggested", comment: ""))
         }
     }
 
     @ViewBuilder
     private var favoritesSection: some View {
-        if !favoriteLists.isEmpty {
+        if !sections.favorites.isEmpty {
             Section {
-                ForEach(sectionCollapse.visibleRows(favoriteLists, in: .favorites)) { list in
+                ForEach(sectionCollapse.visibleRows(sections.favorites, in: .favorites)) { list in
                     ListRowView(
                         list: list,
                         taskCount: badges.lists[list.id] ?? 0,
@@ -370,7 +375,7 @@ struct ListSidebarView: View {
                 addListButton
             }
 
-            ForEach(sectionCollapse.visibleRows(regularLists, in: .lists)) { list in
+            ForEach(sectionCollapse.visibleRows(sections.lists, in: .lists)) { list in
                 ListRowView(
                     list: list,
                     taskCount: badges.lists[list.id] ?? 0,
@@ -391,18 +396,19 @@ struct ListSidebarView: View {
         }
     }
 
+    /// A public section: the rows the core chose (at most two) and its "See all" when the core
+    /// says the cap is hiding more. Absent when the core drew none (ADEV-1047).
     @ViewBuilder
-    private var featuredCollaborativeSection: some View {
-        if !collaborativePublicLists.isEmpty {
+    private func featuredSection(_ rows: SidebarSections.PublicRows?, in section: SidebarSectionCollapse.Section,
+                                 seeAll: String) -> some View {
+        if let rows, !rows.lists.isEmpty {
             Section {
-                // Show max 2 collaborative lists
-                ForEach(sectionCollapse.visibleRows(Array(collaborativePublicLists.prefix(2)), in: .publicSharedLists)) { list in
+                ForEach(sectionCollapse.visibleRows(rows.lists, in: section)) { list in
                     ListRowView(
                         list: list,
                         taskCount: badges.lists[list.id] ?? 0,
                         isSelected: selectedListId == list.id,
                         onTap: {
-                            AppLog.debug("🎯 [Collaborative] Tapped: \(list.name)")
                             selectedListId = list.id
                             isViewingFromFeatured = true
                             featuredList = list
@@ -413,9 +419,8 @@ struct ListSidebarView: View {
                     .id("\(list.id)-\(list.imageUrl ?? "default")") // Force refresh when image changes
                 }
 
-                // See all link if more than 2
-                if collaborativePublicLists.count > 2, !sectionCollapse.isHidden(.publicSharedLists) {
-                    NavigationLink(NSLocalizedString("navigation.see_all_collaborative", comment: "")) {
+                if rows.seeAll, !sectionCollapse.isHidden(section) {
+                    NavigationLink(seeAll) {
                         PublicListBrowserView()
                     }
                     .font(Theme.Typography.caption1())
@@ -423,44 +428,7 @@ struct ListSidebarView: View {
                 }
             } header: {
                 // Hides and shows the rows and See-all; drawn like Favorites and a project (ADEV-890, ADEV-940)
-                SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: sectionCollapse)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var featuredSuggestedSection: some View {
-        if !suggestedPublicLists.isEmpty {
-            Section {
-                // Show max 2 suggested lists
-                ForEach(sectionCollapse.visibleRows(Array(suggestedPublicLists.prefix(2)), in: .publicLists)) { list in
-                    ListRowView(
-                        list: list,
-                        taskCount: badges.lists[list.id] ?? 0,
-                        isSelected: selectedListId == list.id,
-                        onTap: {
-                            AppLog.debug("🎯 [Suggested] Tapped: \(list.name)")
-                            selectedListId = list.id
-                            isViewingFromFeatured = true
-                            featuredList = list
-                            searchText = ""  // Clear search when switching lists
-                            onListTap?()
-                        }
-                    )
-                    .id("\(list.id)-\(list.imageUrl ?? "default")") // Force refresh when image changes
-                }
-
-                // See all link if more than 2
-                if suggestedPublicLists.count > 2, !sectionCollapse.isHidden(.publicLists) {
-                    NavigationLink(NSLocalizedString("navigation.see_all_suggested", comment: "")) {
-                        PublicListBrowserView()
-                    }
-                    .font(Theme.Typography.caption1())
-                    .foregroundColor(Theme.accent)
-                }
-            } header: {
-                // Hides and shows the rows and See-all; drawn like Favorites and a project (ADEV-890, ADEV-940)
-                SidebarSectionHeaderToggle(section: .publicLists, collapse: sectionCollapse)
+                SidebarSectionHeaderToggle(section: section, collapse: sectionCollapse)
             }
         }
     }
@@ -521,8 +489,8 @@ struct ListSidebarView: View {
 
                 Spacer()
 
-                // Count of tasks assigned to current user (always show, even when 0)
-                Text("\(badges.myTasks)")
+                // What My Tasks keeps, by its filters, from the core (always show, even when 0)
+                Text("\(sections.myTasksBadge)")
                     .font(Theme.Typography.callout())
                     .foregroundColor(palette.textSecondary)
                     .padding(.horizontal, Theme.spacing8)
@@ -543,16 +511,6 @@ struct ListSidebarView: View {
 
     // MARK: - Computed Properties
 
-    private var favoriteLists: [TaskList] {
-        SidebarFavorites.ordered(listService.lists)
-    }
-
-    private var regularLists: [TaskList] {
-        listService.lists
-            .filter { $0.isDomainList && $0.isFavorite != true }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-
     private struct BadgesKey: Equatable {
         let tasks: [Task]
         let lists: [TaskList]
@@ -567,7 +525,18 @@ struct ListSidebarView: View {
 
     private struct Badges {
         let lists: [String: Int]
-        let myTasks: Int
+    }
+
+    private struct MyTasksBadgeKey: Equatable {
+        let tasks: [Task]
+        let preferences: MyTasksPreferences
+        let userId: String?
+    }
+
+    /// What My Tasks' badge is counted from: its tasks, its filters and who is reading.
+    private var myTasksBadgeKey: MyTasksBadgeKey {
+        MyTasksBadgeKey(tasks: taskService.tasks, preferences: myTasksPreferences.preferences,
+                        userId: authManager.userId)
     }
 
     /// Every badge in the sidebar, through the SHARED rule (AITD-414), in ONE pass (AITD-455).
@@ -591,9 +560,7 @@ struct ListSidebarView: View {
             // is one you no longer manage (ADEV-888).
             let counts = ListTaskCount.counts(tasks, lists: key.lists, browsedPublicLists: key.publicLists,
                                               virtualCounts: virtualCounts, userId: userId)
-            // Count only tasks assigned to current user
-            let myTasks = userId.map { id in tasks.filter { !$0.completed && $0.assigneeId == id }.count } ?? 0
-            return Badges(lists: counts, myTasks: myTasks)
+            return Badges(lists: counts)
         }
     }
 
@@ -618,7 +585,6 @@ struct ListSidebarView: View {
         // Off for everyone on the server (ADEV-884/890): ask for nothing and offer nothing.
         guard featureFlags.isEnabled(.publicLists) else {
             publicLists = []
-            updateCachedPublicLists()
             return
         }
         do {
@@ -631,11 +597,8 @@ struct ListSidebarView: View {
                 TaskList(publicList: listData)
             }
 
-            // Update cached filtered lists
-            updateCachedPublicLists()
-
             #if DEBUG
-            AppLog.debug("✅ [ListSidebarView] Fetched \(publicLists.count) public lists: \(_cachedCollaborativeLists.count) collaborative, \(_cachedSuggestedLists.count) suggested")
+            AppLog.debug("✅ [ListSidebarView] Fetched \(publicLists.count) public lists")
             #endif
         } catch {
             AppLog.debug("❌ [ListSidebarView] Failed to fetch public lists: \(error)")

@@ -44,6 +44,22 @@ enum MacTaskFieldRow: Equatable {
     }
 }
 
+/// Is a task's detail view-only on the Mac (ADEV-1049)? The answer iOS's iPhone list and iPad
+/// panel give — `ListPermissions.isTaskDetailReadOnly` — with the Mac's own words for where the
+/// user is: the sidebar selection, My Tasks' virtual id, and the public lists it browses. A public
+/// list the user is not a member of is what iOS calls viewing from featured.
+enum MacTaskDetailAccess {
+    static func isReadOnly(_ task: Task, selectedListId: String?, myTasksId: String,
+                           lists: [TaskList], publicLists: [TaskList], userId: String?) -> Bool {
+        let member = selectedListId.flatMap { id in lists.first { $0.id == id } }
+        let browsed = member == nil ? selectedListId.flatMap { id in publicLists.first { $0.id == id } } : nil
+        return ListPermissions.isTaskDetailReadOnly(task, viewing: member ?? browsed, knownLists: lists,
+                                                    isViewingFromFeatured: browsed != nil,
+                                                    isMyTasks: selectedListId == myTasksId,
+                                                    userId: userId)
+    }
+}
+
 /// The one rule for committing a title edit, wherever it is typed — the detail's title row and
 /// the open board card's (AITD-471).
 enum MacTaskTitleEdit {
@@ -73,10 +89,35 @@ enum MacTaskFields {
     ///
     /// No task id row: the id is in the header's title, "<id> Details", as on iOS (AITD-647,
     /// ADEV-60).
+    /// - Parameter isReadOnly: the detail is view-only for this user (`MacTaskDetailAccess`,
+    ///   ADEV-1049). iOS's view-only detail draws no Who, Priority or board-state control, a When
+    ///   row only for a date that exists, and a description only when there is one; so does this.
+    ///   "Waiting on" stays on a board, because existing blockers still read — the row hides
+    ///   itself while it has none (`MacTaskBlockersRow`, the same rule iOS's row asks).
     static func rows(showsTitle: Bool,
                      isInProject: Bool = false,
                      hasOccurrenceLinks: Bool = false,
-                     refused: Set<TaskCapabilities.Control> = []) -> [MacTaskFieldRow] {
+                     refused: Set<TaskCapabilities.Control> = [],
+                     isReadOnly: Bool = false,
+                     hasDueDate: Bool = true,
+                     hasDescription: Bool = true) -> [MacTaskFieldRow] {
+        let offered = rowsAccepted(showsTitle: showsTitle, isInProject: isInProject,
+                                   hasOccurrenceLinks: hasOccurrenceLinks, refused: refused,
+                                   isReadOnly: isReadOnly)
+        guard isReadOnly else { return offered }
+        return offered.filter { row in
+            switch row {
+            case .priority, .assignee: return false
+            case .when: return hasDueDate
+            case .description: return hasDescription
+            default: return true
+            }
+        }
+    }
+
+    private static func rowsAccepted(showsTitle: Bool, isInProject: Bool, hasOccurrenceLinks: Bool,
+                                     refused: Set<TaskCapabilities.Control>,
+                                     isReadOnly: Bool) -> [MacTaskFieldRow] {
         // A board that refuses a priority or date write does not get the control (AITD-491).
         // Mapped case by case, not by "priority, else .when": `refused` also carries controls
         // that are not rows here, and folding one of those into `.when` would hide the date row
@@ -89,16 +130,19 @@ enum MacTaskFields {
             }
         })
         return rowsOffered(showsTitle: showsTitle, isInProject: isInProject,
-                           hasOccurrenceLinks: hasOccurrenceLinks).filter { !hidden.contains($0) }
+                           hasOccurrenceLinks: hasOccurrenceLinks,
+                           isReadOnly: isReadOnly).filter { !hidden.contains($0) }
     }
 
     private static func rowsOffered(showsTitle: Bool, isInProject: Bool,
-                                    hasOccurrenceLinks: Bool) -> [MacTaskFieldRow] {
+                                    hasOccurrenceLinks: Bool, isReadOnly: Bool) -> [MacTaskFieldRow] {
         let leading: [MacTaskFieldRow] = showsTitle ? [.title] : []
-        // The rule is iOS's and web's (`TaskBlockers.showsRow`); this editor has no read-only
-        // mode, so an empty row is always the way to add the first blocker.
+        // The rule is iOS's and web's (`TaskBlockers.showsRow`). Blockers are loaded by the row
+        // itself, so here an editor gets the empty row (the way to add the first blocker) and a
+        // reader gets the row a blocker would show in; `MacTaskBlockersRow` asks the same rule
+        // again once it knows, and draws nothing for a reader with none (ADEV-1049).
         let blockers: [MacTaskFieldRow] = TaskBlockers.showsRow(
-            isInProject: isInProject, isReadOnly: false, hasBlockers: false) ? [.blockers] : []
+            isInProject: isInProject, isReadOnly: isReadOnly, hasBlockers: isReadOnly) ? [.blockers] : []
         let occurrences: [MacTaskFieldRow] = hasOccurrenceLinks ? [.occurrences] : []
         // Board state gets a row when the task is in a project (AITD-327), and the
         // reasoning behind that lives with the rule in `TaskDetailProjectStateRow`. It was
@@ -106,11 +150,10 @@ enum MacTaskFields {
         // a second time, and a layout question each platform answers for itself is exactly what
         // the shared field order above exists to prevent.
         //
-        // `isReadOnly: false` because this editor has no view-only mode — every row it draws is
-        // one the user can change (see `isEditable`). iOS's public-list detail does, and hides
-        // the row there rather than offering chips that cannot write.
+        // A reader gets no row: iOS's view-only detail hides it rather than offering chips that
+        // cannot write (ADEV-1049).
         let state: [MacTaskFieldRow] = TaskDetailProjectStateRow.isVisible(
-            isInProject: isInProject, isReadOnly: false)
+            isInProject: isInProject, isReadOnly: isReadOnly)
             ? [.projectState] : []
         return leading + TaskDetailFieldOrder.listMode.map(MacTaskFieldRow.init) + state + blockers
             + occurrences + [.description]
@@ -120,11 +163,13 @@ enum MacTaskFields {
     /// used to fail this: it drew chips from the task and a dash when empty,
     /// with no control attached — which is what "list selecting isn't working"
     /// turned out to mean.
-    static func isEditable(_ row: MacTaskFieldRow) -> Bool {
+    ///
+    /// For a reader (ADEV-1049) none is: every row draws as text, as iOS's view-only detail does.
+    static func isEditable(_ row: MacTaskFieldRow, isReadOnly: Bool = false) -> Bool {
         // Every field row, without exception. Priority and assignee used to return false here
         // because they were not rows at all; now that list mode shows them, a false would
         // ship exactly the read-only row the Lists bug was about.
-        true
+        !isReadOnly
     }
 
     /// Picking a list toggles the task's membership of it. Multi-select: a task

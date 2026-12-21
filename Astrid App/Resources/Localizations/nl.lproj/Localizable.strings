@@ -788,6 +788,12 @@
 "comments.send_error" = "Opmerking niet verzonden";
 "comments.pending_offline" = "In afwachting - Offline";
 "comments.tap_to_sync" = "Tik om te synchroniseren";
+/* Comment thread, chat composer, autocomplete and board copy (ADEV-1039) */
+"comments.offline" = "Offline";
+"comments.replying_to" = "Antwoord aan %@";
+"comments.delete_confirm_message" = "Weet je zeker dat je deze reactie wilt verwijderen?";
+"autocomplete.people" = "Personen";
+"board.move_failed" = "Kan taak niet verplaatsen";
 
 /* Task Edit */
 "task_edit.add_to_list" = "Toevoegen aan lijst";

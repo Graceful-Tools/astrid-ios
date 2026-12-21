@@ -48,7 +48,7 @@
       "what": "task details: the Blocked by row",
       "ios": ["Astrid App/Views/Tasks/TaskDetailBlockersRow.swift"],
       "mac": ["Astrid Mac/Views/MacTaskBlockersRow.swift"],
-      "platform": []
+      "platform": ["ADEV-1049: MacTaskBlockersRow takes isReadOnly and asks TaskBlockers.showsRow once its blockers load, as TaskDetailBlockersRow already did: a reader gets the chips without add or remove, and no row while there are none; the Mac catching up to iOS, nothing changes on iOS"]
     },
     {
       "pattern": "detail-goal-signals-rows",
@@ -69,7 +69,7 @@
       "what": "task details: a project's custom field rows",
       "ios": ["Astrid App/Views/Tasks/TaskDetailProjectFieldsRows.swift"],
       "mac": ["Astrid Mac/Views/MacTaskProjectFieldsRows.swift"],
-      "platform": []
+      "platform": ["ADEV-1049: MacTaskProjectFieldsRows takes isReadOnly and disables its editors for a reader, as TaskDetailProjectFieldsRows already did; the Mac catching up to iOS, nothing changes on iOS"]
     }
   ]
 }

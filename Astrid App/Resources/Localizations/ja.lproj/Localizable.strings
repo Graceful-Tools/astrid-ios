@@ -788,6 +788,12 @@
 "comments.send_error" = "コメントを送信できませんでした";
 "comments.pending_offline" = "保留中 - オフライン";
 "comments.tap_to_sync" = "タップして同期";
+/* Comment thread, chat composer, autocomplete and board copy (ADEV-1039) */
+"comments.offline" = "オフライン";
+"comments.replying_to" = "%@ に返信中";
+"comments.delete_confirm_message" = "このコメントを削除してもよろしいですか？";
+"autocomplete.people" = "ユーザー";
+"board.move_failed" = "タスクを移動できませんでした";
 
 /* Task Edit */
 "task_edit.add_to_list" = "リストに追加";

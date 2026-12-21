@@ -14,6 +14,7 @@
 //  Every test here therefore builds the pathological list the contract is about: legacy arrays
 //  FULL, `listMembers` EMPTY. Anything that consults the legacy arrays answers differently.
 
+import AstridCore
 import XCTest
 @testable import Astrid_App
 
@@ -107,15 +108,12 @@ final class ListPermissionsContractTests: XCTestCase {
 
     // MARK: - The mention map
 
-    @MainActor
+    /// The popup's people are astrid-core's `mentionCandidates` since ADEV-1046; the app sends it
+    /// `listMembers` only, so the legacy arrays still reach no one.
     func testTheMentionMapIgnoresTheLegacyArrays() {
-        // `buildMentionableUsers` reads whatever ListService holds, so seed it with the
-        // pathological list and check who comes back.
-        let restore = ListService.shared.lists
-        defer { ListService.shared.lists = restore }
-        ListService.shared.lists = [legacyOnlyList()]
-
-        let mentionable = buildMentionableUsers(listId: "list-1").map(\.id)
+        let mentionable = MentionSuggestions.rows(kind: .mention, query: "", task: nil, listId: "list-1",
+                                                  tasks: [], lists: [legacyOnlyList()], agents: [], me: nil)
+            .map(\.id)
 
         XCTAssertFalse(mentionable.contains("legacy-admin"),
                        "mentioning someone from admins[] offers a name web would not")

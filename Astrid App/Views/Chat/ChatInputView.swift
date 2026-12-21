@@ -25,7 +25,8 @@ struct ChatInputView: View {
                     Image(systemName: "arrowshape.turn.up.left.fill")
                         .font(.system(size: 10))
                         .foregroundColor(Theme.accent)
-                    Text("Replying to \(replyingTo.author?.displayName ?? "Unknown")")
+                    Text(String(format: NSLocalizedString("comments.replying_to", comment: "Replying to %@"),
+                                replyingTo.author?.displayName ?? NSLocalizedString("mac.unknown_author", comment: "Unknown")))
                         .font(Theme.Typography.caption1())
                         .foregroundColor(palette.textMuted)
                     Spacer()

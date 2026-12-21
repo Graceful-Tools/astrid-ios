@@ -28,7 +28,7 @@ final class MacFollowsIOSTests: XCTestCase {
         draft.text = "thanks @da"
         let dana = ListMember(id: "lm-dana", listId: "l1", userId: "u-dana", role: "MEMBER",
                               user: user("u-dana", "Dana"))
-        draft.updateSuggestions(members: [dana])
+        draft.updateSuggestions(taskId: "t-uncached", members: [dana])
         let pick = try XCTUnwrap(draft.suggestions.first)
 
         draft.applySuggestion(pick)

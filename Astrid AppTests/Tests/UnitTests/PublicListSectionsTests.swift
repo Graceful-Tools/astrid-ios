@@ -61,25 +61,62 @@ final class PublicListSectionsTests: XCTestCase {
         XCTAssertEqual(ids, ["1", "2", "3", "4"])
     }
 
-    // MARK: - The sidebar cap
+    // MARK: - The sidebar cap, from astrid-core's `sidebar` (ADEV-1047)
+
+    private func sidebar(_ publicLists: [TaskList], viewerId: String? = "me") -> SidebarSections {
+        SidebarSections.make(.init(lists: [], publicLists: publicLists, publicListsEnabled: true,
+                                   viewerId: viewerId, myTasksBadge: 0))
+    }
 
     /// Two rows per section, with the rest behind "see all". Without a cap someone else's lists
     /// swamp the sidebar that is meant to be about YOUR lists.
-    func testEachSectionShowsAtMostTwoRows() {
+    func testEachSectionShowsAtMostTwoRows_ADEV1047() throws {
         let many = (1...5).map { list("\($0)", type: "collaborative") }
-        XCTAssertEqual(PublicListSections.sidebarRows(many).map(\.id), ["1", "2"])
-        XCTAssertTrue(PublicListSections.hasMore(many))
+        let section = try XCTUnwrap(sidebar(many).publicSharedLists)
+        XCTAssertEqual(section.lists.map(\.id), ["1", "2"])
+        XCTAssertTrue(section.seeAll)
     }
 
-    func testASmallSectionShowsEverythingAndOffersNoMore() {
-        let few = [list("1", type: "collaborative"), list("2", type: "collaborative")]
-        XCTAssertEqual(PublicListSections.sidebarRows(few).count, 2)
-        XCTAssertFalse(PublicListSections.hasMore(few), "exactly two is not 'more'")
+    func testASmallSectionShowsEverythingAndOffersNoMore_ADEV1047() throws {
+        let few = [list("1", type: "copy_only"), list("2", type: nil)]
+        let section = try XCTUnwrap(sidebar(few).publicLists)
+        XCTAssertEqual(section.lists.map(\.id), ["1", "2"])
+        XCTAssertFalse(section.seeAll, "exactly two is not 'more'")
+        XCTAssertNil(sidebar(few).publicSharedLists)
     }
 
-    func testAnEmptySectionIsNotShownAtAll() {
-        XCTAssertTrue(PublicListSections.sidebarRows([]).isEmpty)
-        XCTAssertFalse(PublicListSections.hasMore([]))
+    func testAnEmptySectionIsNotShownAtAll_ADEV1047() {
+        XCTAssertNil(sidebar([]).publicSharedLists)
+        XCTAssertNil(sidebar([]).publicLists)
+    }
+
+    /// The reader's own public list is in Lists, so a public section does not offer it again; and
+    /// nothing public is offered while the reader is unknown or the flag is off.
+    func testAPublicSectionSkipsWhatTheReaderOwns_ADEV1047() throws {
+        var mine = list("mine", type: "collaborative")
+        mine.ownerId = "me"
+        let lists = [mine, list("a", type: "collaborative")]
+        XCTAssertEqual(try XCTUnwrap(sidebar(lists).publicSharedLists).lists.map(\.id), ["a"])
+        XCTAssertNil(sidebar(lists, viewerId: nil).publicSharedLists)
+        let off = SidebarSections.make(.init(lists: [], publicLists: lists, publicListsEnabled: false,
+                                             viewerId: "me", myTasksBadge: 0))
+        XCTAssertNil(off.publicSharedLists)
+    }
+
+    // MARK: - One list at a time (ADEV-1038)
+
+    /// The public list browser decides per row whether to offer "View & Add" or "Copy". It used to
+    /// compare `publicListType` itself; it asks the same rule the sidebar sections use, and the
+    /// per-row answer always agrees with the section the list lands in.
+    func testADEV1038_perListRuleAgreesWithTheSections() {
+        let lists = [list("1", type: "collaborative"), list("2", type: "copy_only"),
+                     list("3", type: nil), list("4", type: "some_future_type")]
+        XCTAssertEqual(lists.filter(PublicListSections.isCollaborative).map(\.id),
+                       PublicListSections.collaborative(lists).map(\.id))
+        XCTAssertTrue(PublicListSections.isCollaborative(lists[0]))
+        XCTAssertFalse(PublicListSections.isCollaborative(lists[1]))
+        XCTAssertFalse(PublicListSections.isCollaborative(lists[2]), "untyped is browse-only")
+        XCTAssertFalse(PublicListSections.isCollaborative(lists[3]), "unknown type is browse-only")
     }
 
     // MARK: - Both platforms ask the same rule
