@@ -10,6 +10,8 @@ import SwiftUI
 
 struct MacTaskProjectFieldsRows: View {
     let task: Task
+    /// A reader's editors are disabled, as iOS's are (ADEV-1049).
+    var isReadOnly = false
 
     @State private var fields = TaskProjectFields.none
     @State private var saving: String?
@@ -30,7 +32,7 @@ struct MacTaskProjectFieldsRows: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(row.name)
                                 .foregroundStyle(Theme.textMuted)
-                            MacProjectFieldEditor(row: row, isDisabled: saving == row.id,
+                            MacProjectFieldEditor(row: row, isDisabled: isReadOnly || saving == row.id,
                                                   onSave: { save(row, $0) })
                         }
                         if let error, error.rowId == row.id {
