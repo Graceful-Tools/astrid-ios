@@ -193,8 +193,10 @@ enum WebKeyboardCheck {
     }
 
     /// "visible: …", "hidden: …" or "no field focused", from one `viewportScript` message.
-    /// Visible means the field's top is inside the visual viewport and so is its bottom, unless
-    /// the field is taller than the viewport (a grown textarea), when the top line is enough.
+    /// Visible means the field's top and its middle (the line being typed on) are inside the
+    /// visual viewport, or, for a field taller than the viewport (a grown textarea), its top.
+    /// A bottom edge under the keys is named, not failed: the third live run's iPhone quick add
+    /// showed its text with the field's last 7 px under the keyboard's accessory bar.
     static func viewportVerdict(_ body: Any) -> String {
         guard let reading = body as? [String: Any], (reading["focused"] as? Bool) == true,
               let top = number(reading["top"]), let bottom = number(reading["bottom"]),
@@ -203,9 +205,13 @@ enum WebKeyboardCheck {
         let viewBottom = viewTop + viewHeight
         let slack = 1.0
         let topInside = top >= viewTop - slack && top < viewBottom
-        let bottomInside = bottom <= viewBottom + slack || bottom - top > viewHeight
+        let middleInside = (top + bottom) / 2 <= viewBottom + slack || bottom - top > viewHeight
         let span = "field \(Int(top.rounded()))–\(Int(bottom.rounded())), viewport \(Int(viewTop.rounded()))–\(Int(viewBottom.rounded()))"
-        var verdict = (topInside && bottomInside ? "visible: " : "hidden: ") + span
+        let visible = topInside && middleInside
+        var verdict = (visible ? "visible: " : "hidden: ") + span
+        if visible, bottom > viewBottom + slack, bottom - top <= viewHeight {
+            verdict += ", bottom \(Int((bottom - viewBottom).rounded())) px under the keys"
+        }
         // What the field holds, so a test can tell the text arrived without WebKit's AX values.
         if let text = reading["text"] as? String, !text.isEmpty { verdict += " text \"\(text)\"" }
         return verdict

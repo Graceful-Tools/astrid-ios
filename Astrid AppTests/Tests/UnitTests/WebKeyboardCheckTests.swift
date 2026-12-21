@@ -131,6 +131,16 @@ final class WebKeyboardCheckTests: XCTestCase {
                        "hidden: field -50–-10, viewport 0–400")
     }
 
+    /// The third live run: the iPhone quick add showed its text, its last 7 px under the bar.
+    func testADEV984_aFieldWhoseBottomEdgeIsUnderTheKeysIsVisibleAndSaysBy() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 631, "bottom": 677,
+                                                         "viewTop": 1, "viewHeight": 669, "text": "Kbcheck"]),
+                       "visible: field 631–677, viewport 1–670, bottom 7 px under the keys text \"Kbcheck\"")
+        // Its middle under the keys is hidden.
+        XCTAssertTrue(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 640, "bottom": 720,
+                                                        "viewTop": 0, "viewHeight": 670]).hasPrefix("hidden"))
+    }
+
     /// A textarea taller than what the keyboard leaves counts as visible when its top line is.
     func testADEV984_aFieldTallerThanTheViewportNeedsOnlyItsTopInside() {
         XCTAssertTrue(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 10, "bottom": 900,

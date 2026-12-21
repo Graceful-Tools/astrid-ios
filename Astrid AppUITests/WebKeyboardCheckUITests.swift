@@ -76,9 +76,11 @@ final class WebKeyboardCheckUITests: XCTestCase {
         // from the empty space under the cards so the drag never picks a card up.
         for page in 0..<5 where !watched(app).visible {
             let window = app.windows.firstMatch.frame
+            // An iPad shows the messages panel beside the board, on the right: start inside the board.
+            let wide = window.width > 600
             let start = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: window.width * 0.85, dy: window.height * 0.55))
-            let end = start.withOffset(CGVector(dx: -window.width * 0.7, dy: 0))
+                .withOffset(CGVector(dx: window.width * (wide ? 0.45 : 0.85), dy: window.height * 0.55))
+            let end = start.withOffset(CGVector(dx: -window.width * (wide ? 0.4 : 0.7), dy: 0))
             start.press(forDuration: 0.05, thenDragTo: end)
             Thread.sleep(forTimeInterval: 0.8)
             attach(app, "board - page \(page + 1)")
