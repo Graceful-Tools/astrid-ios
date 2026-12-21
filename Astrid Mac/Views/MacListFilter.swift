@@ -6,6 +6,7 @@
 //  as iOS/web. Pure + testable; the sheet is just presentation over this.
 
 #if os(macOS)
+import AstridCore
 import Foundation
 
 enum MacListFilter {
@@ -16,54 +17,29 @@ enum MacListFilter {
         init(_ value: String, _ label: String) { self.value = value; self.label = label }
     }
 
-    /// Completion — the values the core's completion filter reads ("default"/"all"/"completed"/"incomplete").
-    // Every option below mirrors iOS's ListSortFiltersTab EXACTLY — same values (the
-    // cross-platform contract) AND the same localized keys, so both apps read identically in every
-    // language. Mac previously invented its own wording ("Show", "Active only", "Any priority")
-    // and even disagreed about what priority 0 means.
-    private static func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
-
-    static let completion: [Option] = [
-        .init("default", L("lists.incomplete_completed_recently")), .init("all", L("lists.all")),
-        .init("completed", L("tasks.completed")), .init("incomplete", L("tasks.incomplete")),
-    ]
-    /// Priority — iOS labels: 3 = Highest, 2 = High, 1 = Medium, 0 = Low.
-    static let priority: [Option] = [
-        .init("all", L("lists.all_priorities")), .init("3", L("lists.highest_priority")),
-        .init("2", L("lists.high_priority")), .init("1", L("lists.medium_priority")),
-        .init("0", L("lists.low_priority")),
-    ]
-    static let dueDate: [Option] = [
-        .init("all", L("lists.all")), .init("overdue", L("lists.overdue")),
-        .init("today", L("time.today")), .init("this_week", L("lists.this_week")),
-        .init("this_month", L("lists.this_month")), .init("no_date", L("lists.no_date")),
-    ]
-    static let assignee: [Option] = [
-        .init("all", L("lists.all")), .init("current_user", L("lists.me")),
-        .init("not_current_user", L("lists.not_me")), .init("unassigned", L("assignee.unassigned")),
-    ]
-    /// Sort — iOS tags: "when" is Due Date.
-    static let sort: [Option] = [
-        .init("auto", L("lists.auto")), .init("manual", L("lists.manual")),
-        .init("when", L("lists.due_date")), .init("priority", L("tasks.priority")),
-        .init("createdAt", L("lists.created_date")),
-        .init("completedAt", L("lists.recently_completed")),
-    ]
-    /// The sort choices, with Policy only where a trade-off policy is stated (ADEV-321, web ADEV-281).
-    static func sort(policyStated: Bool) -> [Option] {
-        policyStated ? sort + [.init(ListSortOptions.policy, L("lists.sort_policy"))] : sort
+    // Every option below is astrid-core's `listFilterOptions` answer, the one iOS's
+    // ListSortFiltersTab draws (ADEV-1048, core ADEV-1053): same values (the cross-platform
+    // contract), same order, same keys, so both apps read identically in every language. Mac once
+    // invented its own wording ("Show", "Active only", "Any priority") and then kept a copy of iOS's
+    // table; neither app keeps a table now.
+    private static func options(_ field: ListSortFilterChoices.Field, policyStated: Bool = false) -> [Option] {
+        ListSortFilterChoices.choices(field, for: ListFilterSettings(id: ""), policyStated: policyStated)
+            .map { Option($0.value, $0.label) }
     }
-    static let assignedBy: [Option] = [
-        .init("all", L("lists.all")), .init("current_user", L("lists.me")),
-        .init("not_current_user", L("lists.not_me")),
-    ]
-    /// Repeating — iOS offers the specific cadences, not just a yes/no.
-    static let repeating: [Option] = [
-        .init("all", L("lists.all")), .init("not_repeating", L("lists.not_repeating")),
-        .init("daily", L("lists.daily")), .init("weekly", L("lists.weekly")),
-        .init("monthly", L("lists.monthly")), .init("yearly", L("lists.yearly")),
-        .init("custom", L("lists.custom")),
-    ]
+
+    /// Completion — the values the core's completion filter reads ("default"/"all"/"completed"/"incomplete").
+    static var completion: [Option] { options(.filterCompletion) }
+    /// Priority — iOS labels: 3 = Highest, 2 = High, 1 = Medium, 0 = Low.
+    static var priority: [Option] { options(.filterPriority) }
+    static var dueDate: [Option] { options(.filterDueDate) }
+    static var assignee: [Option] { options(.filterAssignee) }
+    /// Sort — "when" is Due Date; Recently completed included.
+    static var sort: [Option] { options(.sortBy) }
+    /// The sort choices, with Policy last only where a trade-off policy is stated (ADEV-321, web ADEV-281).
+    static func sort(policyStated: Bool) -> [Option] { options(.sortBy, policyStated: policyStated) }
+    static var assignedBy: [Option] { options(.filterAssignedBy) }
+    /// Repeating — the specific cadences, not just a yes/no.
+    static var repeating: [Option] { options(.filterRepeating) }
 
     /// Default (inactive) sentinel for each dimension.
     static func isDefault(_ value: String?, dimension: Dimension) -> Bool {

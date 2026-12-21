@@ -469,6 +469,7 @@
 "lists.all_tasks" = "Tutte le attività";
 "lists.in_any_list" = "In qualsiasi lista";
 "lists.not_in_any_list" = "In nessuna lista";
+"filter.lists.public" = "In un elenco pubblico";
 "lists.favorite" = "Preferita";
 "lists.favorite_description" = "Questa lista apparirà in cima alle tue liste";
 "lists.saved_filter" = "Filtro salvato";
