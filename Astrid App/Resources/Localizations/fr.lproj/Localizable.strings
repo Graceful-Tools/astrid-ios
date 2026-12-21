@@ -1778,7 +1778,14 @@
 "board.done_since.header" = "%1$d ✓ %2$@";
 "board.done_since.accessibility" = "%1$d terminées, %2$@";
 "board.done_since.pick_date" = "Choisir une date…";
-"board.done_since.menu_title" = "Afficher les terminées depuis";
+/* astrid-core viewOptions (ADEV-1048): the Done-since menu's keys, from core strings/generated/apple */
+"done_since.menu_title" = "Afficher Terminé depuis";
+"done_since.today" = "Aujourd'hui";
+"done_since.this_week" = "Cette semaine";
+"done_since.this_month" = "Ce mois-ci";
+"done_since.this_year" = "Cette année";
+"done_since.pick_date" = "Choisir une date…";
+"done_since.all_time" = "Depuis toujours";
 
 /* ADEV-146: the quick changer's completion row — same words as web tasks.markAsDone / tasks.markAsTodo */
 "tasks.mark_as_done" = "Marquer comme faite";
