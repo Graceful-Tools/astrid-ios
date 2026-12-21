@@ -88,6 +88,33 @@ capture_level() {
   esac
 }
 
+# The iOS simulator to run on, from `xcrun simctl list devices available -j` (ADEV-1054). The
+# default device can leave the simulator set when Xcode updates. iPhone 17 Pro did that before the
+# 2026-W52 weekly run, which then reported "the app did not survive" without running it. So a
+# missing DEFAULT falls back to another iPhone, a Pro first. A name set in
+# ASTRID_MONKEY_SIMULATOR_NAME is a deliberate choice, often a replay, and is never swapped.
+# Prints the UDID, or nothing when there is no simulator to use.
+pick_simulator() {
+  MONKEY_DEVICE="${ASTRID_MONKEY_SIMULATOR_NAME:-iPhone 17 Pro}" \
+  MONKEY_FALLBACK="$([ -n "${ASTRID_MONKEY_SIMULATOR_NAME:-}" ] && echo 0 || echo 1)" \
+  python3 -c "
+import json,os,sys
+wanted = os.environ['MONKEY_DEVICE']
+ios = [d for runtime, devices in json.load(open(sys.argv[1]))['devices'].items()
+       if 'iOS' in runtime for d in devices]
+iphones = [d for d in ios if d['name'].startswith('iPhone')]
+pick = [d for d in ios if d['name'] == wanted]
+if not pick and os.environ['MONKEY_FALLBACK'] == '1':
+    pick = [d for d in iphones if ' Pro' in d['name']] or iphones
+if pick: print(pick[0]['udid'])
+" "$1" 2>/dev/null || true
+}
+
+if [ "${1:-}" = "--pick-simulator" ]; then
+  pick_simulator "${2:?simctl json path}"
+  exit 0
+fi
+
 if [ "${1:-}" = "--ok-label" ]; then
   ok_label "${2:?target}" "${3:?mode}"
   exit 0
@@ -123,10 +150,13 @@ case "$TARGET" in
   mac) APP_PROCESS="Astrid" ;;
 esac
 
-OUT="$ROOT/build/monkey"
+OUT="${ASTRID_MONKEY_OUT:-$ROOT/build/monkey}"
 mkdir -p "$OUT"
 LOG="$OUT/monkey-$TARGET.log"
 FINDINGS="$OUT/findings-$TARGET.txt"
+# A run that stops before the sweep must not leave last week's findings to be read as its own:
+# the W52 weekly task quoted 2026-12-14's sweep for a run that never started (ADEV-1054).
+rm -f "$FINDINGS"
 
 green() { printf "\033[0;32m%s\033[0m\n" "$1"; }
 step()  { printf "\n\033[0;36m=== %s ===\033[0m\n" "$1"; }
@@ -139,19 +169,20 @@ echo "  $ACTIONS actions, hang threshold ${HANG}s${SEED:+, seed $SEED}"
 # so a log stream attached to the booted device captures nothing at all, which is how the first
 # run produced an empty log while reporting success.
 if [ "$TARGET" = "ios" ]; then
-  MONKEY_DEVICE="${ASTRID_MONKEY_SIMULATOR_NAME:-iPhone 17 Pro}"
-  SIM_UDID=$(xcrun simctl list devices available -j | MONKEY_DEVICE="$MONKEY_DEVICE" python3 -c "
-import json,os,sys
-for runtime, devices in json.load(sys.stdin)['devices'].items():
-    if 'iOS' not in runtime: continue
-    for d in devices:
-        if d['name'] == os.environ['MONKEY_DEVICE']:
-            print(d['udid']); raise SystemExit
-" 2>/dev/null)
+  SIM_LIST="$OUT/simulators.json"
+  xcrun simctl list devices available -j > "$SIM_LIST" 2>/dev/null || true
+  SIM_UDID=$(pick_simulator "$SIM_LIST")
+  rm -f "$SIM_LIST"
   # A name alone can match several runtimes (an iPhone 17 on iOS 26.5 AND on 27.0); to replay
   # a CI failure on the exact device it ran on, pin the UDID (AITD-524).
   SIM_UDID="${ASTRID_MONKEY_SIMULATOR_UDID:-$SIM_UDID}"
-  [ -n "$SIM_UDID" ] || { echo "RESULT: FAILED — no $MONKEY_DEVICE simulator available (set ASTRID_MONKEY_SIMULATOR_NAME)"; exit 1; }
+  # No simulator is the machine, not the app (ADEV-1054): HARNESS, so the weekly run files no
+  # "did not survive" task for a run that never started.
+  if [ -z "$SIM_UDID" ]; then
+    echo ""
+    echo "RESULT: HARNESS — no iPhone simulator ${ASTRID_MONKEY_SIMULATOR_NAME:+named \"$ASTRID_MONKEY_SIMULATOR_NAME\" }is available on this Mac (xcrun simctl list devices available)."
+    exit 3
+  fi
   xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
   xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
   DESTINATION="platform=iOS Simulator,id=$SIM_UDID"
@@ -164,9 +195,9 @@ fi
 # reads like a stuck password dialog and sends you hunting for a window that is not there.
 if [ "$TARGET" = "mac" ] && ! DevToolsSecurity -status 2>/dev/null | grep -q enabled; then
   echo ""
-  echo "RESULT: FAILED — developer mode is off on this Mac, so the UI-test runner cannot start."
+  echo "RESULT: HARNESS — developer mode is off on this Mac, so the UI-test runner cannot start."
   echo "  Fix (needs your password, once per machine): sudo DevToolsSecurity -enable"
-  exit 1
+  exit 3
 fi
 
 # A locked screen puts a shield window over every app, so the app under test launches but can
