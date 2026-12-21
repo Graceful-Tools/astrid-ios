@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The Done column's count, as a menu choosing how far back Done goes (ADEV-131): "15 ✓ This week",
-/// and on tap the quick picks (Today, This week, This month, This year), Pick a date…, and All time.
-/// iOS and Mac alike; both draw the label as the shared `BoardHeaderBadge` (ADEV-166).
+/// and on tap the periods astrid-core's `viewOptions` offers, in its order (ADEV-1048) — the quick
+/// picks, Pick a date… and All time. iOS and Mac alike; both draw the label as the shared
+/// `BoardHeaderBadge` (ADEV-166).
 struct DoneSinceMenu<Label: View>: View {
     @Binding var since: DoneSince
     let count: Int
@@ -13,22 +14,26 @@ struct DoneSinceMenu<Label: View>: View {
 
     var body: some View {
         let text = DoneSince.headerText(count: count, label: since.label())
+        let rows = DoneSince.menu(selected: since)
         Menu {
-            Section(NSLocalizedString("board.done_since.menu_title", comment: "")) {
-                ForEach(DoneSince.presets, id: \.self) { preset in
-                    choice(preset)
-                }
-                Button {
-                    if case .date(let day) = since { pickedDay = day } else { pickedDay = Date() }
-                    pickingDate = true
-                } label: {
-                    if case .date = since {
-                        SwiftUI.Label(since.label(), systemImage: "checkmark")
+            Section(NSLocalizedString(DoneSince.menuTitleKey, comment: "")) {
+                ForEach(rows) { row in
+                    if let choice = row.choice {
+                        self.choice(choice, isSelected: row.isSelected)
                     } else {
-                        Text(NSLocalizedString("board.done_since.pick_date", comment: ""))
+                        // Pick a date…: the person's own day; once picked, the row names it.
+                        Button {
+                            if case .date(let day) = since { pickedDay = day } else { pickedDay = Date() }
+                            pickingDate = true
+                        } label: {
+                            if row.isSelected {
+                                SwiftUI.Label(since.label(), systemImage: "checkmark")
+                            } else {
+                                Text(NSLocalizedString(row.titleKey, comment: ""))
+                            }
+                        }
                     }
                 }
-                choice(.all)
             }
         } label: {
             label(text)
@@ -38,7 +43,7 @@ struct DoneSinceMenu<Label: View>: View {
         .accessibilityLabel(DoneSince.accessibilityLabel(count: count, label: since.label()))
         .accessibilityIdentifier("board.done.since")
         .popover(isPresented: $pickingDate) {
-            DatePicker(NSLocalizedString("board.done_since.pick_date", comment: ""),
+            DatePicker(NSLocalizedString(pickDateKey, comment: ""),
                        selection: $pickedDay, in: ...Date(), displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
@@ -54,11 +59,16 @@ struct DoneSinceMenu<Label: View>: View {
         }
     }
 
-    private func choice(_ option: DoneSince) -> some View {
+    /// The core's word for Pick a date…, which also names the date picker.
+    private var pickDateKey: String {
+        DoneSince.menu(selected: since).first(where: { $0.choice == nil })?.titleKey ?? "done_since.pick_date"
+    }
+
+    private func choice(_ option: DoneSince, isSelected: Bool) -> some View {
         Button {
             since = option
         } label: {
-            if option == since {
+            if isSelected {
                 SwiftUI.Label(option.label(), systemImage: "checkmark")
             } else {
                 Text(option.label())
