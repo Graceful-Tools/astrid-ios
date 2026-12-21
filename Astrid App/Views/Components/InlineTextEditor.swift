@@ -110,7 +110,7 @@ struct InlineTextAreaEditor: View {
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
                         Spacer()
-                        Button("Done") {
+                        Button(NSLocalizedString("actions.done", comment: "Done")) {
                             isFocused = false
                         }
                     }
