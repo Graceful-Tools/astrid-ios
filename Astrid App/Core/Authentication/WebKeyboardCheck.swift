@@ -88,6 +88,65 @@ enum WebKeyboardCheck {
                              cookieDomain: host, cookieIsSecure: scheme == "https")
     }
 
+    /// The accessibility identifier of the line saying whether the focused field is inside the
+    /// page's visual viewport, the part the keyboard leaves showing.
+    static let viewportIdentifier = "keyboardCheck.viewport"
+
+    /// The message handler `viewportScript` posts to.
+    static let viewportHandler = "keyboardCheck"
+
+    /// Reports the focused element's rect against `window.visualViewport`, both in layout-viewport
+    /// CSS pixels. WebKit's accessibility frames do not follow the page when the keyboard scrolls
+    /// it (ADEV-984: a field shown above the keys read as under them), so the test reads this.
+    static let viewportScript = """
+    (function () {
+      var last = '';
+      function report() {
+        var el = document.activeElement, vv = window.visualViewport, msg;
+        if (!el || el === document.body || el === document.documentElement || !vv) {
+          msg = { focused: false };
+        } else {
+          var r = el.getBoundingClientRect();
+          msg = { focused: true, top: r.top, bottom: r.bottom, viewTop: vv.offsetTop, viewHeight: vv.height };
+        }
+        var s = JSON.stringify(msg);
+        if (s === last) return;
+        last = s;
+        window.webkit.messageHandlers.\(viewportHandler).postMessage(msg);
+      }
+      document.addEventListener('focusin', report, true);
+      document.addEventListener('focusout', function () { setTimeout(report, 0); }, true);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', report);
+        window.visualViewport.addEventListener('scroll', report);
+      }
+      setInterval(report, 250);
+    })();
+    """
+
+    /// "visible: …", "hidden: …" or "no field focused", from one `viewportScript` message.
+    /// Visible means the field's top is inside the visual viewport and so is its bottom, unless
+    /// the field is taller than the viewport (a grown textarea), when the top line is enough.
+    static func viewportVerdict(_ body: Any) -> String {
+        guard let reading = body as? [String: Any], (reading["focused"] as? Bool) == true,
+              let top = number(reading["top"]), let bottom = number(reading["bottom"]),
+              let viewTop = number(reading["viewTop"]), let viewHeight = number(reading["viewHeight"])
+        else { return "no field focused" }
+        let viewBottom = viewTop + viewHeight
+        let slack = 1.0
+        let topInside = top >= viewTop - slack && top < viewBottom
+        let bottomInside = bottom <= viewBottom + slack || bottom - top > viewHeight
+        let span = "field \(Int(top.rounded()))–\(Int(bottom.rounded())), viewport \(Int(viewTop.rounded()))–\(Int(viewBottom.rounded()))"
+        return (topInside && bottomInside ? "visible: " : "hidden: ") + span
+    }
+
+    private static func number(_ value: Any?) -> Double? {
+        if let value = value as? Double { return value }
+        if let value = value as? Int { return Double(value) }
+        if let value = value as? NSNumber { return value.doubleValue }
+        return nil
+    }
+
     /// The first `name=value` pair of a Cookie header, split on its FIRST `=` (a JWT can end in one).
     private static func sessionPair(_ header: String?) -> (String, String)? {
         guard let first = header?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces),
@@ -135,6 +194,8 @@ struct WebKeyboardCheckView: View {
             // the first live run showed a blank page on every device and nothing else).
             Text(verbatim: page.problem.isEmpty ? page.location : page.problem)
                 .accessibilityIdentifier(WebKeyboardCheck.urlIdentifier)
+            Text(verbatim: page.viewport)
+                .accessibilityIdentifier(WebKeyboardCheck.viewportIdentifier)
             WebKeyboardCheckWebView(configuration: configuration, page: page)
         }
         .ignoresSafeArea(.keyboard)
@@ -146,6 +207,8 @@ final class WebKeyboardCheckPage: ObservableObject {
     @Published var location = ""
     /// Why the page is not showing: a failed load, an error status or a blocked navigation.
     @Published var problem = ""
+    /// `WebKeyboardCheck.viewportVerdict` of the page's latest report.
+    @Published var viewport = "no field focused"
 }
 
 private struct WebKeyboardCheckWebView: UIViewRepresentable {
@@ -158,6 +221,9 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         let webConfiguration = WKWebViewConfiguration()
         // Nothing the check signs in with outlives the run.
         webConfiguration.websiteDataStore = .nonPersistent()
+        webConfiguration.userContentController.addUserScript(
+            WKUserScript(source: WebKeyboardCheck.viewportScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        webConfiguration.userContentController.add(context.coordinator, name: WebKeyboardCheck.viewportHandler)
         let webView = WKWebView(frame: .zero, configuration: webConfiguration)
         webView.isInspectable = true
         webView.navigationDelegate = context.coordinator
@@ -190,7 +256,7 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         let configuration: WebKeyboardCheck.Configuration
         let page: WebKeyboardCheckPage
         private var observation: NSKeyValueObservation?
@@ -241,6 +307,12 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             report(Self.describe(error))
+        }
+
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            let verdict = WebKeyboardCheck.viewportVerdict(message.body)
+            DispatchQueue.main.async { self.page.viewport = verdict }
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

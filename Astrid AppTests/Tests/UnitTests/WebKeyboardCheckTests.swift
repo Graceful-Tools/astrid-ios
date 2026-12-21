@@ -110,4 +110,35 @@ final class WebKeyboardCheckTests: XCTestCase {
                                                 server: "http://localhost:3000"))
         XCTAssertNil(local.twinHttpCookie)
     }
+
+    // MARK: - Is the focused field inside the visual viewport?
+
+    /// The second live run (2026-12-20) failed the message composer on its AX frame (y=629 vs keys
+    /// at y=590) while the screenshot showed the field above the keyboard: WebKit's AX frames do
+    /// not follow the page when the keyboard scrolls it. The page's own visual viewport does.
+    func testADEV984_aFieldInsideTheVisualViewportIsVisible() {
+        let reading: [String: Any] = ["focused": true, "top": 427.0, "bottom": 467.0,
+                                      "viewTop": 120.0, "viewHeight": 400.0]
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(reading), "visible: field 427–467, viewport 120–520")
+    }
+
+    func testADEV984_aFieldBelowOrAboveTheVisualViewportIsHidden() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 600, "bottom": 640,
+                                                         "viewTop": 0, "viewHeight": 400]),
+                       "hidden: field 600–640, viewport 0–400")
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": true, "top": -50, "bottom": -10,
+                                                         "viewTop": 0, "viewHeight": 400]),
+                       "hidden: field -50–-10, viewport 0–400")
+    }
+
+    /// A textarea taller than what the keyboard leaves counts as visible when its top line is.
+    func testADEV984_aFieldTallerThanTheViewportNeedsOnlyItsTopInside() {
+        XCTAssertTrue(WebKeyboardCheck.viewportVerdict(["focused": true, "top": 10, "bottom": 900,
+                                                        "viewTop": 0, "viewHeight": 400]).hasPrefix("visible"))
+    }
+
+    func testADEV984_noFocusedFieldSaysSo() {
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": false]), "no field focused")
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict("garbage"), "no field focused")
+    }
 }
