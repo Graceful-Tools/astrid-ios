@@ -119,13 +119,25 @@ enum WebKeyboardCheck {
     (function () {
       var WATCH = \(jsonLiteral(watch));
       var last = '';
+      // The part of an element its scrolling ancestors leave showing: an iPad board's pane clips
+      // the Doing card, and the card's full rect ran on under the messages panel beside it.
+      function unclipped(el) {
+        var r = el.getBoundingClientRect(), L = r.left, R = r.right, T = r.top, B = r.bottom;
+        for (var p = el.parentElement; p; p = p.parentElement) {
+          var s = getComputedStyle(p), c = null;
+          if (s.overflowX !== 'visible') { c = p.getBoundingClientRect(); L = Math.max(L, c.left); R = Math.min(R, c.right); }
+          if (s.overflowY !== 'visible') { c = c || p.getBoundingClientRect(); T = Math.max(T, c.top); B = Math.min(B, c.bottom); }
+        }
+        return { left: L, right: Math.max(L, R), top: T, bottom: Math.max(T, B) };
+      }
       function watched(vv) {
         if (WATCH === null) return null;
         var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n, best = null, seen = false;
         while ((n = walker.nextNode())) {
           if (n.nodeValue.trim() !== WATCH || !n.parentElement) continue;
-          var r = n.parentElement.getBoundingClientRect();
-          if (r.width === 0 && r.height === 0) continue;
+          var whole = n.parentElement.getBoundingClientRect();
+          if (whole.width === 0 && whole.height === 0) continue;
+          var r = unclipped(n.parentElement);
           var x = { left: r.left - vv.offsetLeft, right: r.right - vv.offsetLeft,
                     top: r.top - vv.offsetTop, bottom: r.bottom - vv.offsetTop };
           var cx = (x.left + x.right) / 2, cy = (x.top + x.bottom) / 2;
