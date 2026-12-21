@@ -26,6 +26,9 @@ enum WebKeyboardCheck {
         let cookieIsSecure: Bool
         /// Text the page script finds and reports where it really is (`-keyboardCheckWatch`).
         var watch: String? = nil
+        /// The page fills the screen with the status lines behind it (`-keyboardCheckFullBleed`),
+        /// so `npm run parity:check` captures the web at the native app's size (ADEV-1018).
+        var fullBleed: Bool = false
 
         var httpCookie: HTTPCookie? { cookie(domain: cookieDomain) }
 
@@ -92,8 +95,12 @@ enum WebKeyboardCheck {
             watch = text.isEmpty ? nil : text
         }
         return Configuration(url: url, cookieName: name, cookieValue: value,
-                             cookieDomain: host, cookieIsSecure: scheme == "https", watch: watch)
+                             cookieDomain: host, cookieIsSecure: scheme == "https", watch: watch,
+                             fullBleed: arguments.contains(fullBleedArgument))
     }
+
+    /// Must match `WebParityCaptureUITests.fullBleedArgument` (ADEV-1018).
+    static let fullBleedArgument = "-keyboardCheckFullBleed"
 
     /// The accessibility identifier of the line saying whether the focused field is inside the
     /// page's visual viewport, the part the keyboard leaves showing.
@@ -280,6 +287,24 @@ struct WebKeyboardCheckView: View {
     @StateObject private var page = WebKeyboardCheckPage()
 
     var body: some View {
+        if configuration.fullBleed {
+            // The parity check (ADEV-1018): the page where the native app's content would be,
+            // the status lines still in the accessibility tree but drawn behind it.
+            ZStack(alignment: .top) {
+                statusLines
+                WebKeyboardCheckWebView(configuration: configuration, page: page)
+            }
+            .ignoresSafeArea(.keyboard)
+        } else {
+            VStack {
+                statusLines
+                WebKeyboardCheckWebView(configuration: configuration, page: page)
+            }
+            .ignoresSafeArea(.keyboard)
+        }
+    }
+
+    @ViewBuilder private var statusLines: some View {
         VStack {
             // A page that never loads says why here, so a failed run names its cause (ADEV-984:
             // the first live run showed a blank page on every device and nothing else).
@@ -291,9 +316,7 @@ struct WebKeyboardCheckView: View {
                 Text(verbatim: page.watch)
                     .accessibilityIdentifier(WebKeyboardCheck.watchIdentifier)
             }
-            WebKeyboardCheckWebView(configuration: configuration, page: page)
         }
-        .ignoresSafeArea(.keyboard)
     }
 }
 

@@ -1,0 +1,48 @@
+#!/bin/bash
+#
+# test-parity-check.sh — the parts of `npm run parity:check` that run without a simulator
+# (ADEV-1018): the plan it prints, the refusals on one RESULT line, and the composer's own
+# self-test (pairing app/web captures by name, the score, the side-by-side sheet). The capture
+# itself needs a Mac's simulators and a live server.
+set -u
+cd "$(dirname "$0")/.."
+SCRIPT="./scripts/parity-check.sh"
+fail=0
+
+check() {
+  local name="$1" expected_status="$2" pattern="$3"; shift 3
+  local out status
+  out="$(ASTRID_PARITY_CHECK_IPHONE= ASTRID_PARITY_CHECK_IPAD= "$SCRIPT" "$@" 2>&1)"; status=$?
+  if [ "$status" -ne "$expected_status" ] || ! grep -qE "$pattern" <<<"$out"; then
+    echo "✗ $name: expected exit $expected_status and /$pattern/; got ($status):"
+    echo "$out" | sed 's/^/    /'
+    fail=1
+  fi
+  if [ "$(grep -c '^RESULT: ' <<<"$out")" -ne 1 ]; then
+    echo "✗ $name: must print exactly one RESULT line"
+    fail=1
+  fi
+}
+
+check "dry run plans the iPhone" 0 "iphone: platform=iOS Simulator,name=iPhone 17" --dry-run
+check "dry run plans the iPad" 0 "ipad: platform=iOS Simulator,name=iPad Air 11-inch \(M4\)" --dry-run
+check "dry run defaults to production" 0 "Server: https://www.astrid.cc" --dry-run
+check "--url is the server" 0 "Server: https://preview.example.test$" --dry-run --url https://preview.example.test/
+check "an id= destination passes through" 0 "ipad: platform=iOS Simulator,id=ABC-123" --dry-run --only ipad --ipad id=ABC-123
+out="$("$SCRIPT" --dry-run --only iphone 2>&1)"
+if grep -q "ipad:" <<<"$out"; then echo "✗ --only iphone still planned the iPad"; fail=1; fi
+check "a URL that is not http(s) is refused" 2 "RESULT: FAILED — --url must be" --dry-run --url ftp://x
+check "--only takes ipad or iphone" 2 "RESULT: FAILED — --only takes" --dry-run --only watch
+check "an unknown option is refused" 2 "RESULT: FAILED — unknown option" --frobnicate
+
+grep -q '"parity:check": "./scripts/parity-check.sh"' package.json \
+  || { echo "✗ package.json has no parity:check script"; fail=1; }
+
+if command -v swift >/dev/null 2>&1; then
+  swift ./scripts/parity-compose.swift --self-test || fail=1
+else
+  echo "- parity-compose self-test skipped: no swift toolchain"
+fi
+
+[ "$fail" -eq 0 ] || exit 1
+echo "✓ parity-check: plans iPhone + iPad, honours --url/--only/id=, refuses bad input on one RESULT line"
