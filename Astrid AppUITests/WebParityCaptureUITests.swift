@@ -51,11 +51,12 @@ final class WebParityCaptureUITests: XCTestCase {
         let task = try openTask()
         let list = fixtures.lists.main
 
-        let native = try openNative("\(Self.urlScheme)://lists/\(list.id)")
+        let native = try openNative(list: list.id)
         guard native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 20) else {
             capture(native, "list-app-unreached")
             throw UITestFailure("The app's list never showed \"\(task.title)\"")
         }
+        settleSidebar(native)
         capture(native, "list-app")
         native.terminate()
 
@@ -67,7 +68,12 @@ final class WebParityCaptureUITests: XCTestCase {
     func testADEV1018_taskDetails() throws {
         let task = try openTask()
 
-        let native = try openNative("\(Self.urlScheme)://tasks/\(task.id)")
+        let native = try openNative(list: fixtures.lists.main.id)
+        guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
+            capture(native, "details-app-unreached")
+            throw UITestFailure("The app's list never showed \"\(task.title)\"")
+        }
+        UITestLaunch.tapCenter(row)
         guard UITestLaunch.waitForTaskDetail(native, timeout: 20) else {
             capture(native, "details-app-unreached")
             throw UITestFailure("The app's task details for \"\(task.title)\" never opened")
@@ -89,9 +95,11 @@ final class WebParityCaptureUITests: XCTestCase {
 
     // MARK: - Steps
 
-    /// The native app, signed in, moved to `link` the way a tapped link moves it.
+    /// The native app, signed in, on list `listId`, chosen from the sidebar as a person would.
+    /// (`XCUIApplication.open(_:)` with an `astrid://` link left the app on My Tasks in the
+    /// first live run, on the iPhone and the iPad alike.)
     @MainActor
-    private func openNative(_ link: String) throws -> XCUIApplication {
+    private func openNative(list listId: String) throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
@@ -99,9 +107,36 @@ final class WebParityCaptureUITests: XCTestCase {
             capture(app, "native-no-task-list")
             throw UITestFailure("The app never showed its task list")
         }
-        guard let url = URL(string: link) else { throw UITestFailure("Bad link \(link)") }
-        app.open(url)
+        // A phone keeps the sidebar behind the menu button, and its rows still read as hittable
+        // while hidden (the first iPhone run tapped a task row through one). So, as
+        // E2EJourneyUITests does: when the content fills the screen, open the sidebar first.
+        if contentIsShowing(app) {
+            app.buttons.matching(identifier: "taskList.menu").firstMatch.tap()
+            let deadline = Date().addingTimeInterval(10)
+            while Date() < deadline, contentIsShowing(app) { Thread.sleep(forTimeInterval: 0.25) }
+        }
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.\(listId)").firstMatch
+        guard row.waitForExistence(timeout: 10) else {
+            capture(app, "native-no-list-row")
+            throw UITestFailure("The sidebar has no row for list \(listId)")
+        }
+        row.tap()
         return app
+    }
+
+    /// The task list fills the screen, its menu button at the left edge (the sidebar is hidden).
+    @MainActor
+    private func contentIsShowing(_ app: XCUIApplication) -> Bool {
+        app.buttons.matching(identifier: "taskList.menu").allElementsBoundByIndex
+            .contains { $0.isHittable && $0.frame.minX < 40 }
+    }
+
+    /// Wait for a sliding sidebar to finish closing over the list, so the capture is the list at
+    /// rest. An iPad whose sidebar stays open never meets the condition and waits the 5 seconds out.
+    @MainActor
+    private func settleSidebar(_ app: XCUIApplication) {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, !contentIsShowing(app) { Thread.sleep(forTimeInterval: 0.25) }
     }
 
     @MainActor
