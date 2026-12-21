@@ -4,13 +4,17 @@
 //  Jon, 2026-11-19: "add a 'since x date' on the Done count… with a quick way to tap and pick the
 //  date to go back to… saved per-list-per user". The header reads "Done · 15 ✓ This week": the
 //  count is the Done cards finished since the period started, and the cards are those same ones.
-//  Quick picks look backwards — Today, This week (always Monday–Sunday: the locale's first weekday
-//  is deliberately ignored, as web's `doneSinceCutoff` does; astrid-core only receives the instant
-//  — ADEV-1037), This month, This year — then a picked date, or All time. Presets roll with the clock;
-//  a picked date stays until it is changed. A card's time is `CompletedOnLabel.completedAt` — the
-//  stamp its date pill shows and astrid-core sorts Done by. Saved on the device, per person and
-//  list, which the task allows ("can be on the interface").
+//  A card's time is `CompletedOnLabel.completedAt` — the stamp its date pill shows and astrid-core
+//  sorts Done by. Saved on the device, per person and list, which the task allows ("can be on the
+//  interface").
+//
+//  What the menu offers is astrid-core's `viewOptions` answer (ADEV-1048, core ADEV-1043): the
+//  periods and their order, the one a board starts on, their words, the week they count in
+//  (Monday, whatever the locale — web's `doneSinceCutoff` agrees) and the local day each preset
+//  reaches back to. Presets roll with the clock; a picked date stays until it is changed. What is
+//  left here is the menu's state, the person's own day, and where the choice is saved.
 
+import AstridCore
 import Foundation
 
 enum DoneSince: Equatable, Hashable {
@@ -22,30 +26,89 @@ enum DoneSince: Equatable, Hashable {
     case date(Date)
     case all
 
-    /// Where a board starts before its person picks anything.
-    static let `default`: DoneSince = .thisWeek
+    /// The core's name for the period — what `viewOptions` reads and answers with.
+    var kind: String {
+        switch self {
+        case .today: return "today"
+        case .thisWeek: return "this_week"
+        case .thisMonth: return "this_month"
+        case .thisYear: return "this_year"
+        case .date: return "date"
+        case .all: return "all_time"
+        }
+    }
 
-    /// The quick picks, in menu order.
-    static let presets: [DoneSince] = [.today, .thisWeek, .thisMonth, .thisYear]
+    /// The period the core names `kind`; nil for `date`, whose day only the person can give, and
+    /// for a kind this build does not know.
+    init?(kind: String) {
+        switch kind {
+        case "today": self = .today
+        case "this_week": self = .thisWeek
+        case "this_month": self = .thisMonth
+        case "this_year": self = .thisYear
+        case "all_time": self = .all
+        default: return nil
+        }
+    }
 
-    /// The first moment counted, or nil for All time.
+    /// Where a board starts before its person picks anything: the core's unsaved selection.
+    static var `default`: DoneSince {
+        options().doneSince.first(where: \.isSelected).flatMap { DoneSince(kind: $0.kind) } ?? .thisWeek
+    }
+
+    /// The menu's title key.
+    static var menuTitleKey: String { options().menuTitleKey }
+
+    /// One row of the Done-since menu, as the core offers it.
+    struct MenuRow: Identifiable, Equatable {
+        let kind: String
+        let titleKey: String
+        let isSelected: Bool
+        /// The period this row chooses; nil for Pick a date…, which asks the person for a day.
+        let choice: DoneSince?
+        var id: String { kind }
+    }
+
+    /// The core's rows, in its order, with `selected` ticked.
+    static func menu(selected: DoneSince) -> [MenuRow] {
+        options(selected.kind).doneSince.map { pick in
+            MenuRow(kind: pick.kind, titleKey: pick.titleKey, isSelected: pick.isSelected,
+                    choice: DoneSince(kind: pick.kind))
+        }
+    }
+
+    /// The first moment counted, or nil for All time: for a preset, the start of the local day the
+    /// core reaches back to from `now`'s day in `calendar`.
     func start(now: Date = Date(), calendar: Calendar = .current) -> Date? {
         switch self {
-        case .today:
-            return calendar.startOfDay(for: now)
-        case .thisWeek:
-            var monday = calendar
-            monday.firstWeekday = 2
-            return monday.dateInterval(of: .weekOfYear, for: now)?.start
-        case .thisMonth:
-            return calendar.dateInterval(of: .month, for: now)?.start
-        case .thisYear:
-            return calendar.dateInterval(of: .year, for: now)?.start
         case .date(let day):
             return calendar.startOfDay(for: day)
         case .all:
             return nil
+        case .today, .thisWeek, .thisMonth, .thisYear:
+            let day = Self.localDay(calendar.timeZone)
+            let start = Self.options(kind, today: day.format(now)).doneSince.first(where: { $0.kind == kind })?.start
+            return start.flatMap { try? day.parse($0) }.map(calendar.startOfDay(for:))
+                ?? calendar.startOfDay(for: now)
         }
+    }
+
+    /// The core's answer. The rule is pure and only a malformed request is refused, so this does
+    /// not fail in practice; if it did, the menu would offer no periods and a preset would count
+    /// from the start of today rather than show nothing.
+    private static func options(_ doneSince: String? = nil, today: String? = nil) -> ViewOptions {
+        do {
+            return try CoreRules.viewOptions(doneSince: doneSince, today: today)
+        } catch {
+            AppLog.debug("❌ [DoneSince] viewOptions failed: \(error)")
+            return ViewOptions(weekStart: 1, menuTitleKey: "done_since.menu_title", doneSince: [])
+        }
+    }
+
+    /// The wire's local day, `YYYY-MM-DD`, in `timeZone` — Gregorian whatever the person's calendar,
+    /// as the core reads it.
+    private static func localDay(_ timeZone: TimeZone) -> Date.ISO8601FormatStyle {
+        Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()
     }
 
     /// What the board asks astrid-core for (ADEV-140): `"all"`, or the period's start as an
@@ -69,11 +132,10 @@ enum DoneSince: Equatable, Hashable {
     /// "This week", "since Sun, Nov 1" (the year only when it is not this year), "All time".
     func label(now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
         switch self {
-        case .today: return NSLocalizedString("time.today", comment: "")
-        case .thisWeek: return NSLocalizedString("time.this_week", comment: "")
-        case .thisMonth: return NSLocalizedString("time.this_month", comment: "")
-        case .thisYear: return NSLocalizedString("board.done_since.this_year", comment: "")
-        case .all: return NSLocalizedString("board.done_since.all_time", comment: "")
+        case .today, .thisWeek, .thisMonth, .thisYear, .all:
+            // The core's word for the period.
+            let key = Self.options().doneSince.first(where: { $0.kind == kind })?.titleKey
+            return NSLocalizedString(key ?? "done_since.\(kind)", comment: "")
         case .date(let day):
             let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: now)
             var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar,
