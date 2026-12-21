@@ -6,6 +6,7 @@
 //  pinned here is the part that decides whether that view appears at all and what it may load:
 //  only under the UI-test flag, only with a cookie it was handed, only on the server in use.
 
+import SwiftUI
 import XCTest
 @testable import Astrid_App
 
@@ -203,6 +204,20 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertTrue(parity.fullBleed)
         // The flag alone never turns the web view on.
         XCTAssertNil(configuration(["-uiTesting", WebKeyboardCheck.fullBleedArgument]))
+    }
+
+    /// Full bleed used to stop at the safe areas, so the status bar and home indicator strips
+    /// stayed the hosting view's white in every theme, while the native app draws its theme
+    /// there. The page's web view now reaches under them, as Safari's does, and fills them with
+    /// the page's own background. The keyboard check's ordinary layout keeps them.
+    func testADEV1018_fullBleedDrawsUnderTheSafeAreas() throws {
+        let plain = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"]))
+        XCTAssertFalse(plain.drawsUnderSafeAreas)
+        XCTAssertEqual(plain.ignoredSafeAreaRegions, .keyboard)
+        let parity = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/",
+                                                  WebKeyboardCheck.fullBleedArgument]))
+        XCTAssertTrue(parity.drawsUnderSafeAreas)
+        XCTAssertEqual(parity.ignoredSafeAreaRegions, .all)
     }
 
     func testADEV1018_theFullBleedArgumentMatchesTheUITests() {

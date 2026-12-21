@@ -33,6 +33,10 @@ enum WebKeyboardCheck {
         /// check shows the web in the theme the native side runs in (ADEV-1018).
         var theme: String? = nil
 
+        /// The parity check's page reaches under the status bar and home indicator, so those
+        /// strips show the page's background as in Safari, not white (ADEV-1018).
+        var drawsUnderSafeAreas: Bool { fullBleed }
+
         var httpCookie: HTTPCookie? { cookie(domain: cookieDomain) }
 
         /// The same session on the host's `www.` twin (or the bare host, from `www.`), so a
@@ -312,7 +316,11 @@ struct WebKeyboardCheckView: View {
             // the status lines still in the accessibility tree but drawn behind it.
             ZStack(alignment: .top) {
                 statusLines
+                // Under the status bar and home indicator too, as Safari draws: the page still
+                // lays out inside them (the scroll view insets it), and the strips show the
+                // page's own background instead of the hosting view's white.
                 WebKeyboardCheckWebView(configuration: configuration, page: page)
+                    .ignoresSafeArea(configuration.ignoredSafeAreaRegions)
             }
             .ignoresSafeArea(.keyboard)
         } else {
@@ -338,6 +346,12 @@ struct WebKeyboardCheckView: View {
             }
         }
     }
+}
+
+extension WebKeyboardCheck.Configuration {
+    /// What the web view ignores: every safe area in the parity check, only the keyboard
+    /// otherwise (the keyboard check needs the page laid out as Safari lays it out).
+    var ignoredSafeAreaRegions: SafeAreaRegions { drawsUnderSafeAreas ? .all : .keyboard }
 }
 
 /// Where the web view is: path and query, which is what tells one list or task from another.
