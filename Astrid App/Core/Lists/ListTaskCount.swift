@@ -127,6 +127,17 @@ enum ListTaskCount {
         }
     }
 
+    /// My Tasks' badge: how many tasks its rows keep, by its own filters, asked of astrid-core's
+    /// `rowsForList` (AITD-460). The Mac's source, and iOS's since ADEV-1036 — iOS had counted
+    /// every open task assigned to you in Swift, so a My Tasks filter changed the rows and not
+    /// the number. nil when the core could not answer, so the badge keeps its last value.
+    @MainActor
+    static func myTasksCount(myTasks: MyTasksPreferences, userId: String?,
+                             session: CoreSession) async -> Int? {
+        await ListRowsModel.matched(
+            for: .init(listId: ListRowsModel.myTasksId, myTasks: myTasks, currentUserId: userId), session: session)
+    }
+
     /// Membership by either representation — a task always carries `listIds`, and sometimes
     /// hydrated `lists`. Checking only one of them under-counts depending on where the task came
     /// from, and offline `lists` is the one that is missing (AITD-414).

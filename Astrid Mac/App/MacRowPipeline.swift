@@ -108,8 +108,7 @@ enum MacRowPipeline {
                        userId: String?) async -> (lists: [String: Int], myTasks: Int?) {
         let session = AppCore.shared.session
         let virtual = await ListTaskCount.virtualCounts(lists: lists, currentUserId: userId, session: session)
-        let mine = await ListRowsModel.matched(
-            for: .init(listId: ListRowsModel.myTasksId, myTasks: myTasks, currentUserId: userId), session: session)
+        let mine = await ListTaskCount.myTasksCount(myTasks: myTasks, userId: userId, session: session)
         return (MacListCount.counts(tasks, lists: lists, virtualCounts: virtual), mine)
     }
 

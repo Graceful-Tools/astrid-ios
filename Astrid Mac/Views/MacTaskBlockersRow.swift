@@ -12,8 +12,14 @@
 #if os(macOS)
 import SwiftUI
 
-struct MacTaskBlockersRow: View {
+struct MacTaskBlockersRow<Chrome: View>: View {
     let task: Task
+    var isInProject = true
+    /// A reader (ADEV-1049) gets iOS's view-only row: the chips, no add or remove, and no row at
+    /// all while there is nothing to read — `TaskBlockers.showsRow` again, now that it knows.
+    var isReadOnly = false
+    /// The label column around the chips, so a row that hides itself hides its label too.
+    @ViewBuilder let chrome: (AnyView) -> Chrome
 
     @State private var blockedBy: [TaskBlocker] = []
     @State private var dependentIds: [String] = []
@@ -22,6 +28,16 @@ struct MacTaskBlockersRow: View {
     private let service = TaskBlockerService.shared
 
     var body: some View {
+        VStack {   // a container, not a Group, so `.task` runs while the row draws nothing
+            if TaskBlockers.showsRow(isInProject: isInProject, isReadOnly: isReadOnly,
+                                     hasBlockers: !blockedBy.isEmpty) {
+                chrome(AnyView(chips))
+            }
+        }
+        .task(id: task.id) { await load() }
+    }
+
+    private var chips: some View {
         // Wraps with no count cap: designed for one to three, assumes neither.
         FlowLayout(spacing: 6, rowSpacing: 6) {
             if blockedBy.isEmpty {
@@ -32,16 +48,17 @@ struct MacTaskBlockersRow: View {
             ForEach(blockedBy) { blocker in
                 chip(for: blocker)
             }
-            Button(NSLocalizedString("tasks.waitingOn.add", comment: "")) { showingPicker = true }
-                .buttonStyle(.link)
-                .macFont(MacTypography.label)
-                .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
-                    MacTaskBlockerPicker(task: task,
-                                         excludedIds: MacTaskBlockers.excludedIds(blockedBy: blockedBy, dependentIds: dependentIds),
-                                         onBlockersChanged: { blockedBy = $0 })
-                }
+            if !isReadOnly {
+                Button(NSLocalizedString("tasks.waitingOn.add", comment: "")) { showingPicker = true }
+                    .buttonStyle(.link)
+                    .macFont(MacTypography.label)
+                    .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
+                        MacTaskBlockerPicker(task: task,
+                                             excludedIds: MacTaskBlockers.excludedIds(blockedBy: blockedBy, dependentIds: dependentIds),
+                                             onBlockersChanged: { blockedBy = $0 })
+                    }
+            }
         }
-        .task(id: task.id) { await load() }
     }
 
     private func chip(for blocker: TaskBlocker) -> some View {
@@ -55,12 +72,14 @@ struct MacTaskBlockersRow: View {
                 .lineLimit(1)
                 .foregroundStyle(blocker.isHidden || blocker.isCompleted ? Theme.textMuted : Theme.textPrimary)
                 .onTapGesture { open(blocker) }
-            Button { remove(blocker) } label: {
-                Image(systemName: "xmark").macFont(.system(size: 9, weight: .semibold))
+            if !isReadOnly {
+                Button { remove(blocker) } label: {
+                    Image(systemName: "xmark").macFont(.system(size: 9, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.textMuted)
+                .help(NSLocalizedString("tasks.waitingOn.remove", comment: ""))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.textMuted)
-            .help(NSLocalizedString("tasks.waitingOn.remove", comment: ""))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
@@ -69,7 +88,9 @@ struct MacTaskBlockersRow: View {
             if !blocker.isHidden {
                 Button(NSLocalizedString("Open", comment: "")) { open(blocker) }
             }
-            Button(NSLocalizedString("tasks.waitingOn.remove", comment: "")) { remove(blocker) }
+            if !isReadOnly {
+                Button(NSLocalizedString("tasks.waitingOn.remove", comment: "")) { remove(blocker) }
+            }
         }
     }
 
