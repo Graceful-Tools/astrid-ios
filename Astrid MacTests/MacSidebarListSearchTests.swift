@@ -7,8 +7,9 @@
 //  test that clicks `sidebar.search`.firstMatch had two candidates — and the field sat higher
 //  in the sidebar than the row it meant to hit.
 //
-//  The filter field is gone. These guards keep it gone, and keep the identifier singular, since
-//  a duplicate would make the UI suite fail somewhere far away from the cause.
+//  The filter field is gone, and so is the Search row (ADEV-1051, matching iOS's AITD-497):
+//  search opens from the sidebar header's magnifying glass, ⌘F and the toolbar field. These
+//  guards keep both gone.
 
 import XCTest
 
@@ -30,19 +31,22 @@ final class MacSidebarListSearchTests: XCTestCase {
         return out
     }
 
-    /// `sidebar.search` must identify exactly one control — the global search row.
-    func testSidebarSearchIdentifierIsUnique() throws {
+    /// ADEV-1051: the sidebar has no Search row, as on iOS (AITD-497). Search is reached from the
+    /// sidebar header's magnifying glass (`sidebar.headerSearch`), ⌘F, or the toolbar field.
+    func testADEV1051SidebarHasNoSearchRow() throws {
         var sites: [String] = []
         for (name, source) in try macSources() {
             for (index, line) in source.components(separatedBy: .newlines).enumerated() {
                 let code = line.trimmingCharacters(in: .whitespaces)
-                guard !code.hasPrefix("//"), code.contains("\"sidebar.search\"") else { continue }
-                sites.append("\(name):\(index + 1)")
+                guard !code.hasPrefix("//") else { continue }
+                if code.contains("\"sidebar.search\"") || code.contains("ForEach([Self.searchId]") {
+                    sites.append("\(name):\(index + 1) — \(code)")
+                }
             }
         }
-        XCTAssertEqual(sites.count, 1, """
-            `sidebar.search` must identify exactly one control. UI tests click it by \
-            firstMatch, so a second one silently retargets them. Found at:
+        XCTAssertEqual(sites, [], """
+            The Mac sidebar dropped its Search row to match iOS (ADEV-1051). Search opens from \
+            the sidebar header, ⌘F or the toolbar field instead. Found:
             \(sites.joined(separator: "\n"))
             """)
     }

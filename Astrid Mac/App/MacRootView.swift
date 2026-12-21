@@ -1066,12 +1066,8 @@ struct MacRootView: View {
                 .macSidebarTag(Self.myTasksId, selection: selectedListId)   // + DS5 outline (ADEV-612)
                 .accessibilityIdentifier("sidebar.myTasks")
             }
-            // Global search across ALL tasks incl. completed (Task 36587d3d).
-            ForEach([Self.searchId], id: \.self) { _ in
-                Label(NSLocalizedString("actions.search", comment: ""), systemImage: "magnifyingglass")
-                    .macSidebarTag(Self.searchId, selection: selectedListId)
-                    .accessibilityIdentifier("sidebar.search")
-            }
+            // No Search row, as on iOS (AITD-497, ADEV-1051): global search (Task 36587d3d) opens
+            // from the header's magnifying glass, ⌘F and the toolbar field, all selecting `searchId`.
         }
         case .favorites: if !sidebar.favorites.isEmpty {   // Favorites and Lists hide and show like a project (ADEV-940)
             MacCollapsibleSidebarSection(section: .favorites, collapse: sectionCollapse) { ForEach(sidebar.favorites) { listRow($0) } }
@@ -1117,7 +1113,7 @@ struct MacRootView: View {
                 MacSidebarHeader(background: sidebarChromeBackground,
                                  band: MacSidebarChrome.headerBand(mode: themeMode.rawValue),
                                  isSearchActive: selectedListId == Self.searchId) {
-                    selectedListId = Self.searchId   // where the Search row leads too (AITD-494)
+                    selectedListId = Self.searchId   // the global search view (AITD-494; no sidebar row since ADEV-1051)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {   // account + settings at bottom-left
