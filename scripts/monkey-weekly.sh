@@ -139,7 +139,9 @@ for target in ios mac; do
        if grep -q "^RESULT: OK (OFFLINE" "$ROOT/build/monkey/weekly-run-$target.log" 2>/dev/null; then
          status="Survived $ACTIONS random actions **OFFLINE** — the signed-in paths were not stressed."
        fi ;;
-    3) status="**HARNESS** — could not run (locked screen?); says nothing about the app."
+    3) # The run's own RESULT line says why (locked screen, no simulator, developer mode off).
+       why=$(grep -m1 "^RESULT: HARNESS — " "$ROOT/build/monkey/weekly-run-$target.log" 2>/dev/null | sed 's/^RESULT: HARNESS — //')
+       status="**HARNESS** — could not run (${why:-locked screen?}); says nothing about the app."
        [ "$OVERALL" = "failed" ] || OVERALL="harness" ;;
     *) status="**FAILED** — see \`build/monkey/monkey-$target.log\`."
        OVERALL="failed" ;;
@@ -181,7 +183,7 @@ echo ""
 echo "Digest: $DIGEST"
 case "$OVERALL" in
   ok)      RESULT="RESULT: OK — both platforms survived. Read $DIGEST for what the apps logged." ;;
-  harness) RESULT="RESULT: HARNESS — a platform could not run (locked screen?); the rest survived. Read $DIGEST." ;;
+  harness) RESULT="RESULT: HARNESS — a platform could not run (see $DIGEST for why); the rest survived." ;;
   *)       RESULT="RESULT: FAILED — at least one platform did not survive. Read $DIGEST." ;;
 esac
 
