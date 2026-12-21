@@ -143,8 +143,7 @@ struct GoalChipsView<Row: View>: View {
 /// `ListPermissions` for the task's first list this device knows; with none known, the server decides.
 enum GoalChipsAccess {
     static func canEditTask(_ task: Task, lists: [TaskList], userId: String?) -> Bool {
-        let ids = task.listIds ?? []
-        guard let list = ids.lazy.compactMap({ id in lists.first { $0.id == id } }).first ?? task.lists?.first else {
+        guard let list = ListPermissions.governingList(for: task, viewing: nil, knownLists: lists) else {
             return true
         }
         return !ListPermissions.isTaskReadOnly(task, in: list, userId: userId)
