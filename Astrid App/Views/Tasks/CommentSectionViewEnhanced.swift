@@ -196,34 +196,18 @@ struct CommentSectionViewEnhanced: View {
 
     // MARK: - Autocomplete (@ # !)
 
+    /// The trigger the comment box opens for `text`: astrid-core's `mentionTrigger` through the
+    /// shared `detectAutocompleteTrigger`, the same answer every other composer gets (ADEV-1035).
+    /// The box had its own scan that only treated a space or a newline as closing a trigger.
+    static func commentTrigger(in text: String) -> (type: AutocompleteItem.AutocompleteType, position: String.Index, search: String)? {
+        detectAutocompleteTrigger(in: text)
+    }
+
     private func detectCommentTrigger(in text: String) {
-        let triggerChars: [(Character, AutocompleteItem.AutocompleteType)] = [
-            ("@", .mention), ("#", .list), ("!", .task),
-        ]
-
-        var bestTrigger: AutocompleteItem.AutocompleteType?
-        var bestPos: String.Index?
-        var bestSearch: String = ""
-
-        for (char, type) in triggerChars {
-            guard let idx = text.lastIndex(of: char) else { continue }
-            if idx != text.startIndex {
-                let charBefore = text[text.index(before: idx)]
-                if !charBefore.isWhitespace && charBefore != "\n" { continue }
-            }
-            let afterTrigger = String(text[text.index(after: idx)...])
-            if afterTrigger.contains(" ") || afterTrigger.contains("\n") { continue }
-            if bestPos == nil || idx > bestPos! {
-                bestTrigger = type
-                bestPos = idx
-                bestSearch = afterTrigger
-            }
-        }
-
-        if let trigger = bestTrigger, let pos = bestPos {
-            activeTrigger = trigger
-            triggerPosition = pos
-            filterCommentAutocomplete(type: trigger, search: bestSearch)
+        if let trigger = Self.commentTrigger(in: text) {
+            activeTrigger = trigger.type
+            triggerPosition = trigger.position
+            filterCommentAutocomplete(type: trigger.type, search: trigger.search)
         } else {
             clearCommentAutocomplete()
         }
