@@ -27,6 +27,9 @@ struct ListSidebarView: View {
     /// What each saved filter keeps, answered by astrid-core (AITD-460); asked again whenever
     /// the badges' inputs change.
     @State private var virtualCounts: [String: Int] = [:]
+    /// My Tasks' badge, answered by astrid-core by My Tasks' own filters (ADEV-1036).
+    @State private var myTasksCount = 0
+    @StateObject private var myTasksPreferences = MyTasksPreferencesService.shared
 
     // Cached filtered lists to avoid recomputation on every render
     @State private var _cachedCollaborativeLists: [TaskList] = []
@@ -108,6 +111,15 @@ struct ListSidebarView: View {
                     lists: badgesKey.publicLists + badgesKey.lists, currentUserId: badgesKey.userId,
                     session: AppCore.shared.session)
                 if counts != virtualCounts { virtualCounts = counts }
+            }
+            // My Tasks' badge is the core's count by its own filters, as on the Mac (ADEV-1036).
+            .task(id: myTasksBadgeKey) {
+                let key = myTasksBadgeKey
+                if let mine = await ListTaskCount.myTasksCount(myTasks: key.preferences, userId: key.userId,
+                                                               session: AppCore.shared.session),
+                   mine != myTasksCount {
+                    myTasksCount = mine
+                }
             }
             // A public list badges the server's open count, so ask again when an open task on
             // one of them is completed or added (ADEV-888). Not on the first value: loadData has it.
@@ -521,8 +533,8 @@ struct ListSidebarView: View {
 
                 Spacer()
 
-                // Count of tasks assigned to current user (always show, even when 0)
-                Text("\(badges.myTasks)")
+                // What My Tasks keeps, by its filters, from the core (always show, even when 0)
+                Text("\(myTasksCount)")
                     .font(Theme.Typography.callout())
                     .foregroundColor(palette.textSecondary)
                     .padding(.horizontal, Theme.spacing8)
@@ -548,9 +560,7 @@ struct ListSidebarView: View {
     }
 
     private var regularLists: [TaskList] {
-        listService.lists
-            .filter { $0.isDomainList && $0.isFavorite != true }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        SidebarRegularLists.ordered(listService.lists)
     }
 
     private struct BadgesKey: Equatable {
@@ -567,7 +577,18 @@ struct ListSidebarView: View {
 
     private struct Badges {
         let lists: [String: Int]
-        let myTasks: Int
+    }
+
+    private struct MyTasksBadgeKey: Equatable {
+        let tasks: [Task]
+        let preferences: MyTasksPreferences
+        let userId: String?
+    }
+
+    /// What My Tasks' badge is counted from: its tasks, its filters and who is reading.
+    private var myTasksBadgeKey: MyTasksBadgeKey {
+        MyTasksBadgeKey(tasks: taskService.tasks, preferences: myTasksPreferences.preferences,
+                        userId: authManager.userId)
     }
 
     /// Every badge in the sidebar, through the SHARED rule (AITD-414), in ONE pass (AITD-455).
@@ -591,9 +612,7 @@ struct ListSidebarView: View {
             // is one you no longer manage (ADEV-888).
             let counts = ListTaskCount.counts(tasks, lists: key.lists, browsedPublicLists: key.publicLists,
                                               virtualCounts: virtualCounts, userId: userId)
-            // Count only tasks assigned to current user
-            let myTasks = userId.map { id in tasks.filter { !$0.completed && $0.assigneeId == id }.count } ?? 0
-            return Badges(lists: counts, myTasks: myTasks)
+            return Badges(lists: counts)
         }
     }
 
