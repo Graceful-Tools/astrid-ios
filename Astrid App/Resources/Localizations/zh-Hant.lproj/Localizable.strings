@@ -790,6 +790,12 @@
 "comments.send_error" = "留言未送出";
 "comments.pending_offline" = "待處理 - 離線";
 "comments.tap_to_sync" = "點擊同步";
+/* Comment thread, chat composer, autocomplete and board copy (ADEV-1039) */
+"comments.offline" = "離線";
+"comments.replying_to" = "回覆 %@";
+"comments.delete_confirm_message" = "確定要刪除此留言嗎？";
+"autocomplete.people" = "人員";
+"board.move_failed" = "無法移動任務";
 
 /* Task Edit */
 "task_edit.add_to_list" = "新增到列表";

@@ -123,8 +123,9 @@ struct ProjectStatusBoardView: View {
         }
         .task(id: boardQuery) { board.update(boardQuery) }
         .task(id: projectId) { await goalsService.load(projectId: projectId) }
-        .alert("Couldn't move task", isPresented: .constant(dropError != nil), presenting: dropError) { _ in
-            Button("OK") { dropError = nil }
+        .alert(NSLocalizedString("board.move_failed", comment: "Couldn't move task"),
+               isPresented: .constant(dropError != nil), presenting: dropError) { _ in
+            Button(NSLocalizedString("actions.ok", comment: "OK")) { dropError = nil }
         } message: { error in
             Text(error)
         }
