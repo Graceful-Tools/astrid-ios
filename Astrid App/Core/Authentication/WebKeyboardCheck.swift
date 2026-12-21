@@ -141,7 +141,9 @@ enum WebKeyboardCheck {
           var x = { left: r.left - vv.offsetLeft, right: r.right - vv.offsetLeft,
                     top: r.top - vv.offsetTop, bottom: r.bottom - vv.offsetTop };
           var cx = (x.left + x.right) / 2, cy = (x.top + x.bottom) / 2;
-          x.visible = cx >= 0 && cx <= vv.width && cy >= 0 && cy <= vv.height;
+          // Clipped away entirely leaves a zero-width rect, whose centre can still fall on screen.
+          x.visible = x.right - x.left > 1 && x.bottom - x.top > 1 &&
+                      cx >= 0 && cx <= vv.width && cy >= 0 && cy <= vv.height;
           // The last copy on screen: a task's details come after its row.
           if (x.visible || !seen) { best = x; seen = seen || x.visible; }
         }
