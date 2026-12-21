@@ -24,6 +24,8 @@ enum WebKeyboardCheck {
         let cookieValue: String
         let cookieDomain: String
         let cookieIsSecure: Bool
+        /// Text the page script finds and reports where it really is (`-keyboardCheckWatch`).
+        var watch: String? = nil
 
         var httpCookie: HTTPCookie? { cookie(domain: cookieDomain) }
 
@@ -84,31 +86,67 @@ enum WebKeyboardCheck {
             guard let absolute = URL(string: raw), sameOrigin(absolute, server) else { return nil }
             url = absolute
         }
+        var watch: String?
+        if let at = arguments.firstIndex(of: watchArgument), at + 1 < arguments.count {
+            let text = arguments[at + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+            watch = text.isEmpty ? nil : text
+        }
         return Configuration(url: url, cookieName: name, cookieValue: value,
-                             cookieDomain: host, cookieIsSecure: scheme == "https")
+                             cookieDomain: host, cookieIsSecure: scheme == "https", watch: watch)
     }
 
     /// The accessibility identifier of the line saying whether the focused field is inside the
     /// page's visual viewport, the part the keyboard leaves showing.
     static let viewportIdentifier = "keyboardCheck.viewport"
 
+    /// The accessibility identifier of the line saying where the watched text really is.
+    static let watchIdentifier = "keyboardCheck.watch"
+
+    /// Must match `WebKeyboardCheckUITests.watchArgument`.
+    static let watchArgument = "-keyboardCheckWatch"
+
     /// The message handler `viewportScript` posts to.
     static let viewportHandler = "keyboardCheck"
 
-    /// Reports the focused element's rect against `window.visualViewport`, both in layout-viewport
-    /// CSS pixels. WebKit's accessibility frames do not follow the page when the keyboard scrolls
-    /// it (ADEV-984: a field shown above the keys read as under them), so the test reads this.
-    static let viewportScript = """
+    /// Reports the focused element's rect against `window.visualViewport`, and where the watched
+    /// text is. WebKit's accessibility frames do not follow the page when the keyboard or a
+    /// board's snap scroller moves it (ADEV-984: a field shown above the keys read as under them,
+    /// and the Doing column on screen read as 270 pt to the right), so the test reads this.
+    /// `top`/`bottom` are layout-viewport CSS pixels against `viewTop`; `left`/`right` and the
+    /// watched rect are relative to the visual viewport, which is the web view's own top left.
+    static func viewportScript(watch: String?) -> String {
+        """
     (function () {
+      var WATCH = \(jsonLiteral(watch));
       var last = '';
+      function watched(vv) {
+        if (WATCH === null) return null;
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n, best = null, seen = false;
+        while ((n = walker.nextNode())) {
+          if (n.nodeValue.trim() !== WATCH || !n.parentElement) continue;
+          var r = n.parentElement.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          var x = { left: r.left - vv.offsetLeft, right: r.right - vv.offsetLeft,
+                    top: r.top - vv.offsetTop, bottom: r.bottom - vv.offsetTop };
+          var cx = (x.left + x.right) / 2, cy = (x.top + x.bottom) / 2;
+          x.visible = cx >= 0 && cx <= vv.width && cy >= 0 && cy <= vv.height;
+          // The last copy on screen: a task's details come after its row.
+          if (x.visible || !seen) { best = x; seen = seen || x.visible; }
+        }
+        return best;
+      }
       function report() {
         var el = document.activeElement, vv = window.visualViewport, msg;
-        if (!el || el === document.body || el === document.documentElement || !vv) {
+        if (!vv) return;
+        if (!el || el === document.body || el === document.documentElement) {
           msg = { focused: false };
         } else {
           var r = el.getBoundingClientRect();
-          msg = { focused: true, top: r.top, bottom: r.bottom, viewTop: vv.offsetTop, viewHeight: vv.height };
+          var text = typeof el.value === 'string' ? el.value : (el.innerText || '');
+          msg = { focused: true, top: r.top, bottom: r.bottom, viewTop: vv.offsetTop, viewHeight: vv.height,
+                  left: r.left - vv.offsetLeft, right: r.right - vv.offsetLeft, text: text.slice(0, 60) };
         }
+        msg.watch = watched(vv);
         var s = JSON.stringify(msg);
         if (s === last) return;
         last = s;
@@ -123,6 +161,36 @@ enum WebKeyboardCheck {
       setInterval(report, 250);
     })();
     """
+    }
+
+    /// A JavaScript string literal (JSON is one), or `null`.
+    private static func jsonLiteral(_ text: String?) -> String {
+        guard let text,
+              let data = try? JSONSerialization.data(withJSONObject: text, options: .fragmentsAllowed),
+              let literal = String(data: data, encoding: .utf8)
+        else { return "null" }
+        // `</script>` cannot end a user script, but U+2028/9 end a line in older engines.
+        return literal.replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+    }
+
+    /// Where the watched text is: "watch visible: x 20–380, y 284–343", "watch hidden: …" or
+    /// "watch not found", then whether the focused field sits in the watched text's column.
+    static func watchVerdict(_ body: Any) -> String {
+        guard let reading = body as? [String: Any], let watch = reading["watch"] as? [String: Any],
+              let left = number(watch["left"]), let right = number(watch["right"]),
+              let top = number(watch["top"]), let bottom = number(watch["bottom"])
+        else { return "watch not found" }
+        let visible = (watch["visible"] as? Bool) == true
+        var verdict = (visible ? "watch visible: " : "watch hidden: ")
+            + "x \(Int(left.rounded()))–\(Int(right.rounded())), y \(Int(top.rounded()))–\(Int(bottom.rounded()))"
+        if (reading["focused"] as? Bool) == true,
+           let fieldLeft = number(reading["left"]), let fieldRight = number(reading["right"]) {
+            let sameColumn = fieldRight > left && fieldLeft < right
+            verdict += sameColumn ? ", field in its column" : ", field in another column"
+        }
+        return verdict
+    }
 
     /// "visible: …", "hidden: …" or "no field focused", from one `viewportScript` message.
     /// Visible means the field's top is inside the visual viewport and so is its bottom, unless
@@ -137,7 +205,10 @@ enum WebKeyboardCheck {
         let topInside = top >= viewTop - slack && top < viewBottom
         let bottomInside = bottom <= viewBottom + slack || bottom - top > viewHeight
         let span = "field \(Int(top.rounded()))–\(Int(bottom.rounded())), viewport \(Int(viewTop.rounded()))–\(Int(viewBottom.rounded()))"
-        return (topInside && bottomInside ? "visible: " : "hidden: ") + span
+        var verdict = (topInside && bottomInside ? "visible: " : "hidden: ") + span
+        // What the field holds, so a test can tell the text arrived without WebKit's AX values.
+        if let text = reading["text"] as? String, !text.isEmpty { verdict += " text \"\(text)\"" }
+        return verdict
     }
 
     private static func number(_ value: Any?) -> Double? {
@@ -196,6 +267,10 @@ struct WebKeyboardCheckView: View {
                 .accessibilityIdentifier(WebKeyboardCheck.urlIdentifier)
             Text(verbatim: page.viewport)
                 .accessibilityIdentifier(WebKeyboardCheck.viewportIdentifier)
+            if configuration.watch != nil {
+                Text(verbatim: page.watch)
+                    .accessibilityIdentifier(WebKeyboardCheck.watchIdentifier)
+            }
             WebKeyboardCheckWebView(configuration: configuration, page: page)
         }
         .ignoresSafeArea(.keyboard)
@@ -209,6 +284,8 @@ final class WebKeyboardCheckPage: ObservableObject {
     @Published var problem = ""
     /// `WebKeyboardCheck.viewportVerdict` of the page's latest report.
     @Published var viewport = "no field focused"
+    /// `WebKeyboardCheck.watchVerdict` of the page's latest report.
+    @Published var watch = "watch not found"
 }
 
 private struct WebKeyboardCheckWebView: UIViewRepresentable {
@@ -222,7 +299,7 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         // Nothing the check signs in with outlives the run.
         webConfiguration.websiteDataStore = .nonPersistent()
         webConfiguration.userContentController.addUserScript(
-            WKUserScript(source: WebKeyboardCheck.viewportScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+            WKUserScript(source: WebKeyboardCheck.viewportScript(watch: configuration.watch), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         webConfiguration.userContentController.add(context.coordinator, name: WebKeyboardCheck.viewportHandler)
         let webView = WKWebView(frame: .zero, configuration: webConfiguration)
         webView.isInspectable = true
@@ -312,7 +389,11 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             let verdict = WebKeyboardCheck.viewportVerdict(message.body)
-            DispatchQueue.main.async { self.page.viewport = verdict }
+            let watch = WebKeyboardCheck.watchVerdict(message.body)
+            DispatchQueue.main.async {
+                self.page.viewport = verdict
+                self.page.watch = watch
+            }
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

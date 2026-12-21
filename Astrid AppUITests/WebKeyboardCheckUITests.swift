@@ -24,6 +24,10 @@ final class WebKeyboardCheckUITests: XCTestCase {
     static let urlIdentifier = "keyboardCheck.url"
     /// Must match `WebKeyboardCheck.viewportIdentifier`.
     static let viewportIdentifier = "keyboardCheck.viewport"
+    /// Must match `WebKeyboardCheck.watchIdentifier`.
+    static let watchIdentifier = "keyboardCheck.watch"
+    /// Must match `WebKeyboardCheck.watchArgument`.
+    static let watchArgument = "-keyboardCheckWatch"
 
     /// Letters only: `#` and `@` open the web's pickers, a space can end a hashtag.
     private let typed = "Kbcheck"
@@ -50,7 +54,7 @@ final class WebKeyboardCheckUITests: XCTestCase {
         let app = try open("/lists/\(fixtures.lists.main.id)", waitingFor: taskTitle)
         let field = try input(app, where: "elementType == %d", XCUIElement.ElementType.textView.rawValue,
                               named: "the list's quick add")
-        try check(app, field, named: "list quick add") {
+        try check(app, named: "list quick add", tap: { UITestLaunch.tapCenter(field) }) {
             XCTAssertTrue(self.onScreen(app, app.webViews.staticTexts[self.fixtures.lists.main.name].firstMatch)
                           || app.webViews.staticTexts[taskTitle].exists,
                           "The list no longer shows after typing in its quick add")
@@ -64,16 +68,13 @@ final class WebKeyboardCheckUITests: XCTestCase {
               let doing = fixtures.tasks["boardDoing"], let inbox = fixtures.tasks["boardInbox"] else {
             throw UITestFailure("The run seeded no project board (boardDoing / boardInbox fixtures)")
         }
-        let app = try open("/lists/\(board.id)", waitingFor: inbox.title)
+        // The page watches the Doing card: WebKit's AX frames do not follow the board's snap
+        // scroller (the third live run read the Doing column on screen as x=464 on a 402 pt phone).
+        let app = try open("/lists/\(board.id)", waitingFor: inbox.title, watch: doing.title)
         try showView(app, until: "Show list")  // the rotator offers the list once the board shows
-        let doingCard = app.webViews.staticTexts[doing.title].firstMatch
-        let inboxCard = app.webViews.staticTexts[inbox.title].firstMatch
-        _ = inboxCard.waitForExistence(timeout: 10)
-        // A phone shows one column at a time and opens on Inbox, and the columns it is not showing
-        // may not be in the accessibility tree at all: page to Doing as a finger would, from the
-        // empty space under the cards so the swipe never starts a card drag.
-        _ = doingCard.waitForExistence(timeout: 3)
-        for page in 0..<5 where !onScreen(app, doingCard) {
+        // A phone shows one column at a time and opens on Inbox: page to Doing as a finger would,
+        // from the empty space under the cards so the drag never picks a card up.
+        for page in 0..<5 where !watched(app).visible {
             let window = app.windows.firstMatch.frame
             let start = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: window.width * 0.85, dy: window.height * 0.55))
@@ -81,31 +82,32 @@ final class WebKeyboardCheckUITests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: end)
             Thread.sleep(forTimeInterval: 0.8)
             attach(app, "board - page \(page + 1)")
-            _ = doingCard.waitForExistence(timeout: 2)
         }
-        guard onScreen(app, doingCard) else {
+        let card = watched(app)
+        guard card.visible, let cardFrame = card.frame else {
             attach(app, "board - Doing column not reached")
-            throw UITestFailure("Could not page the board to the Doing column")
+            throw UITestFailure("Could not page the board to the Doing column (\(card.line))")
         }
-        let column = doingCard.frame
-        // The add bar of the Doing column: the text area below the Doing card, in its column.
-        let bars = app.webViews.textViews.allElementsBoundByIndex.filter {
-            $0.frame.maxX > column.minX && $0.frame.minX < column.maxX && $0.frame.minY >= column.maxY
-        }
-        guard let bar = bars.min(by: { $0.frame.minY < $1.frame.minY }) else {
+        // The Doing add bar: across from the card, at the add bars' height (AX heights hold; only
+        // the horizontal frames go stale).
+        let bars = app.webViews.textViews.matching(NSPredicate(format: "placeholderValue == %@", "Add task"))
+            .allElementsBoundByIndex.filter { $0.frame.minY >= cardFrame.maxY }
+        guard let barY = bars.map({ $0.frame.midY }).min() else {
             attach(app, "board - no add bar in Doing")
             throw UITestFailure("No add bar under the Doing column")
         }
-        try check(app, bar, named: "board Doing add bar", column: column) {
-            XCTAssertTrue(self.onScreen(app, doingCard),
-                          "The Doing column left the screen after tapping its add bar — focus moved to another column")
-            XCTAssertEqual(doingCard.frame.midX, column.midX, accuracy: 40,
-                           "The board scrolled sideways when the Doing add bar took focus")
-            if app.webViews.staticTexts[inbox.title].exists, self.onScreen(app, app.webViews.staticTexts[inbox.title]) {
-                // On an iPad both columns fit; on a phone Inbox showing means the board went back to it.
-                if app.windows.firstMatch.frame.width < 600 {
-                    XCTFail("The board went back to Inbox after tapping the Doing add bar")
-                }
+        try check(app, named: "board Doing add bar", tap: {
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: cardFrame.midX, dy: barY)).tap()
+        }) {
+            let after = self.watched(app)
+            XCTAssertTrue(after.visible,
+                          "The Doing column left the screen after tapping its add bar: focus moved to another column (\(after.line))")
+            XCTAssertTrue(after.line.hasSuffix("field in its column"),
+                          "The focused field is not in the Doing column (\(after.line))")
+            if let now = after.frame {
+                XCTAssertEqual(now.midX, cardFrame.midX, accuracy: 40,
+                               "The board scrolled sideways when the Doing add bar took focus")
             }
         }
     }
@@ -115,7 +117,7 @@ final class WebKeyboardCheckUITests: XCTestCase {
         let app = try openDetails(try openTask())
         let field = try input(app, where: "placeholderValue CONTAINS[c] %@ OR label CONTAINS[c] %@",
                               "comment", "comment", named: "the comment composer")
-        try check(app, field, named: "comment composer") {
+        try check(app, named: "comment composer", tap: { UITestLaunch.tapCenter(field) }) {
             XCTAssertTrue(self.commentComposer(app).exists, "The task closed after typing a comment")
         }
     }
@@ -123,28 +125,33 @@ final class WebKeyboardCheckUITests: XCTestCase {
     @MainActor
     func testADEV984_messageComposer() throws {
         let app = try open("/lists/\(fixtures.lists.main.id)", waitingFor: try openTask().title)
-        try showView(app, until: "Show list", from: ["Show messages"])
+        let composer = app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "placeholderValue CONTAINS[c] %@", "Message")).firstMatch
+        // An iPad shows the messages beside the list; a phone shows one view at a time.
+        if !composer.waitForExistence(timeout: 3) {
+            try showView(app, until: "Show list", from: ["Show messages"])
+        }
         let field = try input(app, where: "placeholderValue CONTAINS[c] %@ OR label CONTAINS[c] %@",
                               "Message", "Message", named: "the message composer")
-        try check(app, field, named: "message composer") {
-            XCTAssertFalse(app.webViews.buttons["Show messages"].exists,
-                           "The messages panel closed after typing a message")
+        try check(app, named: "message composer", tap: { UITestLaunch.tapCenter(field) }) {
+            XCTAssertTrue(composer.exists, "The messages panel closed after typing a message")
         }
     }
 
     @MainActor
     func testADEV984_taskTitleInDetails() throws {
         let task = try openTask()
-        let app = try openDetails(task)
-        // The detail's title is the LAST copy of the title on screen (the row comes first, if shown).
-        let titles = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", task.title))
-            .allElementsBoundByIndex.filter { onScreen(app, $0) }
-        guard let title = titles.last else { throw UITestFailure("The task detail shows no title") }
-        attach(app, "task title - before")
-        UITestLaunch.tapCenter(title)
-        let field = try input(app, where: "value CONTAINS %@", task.title, named: "the task title field",
-                              type: .any)
-        try check(app, field, named: "task title", tap: false) {
+        // The page finds the title's last copy on screen (the details come after the row) and says
+        // where it really is: its AX frame sent the second run's tap into the list chip below it.
+        let app = try openDetails(task, watch: task.title)
+        let title = watched(app)
+        guard title.visible, let frame = title.frame else {
+            attach(app, "task title - not on screen")
+            throw UITestFailure("The task details show no title (\(title.line))")
+        }
+        try check(app, named: "task title", tap: {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+        }) {
             XCTAssertTrue(self.commentComposer(app).exists, "The task closed after editing its title")
         }
     }
@@ -152,9 +159,10 @@ final class WebKeyboardCheckUITests: XCTestCase {
     // MARK: - Steps
 
     @MainActor
-    private func open(_ path: String, waitingFor text: String) throws -> XCUIApplication {
+    private func open(_ path: String, waitingFor text: String, watch: String? = nil) throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
         app.launchArguments += [Self.urlArgument, path]
+        if let watch { app.launchArguments += [Self.watchArgument, watch] }
         app.launch()
         guard app.webViews.firstMatch.waitForExistence(timeout: 20) else {
             attach(app, "no web view")
@@ -206,16 +214,13 @@ final class WebKeyboardCheckUITests: XCTestCase {
         return element
     }
 
-    /// Tap (unless already tapped), wait for the keyboard, type, then check what Jon's bugs broke.
+    /// Tap, wait for the keyboard, type, then check what Jon's bugs broke.
     @MainActor
-    private func check(_ app: XCUIApplication, _ field: XCUIElement, named name: String,
-                       column: CGRect? = nil, tap: Bool = true,
+    private func check(_ app: XCUIApplication, named name: String, tap: () -> Void,
                        stillShowing: () throws -> Void) throws {
         let before = location(app)
-        if tap {
-            attach(app, "\(name) - before")
-            UITestLaunch.tapCenter(field)
-        }
+        attach(app, "\(name) - before")
+        tap()
         let keyboard = app.keyboards.firstMatch
         guard keyboard.waitForExistence(timeout: 10) else {
             attach(app, "\(name) - no keyboard")
@@ -228,22 +233,15 @@ final class WebKeyboardCheckUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         attach(app, "\(name) - typed")
 
-        // Where the text went: the field holding it, whichever one that turned out to be.
-        let holder = app.webViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "value CONTAINS %@", typed)).firstMatch
-        XCTAssertTrue(holder.exists, "\(name): the typed text arrived in no field")
-        // Above the keys or not, from the page's own visual viewport: WebKit's AX frames do not
-        // follow the page when the keyboard scrolls it (the second live run read a field shown
-        // above the keys as under them).
-        let viewport = viewportVerdict(app)
+        // From the page itself: whether the focused field is inside the visual viewport (WebKit's
+        // AX frames do not follow the page when the keyboard scrolls it; the second live run read
+        // a field shown above the keys as under them) and what it holds (the iPad run's AX tree
+        // showed the typed text in no field).
+        let viewport = viewportVerdict(app, containing: typed)
+        XCTAssertTrue(viewport.contains("text \"") && viewport.contains(typed),
+                      "\(name): the typed text did not arrive in the focused field (\(viewport))")
         XCTAssertTrue(viewport.hasPrefix("visible"),
                       "\(name): the focused field is not inside what the keyboard leaves showing (\(viewport))")
-        if holder.exists {
-            if let column {
-                XCTAssertTrue(holder.frame.maxX > column.minX && holder.frame.minX < column.maxX,
-                              "\(name): the text went into another column's field (\(holder.frame) vs column \(column))")
-            }
-        }
         XCTAssertEqual(location(app), before, "\(name): the page navigated while typing")
         try stillShowing()
     }
@@ -265,20 +263,41 @@ final class WebKeyboardCheckUITests: XCTestCase {
     /// `WebKeyboardCheck.viewportVerdict` for the focused field, once the page has reported it
     /// (it reports every 250 ms while something has focus).
     @MainActor
-    private func viewportVerdict(_ app: XCUIApplication) -> String {
+    private func viewportVerdict(_ app: XCUIApplication, containing text: String) -> String {
         let line = app.staticTexts[Self.viewportIdentifier].firstMatch
         let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline, !line.exists || line.label == "no field focused" {
+        while Date() < deadline, !line.exists || !line.label.contains(text) {
             Thread.sleep(forTimeInterval: 0.25)
         }
         return line.exists ? line.label : "no viewport line"
     }
 
+    /// Where the page says the watched text is (`WebKeyboardCheck.watchVerdict`), in window
+    /// points: the page's visual-viewport CSS pixels from the web view's top left, at zoom 1.
+    @MainActor
+    private func watched(_ app: XCUIApplication) -> (visible: Bool, frame: CGRect?, line: String) {
+        let element = app.staticTexts[Self.watchIdentifier].firstMatch
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline, !element.exists || element.label == "watch not found" {
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        Thread.sleep(forTimeInterval: 0.3)  // one more report, so a settling scroll is counted
+        let line = element.exists ? element.label : "no watch line"
+        let numbers = line.replacingOccurrences(of: "–", with: " ")
+            .replacingOccurrences(of: ",", with: " ")
+            .split(separator: " ").compactMap { Double($0) }
+        guard numbers.count >= 4 else { return (false, nil, line) }
+        let web = app.webViews.firstMatch.frame
+        let frame = CGRect(x: web.minX + numbers[0], y: web.minY + numbers[2],
+                           width: numbers[1] - numbers[0], height: numbers[3] - numbers[2])
+        return (line.hasPrefix("watch visible"), frame, line)
+    }
+
     /// The task's details, open: through `?task=`, and if that shows no comment composer (the
     /// iPhone highlighted the row instead), by tapping the row as a finger would.
     @MainActor
-    private func openDetails(_ task: UITestFixtures.TaskRef) throws -> XCUIApplication {
-        let app = try open("/lists/\(fixtures.lists.main.id)?task=\(task.id)", waitingFor: task.title)
+    private func openDetails(_ task: UITestFixtures.TaskRef, watch: String? = nil) throws -> XCUIApplication {
+        let app = try open("/lists/\(fixtures.lists.main.id)?task=\(task.id)", waitingFor: task.title, watch: watch)
         if !commentComposer(app).waitForExistence(timeout: 4) {
             let row = app.webViews.staticTexts[task.title].firstMatch
             attach(app, "details - before tapping the row")
