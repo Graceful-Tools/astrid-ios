@@ -71,5 +71,20 @@ if [ "$status" -ne 0 ] || [[ "$(read_keyboard_check)" != "absent" ]]; then
   fail=1
 fi
 
+# ADEV-1018: the same for `ASTRID_PARITY_CHECK=1` (scripts/parity-check.sh) and `parityCheck`.
+read_parity_check() {
+  plutil -extract parityCheck raw -o - "$tmp/session.plist" 2>/dev/null || echo absent
+}
+out="$(ASTRID_PARITY_CHECK=1 write_session)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$(read_parity_check)" != "true" ]] || [[ "$(read_keyboard_check)" != "absent" ]]; then
+  echo "✗ ASTRID_PARITY_CHECK=1 must write parityCheck=true and no keyboardCheck; got ($status): $out / $(read_parity_check) / $(read_keyboard_check)"
+  fail=1
+fi
+out="$(ASTRID_PARITY_CHECK= write_session)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$(read_parity_check)" != "absent" ]]; then
+  echo "✗ without ASTRID_PARITY_CHECK the session must carry no parityCheck; got ($status): $(read_parity_check)"
+  fail=1
+fi
+
 [ "$fail" -eq 0 ] || exit 1
-echo "✓ uitest-session: the mint runs with and without .env.local under set -u; keyboardCheck only when asked"
+echo "✓ uitest-session: the mint runs with and without .env.local under set -u; keyboardCheck and parityCheck only when asked"
