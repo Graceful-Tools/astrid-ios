@@ -22,6 +22,10 @@ final class WebParityCaptureUITests: XCTestCase {
     static let urlArgument = "-keyboardCheckURL"
     /// Must match `WebKeyboardCheck.fullBleedArgument`.
     static let fullBleedArgument = "-keyboardCheckFullBleed"
+    /// Must match `WebKeyboardCheck.themeArgument`.
+    static let themeArgument = "-keyboardCheckTheme"
+    /// The native app's theme setting, `@AppStorage("themeMode")` (`ThemeMode`).
+    static let nativeThemeArgument = "-themeMode"
     /// Must match `WebKeyboardCheck.urlIdentifier`.
     static let urlIdentifier = "keyboardCheck.url"
     /// Must match `Brand.urlScheme` for the stock app.
@@ -44,6 +48,61 @@ final class WebParityCaptureUITests: XCTestCase {
         self.fixtures = fixtures
     }
 
+    override func tearDown() {
+        // The simulator keeps its orientation after the run; leave it as the other UI tests expect.
+        XCUIDevice.shared.orientation = .portrait
+        super.tearDown()
+    }
+
+    // MARK: - Variants
+
+    /// One theme and one way of holding the device: `ocean`, `light` or `dark`, `-landscape` to
+    /// turn it. Both clients default to ocean and keep their own theme setting, ignoring the
+    /// system's appearance (the first dark run came out ocean on both sides), so each side is
+    /// handed the theme: the app its `themeMode` default, the web its `astrid-theme` storage.
+    /// `scripts/parity-check.sh` names them in `TEST_RUNNER_PARITY_VARIANTS`, which reaches this
+    /// runner as `PARITY_VARIANTS`; with none, ocean portrait only.
+    struct Variant {
+        let theme: String
+        let landscape: Bool
+
+        static let themes = ["ocean", "light", "dark"]
+
+        /// The capture's screen name: `list` in ocean portrait, else `list-dark`,
+        /// `list-landscape`, `list-dark-landscape`, so each variant is its own pair.
+        func screen(_ base: String) -> String {
+            base + (theme == "ocean" ? "" : "-\(theme)") + (landscape ? "-landscape" : "")
+        }
+
+        static func parse(_ list: String?) -> [Variant] {
+            let names = (list ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            let variants = names.compactMap { name -> Variant? in
+                let landscape = name.hasSuffix("-landscape")
+                let theme = landscape ? String(name.dropLast("-landscape".count)) : name
+                return themes.contains(theme) ? Variant(theme: theme, landscape: landscape) : nil
+            }
+            return variants.isEmpty ? [Variant(theme: "ocean", landscape: false)] : variants
+        }
+    }
+
+    /// The variant of the screen being captured; `openNative` and `openWeb` launch in its theme.
+    private var variant = Variant(theme: "ocean", landscape: false)
+
+    /// Run `body` once per variant, the device turned to it first. A variant that cannot reach
+    /// its screen is recorded and the next one still runs.
+    @MainActor
+    private func eachVariant(_ body: (Variant) throws -> Void) {
+        for variant in Variant.parse(ProcessInfo.processInfo.environment["PARITY_VARIANTS"]) {
+            self.variant = variant
+            XCUIDevice.shared.orientation = variant.landscape ? .landscapeLeft : .portrait
+            do {
+                try body(variant)
+            } catch {
+                XCTFail("\(variant.screen("variant")): \(error)")
+            }
+        }
+    }
+
     // MARK: - Screens
 
     @MainActor
@@ -51,46 +110,54 @@ final class WebParityCaptureUITests: XCTestCase {
         let task = try openTask()
         let list = fixtures.lists.main
 
-        let native = try openNative(list: list.id)
-        guard native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 20) else {
-            capture(native, "list-app-unreached")
-            throw UITestFailure("The app's list never showed \"\(task.title)\"")
-        }
-        settleSidebar(native)
-        capture(native, "list-app")
-        native.terminate()
+        eachVariant { variant in
+            let screen = variant.screen("list")
+            let native = try openNative(list: list.id)
+            guard native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list never showed \"\(task.title)\"")
+            }
+            settleSidebar(native)
+            capture(native, "\(screen)-app")
+            native.terminate()
 
-        let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
-        capture(web, "list-web")
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
     }
 
     @MainActor
     func testADEV1018_taskDetails() throws {
         let task = try openTask()
 
-        let native = try openNative(list: fixtures.lists.main.id)
-        guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
-            capture(native, "details-app-unreached")
-            throw UITestFailure("The app's list never showed \"\(task.title)\"")
-        }
-        UITestLaunch.tapCenter(row)
-        guard UITestLaunch.waitForTaskDetail(native, timeout: 20) else {
-            capture(native, "details-app-unreached")
-            throw UITestFailure("The app's task details for \"\(task.title)\" never opened")
-        }
-        capture(native, "details-app")
-        native.terminate()
-
-        let web = try openWeb("/lists/\(fixtures.lists.main.id)?task=\(task.id)", waitingFor: task.title)
-        if !commentComposer(web).waitForExistence(timeout: 6) {
-            // The phone highlights the row rather than opening it from the URL; tap it as a finger would.
-            UITestLaunch.tapCenter(web.webViews.staticTexts[task.title].firstMatch)
-            guard commentComposer(web).waitForExistence(timeout: 10) else {
-                capture(web, "details-web-unreached")
-                throw UITestFailure("The web's task details for \"\(task.title)\" never opened")
+        eachVariant { variant in
+            let screen = variant.screen("details")
+            let native = try openNative(list: fixtures.lists.main.id)
+            guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list never showed \"\(task.title)\"")
             }
+            UITestLaunch.tapCenter(row)
+            guard UITestLaunch.waitForTaskDetail(native, timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's task details for \"\(task.title)\" never opened")
+            }
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/lists/\(fixtures.lists.main.id)?task=\(task.id)", waitingFor: task.title)
+            if !commentComposer(web).waitForExistence(timeout: 6) {
+                // The phone highlights the row rather than opening it from the URL; tap it as a finger would.
+                UITestLaunch.tapCenter(web.webViews.staticTexts[task.title].firstMatch)
+                guard commentComposer(web).waitForExistence(timeout: 10) else {
+                    capture(web, "\(screen)-web-unreached")
+                    throw UITestFailure("The web's task details for \"\(task.title)\" never opened")
+                }
+            }
+            capture(web, "\(screen)-web")
+            web.terminate()
         }
-        capture(web, "details-web")
     }
 
     // MARK: - Steps
@@ -101,6 +168,8 @@ final class WebParityCaptureUITests: XCTestCase {
     @MainActor
     private func openNative(list listId: String) throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
+        // `-key value` lands in UserDefaults' argument domain, which `@AppStorage("themeMode")` reads.
+        app.launchArguments += [Self.nativeThemeArgument, variant.theme]
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
         guard UITestLaunch.waitForTaskList(app, timeout: 20) else {
@@ -142,7 +211,7 @@ final class WebParityCaptureUITests: XCTestCase {
     @MainActor
     private func openWeb(_ path: String, waitingFor text: String) throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
-        app.launchArguments += [Self.urlArgument, path, Self.fullBleedArgument]
+        app.launchArguments += [Self.urlArgument, path, Self.fullBleedArgument, Self.themeArgument, variant.theme]
         app.launch()
         guard app.webViews.firstMatch.waitForExistence(timeout: 20) else {
             capture(app, "web-no-web-view")

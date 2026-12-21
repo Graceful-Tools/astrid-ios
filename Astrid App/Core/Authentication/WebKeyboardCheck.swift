@@ -29,6 +29,9 @@ enum WebKeyboardCheck {
         /// The page fills the screen with the status lines behind it (`-keyboardCheckFullBleed`),
         /// so `npm run parity:check` captures the web at the native app's size (ADEV-1018).
         var fullBleed: Bool = false
+        /// The web's own theme, `ocean`, `light` or `dark` (`-keyboardCheckTheme`), so the parity
+        /// check shows the web in the theme the native side runs in (ADEV-1018).
+        var theme: String? = nil
 
         var httpCookie: HTTPCookie? { cookie(domain: cookieDomain) }
 
@@ -94,13 +97,30 @@ enum WebKeyboardCheck {
             let text = arguments[at + 1].trimmingCharacters(in: .whitespacesAndNewlines)
             watch = text.isEmpty ? nil : text
         }
+        var theme: String?
+        if let at = arguments.firstIndex(of: themeArgument), at + 1 < arguments.count,
+           themes.contains(arguments[at + 1]) {
+            theme = arguments[at + 1]
+        }
         return Configuration(url: url, cookieName: name, cookieValue: value,
                              cookieDomain: host, cookieIsSecure: scheme == "https", watch: watch,
-                             fullBleed: arguments.contains(fullBleedArgument))
+                             fullBleed: arguments.contains(fullBleedArgument), theme: theme)
     }
 
     /// Must match `WebParityCaptureUITests.fullBleedArgument` (ADEV-1018).
     static let fullBleedArgument = "-keyboardCheckFullBleed"
+
+    /// Must match `WebParityCaptureUITests.themeArgument` (ADEV-1018).
+    static let themeArgument = "-keyboardCheckTheme"
+
+    /// The themes the web keeps under `astrid-theme`; nothing else reaches the page.
+    static let themes: Set<String> = ["ocean", "light", "dark"]
+
+    /// Stores `theme` where the web reads it on mount, before the page's own scripts run.
+    static func themeScript(_ theme: String?) -> String? {
+        guard let theme, themes.contains(theme) else { return nil }
+        return "try { localStorage.setItem(\"astrid-theme\", \(jsonLiteral(theme))) } catch (e) {}"
+    }
 
     /// The accessibility identifier of the line saying whether the focused field is inside the
     /// page's visual viewport, the part the keyboard leaves showing.
@@ -343,6 +363,10 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         webConfiguration.websiteDataStore = .nonPersistent()
         webConfiguration.userContentController.addUserScript(
             WKUserScript(source: WebKeyboardCheck.viewportScript(watch: configuration.watch), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        if let themeScript = WebKeyboardCheck.themeScript(configuration.theme) {
+            webConfiguration.userContentController.addUserScript(
+                WKUserScript(source: themeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         webConfiguration.userContentController.add(context.coordinator, name: WebKeyboardCheck.viewportHandler)
         let webView = WKWebView(frame: .zero, configuration: webConfiguration)
         webView.isInspectable = true

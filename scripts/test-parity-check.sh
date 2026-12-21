@@ -34,6 +34,15 @@ if grep -q "ipad:" <<<"$out"; then echo "✗ --only iphone still planned the iPa
 check "a URL that is not http(s) is refused" 2 "RESULT: FAILED — --url must be" --dry-run --url ftp://x
 check "--only takes ipad or iphone" 2 "RESULT: FAILED — --only takes" --dry-run --only watch
 check "an unknown option is refused" 2 "RESULT: FAILED — unknown option" --frobnicate
+# ADEV-1018 second slice: the dark theme on both, landscape on the iPad.
+check "the iPhone runs ocean and dark" 0 "iphone: .*name=iPhone 17 \(ocean, dark\)$" --dry-run
+check "the iPad adds landscape" 0 "ipad: .*\(M4\) \(ocean, dark, ocean-landscape\)$" --dry-run
+check "--variants overrides both" 0 "ipad: .* \(dark-landscape\)$" --dry-run --variants dark-landscape
+check "--variants takes a list" 0 "iphone: .* \(light, dark-landscape\)$" --dry-run --variants light,dark-landscape
+check "an unknown variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants sepia-landscape
+check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants light,,dark
+grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
+  || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
 
 grep -q '"parity:check": "./scripts/parity-check.sh"' package.json \
   || { echo "✗ package.json has no parity:check script"; fail=1; }

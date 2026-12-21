@@ -10,13 +10,16 @@
 # screen, with the share of pixels that match, into test-results/parity-<stamp>/ (summary.md
 # holds the table). A low score is a finding to look at, not a failure.
 #
-# Screens so far: list, task details (light mode, portrait). Not a CI gate: it needs this Mac's
-# simulators and a live server.
+# Screens so far: list, task details. Each is captured in every variant: the ocean and dark
+# themes on both, and ocean in landscape on the iPad too. A variant is a theme (`ocean`, `light`,
+# `dark`), with `-landscape` to turn the device. Each side is handed the theme, since neither
+# follows the system appearance. Not a CI gate: it needs this Mac's simulators and a live server.
 #
 #   npm run parity:check                              # production
 #   npm run parity:check -- --url https://preview…    # a staging/preview deploy or a local build
 #   npm run parity:check -- --iphone "iPhone 17" --ipad "id=<udid>"
 #   npm run parity:check -- --only iphone
+#   npm run parity:check -- --variants dark,dark-landscape   # these on every device
 #   npm run parity:check -- --dry-run                 # print the plan, mint nothing
 #
 # Ends with one `RESULT: OK` / `RESULT: FAILED — <why>` line and the output folder.
@@ -29,6 +32,9 @@ IPHONE="${ASTRID_PARITY_CHECK_IPHONE:-iPhone 17}"
 IPAD="${ASTRID_PARITY_CHECK_IPAD:-iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
+VARIANTS=""
+IPHONE_VARIANTS="ocean,dark"
+IPAD_VARIANTS="ocean,dark,ocean-landscape"
 DRY_RUN=false
 DERIVED_DATA="${ASTRID_PARITY_CHECK_DERIVED_DATA:-}"
 
@@ -39,7 +45,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -48,6 +54,7 @@ while [[ $# -gt 0 ]]; do
         --iphone) IPHONE="${2:-}"; shift 2 ;;
         --ipad) IPAD="${2:-}"; shift 2 ;;
         --only) ONLY="${2:-}"; shift 2 ;;
+        --variants) VARIANTS="${2:-}"; shift 2 ;;
         --derived-data) DERIVED_DATA="${2:-}"; shift 2 ;;
         --dry-run) DRY_RUN=true; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -60,6 +67,19 @@ if [[ -n "$BASE_URL" && ! "$BASE_URL" =~ ^https?://[^/]+ ]]; then
     exit 2
 fi
 BASE_URL="${BASE_URL%/}"
+
+if [[ -n "$VARIANTS" ]]; then
+    if [[ ! "$VARIANTS" =~ ^((ocean|light|dark)(-landscape)?)(,(ocean|light|dark)(-landscape)?)*$ ]]; then
+        result "FAILED — --variants takes a comma list of ocean, light or dark, each optionally -landscape; got: $VARIANTS"
+        exit 2
+    fi
+    IPHONE_VARIANTS="$VARIANTS"
+    IPAD_VARIANTS="$VARIANTS"
+fi
+
+variants_for() {
+    if [[ "$1" == "ipad" ]]; then echo "$IPAD_VARIANTS"; else echo "$IPHONE_VARIANTS"; fi
+}
 
 destination_for() {
     if [[ "$1" == id=* ]]; then
@@ -80,7 +100,8 @@ esac
 echo "Parity check (ADEV-1018)"
 echo "  Server: ${BASE_URL:-https://www.astrid.cc (production)}"
 for entry in "${DEVICES[@]}"; do
-    echo "  ${entry%%:*}: $(destination_for "${entry#*:}")"
+    variants="$(variants_for "${entry%%:*}")"
+    echo "  ${entry%%:*}: $(destination_for "${entry#*:}") (${variants//,/, })"
 done
 
 if [[ "$DRY_RUN" == "true" ]]; then
@@ -127,7 +148,8 @@ for entry in "${DEVICES[@]}"; do
     bundle="$OUT_DIR/$kind.xcresult"
 
     echo "Capturing on $kind ($destination)..."
-    xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "Astrid App" \
+    # xcodebuild hands TEST_RUNNER_<name> to the UI test runner as <name>.
+    TEST_RUNNER_PARITY_VARIANTS="$(variants_for "$kind")" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "Astrid App" \
         -destination "$destination" ${DD_FLAGS[@]+"${DD_FLAGS[@]}"} \
         -only-testing:"Astrid AppUITests/WebParityCaptureUITests" -parallel-testing-enabled NO \
         -collect-test-diagnostics never -resultBundlePath "$bundle" -quiet > "/tmp/parity_check_$kind.log" 2>&1

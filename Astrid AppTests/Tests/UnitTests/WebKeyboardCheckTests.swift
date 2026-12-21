@@ -210,6 +210,31 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertEqual(WebKeyboardCheck.fullBleedArgument, "-keyboardCheckFullBleed")
     }
 
+    func testADEV1018_themeOnlyWhenAskedAndOnlyAKnownOne() throws {
+        let plain = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/"]))
+        XCTAssertNil(plain.theme)
+        XCTAssertNil(WebKeyboardCheck.themeScript(plain.theme))
+        for theme in ["ocean", "light", "dark"] {
+            let themed = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/",
+                                                      WebKeyboardCheck.themeArgument, theme]))
+            XCTAssertEqual(themed.theme, theme)
+        }
+        // Anything else is dropped, never written into the page.
+        let odd = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/",
+                                               WebKeyboardCheck.themeArgument, "'); alert(1); ('"]))
+        XCTAssertNil(odd.theme)
+    }
+
+    func testADEV1018_themeScriptSetsTheWebsStoredTheme() throws {
+        // The web reads `astrid-theme` from localStorage on mount (astrid-web contexts/theme-context.tsx).
+        let script = try XCTUnwrap(WebKeyboardCheck.themeScript("dark"))
+        XCTAssertTrue(script.contains("localStorage.setItem(\"astrid-theme\", \"dark\")"), script)
+    }
+
+    func testADEV1018_theThemeArgumentMatchesTheUITests() {
+        XCTAssertEqual(WebKeyboardCheck.themeArgument, "-keyboardCheckTheme")
+    }
+
     func testADEV984_noFocusedFieldSaysSo() {
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": false]), "no field focused")
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict("garbage"), "no field focused")
