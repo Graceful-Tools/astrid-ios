@@ -1085,42 +1085,13 @@ struct TaskListView: View {
         }
     }
 
-    /// Determine if a task should be shown as read-only
-    /// Based on web's canUserEditTask logic
+    /// Determine if a task should be shown as read-only. The rule is shared with the iPad panel
+    /// (`iPadTaskManagerView`): `ListPermissions.isTaskDetailReadOnly` (ADEV-1034, CLAUDE.md rule 8).
     private func shouldShowTaskAsReadOnly(task: Task) -> Bool {
-        guard let currentUserId = AuthManager.shared.userId else {
-            return true // No user, show as read-only
-        }
-
-        // CRITICAL: Featured public lists are read-only UNLESS you created the task
-        // Tasks you didn't create don't exist in your database yet
-        if isViewingFromFeatured && !task.isCreatedBy(currentUserId) {
-            return true
-        }
-
-        // If viewing featured list but you're the creator, allow editing
-        if isViewingFromFeatured && task.isCreatedBy(currentUserId) {
-            return false
-        }
-
-        // For My Tasks or when no list is associated, tasks are always editable
-        if selectedListId == "my-tasks" {
-            return false
-        }
-
-        // Resolve the authoritative list for permission checks: prefer the
-        // selectedList, then the full list from ListService (has complete
-        // listMembers from getLists), and only then the task's embedded list.
-        // This lets the tasks endpoint omit per-task listMembers (leanListMembers)
-        // without breaking role checks.
-        guard let taskList = selectedList
-            ?? (task.listIds?.compactMap { id in listService.lists.first { $0.id == id } }.first)
-            ?? task.lists?.first else {
-            return false // No list info, allow edit
-        }
-
-        // The rule itself is shared with web and the Mac: ListPermissions (CLAUDE.md rule 8).
-        return ListPermissions.isTaskReadOnly(task, in: taskList, userId: currentUserId)
+        ListPermissions.isTaskDetailReadOnly(task, viewing: selectedList, knownLists: listService.lists,
+                                             isViewingFromFeatured: isViewingFromFeatured,
+                                             isMyTasks: selectedListId == "my-tasks",
+                                             userId: AuthManager.shared.userId)
     }
 
     private func handleListUpdate(original: TaskList, updated: TaskList) {

@@ -82,6 +82,22 @@ final class PublicListSectionsTests: XCTestCase {
         XCTAssertFalse(PublicListSections.hasMore([]))
     }
 
+    // MARK: - One list at a time (ADEV-1038)
+
+    /// The public list browser decides per row whether to offer "View & Add" or "Copy". It used to
+    /// compare `publicListType` itself; it asks the same rule the sidebar sections use, and the
+    /// per-row answer always agrees with the section the list lands in.
+    func testADEV1038_perListRuleAgreesWithTheSections() {
+        let lists = [list("1", type: "collaborative"), list("2", type: "copy_only"),
+                     list("3", type: nil), list("4", type: "some_future_type")]
+        XCTAssertEqual(lists.filter(PublicListSections.isCollaborative).map(\.id),
+                       PublicListSections.collaborative(lists).map(\.id))
+        XCTAssertTrue(PublicListSections.isCollaborative(lists[0]))
+        XCTAssertFalse(PublicListSections.isCollaborative(lists[1]))
+        XCTAssertFalse(PublicListSections.isCollaborative(lists[2]), "untyped is browse-only")
+        XCTAssertFalse(PublicListSections.isCollaborative(lists[3]), "unknown type is browse-only")
+    }
+
     // MARK: - Both platforms ask the same rule
 
     func testDomainListPredicateTreatsStatusRowsAsNonLists() {

@@ -80,4 +80,32 @@ enum ListPermissions {
     static func isTaskReadOnly(_ task: Task, in list: TaskList, userId: String?) -> Bool {
         !access(list, userId: userId, task: task).canEditTask
     }
+
+    /// The list that decides who may edit `task`: the list being viewed, then the full list this
+    /// device knows (it carries the whole roster from getLists), and only then the task's embedded
+    /// copy — the tasks endpoint may omit its members (leanListMembers).
+    static func governingList(for task: Task, viewing: TaskList?, knownLists: [TaskList]) -> TaskList? {
+        viewing
+            ?? (task.listIds ?? []).lazy.compactMap { id in knownLists.first { $0.id == id } }.first
+            ?? task.lists?.first
+    }
+
+    /// Does a task's detail open read-only? One answer for the iPhone list, the iPad panel and
+    /// every other detail surface (ADEV-1034: the iPad panel kept its own featured-only copy, so a
+    /// user with no edit right on a shared list got an editable panel there and not on iPhone).
+    ///
+    /// Signed out is read-only. A featured public list is editable only for your own task. My
+    /// Tasks, and a task whose list this device does not know, are editable — the server decides.
+    /// Otherwise `isTaskReadOnly` on the governing list.
+    static func isTaskDetailReadOnly(_ task: Task, viewing: TaskList?, knownLists: [TaskList],
+                                     isViewingFromFeatured: Bool, isMyTasks: Bool,
+                                     userId: String?) -> Bool {
+        guard let userId else { return true }
+        if isViewingFromFeatured { return !task.isCreatedBy(userId) }
+        if isMyTasks { return false }
+        guard let list = governingList(for: task, viewing: viewing, knownLists: knownLists) else {
+            return false
+        }
+        return isTaskReadOnly(task, in: list, userId: userId)
+    }
 }

@@ -31,6 +31,20 @@ final class BoardDoneSinceTests: XCTestCase {
         XCTAssertEqual(DoneSince.thisWeek.start(now: sunday, calendar: utc), at("2026-11-16T00:00:00Z"))
     }
 
+    /// ADEV-1037: the week is Monday-first on purpose, as web's `doneSinceCutoff` is (astrid-core
+    /// only receives the instant). A Saturday-first or Monday-first calendar gives the same start.
+    func testADEV1037_weekStartsMondayWhateverTheCalendarsFirstWeekday() {
+        let sunday = at("2026-11-22T20:00:00Z")
+        for first in 1...7 {
+            var calendar = utc
+            calendar.firstWeekday = first
+            XCTAssertEqual(DoneSince.thisWeek.start(now: now, calendar: calendar), at("2026-11-16T00:00:00Z"),
+                           "firstWeekday \(first), Thursday")
+            XCTAssertEqual(DoneSince.thisWeek.start(now: sunday, calendar: calendar), at("2026-11-16T00:00:00Z"),
+                           "firstWeekday \(first), Sunday")
+        }
+    }
+
     func testFilterKeepsWhatWasFinishedSinceTheStart_ADEV131() {
         let thisWeek = Task(id: "a", title: "a", completed: true, completedAt: at("2026-11-17T09:00:00Z"))
         let lastWeek = Task(id: "b", title: "b", completed: true, completedAt: at("2026-11-13T09:00:00Z"))

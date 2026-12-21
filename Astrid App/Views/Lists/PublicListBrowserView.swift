@@ -83,8 +83,9 @@ struct PublicListRow: View {
     @State private var navigateToList = false
     private let apiClient = RemoteResourceService.shared
 
+    // The sidebar's rule, not a second copy of it (ADEV-1038).
     private var isCollaborative: Bool {
-        list.publicListType == "collaborative"
+        PublicListSections.isCollaborative(list)
     }
 
     var body: some View {
@@ -140,7 +141,9 @@ struct PublicListRow: View {
                         .foregroundColor(Theme.accent)
                     } else {
                         // Copy-only list - show "Copy" button
-                        Button(isCopying ? "Copying..." : "Copy") {
+                        Button(isCopying
+                               ? NSLocalizedString("messages.copying", comment: "Copying in progress")
+                               : NSLocalizedString("actions.copy", comment: "Copy a public list")) {
                             _Concurrency.Task {
                                 await copyList()
                             }

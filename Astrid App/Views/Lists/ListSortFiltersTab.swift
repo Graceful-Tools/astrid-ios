@@ -26,7 +26,8 @@ struct ListSortFiltersTab: View {
     /// question about what this list RENDERS, same as every other control on this tab.
     @State private var showSubtasks: Bool
     @State private var isVirtual: Bool
-    @State private var isSaving: Bool = false
+    /// One filter save at a time; a change made during a save is saved after it (ADEV-1037).
+    @State private var saveQueue = LatestSaveQueue()
 
     init(list: TaskList, onUpdate: @escaping (TaskList) -> Void) {
         self.list = list
@@ -409,17 +410,11 @@ struct ListSortFiltersTab: View {
         AppLog.debug("  - list.name: \(list.name)")
         AppLog.debug("  - filterCompletion: \(filterCompletion)")
         AppLog.debug("  - sortBy: \(sortBy)")
-        AppLog.debug("  - isSaving: \(isSaving)")
+        AppLog.debug("  - isSaving: \(saveQueue.isSaving)")
 
-        // Debounce: Skip if already saving
-        guard !isSaving else {
-            AppLog.debug("  ⚠️ SKIPPED - already saving")
-            return
-        }
-
-        isSaving = true
-
-        // Save filter settings directly to backend (like isFavorite and isVirtual do)
+        // Save filter settings directly to backend (like isFavorite and isVirtual do).
+        // The state is captured now; a save already in flight runs first and this one after it
+        // (ADEV-1037 — skipping it here used to drop the change).
         let updates: [String: Any] = [
             "sortBy": sortBy,
             "filterPriority": filterPriority,
@@ -431,17 +426,28 @@ struct ListSortFiltersTab: View {
             "filterInLists": filterInLists
         ]
 
-        AppLog.debug("📤 [ListSortFiltersTab] Calling listService.updateListAdvanced...")
+        // Notify parent of the update for UI refresh, with the state this save sends.
+        var updated = list
+        updated.sortBy = sortBy
+        updated.filterPriority = filterPriority
+        updated.filterAssignee = filterAssignee
+        updated.filterDueDate = filterDueDate
+        updated.filterCompletion = filterCompletion
+        updated.filterAssignedBy = filterAssignedBy
+        updated.filterRepeating = filterRepeating
+        updated.filterInLists = filterInLists
+        updated.isFavorite = isFavorite
+        updated.isVirtual = isVirtual
 
-        _Concurrency.Task {
-            defer {
-                isSaving = false
-                AppLog.debug("🔓 [ListSortFiltersTab] isSaving reset to false")
-            }
+        let listService = listService
+        let listId = list.id
+        let onUpdate = onUpdate
 
+        saveQueue.submit {
+            AppLog.debug("📤 [ListSortFiltersTab] Calling listService.updateListAdvanced...")
             do {
                 let result = try await listService.updateListAdvanced(
-                    listId: list.id,
+                    listId: listId,
                     updates: updates
                 )
                 AppLog.debug("✅✅✅ [ListSortFiltersTab] API SAVE SUCCEEDED")
@@ -449,22 +455,10 @@ struct ListSortFiltersTab: View {
                 AppLog.debug("  - Returned sortBy: \(result.sortBy ?? "nil")")
 
                 // Also verify local listService state
-                if let localList = listService.lists.first(where: { $0.id == list.id }) {
+                if let localList = listService.lists.first(where: { $0.id == listId }) {
                     AppLog.debug("  - Local list filterCompletion: \(localList.filterCompletion ?? "nil")")
                 }
 
-                // Notify parent of the update for UI refresh
-                var updated = list
-                updated.sortBy = sortBy
-                updated.filterPriority = filterPriority
-                updated.filterAssignee = filterAssignee
-                updated.filterDueDate = filterDueDate
-                updated.filterCompletion = filterCompletion
-                updated.filterAssignedBy = filterAssignedBy
-                updated.filterRepeating = filterRepeating
-                updated.filterInLists = filterInLists
-                updated.isFavorite = isFavorite
-                updated.isVirtual = isVirtual
                 onUpdate(updated)
             } catch {
                 // Local 404 only — updateListAdvanced swallows a server refusal and returns

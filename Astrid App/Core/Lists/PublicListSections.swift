@@ -26,12 +26,18 @@ enum PublicListSections {
         enabled ? lists : []
     }
 
+    /// One list at a time — what the public list browser asks per row to choose between
+    /// "View & Add" and "Copy" (ADEV-1038). The sections below are this, filtered.
+    static func isCollaborative(_ list: TaskList) -> Bool {
+        list.publicListType == collaborativeType
+    }
+
     static func collaborative(_ lists: [TaskList]) -> [TaskList] {
-        lists.filter { $0.publicListType == collaborativeType }
+        lists.filter(isCollaborative)
     }
 
     static func browsable(_ lists: [TaskList]) -> [TaskList] {
-        lists.filter { $0.publicListType != collaborativeType }
+        lists.filter { !isCollaborative($0) }
     }
 
     static func sidebarRows(_ section: [TaskList]) -> [TaskList] {
