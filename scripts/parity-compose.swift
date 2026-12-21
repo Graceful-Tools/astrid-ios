@@ -209,6 +209,8 @@ func selfTest() -> Int32 {
     check(parityName("parity-list-app-unreached_0_0E50967F-86D9-4AC5-B346-BA85B9F7EE3A.png") == nil, "unreached is no pair")
     check(parityName("board - typed_0_0E50967F-86D9-4AC5-B346-BA85B9F7EE3A.png") == nil, "other attachments")
     check(parityName("parity--web.png") == nil, "empty screen")
+    // ADEV-1018: a variant is part of the screen's name, so each variant is its own pair.
+    check(parityName("parity-list-dark-landscape-web_3_0E50967F-86D9-4AC5-B346-BA85B9F7EE3A.png")! == ("list-dark-landscape", "web"), "variant screen")
 
     let white = Bitmap(width: 10, height: 10, fill: (255, 255, 255))
     var half = white
