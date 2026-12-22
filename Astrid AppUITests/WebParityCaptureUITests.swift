@@ -7,7 +7,7 @@
 //  the screen the way the app does). Each capture is attached as `parity-<screen>-app` or
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
 //  puts each pair side by side with a difference image and a score. Screens: list, task details,
-//  project board (`--screens` picks some).
+//  project board, settings, the open sidebar (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -29,6 +29,10 @@ final class WebParityCaptureUITests: XCTestCase {
     static let nativeThemeArgument = "-themeMode"
     /// Must match `WebKeyboardCheck.urlIdentifier`.
     static let urlIdentifier = "keyboardCheck.url"
+    /// Must match `WebKeyboardCheck.watchArgument`.
+    static let watchArgument = "-keyboardCheckWatch"
+    /// Must match `WebKeyboardCheck.watchIdentifier`.
+    static let watchIdentifier = "keyboardCheck.watch"
     /// Must match `Brand.urlScheme` for the stock app.
     static let urlScheme = "astrid"
 
@@ -158,6 +162,81 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// Settings' first page: the app's from the sidebar's gear, the web's hub at `/settings`.
+    @MainActor
+    func testADEV1018_settings() throws {
+        eachVariant { variant in
+            let screen = variant.screen("settings")
+            let native = try openNativeSidebar()
+            let gear = native.buttons["sidebar.settings"].firstMatch
+            guard waitUntilHittable(gear) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's sidebar never showed its Settings button")
+            }
+            UITestLaunch.tapCenter(gear)
+            // An iPad in portrait opens Settings behind the drawer and leaves the drawer open
+            // (found by this check; the iPhone closes it), so close it as a person would.
+            let dismiss = native.descendants(matching: .any).matching(identifier: "sidebar.drawerDismiss").firstMatch
+            if dismiss.waitForExistence(timeout: 2) { UITestLaunch.tapCenter(dismiss) }
+            let profile = native.descendants(matching: .any).matching(identifier: "settings.profile").firstMatch
+            guard waitUntilHittable(profile) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's Settings never opened")
+            }
+            settleSidebar(native)
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            // The hub's first card (en.json `settingsPages.accountAccess.title`).
+            let web = try openWeb("/settings", waitingFor: "Account & Access")
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The sidebar open beside or over the run's list: opened with the menu button where a device
+    /// hides it, already showing where it does not.
+    @MainActor
+    func testADEV1018_sidebar() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            let screen = variant.screen("sidebar")
+            // On the list first, so both sides highlight the same row.
+            let native = try openNative(list: list.id)
+            guard native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list never showed \"\(task.title)\"")
+            }
+            settleSidebar(native)
+            showSidebar(native)
+            guard waitUntilHittable(native.buttons["sidebar.settings"].firstMatch) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's sidebar never opened")
+            }
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            if !webSidebarIsShowing(web) {
+                guard let menu = webMenuButton(web) else {
+                    capture(web, "\(screen)-web-unreached")
+                    throw UITestFailure("The web shows neither its sidebar nor a menu button")
+                }
+                UITestLaunch.tapCenter(menu)
+            }
+            let deadline = Date().addingTimeInterval(10)
+            while Date() < deadline, !webSidebarIsShowing(web) { Thread.sleep(forTimeInterval: 0.25) }
+            guard webSidebarIsShowing(web) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's sidebar never opened")
+            }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
     // MARK: - Steps
 
     /// The native app, signed in, on list `listId`, chosen from the sidebar as a person would.
@@ -165,6 +244,19 @@ final class WebParityCaptureUITests: XCTestCase {
     /// first live run, on the iPhone and the iPad alike.)
     @MainActor
     private func openNative(list listId: String) throws -> XCUIApplication {
+        let app = try openNativeSidebar()
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.\(listId)").firstMatch
+        guard row.waitForExistence(timeout: 10) else {
+            capture(app, "native-no-list-row")
+            throw UITestFailure("The sidebar has no row for list \(listId)")
+        }
+        row.tap()
+        return app
+    }
+
+    /// The native app, signed in, with its sidebar open.
+    @MainActor
+    private func openNativeSidebar() throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
         // `-key value` lands in UserDefaults' argument domain, which `@AppStorage("themeMode")` reads.
         app.launchArguments += [Self.nativeThemeArgument, variant.theme]
@@ -174,21 +266,50 @@ final class WebParityCaptureUITests: XCTestCase {
             capture(app, "native-no-task-list")
             throw UITestFailure("The app never showed its task list")
         }
-        // A phone keeps the sidebar behind the menu button, and its rows still read as hittable
-        // while hidden (the first iPhone run tapped a task row through one). So, as
-        // E2EJourneyUITests does: when the content fills the screen, open the sidebar first.
-        if contentIsShowing(app) {
-            app.buttons.matching(identifier: "taskList.menu").firstMatch.tap()
-            let deadline = Date().addingTimeInterval(10)
-            while Date() < deadline, contentIsShowing(app) { Thread.sleep(forTimeInterval: 0.25) }
-        }
-        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.\(listId)").firstMatch
-        guard row.waitForExistence(timeout: 10) else {
-            capture(app, "native-no-list-row")
-            throw UITestFailure("The sidebar has no row for list \(listId)")
-        }
-        row.tap()
+        showSidebar(app)
         return app
+    }
+
+    /// A phone keeps the sidebar behind the menu button, and its rows still read as hittable
+    /// while hidden (the first iPhone run tapped a task row through one). So, as
+    /// E2EJourneyUITests does: when the content fills the screen, open the sidebar.
+    @MainActor
+    private func showSidebar(_ app: XCUIApplication) {
+        guard contentIsShowing(app) else { return }
+        app.buttons.matching(identifier: "taskList.menu").firstMatch.tap()
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline, contentIsShowing(app) { Thread.sleep(forTimeInterval: 0.25) }
+    }
+
+    @MainActor
+    private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        let hittable = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND isHittable == true"), object: element)
+        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+    }
+
+    /// The web's sidebar is showing when the watched list row starts to the right of it. The closed
+    /// drawer lies under the content, in place, so its own buttons have on-screen frames and read
+    /// as hittable: two live runs passed a drawer that never opened. The page's script measures
+    /// the row instead ("watch visible: x 70–380, …"; an open phone drawer pushes it off screen,
+    /// "watch hidden: x 390–…").
+    @MainActor
+    private func webSidebarIsShowing(_ app: XCUIApplication) -> Bool {
+        let line = app.staticTexts[Self.watchIdentifier].firstMatch
+        guard line.exists, let start = line.label.range(of: ": x "),
+              let left = Int(line.label[start.upperBound...].prefix { $0.isNumber || $0 == "-" })
+        else { return false }
+        return left > 200
+    }
+
+    /// The web's menu button has no accessible name (found by this check), so it is known by its
+    /// place: the unnamed button at the header's left edge.
+    @MainActor
+    private func webMenuButton(_ app: XCUIApplication) -> XCUIElement? {
+        app.webViews.buttons.allElementsBoundByIndex.first {
+            $0.label.isEmpty && $0.frame.minX >= 0 && $0.frame.minX < 40
+                && $0.frame.minY >= 0 && $0.frame.maxY < 160 && $0.isHittable
+        }
     }
 
     /// The task list fills the screen, its menu button at the left edge (the sidebar is hidden).
@@ -209,7 +330,8 @@ final class WebParityCaptureUITests: XCTestCase {
     @MainActor
     private func openWeb(_ path: String, waitingFor text: String) throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
-        app.launchArguments += [Self.urlArgument, path, Self.fullBleedArgument, Self.themeArgument, variant.theme]
+        app.launchArguments += [Self.urlArgument, path, Self.fullBleedArgument, Self.themeArgument, variant.theme,
+                                Self.watchArgument, text]
         app.launch()
         guard app.webViews.firstMatch.waitForExistence(timeout: 20) else {
             capture(app, "web-no-web-view")

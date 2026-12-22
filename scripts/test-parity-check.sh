@@ -44,24 +44,35 @@ check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dr
 grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
 # ADEV-1018 fourth slice: the project board, and --screens to run only some.
-check "every screen runs by default" 0 "Screens: list, details, board$" --dry-run
+check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar$" --dry-run
 check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
 check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,settingz
 check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
 grep -q 'func testADEV1018_projectBoard' "Astrid AppUITests/WebParityCaptureUITests.swift" \
   || { echo "✗ WebParityCaptureUITests has no project board screen"; fail=1; }
 # ADEV-1018 fifth slice: the Mac app beside desktop web, in the same window.
-check "the Mac runs ocean and dark" 0 "mac: platform=macOS,arch=arm64 \(ocean, dark\)$" --dry-run
+check "the Mac runs ocean and dark" 0 "mac: platform=macOS,arch=arm64 \(ocean, dark\)$" --dry-run --screens list
 check "--only mac plans the Mac" 0 "mac: platform=macOS" --dry-run --only mac
 out="$("$SCRIPT" --dry-run --only mac 2>&1)"
 if grep -qE "iphone:|ipad:" <<<"$out"; then echo "✗ --only mac still planned a simulator"; fail=1; fi
-check "a landscape variant is left out on the Mac" 0 "mac: .* \(dark\)$" --dry-run --variants dark,ocean-landscape
+check "a landscape variant is left out on the Mac" 0 "mac: .* \(dark\)$" --dry-run --screens list --variants dark,ocean-landscape
 out="$("$SCRIPT" --dry-run --variants dark-landscape 2>&1)"
 if grep -q "mac:" <<<"$out"; then echo "✗ a landscape-only run still planned the Mac"; fail=1; fi
 check "--only mac with only landscape is refused" 2 "RESULT: FAILED — the Mac has no landscape" --dry-run --only mac --variants dark-landscape
 for screen in list taskDetails projectBoard; do
   grep -q "func testADEV1018_$screen" "Astrid MacUITests/MacParityCaptureUITests.swift" \
     || { echo "✗ MacParityCaptureUITests has no $screen screen"; fail=1; }
+done
+# ADEV-1018 sixth slice: Settings and the open sidebar, on the iPhone and iPad only (the Mac's
+# Settings is a window of its own size, and its sidebar is open in every other capture).
+check "settings and sidebar can be picked" 0 "Screens: settings, sidebar$" --dry-run --screens settings,sidebar
+check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar$" --dry-run
+out="$("$SCRIPT" --dry-run --screens settings,sidebar 2>&1)"
+if grep -q "mac:" <<<"$out"; then echo "✗ a run of only iPhone and iPad screens still planned the Mac"; fail=1; fi
+check "--only mac with none of its screens is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens settings
+for screen in settings sidebar; do
+  grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
+    || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
 done
 grep -q 'mac-uitest-identity.sh' "$SCRIPT" \
   || { echo "✗ parity-check.sh runs the Mac app under the shipping identity"; fail=1; }
