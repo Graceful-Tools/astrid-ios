@@ -73,11 +73,8 @@ enum WebKeyboardCheck {
     /// The check's configuration, or nil when this launch is not a keyboard check.
     static func configuration(arguments: [String], cookie: String?, serverBaseURL: String) -> Configuration? {
         guard UITestSession.isUITesting(arguments: arguments),
-              let index = arguments.firstIndex(of: urlArgument),
-              index + 1 < arguments.count
-        else { return nil }
-        let raw = arguments[index + 1].trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty,
+              let raw = argumentValue(of:urlArgument, in: arguments)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
               let server = URL(string: serverBaseURL),
               let scheme = server.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = server.host?.lowercased(), !host.isEmpty,
@@ -97,18 +94,24 @@ enum WebKeyboardCheck {
             url = absolute
         }
         var watch: String?
-        if let at = arguments.firstIndex(of: watchArgument), at + 1 < arguments.count {
-            let text = arguments[at + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+        if let text = argumentValue(of:watchArgument, in: arguments)?.trimmingCharacters(in: .whitespacesAndNewlines) {
             watch = text.isEmpty ? nil : text
         }
-        var theme: String?
-        if let at = arguments.firstIndex(of: themeArgument), at + 1 < arguments.count,
-           themes.contains(arguments[at + 1]) {
-            theme = arguments[at + 1]
-        }
+        let theme = argumentValue(of:themeArgument, in: arguments).flatMap { themes.contains($0) ? $0 : nil }
         return Configuration(url: url, cookieName: name, cookieValue: value,
                              cookieDomain: host, cookieIsSecure: scheme == "https", watch: watch,
                              fullBleed: arguments.contains(fullBleedArgument), theme: theme)
+    }
+
+    /// The value after `flag`, as `-flag value` or `-flag=value`. The Mac capture passes the
+    /// second: macOS can take a bare value for a file to open and launch with no window
+    /// (`MacUITestArgs`).
+    private static func argumentValue(of flag: String, in arguments: [String]) -> String? {
+        for (index, argument) in arguments.enumerated() {
+            if argument.hasPrefix(flag + "=") { return String(argument.dropFirst(flag.count + 1)) }
+            if argument == flag { return index + 1 < arguments.count ? arguments[index + 1] : nil }
+        }
+        return nil
     }
 
     /// Must match `WebParityCaptureUITests.fullBleedArgument` (ADEV-1018).
@@ -299,7 +302,8 @@ enum WebKeyboardCheck {
 }
 #endif
 
-#if DEBUG && os(iOS)
+// The view is in the iOS app (both checks) and the Mac app (the parity check's desktop web).
+#if DEBUG && (os(iOS) || os(macOS))
 import Combine
 import SwiftUI
 import WebKit
@@ -365,13 +369,26 @@ final class WebKeyboardCheckPage: ObservableObject {
     @Published var watch = "watch not found"
 }
 
-private struct WebKeyboardCheckWebView: UIViewRepresentable {
+#if os(iOS)
+extension WebKeyboardCheckWebView: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView { makeWebView(coordinator: context.coordinator) }
+    func updateUIView(_ webView: WKWebView, context: Context) {}
+}
+#else
+extension WebKeyboardCheckWebView: NSViewRepresentable {
+    func makeNSView(context: Context) -> WKWebView { makeWebView(coordinator: context.coordinator) }
+    func updateNSView(_ webView: WKWebView, context: Context) {}
+}
+#endif
+
+private struct WebKeyboardCheckWebView {
     let configuration: WebKeyboardCheck.Configuration
     let page: WebKeyboardCheckPage
 
     func makeCoordinator() -> Coordinator { Coordinator(configuration: configuration, page: page) }
 
-    func makeUIView(context: Context) -> WKWebView {
+    @MainActor
+    private func makeWebView(coordinator: Coordinator) -> WKWebView {
         let webConfiguration = WKWebViewConfiguration()
         // Nothing the check signs in with outlives the run.
         webConfiguration.websiteDataStore = .nonPersistent()
@@ -381,17 +398,16 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
             webConfiguration.userContentController.addUserScript(
                 WKUserScript(source: themeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
-        webConfiguration.userContentController.add(context.coordinator, name: WebKeyboardCheck.viewportHandler)
+        webConfiguration.userContentController.add(coordinator, name: WebKeyboardCheck.viewportHandler)
         let webView = WKWebView(frame: .zero, configuration: webConfiguration)
         webView.isInspectable = true
-        webView.navigationDelegate = context.coordinator
-        context.coordinator.observe(webView)
+        webView.navigationDelegate = coordinator
+        coordinator.observe(webView)
         // A page load as Safari makes it: no `x-platform` header, since this is the WEB app being
         // looked at, not the iOS app calling its API (the analytics would count it as iOS).
         let request = URLRequest(url: configuration.url)
         // Load once, after the session cookie is set. The cookie store's callback is not always
         // called before a page has loaded, so after a few seconds load anyway and say so.
-        let coordinator = context.coordinator
         if let cookie = configuration.httpCookie {
             let store = webView.configuration.websiteDataStore.httpCookieStore
             if let twin = configuration.twinHttpCookie { store.setCookie(twin) }
@@ -411,8 +427,6 @@ private struct WebKeyboardCheckWebView: UIViewRepresentable {
         }
         return webView
     }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {}
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         let configuration: WebKeyboardCheck.Configuration

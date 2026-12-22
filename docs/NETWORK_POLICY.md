@@ -14,7 +14,7 @@ This page is the policy a partner can review, and `npm run check:contracts` enfo
 | **Addresses your server returns** | Images and files whose URLs come from your server's data: profile photos, attachments, list images, and the optional board art (`/api/v1/empathy-art`, fetched only on Wi-Fi/Ethernet outside Low Data Mode). | Wherever those URLs point: your storage, or a photo host a user's sign-in provider gave |
 | **Pages the person opens** | Links they tap: a help page for AI keys, a task link opened in the browser, your server's sign-in page. | That site, from the browser |
 | **Apple** | The operating system: App Store installs and updates, and the crash reports and usage statistics the person chose to share with app developers. | Apple, then the app's publisher. See below. |
-| **The web keyboard check** | **Debug builds only, under a UI-test run** (`npm run keyboard:check`, ADEV-984): a `WKWebView` loads the server in use's web app with a test account's cookie, and refuses to navigate its main frame to any other host. Not compiled into a shipping build. | Your server (and whatever its own web pages load) |
+| **The web keyboard and parity checks** | **Debug builds only, under a UI-test run** (`npm run keyboard:check`, ADEV-984, on iOS; `npm run parity:check`, ADEV-1018, on iOS and Mac): a `WKWebView` loads the server in use's web app with a test account's cookie, and refuses to navigate its main frame to any other host. Not compiled into a shipping build. | Your server (and whatever its own web pages load) |
 | **Google / Apple sign-in** | **Only on Astrid's own server.** On your server these buttons are hidden, and sign-in happens on your server's page. | Google or Apple |
 
 ## What never goes to Graceful Tools when the app is on your server

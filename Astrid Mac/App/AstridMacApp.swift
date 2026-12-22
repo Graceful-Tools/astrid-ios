@@ -45,18 +45,20 @@ struct AstridMacApp: App {
             if underTest {
                 Color.clear.frame(width: 1, height: 1)
             } else {
-                MacAuthGateView()
-                    .macTextScaleRoot()
-                    // The same card as iOS, from the same file (AITD-383) — so an update cannot
-                    // be described one way on the phone and another on the desktop.
-                    .appUpdateReminder()
-                // "What is it waiting for?" when a move into Waiting needs a condition (AITD-631).
-                .waitingConditionPrompt()
-                    .onAppear { Self.normalizeWindowForUITestingIfNeeded() }
-                    // Capture `openWindow` while a window exists — at reopen time there is no
-                    // view left to read it from, which is exactly the bug (task 39470057).
-                    .onAppear { MacReopen.captureOpenWindow(openWindow) }
-                    .macIconOnlyToolbar()           // no Icon and Text menu (AITD-510)
+                #if DEBUG
+                // The parity check's desktop web (ADEV-1018): the web app in this window, at the
+                // size the native captures use. Debug and UI-test runs only, as on iOS.
+                if let check = WebKeyboardCheck.configuration(arguments: ProcessInfo.processInfo.arguments,
+                                                              cookie: UITestSession.injectedCookie,
+                                                              serverBaseURL: Constants.API.baseURL) {
+                    WebKeyboardCheckView(configuration: check)
+                        .onAppear { Self.normalizeWindowForUITestingIfNeeded(underTitleBar: true) }
+                } else {
+                    mainWindow
+                }
+                #else
+                mainWindow
+                #endif
             }
         }
         .commands { AstridCommands() }              // full menu bar (M1)
@@ -85,15 +87,36 @@ struct AstridMacApp: App {
         }
     }
 
+    private var mainWindow: some View {
+        MacAuthGateView()
+            .macTextScaleRoot()
+            // The same card as iOS, from the same file (AITD-383) — so an update cannot
+            // be described one way on the phone and another on the desktop.
+            .appUpdateReminder()
+            // "What is it waiting for?" when a move into Waiting needs a condition (AITD-631).
+            .waitingConditionPrompt()
+            .onAppear { Self.normalizeWindowForUITestingIfNeeded() }
+            // Capture `openWindow` while a window exists — at reopen time there is no
+            // view left to read it from, which is exactly the bug (task 39470057).
+            .onAppear { MacReopen.captureOpenWindow(openWindow) }
+            .macIconOnlyToolbar()           // no Icon and Text menu (AITD-510)
+    }
+
     /// UI tests restore whatever windows the last run saved; extra ones are closed
     /// (`MacUITestWindows`). The main window's saved frame can be TALLER than the screen, leaving
     /// bottom UI (quick-add) off-screen and "not hittable". Clamp the main window to the visible screen and bring it
-    /// frontmost so XCUITest coordinates are always on-screen.
-    private static func normalizeWindowForUITestingIfNeeded() {
+    /// frontmost so XCUITest coordinates are always on-screen. `underTitleBar` lets the content
+    /// reach the window's top edge, where the parity check's web page draws (ADEV-1018).
+    private static func normalizeWindowForUITestingIfNeeded(underTitleBar: Bool = false) {
         guard MacUITestArgs.isUITesting else { return }
         DispatchQueue.main.async {
             MacUITestWindows.closeWindowsRestoredFromAnEarlierRun()
             guard let win = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeKey }) else { return }
+            if underTitleBar {
+                win.styleMask.insert(.fullSizeContentView)
+                win.titlebarAppearsTransparent = true
+                win.titleVisibility = .hidden
+            }
             let vis = win.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
                 ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
             let w = min(1100, vis.width), h = min(760, vis.height)
