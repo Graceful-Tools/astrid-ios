@@ -11,7 +11,8 @@
 # screen, with the share of pixels that match, into test-results/parity-<stamp>/ (summary.md
 # holds the table). A low score is a finding to look at, not a failure.
 #
-# Screens so far: `list`, task `details`, the project `board`. Each is captured in every variant:
+# Screens so far: `list`, task `details`, the project `board`, and on the iPhone and iPad only,
+# `settings` and the open `sidebar`. Each is captured in every variant:
 # the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
 # since neither follows the system appearance. The Mac has no landscape, so those are left out
@@ -23,7 +24,7 @@
 #   npm run parity:check -- --iphone "iPhone 17" --ipad "id=<udid>"
 #   npm run parity:check -- --only iphone             # or ipad, or mac
 #   npm run parity:check -- --variants dark,dark-landscape   # these on every device
-#   npm run parity:check -- --screens board           # only these screens (list, details, board)
+#   npm run parity:check -- --screens board,settings  # only these screens
 #   npm run parity:check -- --dry-run                 # print the plan, mint nothing
 #
 # Ends with one `RESULT: OK` / `RESULT: FAILED — <why>` line and the output folder.
@@ -37,7 +38,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board"
+SCREENS="list,details,board,settings,sidebar"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -55,7 +56,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -93,23 +94,31 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-if [[ ! "$SCREENS" =~ ^(list|details|board)(,(list|details|board))*$ ]]; then
-    result "FAILED — --screens takes a comma list of list, details or board; got: $SCREENS"
+if [[ ! "$SCREENS" =~ ^(list|details|board|settings|sidebar)(,(list|details|board|settings|sidebar))*$ ]]; then
+    result "FAILED — --screens takes a comma list of list, details, board, settings or sidebar; got: $SCREENS"
     exit 2
 fi
 
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
+# The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page) and
+# `sidebar` (open in every other Mac capture).
 ONLY_TESTING=()
 MAC_ONLY_TESTING=()
+MAC_LEFT_OUT=""
 IFS=',' read -r -a SCREEN_LIST <<<"$SCREENS"
 for screen in "${SCREEN_LIST[@]}"; do
     case "$screen" in
         list) test_name="testADEV1018_list" ;;
         details) test_name="testADEV1018_taskDetails" ;;
         board) test_name="testADEV1018_projectBoard" ;;
+        settings) test_name="testADEV1018_settings" ;;
+        sidebar) test_name="testADEV1018_sidebar" ;;
     esac
     ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
-    MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name")
+    case "$screen" in
+        settings|sidebar) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
+    esac
 done
 
 variants_for() {
@@ -134,13 +143,17 @@ DEVICES=()
 case "$ONLY" in
     "")
         DEVICES=("iphone:$IPHONE" "ipad:$IPAD")
-        [[ -z "$MAC_VARIANTS" ]] || DEVICES+=("mac:$MAC_DESTINATION")
+        [[ -z "$MAC_VARIANTS" || ${#MAC_ONLY_TESTING[@]} -eq 0 ]] || DEVICES+=("mac:$MAC_DESTINATION")
         ;;
     ipad) DEVICES=("ipad:$IPAD") ;;
     iphone) DEVICES=("iphone:$IPHONE") ;;
     mac)
         if [[ -z "$MAC_VARIANTS" ]]; then
             result "FAILED — the Mac has no landscape; --variants named nothing else: $VARIANTS"
+            exit 2
+        fi
+        if [[ ${#MAC_ONLY_TESTING[@]} -eq 0 ]]; then
+            result "FAILED — the Mac captures none of --screens $SCREENS (it has list, details and board)"
             exit 2
         fi
         DEVICES=("mac:$MAC_DESTINATION")
@@ -153,7 +166,9 @@ echo "  Server: ${BASE_URL:-https://www.astrid.cc (production)}"
 echo "  Screens: ${SCREENS//,/, }"
 for entry in "${DEVICES[@]}"; do
     variants="$(variants_for "${entry%%:*}")"
-    echo "  ${entry%%:*}: $(destination_for "${entry#*:}") (${variants//,/, })"
+    left_out=""
+    [[ "$entry" != mac:* || -z "$MAC_LEFT_OUT" ]] || left_out=" without $MAC_LEFT_OUT"
+    echo "  ${entry%%:*}: $(destination_for "${entry#*:}") (${variants//,/, })$left_out"
 done
 
 if [[ "$DRY_RUN" == "true" ]]; then
