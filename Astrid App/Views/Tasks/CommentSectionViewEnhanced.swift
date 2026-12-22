@@ -240,6 +240,7 @@ struct CommentSectionViewEnhanced: View {
                     case .comment(let comment):
                     CommentRowViewEnhanced(
                         comment: comment,
+                        taskId: taskId,
                         allTaskFiles: allTaskFiles,
                         colorScheme: colorScheme,
                         useMarkdown: useMarkdown,
@@ -248,10 +249,10 @@ struct CommentSectionViewEnhanced: View {
                             replyingTo = comment
                             isTextFieldFocused = true
                         },
-                        onDelete: {
+                        onDelete: { commentId in
                             // Same rule the SSE handler uses, so the local removal and the echo
                             // that follows it cannot disagree.
-                            comments = CommentThread.remove(id: comment.id, from: comments)
+                            comments = CommentThread.remove(id: commentId, from: comments)
                         },
                         onEdit: { commentId, newContent in
                             comments = CommentThread.applyEdit(id: commentId, content: newContent,
@@ -1061,13 +1062,14 @@ struct CommentSectionViewEnhanced: View {
 struct CommentRowViewEnhanced: View {
     @AppStorage("themeMode") private var themeMode: String = "ocean"
     let comment: Comment
+    let taskId: String
     let allTaskFiles: [SecureFile]
     let colorScheme: ColorScheme
     @ThemedPalette private var palette
     let useMarkdown: Bool
     let isOffline: Bool  // When offline, treat all cached comments as user comments
     let onReply: () -> Void
-    let onDelete: () -> Void
+    let onDelete: (String) -> Void  // the deleted comment's id: a reply's, not its parent's
     let onEdit: (String, String) -> Void  // (commentId, newContent) — optimistic UI update
 
     @State private var showingDeleteAlert = false
@@ -1132,20 +1134,10 @@ struct CommentRowViewEnhanced: View {
                 Label(NSLocalizedString("mac.reply", comment: "Reply"), systemImage: "arrowshape.turn.up.left")
             }
 
-            if isCurrentUser {
-                Divider()
-                Button {
-                    editedCommentText = comment.content
-                    isEditingComment = true
-                } label: {
-                    Label(NSLocalizedString("actions.edit", comment: "Edit"), systemImage: "pencil")
-                }
-                Button(role: .destructive) {
-                    showingDeleteAlert = true
-                } label: {
-                    Label(NSLocalizedString("actions.delete", comment: "Delete"), systemImage: "trash")
-                }
-            }
+            CommentAccessButtons(comment: comment, taskId: taskId, onEdit: {
+                editedCommentText = comment.content
+                isEditingComment = true
+            }, onDelete: { showingDeleteAlert = true })
         }
     }
 
@@ -1255,6 +1247,7 @@ struct CommentRowViewEnhanced: View {
                         ForEach(replies) { reply in
                             CommentRowViewEnhanced(
                                 comment: reply,
+                                taskId: taskId,
                                 allTaskFiles: allTaskFiles,
                                 colorScheme: colorScheme,
                                 useMarkdown: useMarkdown,
@@ -1273,7 +1266,7 @@ struct CommentRowViewEnhanced: View {
                 Button(NSLocalizedString("actions.delete", comment: ""), role: .destructive) {
                     _Concurrency.Task {
                         do {
-                            onDelete()
+                            onDelete(comment.id)
                             try await CommentService.shared.deleteComment(id: comment.id)
                         } catch {
                             AppLog.debug("❌ Delete comment failed: \(error)")

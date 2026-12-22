@@ -1,6 +1,14 @@
 import AstridCore
 import Foundation
 
+/// What one person may do with one comment: the answer of `ListPermissions.commentAccess`.
+struct CommentAccess: Decodable, Equatable {
+    let canEdit: Bool
+    let canDelete: Bool
+
+    static let none = CommentAccess(canEdit: false, canDelete: false)
+}
+
 /// Who may do what with a list (Task da56d096) — answered by astrid-core.
 ///
 /// Permission decisions are a cross-platform contract with Web (see astrid-web
@@ -79,6 +87,43 @@ enum ListPermissions {
     /// Is `task` read-only for this user in `list`? Web's `canUserEditTask`, negated.
     static func isTaskReadOnly(_ task: Task, in list: TaskList, userId: String?) -> Bool {
         !access(list, userId: userId, task: task).canEditTask
+    }
+
+    /// May this user edit or delete `comment` on `task`? astrid-core's `commentAccess` (ADEV-1045):
+    /// Edit is the author's alone; Delete is also the task's creator's, its assignee's and anyone's
+    /// who manages a list the task is on, as the server allows. Every list counts, read from
+    /// `knownLists` first because the task's embedded copy may omit its members. A task this
+    /// device does not know still leaves the author their own comment.
+    static func commentAccess(_ comment: Comment, on task: Task?, knownLists: [TaskList],
+                              userId: String?) -> CommentAccess {
+        guard let userId else { return .none }
+        let embedded = task?.lists ?? []
+        let listIds = Set(task?.listIds ?? []).union(embedded.map(\.id))
+        let known = knownLists.filter { listIds.contains($0.id) }
+        let knownIds = Set(known.map(\.id))
+        let lists = known + embedded.filter { !knownIds.contains($0.id) }
+        let request = CommentAccessRequest(
+            userId: userId, commentAuthorId: comment.authorId,
+            task: .init(creatorId: task?.effectiveCreatorId, assigneeId: task?.assigneeId,
+                        lists: lists.map { AccessFields($0) }))
+        do {
+            return try CoreRules.ask(request, as: CommentAccess.self)
+        } catch {
+            AppLog.debug("⚠️ [ListPermissions] core commentAccess failed: \(error)")
+            return .none
+        }
+    }
+
+    private struct CommentAccessRequest: Encodable {
+        struct OnTask: Encodable {
+            let creatorId: String?
+            let assigneeId: String?
+            let lists: [AccessFields]
+        }
+        let kind = "commentAccess"
+        let userId: String
+        let commentAuthorId: String?
+        let task: OnTask
     }
 
     /// The list that decides who may edit `task`: the list being viewed, then the full list this

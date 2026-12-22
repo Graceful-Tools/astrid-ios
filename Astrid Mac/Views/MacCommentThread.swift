@@ -473,11 +473,8 @@ struct MacCommentThreadList: View {
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .contentShape(Rectangle())
         .contextMenu {
-            // Edit/Delete only your own comments (permission-safe).
-            if mine {
-                Button(NSLocalizedString("actions.edit", comment: "")) { onEdit(c) }
-                Button(NSLocalizedString("actions.delete", comment: ""), role: .destructive) { deleteComment(c) }
-            }
+            CommentAccessButtons(comment: c, taskId: taskId,
+                                 onEdit: { onEdit(c) }, onDelete: { deleteComment(c) })
         }
     }
 
