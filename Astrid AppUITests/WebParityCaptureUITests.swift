@@ -6,7 +6,8 @@
 //  the web app in the app's Debug-only web view (`WebKeyboardCheck`, full bleed, so the page fills
 //  the screen the way the app does). Each capture is attached as `parity-<screen>-app` or
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
-//  puts each pair side by side with a difference image and a score.
+//  puts each pair side by side with a difference image and a score. Screens: list, task details,
+//  project board (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -155,6 +156,32 @@ final class WebParityCaptureUITests: XCTestCase {
                     throw UITestFailure("The web's task details for \"\(task.title)\" never opened")
                 }
             }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The run's seeded project board, opened on its Inbox column. A phone shows one column at a
+    /// time and both clients open on Inbox, so the pair compares the same column.
+    @MainActor
+    func testADEV1018_projectBoard() throws {
+        guard let board = fixtures.lists.board, let card = fixtures.tasks["boardInbox"] else {
+            throw UITestFailure("The run seeded no project board (lists.board / boardInbox fixtures)")
+        }
+
+        eachVariant { variant in
+            let screen = variant.screen("board")
+            let native = try openNative(list: board.id)
+            let title = native.staticTexts.matching(NSPredicate(format: "label == %@", card.title)).firstMatch
+            guard title.waitForExistence(timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's board never showed its Inbox card \"\(card.title)\"")
+            }
+            settleSidebar(native)
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/lists/\(board.id)", waitingFor: card.title)
             capture(web, "\(screen)-web")
             web.terminate()
         }

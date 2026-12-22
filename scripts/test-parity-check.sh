@@ -43,6 +43,13 @@ check "an unknown variant is refused" 2 "RESULT: FAILED — --variants takes" --
 check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants light,,dark
 grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
+# ADEV-1018 fourth slice: the project board, and --screens to run only some.
+check "every screen runs by default" 0 "Screens: list, details, board$" --dry-run
+check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
+check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,settingz
+check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
+grep -q 'func testADEV1018_projectBoard' "Astrid AppUITests/WebParityCaptureUITests.swift" \
+  || { echo "✗ WebParityCaptureUITests has no project board screen"; fail=1; }
 
 grep -q '"parity:check": "./scripts/parity-check.sh"' package.json \
   || { echo "✗ package.json has no parity:check script"; fail=1; }
