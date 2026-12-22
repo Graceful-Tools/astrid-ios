@@ -10,16 +10,17 @@
 # screen, with the share of pixels that match, into test-results/parity-<stamp>/ (summary.md
 # holds the table). A low score is a finding to look at, not a failure.
 #
-# Screens so far: list, task details. Each is captured in every variant: the ocean and dark
-# themes on both, and ocean in landscape on the iPad too. A variant is a theme (`ocean`, `light`,
-# `dark`), with `-landscape` to turn the device. Each side is handed the theme, since neither
-# follows the system appearance. Not a CI gate: it needs this Mac's simulators and a live server.
+# Screens so far: `list`, task `details`, the project `board`. Each is captured in every variant:
+# the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
+# (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
+# since neither follows the system appearance. Not a CI gate: it needs this Mac's simulators and a live server.
 #
 #   npm run parity:check                              # production
 #   npm run parity:check -- --url https://preview…    # a staging/preview deploy or a local build
 #   npm run parity:check -- --iphone "iPhone 17" --ipad "id=<udid>"
 #   npm run parity:check -- --only iphone
 #   npm run parity:check -- --variants dark,dark-landscape   # these on every device
+#   npm run parity:check -- --screens board           # only these screens (list, details, board)
 #   npm run parity:check -- --dry-run                 # print the plan, mint nothing
 #
 # Ends with one `RESULT: OK` / `RESULT: FAILED — <why>` line and the output folder.
@@ -33,6 +34,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
+SCREENS="list,details,board"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 DRY_RUN=false
@@ -45,7 +47,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -55,6 +57,7 @@ while [[ $# -gt 0 ]]; do
         --ipad) IPAD="${2:-}"; shift 2 ;;
         --only) ONLY="${2:-}"; shift 2 ;;
         --variants) VARIANTS="${2:-}"; shift 2 ;;
+        --screens) SCREENS="${2:-}"; shift 2 ;;
         --derived-data) DERIVED_DATA="${2:-}"; shift 2 ;;
         --dry-run) DRY_RUN=true; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -76,6 +79,23 @@ if [[ -n "$VARIANTS" ]]; then
     IPHONE_VARIANTS="$VARIANTS"
     IPAD_VARIANTS="$VARIANTS"
 fi
+
+if [[ ! "$SCREENS" =~ ^(list|details|board)(,(list|details|board))*$ ]]; then
+    result "FAILED — --screens takes a comma list of list, details or board; got: $SCREENS"
+    exit 2
+fi
+
+# Each screen is one test in WebParityCaptureUITests.
+ONLY_TESTING=()
+IFS=',' read -r -a SCREEN_LIST <<<"$SCREENS"
+for screen in "${SCREEN_LIST[@]}"; do
+    case "$screen" in
+        list) test_name="testADEV1018_list" ;;
+        details) test_name="testADEV1018_taskDetails" ;;
+        board) test_name="testADEV1018_projectBoard" ;;
+    esac
+    ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
+done
 
 variants_for() {
     if [[ "$1" == "ipad" ]]; then echo "$IPAD_VARIANTS"; else echo "$IPHONE_VARIANTS"; fi
@@ -99,6 +119,7 @@ esac
 
 echo "Parity check (ADEV-1018)"
 echo "  Server: ${BASE_URL:-https://www.astrid.cc (production)}"
+echo "  Screens: ${SCREENS//,/, }"
 for entry in "${DEVICES[@]}"; do
     variants="$(variants_for "${entry%%:*}")"
     echo "  ${entry%%:*}: $(destination_for "${entry#*:}") (${variants//,/, })"
@@ -151,7 +172,7 @@ for entry in "${DEVICES[@]}"; do
     # xcodebuild hands TEST_RUNNER_<name> to the UI test runner as <name>.
     TEST_RUNNER_PARITY_VARIANTS="$(variants_for "$kind")" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "Astrid App" \
         -destination "$destination" ${DD_FLAGS[@]+"${DD_FLAGS[@]}"} \
-        -only-testing:"Astrid AppUITests/WebParityCaptureUITests" -parallel-testing-enabled NO \
+        "${ONLY_TESTING[@]}" -parallel-testing-enabled NO \
         -collect-test-diagnostics never -resultBundlePath "$bundle" -quiet > "/tmp/parity_check_$kind.log" 2>&1
     status=$?
     counts="$("$SCRIPT_DIR/xcresult-summary.sh" counts "$bundle" 2>/dev/null || true)"
