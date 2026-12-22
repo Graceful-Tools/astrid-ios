@@ -57,43 +57,14 @@ final class WebParityCaptureUITests: XCTestCase {
 
     // MARK: - Variants
 
-    /// One theme and one way of holding the device: `ocean`, `light` or `dark`, `-landscape` to
-    /// turn it. Both clients default to ocean and keep their own theme setting, ignoring the
-    /// system's appearance (the first dark run came out ocean on both sides), so each side is
-    /// handed the theme: the app its `themeMode` default, the web its `astrid-theme` storage.
-    /// `scripts/parity-check.sh` names them in `TEST_RUNNER_PARITY_VARIANTS`, which reaches this
-    /// runner as `PARITY_VARIANTS`; with none, ocean portrait only.
-    struct Variant {
-        let theme: String
-        let landscape: Bool
-
-        static let themes = ["ocean", "light", "dark"]
-
-        /// The capture's screen name: `list` in ocean portrait, else `list-dark`,
-        /// `list-landscape`, `list-dark-landscape`, so each variant is its own pair.
-        func screen(_ base: String) -> String {
-            base + (theme == "ocean" ? "" : "-\(theme)") + (landscape ? "-landscape" : "")
-        }
-
-        static func parse(_ list: String?) -> [Variant] {
-            let names = (list ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            let variants = names.compactMap { name -> Variant? in
-                let landscape = name.hasSuffix("-landscape")
-                let theme = landscape ? String(name.dropLast("-landscape".count)) : name
-                return themes.contains(theme) ? Variant(theme: theme, landscape: landscape) : nil
-            }
-            return variants.isEmpty ? [Variant(theme: "ocean", landscape: false)] : variants
-        }
-    }
-
     /// The variant of the screen being captured; `openNative` and `openWeb` launch in its theme.
-    private var variant = Variant(theme: "ocean", landscape: false)
+    private var variant = ParityVariant.standard
 
     /// Run `body` once per variant, the device turned to it first. A variant that cannot reach
     /// its screen is recorded and the next one still runs.
     @MainActor
-    private func eachVariant(_ body: (Variant) throws -> Void) {
-        for variant in Variant.parse(ProcessInfo.processInfo.environment["PARITY_VARIANTS"]) {
+    private func eachVariant(_ body: (ParityVariant) throws -> Void) {
+        for variant in ParityVariant.requested {
             self.variant = variant
             XCUIDevice.shared.orientation = variant.landscape ? .landscapeLeft : .portrait
             do {

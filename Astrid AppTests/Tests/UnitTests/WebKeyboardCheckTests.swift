@@ -250,6 +250,23 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertEqual(WebKeyboardCheck.themeArgument, "-keyboardCheckTheme")
     }
 
+    /// On macOS a bare value after a flag can be taken for a file to open, and the app launches
+    /// with no window (`MacUITestArgs`). So the Mac capture passes `-flag=value`; both forms read.
+    func testADEV1018_theSingleTokenFormReadsTheSame() throws {
+        let one = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument + "=/lists/a?task=b",
+                                               WebKeyboardCheck.themeArgument + "=dark",
+                                               WebKeyboardCheck.fullBleedArgument]))
+        let two = try XCTUnwrap(configuration(["-uiTesting", WebKeyboardCheck.urlArgument, "/lists/a?task=b",
+                                               WebKeyboardCheck.themeArgument, "dark",
+                                               WebKeyboardCheck.fullBleedArgument]))
+        XCTAssertEqual(one, two)
+        XCTAssertEqual(one.url.absoluteString, "https://www.astrid.cc/lists/a?task=b")
+        XCTAssertEqual(one.theme, "dark")
+        // The same refusals.
+        XCTAssertNil(configuration(["-uiTesting", WebKeyboardCheck.urlArgument + "="]))
+        XCTAssertNil(configuration(["-uiTesting", WebKeyboardCheck.urlArgument + "=//evil.example.com/x"]))
+    }
+
     func testADEV984_noFocusedFieldSaysSo() {
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": false]), "no field focused")
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict("garbage"), "no field focused")
