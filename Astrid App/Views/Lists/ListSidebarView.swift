@@ -233,6 +233,7 @@ struct ListSidebarView: View {
                 }
             }
             .buttonStyle(.plain)  // No longer a list row, which is what kept the label untinted
+            .accessibilityIdentifier("sidebar.userCard")
 
             Spacer()
 
@@ -292,6 +293,9 @@ struct ListSidebarView: View {
         case .settings: NotificationCenter.default.post(name: .openSettings, object: nil)
         case .profile: NotificationCenter.default.post(name: .openProfile, object: nil)
         }
+        // Close the drawer like every other row. The notification only closes the iPhone's, so an
+        // iPad in portrait kept its drawer over the page it had opened (ADEV-1108).
+        onListTap?()
     }
 
     // MARK: - Sections
