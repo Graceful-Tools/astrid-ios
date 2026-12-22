@@ -1,11 +1,12 @@
 #!/bin/bash
 # parity-check.sh — the native app beside the web app, the same screen at the same size, on an
-# iPhone and an iPad simulator (ADEV-1018). `npm run parity:check`.
+# iPhone and an iPad simulator and in the Mac app's window (ADEV-1018). `npm run parity:check`.
 #
 # Every client should match the iOS experience, and a fix on one client should hold on the
 # others. This mints one per-run test account (one set of seeded data for both sides), then on
-# each simulator runs WebParityCaptureUITests: each screen is captured in the native app, then as
-# the web app in the app's Debug-only web view, full bleed, so both fill the same screen. The
+# each simulator runs WebParityCaptureUITests, and on this Mac MacParityCaptureUITests: each
+# screen is captured in the native app, then as the web app in the app's Debug-only web view, full
+# bleed, so both fill the same screen or window. The
 # captures are exported and `scripts/parity-compose.swift` writes app | web | difference per
 # screen, with the share of pixels that match, into test-results/parity-<stamp>/ (summary.md
 # holds the table). A low score is a finding to look at, not a failure.
@@ -13,12 +14,14 @@
 # Screens so far: `list`, task `details`, the project `board`. Each is captured in every variant:
 # the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
-# since neither follows the system appearance. Not a CI gate: it needs this Mac's simulators and a live server.
+# since neither follows the system appearance. The Mac has no landscape, so those are left out
+# there. It takes over the screen while it runs, and needs developer mode and an unlocked screen.
+# Not a CI gate: it needs this Mac's simulators and a live server.
 #
 #   npm run parity:check                              # production
 #   npm run parity:check -- --url https://preview…    # a staging/preview deploy or a local build
 #   npm run parity:check -- --iphone "iPhone 17" --ipad "id=<udid>"
-#   npm run parity:check -- --only iphone
+#   npm run parity:check -- --only iphone             # or ipad, or mac
 #   npm run parity:check -- --variants dark,dark-landscape   # these on every device
 #   npm run parity:check -- --screens board           # only these screens (list, details, board)
 #   npm run parity:check -- --dry-run                 # print the plan, mint nothing
@@ -37,6 +40,11 @@ VARIANTS=""
 SCREENS="list,details,board"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
+MAC_VARIANTS="ocean,dark"
+MAC_DESTINATION="platform=macOS,arch=arm64"
+# The Mac UI suite's own build folder (run-mac-tests.sh --ui): its app is re-identified after the
+# build, so it must never be the folder the unit tests use.
+MAC_DERIVED_DATA="${ASTRID_PARITY_CHECK_MAC_DERIVED_DATA:-/tmp/astrid-mac-ui-dd}"
 DRY_RUN=false
 DERIVED_DATA="${ASTRID_PARITY_CHECK_DERIVED_DATA:-}"
 
@@ -47,7 +55,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -78,6 +86,11 @@ if [[ -n "$VARIANTS" ]]; then
     fi
     IPHONE_VARIANTS="$VARIANTS"
     IPAD_VARIANTS="$VARIANTS"
+    MAC_VARIANTS=""
+    IFS=',' read -r -a VARIANT_LIST <<<"$VARIANTS"
+    for variant in "${VARIANT_LIST[@]}"; do
+        [[ "$variant" == *-landscape ]] || MAC_VARIANTS="${MAC_VARIANTS:+$MAC_VARIANTS,}$variant"
+    done
 fi
 
 if [[ ! "$SCREENS" =~ ^(list|details|board)(,(list|details|board))*$ ]]; then
@@ -85,8 +98,9 @@ if [[ ! "$SCREENS" =~ ^(list|details|board)(,(list|details|board))*$ ]]; then
     exit 2
 fi
 
-# Each screen is one test in WebParityCaptureUITests.
+# Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
 ONLY_TESTING=()
+MAC_ONLY_TESTING=()
 IFS=',' read -r -a SCREEN_LIST <<<"$SCREENS"
 for screen in "${SCREEN_LIST[@]}"; do
     case "$screen" in
@@ -95,14 +109,21 @@ for screen in "${SCREEN_LIST[@]}"; do
         board) test_name="testADEV1018_projectBoard" ;;
     esac
     ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
+    MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name")
 done
 
 variants_for() {
-    if [[ "$1" == "ipad" ]]; then echo "$IPAD_VARIANTS"; else echo "$IPHONE_VARIANTS"; fi
+    case "$1" in
+        ipad) echo "$IPAD_VARIANTS" ;;
+        mac) echo "$MAC_VARIANTS" ;;
+        *) echo "$IPHONE_VARIANTS" ;;
+    esac
 }
 
 destination_for() {
-    if [[ "$1" == id=* ]]; then
+    if [[ "$1" == platform=* ]]; then
+        echo "$1"
+    elif [[ "$1" == id=* ]]; then
         echo "platform=iOS Simulator,$1"
     else
         echo "platform=iOS Simulator,name=$1"
@@ -111,10 +132,20 @@ destination_for() {
 
 DEVICES=()
 case "$ONLY" in
-    "") DEVICES=("iphone:$IPHONE" "ipad:$IPAD") ;;
+    "")
+        DEVICES=("iphone:$IPHONE" "ipad:$IPAD")
+        [[ -z "$MAC_VARIANTS" ]] || DEVICES+=("mac:$MAC_DESTINATION")
+        ;;
     ipad) DEVICES=("ipad:$IPAD") ;;
     iphone) DEVICES=("iphone:$IPHONE") ;;
-    *) result "FAILED — --only takes ipad or iphone, got: $ONLY"; exit 2 ;;
+    mac)
+        if [[ -z "$MAC_VARIANTS" ]]; then
+            result "FAILED — the Mac has no landscape; --variants named nothing else: $VARIANTS"
+            exit 2
+        fi
+        DEVICES=("mac:$MAC_DESTINATION")
+        ;;
+    *) result "FAILED — --only takes iphone, ipad or mac, got: $ONLY"; exit 2 ;;
 esac
 
 echo "Parity check (ADEV-1018)"
@@ -138,9 +169,12 @@ OUT_DIR="$RESULTS_DIR/parity-$STAMP"
 mkdir -p "$OUT_DIR"
 
 SESSION_PLIST="$PROJECT_DIR/Astrid AppUITests/UITestSession.plist"
+MAC_SESSION_PLIST="$PROJECT_DIR/Astrid MacUITests/UITestSession.plist"
 source "$SCRIPT_DIR/lib/uitest-session.sh"
+source "$SCRIPT_DIR/lib/mac-ui-ready.sh"
 
 finish() {
+    rm -f "$MAC_SESSION_PLIST"
     cleanup_uitest_session
     [[ "$RESULT_PRINTED" == "true" ]] || echo "RESULT: FAILED — no test-account session (mint log: /tmp/uitest_mint.log)"
 }
@@ -153,13 +187,24 @@ write_uitest_session
 DD_FLAGS=()
 [[ -n "$DERIVED_DATA" ]] && DD_FLAGS=(-derivedDataPath "$DERIVED_DATA")
 
-FIRST_DESTINATION="$(destination_for "${DEVICES[0]#*:}")"
-echo "Building for testing..."
-if ! xcodebuild build-for-testing -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "Astrid App" \
-        -destination "$FIRST_DESTINATION" ${DD_FLAGS[@]+"${DD_FLAGS[@]}"} -quiet > /tmp/parity_check_build.log 2>&1; then
-    tail -20 /tmp/parity_check_build.log
-    result "FAILED — build-for-testing failed (/tmp/parity_check_build.log)"
-    exit 1
+# Build one family's app and tests: `build <scheme> <log> <xcodebuild flags…>`.
+build() {
+    local scheme="$1" log="$2"; shift 2
+    echo "Building $scheme for testing..."
+    if ! xcodebuild build-for-testing -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "$scheme" \
+            "$@" -quiet > "$log" 2>&1; then
+        # The errors by name; the tail of a compile failure is one command line pages long.
+        grep -E "error:" "$log" | sort -u | head -20 || tail -20 "$log"
+        return 1
+    fi
+}
+
+if [[ "${DEVICES[0]}" != mac:* ]]; then
+    if ! build "Astrid App" /tmp/parity_check_build.log \
+            -destination "$(destination_for "${DEVICES[0]#*:}")" ${DD_FLAGS[@]+"${DD_FLAGS[@]}"}; then
+        result "FAILED — build-for-testing failed (/tmp/parity_check_build.log)"
+        exit 1
+    fi
 fi
 
 FAILED_DEVICES=()
@@ -167,12 +212,34 @@ for entry in "${DEVICES[@]}"; do
     kind="${entry%%:*}"
     destination="$(destination_for "${entry#*:}")"
     bundle="$OUT_DIR/$kind.xcresult"
+    scheme="Astrid App"
+    flags=(${DD_FLAGS[@]+"${DD_FLAGS[@]}"} "${ONLY_TESTING[@]}")
+
+    if [[ "$kind" == "mac" ]]; then
+        # The simulators' captures stand even when the Mac cannot run its own.
+        if ! mac_ui_ready; then
+            FAILED_DEVICES+=("mac ($MAC_UI_NOT_READY)")
+            continue
+        fi
+        scheme="Astrid Mac"
+        flags=(-derivedDataPath "$MAC_DERIVED_DATA" "${MAC_ONLY_TESTING[@]}")
+        # The same account for every family; the plist is copied into the Mac UI test bundle.
+        cp "$SESSION_PLIST" "$MAC_SESSION_PLIST"
+        if ! build "$scheme" /tmp/parity_check_build_mac.log -destination "$destination" -derivedDataPath "$MAC_DERIVED_DATA"; then
+            FAILED_DEVICES+=("mac (build-for-testing failed, /tmp/parity_check_build_mac.log)")
+            continue
+        fi
+        # Its own bundle id before anything launches it, so it never opens the installed app's data.
+        if ! "$SCRIPT_DIR/lib/mac-uitest-identity.sh" "$MAC_DERIVED_DATA/Build/Products/Debug/Astrid.app"; then
+            FAILED_DEVICES+=("mac (the test copy was not re-identified)")
+            continue
+        fi
+    fi
 
     echo "Capturing on $kind ($destination)..."
     # xcodebuild hands TEST_RUNNER_<name> to the UI test runner as <name>.
-    TEST_RUNNER_PARITY_VARIANTS="$(variants_for "$kind")" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "Astrid App" \
-        -destination "$destination" ${DD_FLAGS[@]+"${DD_FLAGS[@]}"} \
-        "${ONLY_TESTING[@]}" -parallel-testing-enabled NO \
+    TEST_RUNNER_PARITY_VARIANTS="$(variants_for "$kind")" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "$scheme" \
+        -destination "$destination" "${flags[@]}" -parallel-testing-enabled NO \
         -collect-test-diagnostics never -resultBundlePath "$bundle" -quiet > "/tmp/parity_check_$kind.log" 2>&1
     status=$?
     counts="$("$SCRIPT_DIR/xcresult-summary.sh" counts "$bundle" 2>/dev/null || true)"

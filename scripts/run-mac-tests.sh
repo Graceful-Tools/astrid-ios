@@ -43,20 +43,9 @@ if [[ "${1:-}" == "--ui" ]]; then
     if [[ "${2:-}" == "--only" && -n "${3:-}" ]]; then
         case "$3" in "Astrid MacUITests/"*) MAC_UI_ONLY="$3" ;; *) MAC_UI_ONLY="Astrid MacUITests/$3" ;; esac
     fi
-    # Developer mode off: every runner attach needs an interactive admin authentication, which
-    # a non-interactive run cannot answer — it surfaces as LocalAuthentication Code=-4.
-    if ! DevToolsSecurity -status 2>/dev/null | grep -q enabled; then
-        echo "RESULT: FAILED — developer mode is off, so the UI-test runner cannot start."
-        echo "  Fix (needs your password, once per machine): sudo DevToolsSecurity -enable"
-        exit 1
-    fi
-    # A locked screen shields every window: the app launches but never reaches the foreground,
-    # and XCUITest fails launch() with "Failed to activate application" (AITD-530).
-    if ioreg -n Root -d1 -a 2>/dev/null | plutil -extract IOConsoleUsers xml1 -o - - 2>/dev/null \
-         | grep -A1 CGSSessionScreenIsLocked | grep -q "<true/>"; then
-        echo "RESULT: FAILED — the screen is locked, so the Mac app cannot reach the foreground. Unlock it and re-run."
-        exit 3
-    fi
+    # Developer mode on (exit 1 if not) and the screen unlocked (exit 3).
+    source "$SCRIPT_DIR/lib/mac-ui-ready.sh"
+    mac_ui_ready || { ready=$?; echo "RESULT: FAILED — $MAC_UI_NOT_READY"; exit "$ready"; }
 
     SESSION_PLIST="$PROJECT_DIR/Astrid MacUITests/UITestSession.plist"
     source "$SCRIPT_DIR/lib/uitest-session.sh"

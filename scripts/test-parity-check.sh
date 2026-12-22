@@ -32,7 +32,7 @@ check "an id= destination passes through" 0 "ipad: platform=iOS Simulator,id=ABC
 out="$("$SCRIPT" --dry-run --only iphone 2>&1)"
 if grep -q "ipad:" <<<"$out"; then echo "✗ --only iphone still planned the iPad"; fail=1; fi
 check "a URL that is not http(s) is refused" 2 "RESULT: FAILED — --url must be" --dry-run --url ftp://x
-check "--only takes ipad or iphone" 2 "RESULT: FAILED — --only takes" --dry-run --only watch
+check "--only takes iphone, ipad or mac" 2 "RESULT: FAILED — --only takes" --dry-run --only watch
 check "an unknown option is refused" 2 "RESULT: FAILED — unknown option" --frobnicate
 # ADEV-1018 second slice: the dark theme on both, landscape on the iPad.
 check "the iPhone runs ocean and dark" 0 "iphone: .*name=iPhone 17 \(ocean, dark\)$" --dry-run
@@ -50,6 +50,21 @@ check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dr
 check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
 grep -q 'func testADEV1018_projectBoard' "Astrid AppUITests/WebParityCaptureUITests.swift" \
   || { echo "✗ WebParityCaptureUITests has no project board screen"; fail=1; }
+# ADEV-1018 fifth slice: the Mac app beside desktop web, in the same window.
+check "the Mac runs ocean and dark" 0 "mac: platform=macOS,arch=arm64 \(ocean, dark\)$" --dry-run
+check "--only mac plans the Mac" 0 "mac: platform=macOS" --dry-run --only mac
+out="$("$SCRIPT" --dry-run --only mac 2>&1)"
+if grep -qE "iphone:|ipad:" <<<"$out"; then echo "✗ --only mac still planned a simulator"; fail=1; fi
+check "a landscape variant is left out on the Mac" 0 "mac: .* \(dark\)$" --dry-run --variants dark,ocean-landscape
+out="$("$SCRIPT" --dry-run --variants dark-landscape 2>&1)"
+if grep -q "mac:" <<<"$out"; then echo "✗ a landscape-only run still planned the Mac"; fail=1; fi
+check "--only mac with only landscape is refused" 2 "RESULT: FAILED — the Mac has no landscape" --dry-run --only mac --variants dark-landscape
+for screen in list taskDetails projectBoard; do
+  grep -q "func testADEV1018_$screen" "Astrid MacUITests/MacParityCaptureUITests.swift" \
+    || { echo "✗ MacParityCaptureUITests has no $screen screen"; fail=1; }
+done
+grep -q 'mac-uitest-identity.sh' "$SCRIPT" \
+  || { echo "✗ parity-check.sh runs the Mac app under the shipping identity"; fail=1; }
 
 grep -q '"parity:check": "./scripts/parity-check.sh"' package.json \
   || { echo "✗ package.json has no parity:check script"; fail=1; }
@@ -61,4 +76,4 @@ else
 fi
 
 [ "$fail" -eq 0 ] || exit 1
-echo "✓ parity-check: plans iPhone + iPad, honours --url/--only/id=, refuses bad input on one RESULT line"
+echo "✓ parity-check: plans iPhone + iPad + Mac, honours --url/--only/id=, refuses bad input on one RESULT line"
