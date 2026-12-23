@@ -680,7 +680,7 @@ chain starts the next run at once while Ready still holds work.
   (`npm run parity:check -- --screens list,board`), open the pictures, and attach them to the task
   with `upload-task-attachment.ts`. Name each difference that `summary.md` does not list as agreed.
   A bug fix also looks at the other side for the same bug. The loop runs the full set every night
-  and files a web-board task for a screen that moved apart (`npm run parity:nightly`), so a change
+  and files a web-board task for a screen that changed (`npm run parity:nightly`), so a change
   meant to move one side says so on its task.
 
 - **Fix the pattern, not the place** (ADEV-956; the rule is in [ASTRID.md](../../ASTRID.md) §1).

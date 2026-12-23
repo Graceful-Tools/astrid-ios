@@ -9,8 +9,9 @@
 // It is due on the first tick between 02:00 and 06:00 that has not run that night.
 //
 // What counts as a finding. Repeat captures of one screen score within about 0.1 points of each
-// other, so a drop of DROP_POINTS or more from the accepted score means the app and web moved
-// apart. That files one web-board task per screen, pictures attached, and the lower score becomes
+// other, so a drop of DROP_POINTS or more from the accepted score means the app or web changed. It
+// does not say they moved apart: web's half-width drawer (ADEV-1112) is closer to the app, and scored
+// 30 points lower. So it files one web-board task per screen to look at, and the lower score becomes
 // the accepted one, so the drop is filed once. Smaller drops leave the accepted score where it was,
 // so a slow slide still adds up to a finding. A score cannot say what already differed on the
 // first night: those differences are found by looking at the pictures.
@@ -68,7 +69,7 @@ const screenOf = key => key.split(' ')[1].split('-')[0];
 export function taskFor(screen, drops, out) {
   return {
     screen,
-    title: `The app and web moved apart on ${screen} (nightly parity check)`,
+    title: `The app or web changed on ${screen}: fewer pixels match (nightly parity check)`,
     description: [
       `The nightly parity check (ADEV-1018) captures the same screen in the native app and on web, and scores how many pixels match. On \`${screen}\` the match fell since the last accepted score:`,
       '',
@@ -77,7 +78,7 @@ export function taskFor(screen, drops, out) {
       'The attached pictures show app | web | difference. Compare them with the same screens from an earlier night, find which side changed, and check whether the change was meant.',
       '',
       '- **Meant, on one side only:** bring the other side to match (the reference client for each family is in `docs/FIXALL_WORKFLOW.md`, *One fix, every client*), or record the exception in astrid-core `design/EXCEPTIONS.md`.',
-      '- **Meant, on both sides:** nothing to do. Close this as not planned. The new score is already the accepted one.',
+      '- **Meant, on both sides, or one side moved closer to the other:** nothing to do. A score can fall while the layouts get closer. Close this as not planned; the new score is already the accepted one.',
       '- **Not meant:** fix it where the pattern lives.',
       '',
       `Capture it again on the Mac, in astrid-ios: \`npm run parity:check -- --screens ${screen}\`. Pictures from this night: \`${out}\`.`,
@@ -89,7 +90,7 @@ export function taskFor(screen, drops, out) {
 export function message({ first, filed, unfiled, failure, count, out }) {
   const lines = ['## Nightly parity check'];
   if (first) lines.push(`First night: recorded the match score of ${count} pictures. From now on, a screen that falls ${DROP_POINTS} points or more gets a task on the web board.`);
-  if (filed.length > 0) lines.push('The app and web moved apart on:', ...filed.map(f => `- ![${f.screen}](${f.id})`));
+  if (filed.length > 0) lines.push('Fewer pixels match than before between the app and web, so one of them changed. To check:', ...filed.map(f => `- ![${f.screen}](${f.id})`));
   if (unfiled.length > 0) lines.push(`Could not file: ${unfiled.join(', ')}. It tries again tomorrow night.`);
   if (failure) lines.push(`Part of the check did not run: ${failure}. The board hears about this once, not every night.`);
   if (out) lines.push(`Pictures: \`${out}\``);

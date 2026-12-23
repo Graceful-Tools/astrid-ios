@@ -206,6 +206,9 @@ trap finish EXIT
 
 [[ -n "$BASE_URL" ]] && export ASTRID_UITEST_BASE_URL="$BASE_URL"
 export ASTRID_PARITY_CHECK=1
+# The account is named after the run, and its name is on screen: always the same length, so a
+# longer process id cannot wrap a line and move the score.
+export ASTRID_UITEST_RUN_ID="${ASTRID_UITEST_RUN_ID:-local-$(printf %05d $$)-$(date +%s)}"
 write_uitest_session
 
 for entry in "${DEVICES[@]}"; do
