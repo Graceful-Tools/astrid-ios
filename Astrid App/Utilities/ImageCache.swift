@@ -418,8 +418,17 @@ enum SecureFilesURL {
 /// agent slugs to bundled vector assets before starting a network image load.
 enum AgentAvatarAsset {
     nonisolated static func assetName(for url: URL?) -> String? {
-        guard let url, url.path.hasPrefix("/api/v1/agent-icon/") else { return nil }
-        guard let asset = User.brandImageAsset(forAgentSlug: url.lastPathComponent) else { return nil }
+        guard let url else { return nil }
+        let slug: String
+        if url.path.hasPrefix("/api/v1/agent-icon/") {
+            slug = url.lastPathComponent
+        } else if url.path.hasPrefix("/images/ai-agents/") {
+            // A custom OpenClaw agent's row names the static file, and only its SVG exists (ADEV-1138).
+            slug = url.deletingPathExtension().lastPathComponent
+        } else {
+            return nil
+        }
+        guard let asset = User.brandImageAsset(forAgentSlug: slug) else { return nil }
         // Only claim the asset on a platform that actually ships it — the iOS catalog is on the
         // Mac target's exception list, so a name that resolves here can be missing there, and an
         // Image() of a missing name draws nothing at all where the placeholder would have drawn.
