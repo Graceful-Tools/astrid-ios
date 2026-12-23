@@ -126,6 +126,25 @@ final class AIAgentRuntimeSettingsTests: XCTestCase {
                      "only the agent-icon endpoint is resolved locally")
     }
 
+    // MARK: - ADEV-1138: Codex and a custom OpenClaw agent
+
+    /// The two rows the user search returned that drew initials in the assignee picker. Codex
+    /// carries its icon-proxy slug, which the table lacked. A custom agent carries the static SVG,
+    /// which `cachedImageURL` renames to a PNG the server does not have.
+    func testADEV1138_CodexAndACustomOpenClawAgentResolveToTheirBundledMarks() throws {
+        for (email, image, asset) in [
+            ("codex@astrid.cc", "/api/v1/agent-icon/codex", "ai-openai"),
+            ("neo.oc@astrid.cc", "/images/ai-agents/openclaw.svg", "ai-openclaw"),
+        ] {
+            let user = User(id: "u", email: email, name: "Agent", image: image, isAIAgent: true)
+            let url = try XCTUnwrap(user.cachedImageURL.flatMap(URL.init(string:)))
+            XCTAssertEqual(AgentAvatarAsset.assetName(for: url), asset, "\(email) at \(url)")
+        }
+        XCTAssertNil(AgentAvatarAsset.assetName(for: URL(string: "https://astrid.cc/images/ai-agents/unknown.svg")!))
+        XCTAssertNil(AgentAvatarAsset.assetName(for: URL(string: "https://astrid.cc/images/openclaw.svg")!),
+                     "only the agents' own folder is resolved locally")
+    }
+
     // MARK: - AITD-428: Muse in the list-settings agent picker
 
     /// AITD-428: the picker itself needed nothing — `ListMembershipActions.availableAgents()`

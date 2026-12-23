@@ -160,7 +160,7 @@ struct CopyTaskView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SheetForm {
                 if let error = errorMessage {
                     Section {
                         Text(error)
@@ -224,6 +224,7 @@ struct CopyTaskView: View {
                 }
             }
         }
+        .pickerSheetGround()
     }
 
     /// Cut the link to the parent, leaving this task's own children nested under it. The
