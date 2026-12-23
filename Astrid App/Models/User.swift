@@ -75,7 +75,8 @@ nonisolated struct User: Identifiable, Codable, Equatable, Hashable {
     static func brandImageAsset(forAgentSlug slug: String?) -> String? {
         switch slug {
         case "claude", "claude_agent": return "ai-claude"
-        case "openai", "openai_agent": return "ai-openai"
+        // Codex wears OpenAI's mark, as in web's `HARNESS_AGENTS` (ADEV-1138).
+        case "openai", "openai_agent", "codex", "codex_agent": return "ai-openai"
         case "gemini", "gemini_agent": return "ai-gemini"
         case "copilot", "copilot_agent": return "ai-copilot"
         case "muse", "muse_agent": return "ai-muse"

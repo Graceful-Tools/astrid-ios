@@ -366,10 +366,10 @@ final class WebParityCaptureUITests: XCTestCase {
 
             let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
             UITestLaunch.tapCenter(try webQuickAdd(web, screen).options)
-            // Only this sheet says it (en.json `tasks.noOneAssigned`).
-            // WebKit folds the row's two lines into its button's label ("U Unassigned No one assigned").
+            // Only this sheet says it on this page. The row lost its second line, "No one assigned",
+            // on 2026-12-22 (web ADEV-1127).
             let unassigned = web.webViews.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", "No one assigned")).firstMatch
+                .matching(NSPredicate(format: "label CONTAINS %@", "Unassigned")).firstMatch
             guard unassigned.waitForExistence(timeout: 10) else {
                 capture(web, "\(screen)-web-unreached")
                 throw UITestFailure("The web's quick add options never opened")
