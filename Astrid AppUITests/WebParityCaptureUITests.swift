@@ -174,10 +174,6 @@ final class WebParityCaptureUITests: XCTestCase {
                 throw UITestFailure("The app's sidebar never showed its Settings button")
             }
             UITestLaunch.tapCenter(gear)
-            // An iPad in portrait opens Settings behind the drawer and leaves the drawer open
-            // (found by this check; the iPhone closes it), so close it as a person would.
-            let dismiss = native.descendants(matching: .any).matching(identifier: "sidebar.drawerDismiss").firstMatch
-            if dismiss.waitForExistence(timeout: 2) { UITestLaunch.tapCenter(dismiss) }
             let profile = native.descendants(matching: .any).matching(identifier: "settings.profile").firstMatch
             guard waitUntilHittable(profile) else {
                 capture(native, "\(screen)-app-unreached")

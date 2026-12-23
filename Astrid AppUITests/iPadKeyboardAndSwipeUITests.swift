@@ -277,6 +277,42 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(toggle.frame.maxX, window.maxX + 1, "the button runs off the window")
     }
 
+    /// ADEV-1108: in portrait the gear opened Settings behind the drawer and left the drawer over
+    /// it. A tap in the sidebar opens its page and closes the drawer, as a list's row does.
+    @MainActor
+    func test_ADEV1108_theGearClosesTheDrawer() throws {
+        launchLocal()
+        try tapInDrawer("sidebar.settings", name: "gear")
+        XCTAssertTrue(app.staticTexts["Settings"].firstMatch.waitForExistence(timeout: 5), "Settings did not open")
+    }
+
+    /// ADEV-1108, the same path from the user card. Needs an account: without one it offers sign-in.
+    @MainActor
+    func test_ADEV1108_theUserCardClosesTheDrawer() throws {
+        XCUIDevice.shared.orientation = .portrait
+        app = UITestLaunch.makeApp()
+        app.launch()
+        try UITestLaunch.skipUnlessSignedIn(app)
+        XCTAssertTrue(UITestLaunch.waitForTaskList(app, timeout: 20), "the task list never appeared")
+        try tapInDrawer("sidebar.userCard", name: "user card")
+    }
+
+    /// Opens the portrait drawer with the menu, taps `identifier` in it and expects it to close.
+    @MainActor
+    private func tapInDrawer(_ identifier: String, name: String) throws {
+        let drawerDismiss = app.descendants(matching: .any).matching(identifier: "sidebar.drawerDismiss").firstMatch
+        let menu = app.buttons["taskList.menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "no hamburger")
+        menu.tap()
+        XCTAssertTrue(drawerDismiss.waitForExistence(timeout: 3), "the hamburger did not open the drawer")
+        let button = app.buttons[identifier].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "no \(name) in the drawer")
+        UITestLaunch.tapCenter(button)
+        let closed = UITestLaunch.waitForDisappearance(drawerDismiss, timeout: 4)
+        attach("ADEV-1108 after the \(name)")
+        XCTAssertTrue(closed, "the \(name) left the drawer open over its page")
+    }
+
     @MainActor
     private func addThreeTasks() throws {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
