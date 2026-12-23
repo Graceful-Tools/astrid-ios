@@ -60,8 +60,6 @@ enum iPadPaneLayout {
     /// The messages pane's width beside a BOARD. Fixed and narrow, so the board's columns get
     /// the room — the same 320pt web gives it (AITD-485).
     static let messagesWidthBesideBoard: CGFloat = 320
-    /// What a hidden messages pane leaves behind: a rail just wide enough for the show button.
-    static let messagesRailWidth: CGFloat = 48
 
     /// Does the list-messages pane belong on screen for this selection?
     ///
@@ -70,8 +68,8 @@ enum iPadPaneLayout {
     /// A full-screen board still keeps the whole window. Messages replacing the list is a
     /// one-column behaviour; here it sits beside it.
     ///
-    /// Whether the user has HIDDEN the pane is not asked here: a hidden pane is still on screen
-    /// as its rail, which is what `widths` draws.
+    /// Whether the user has HIDDEN the pane is not asked here: a hidden pane still belongs to this
+    /// selection, which is why the header offers the button that shows it (ADEV-1130).
     static func showsMessages(columns: Int, viewMode: HeaderToggleSegment,
                               listId: String?, boardFullScreen: Bool) -> Bool {
         guard viewMode == .list || viewMode == .board, !boardFullScreen else { return false }
@@ -205,14 +203,12 @@ enum iPadPaneLayout {
         // In 2-column the picker is the sliding drawer, so it costs no width; hidden, neither.
         let sidebar = columns >= 3 && !sidebarHidden ? pickerWidth(total: total, columns: columns) : 0
         let remaining = total - sidebar
-        guard showsMessages else {
+        // Hidden, the pane takes no room at all: its button is in the list's header (ADEV-1130).
+        guard showsMessages, !messagesHidden else {
             return Panes(sidebar: sidebar, list: remaining, messages: 0)
         }
         let share = remaining * (columns >= 3 ? threeColumnMessagesShare : twoColumnMessagesShare)
-        // In a window narrower than the rail, the rail takes it all and the list gets nothing,
-        // rather than a negative width.
-        let messages = min(remaining, messagesHidden ? messagesRailWidth
-            : besideBoard ? min(messagesWidthBesideBoard, share) : share)
+        let messages = besideBoard ? min(messagesWidthBesideBoard, share) : share
         return Panes(sidebar: sidebar, list: remaining - messages, messages: messages)
     }
 
@@ -228,7 +224,7 @@ enum iPadPaneLayout {
     /// and leaves its sidebar alone (42013da7); the iPad says the same thing with the same two
     /// glyphs. In 2-column the picker is a sliding drawer costing no width, so this is the window.
     ///
-    /// A hidden pane is a rail and a pane beside a board is deliberately narrow — neither is
+    /// A hidden pane has no width and a pane beside a board is deliberately narrow — neither is
     /// room for a task, so both fall back to that share too (AITD-485).
     static func detailWidth(total: CGFloat, columns: Int, showsMessages: Bool,
                             isFullScreen: Bool = false,
@@ -245,4 +241,10 @@ enum iPadPaneLayout {
         }
         return columns >= 3 ? total * 0.40 : total * 0.50
     }
+}
+
+/// The messages pane's icon on iPad and the Mac: a window with a rail, and nothing drawn in the rail
+/// (ADEV-1130; `sidebar.right` puts lines of content there).
+enum MessagesPaneIcon {
+    static let systemName = "rectangle.trailingthird.inset.filled"
 }
