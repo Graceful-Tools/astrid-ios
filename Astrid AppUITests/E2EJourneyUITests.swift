@@ -22,6 +22,7 @@ import XCTest
 /// | 11 offline Outbox | creates its own |
 /// | 12 search, sign out | classic "open task 3" |
 /// | 13 share extension hand-off | creates its own |
+/// | 14 settings gear colour | `lists.board` (its completion filter, put back after) |
 ///
 /// Journeys 1 and 6 live with the tests they extend: `SignedInPreconditionUITests` and
 /// `TaskDueDateClearUITests`.
@@ -391,7 +392,85 @@ final class E2EJourneyUITests: XCTestCase {
         }
     }
 
+    // MARK: - 14. The settings gear
+
+    /// The settings gear is one colour within a theme, whichever view a filtered list is in
+    /// (ADEV-1165). With "hide completed" on, it was blue on the list and in messages and white on
+    /// the board, which ignores that filter.
+    @MainActor
+    func test14_ADEV1165_theSettingsGearIsOneColourInEveryViewAndTheme() throws {
+        let board = try XCTUnwrap(fixtures.lists.board, "the run seeds a board")
+        try UITestAPI.setCompletionFilter("incomplete", onList: board.id)
+        defer { try? UITestAPI.setCompletionFilter("default", onList: board.id) }
+
+        for theme in ["light", "dark", "ocean"] {
+            app = UITestLaunch.makeApp()
+            // `-key value` is what `@AppStorage("themeMode")` reads for this launch.
+            app.launchArguments += ["-themeMode", theme]
+            try launchSignedIn()
+            try openList(board.id)
+            for view in ["Board", "List", "Messages"] {
+                try switchView(to: view)
+                let gear = try element("listSettingsButton")
+                if view == "List" {
+                    XCTAssertEqual(gear.value as? String, "Filtered", "\(theme): the filter is on")
+                }
+                attachScreenshot("ADEV-1165 \(theme) \(view)")
+                let ink = try GearInk(gear.screenshot())
+                XCTAssertGreaterThan(ink.contrast, 100, "\(theme) \(view): no gear was drawn")
+                XCTAssertLessThan(ink.saturation, 80, "\(theme) \(view): the gear is tinted")
+            }
+            app.terminate()
+        }
+    }
+
+    /// How strongly a small picture of an icon is drawn, and how coloured: the widest gap between
+    /// two pixels' brightness, and the widest gap between one pixel's channels. The accent inks
+    /// (#1D4ED8, #60A5FA) have a gap of over 150; no theme's text colour is over 22.
+    private struct GearInk {
+        let contrast: Int
+        let saturation: Int
+
+        init(_ screenshot: XCUIScreenshot) throws {
+            let image = try XCTUnwrap(screenshot.image.cgImage)
+            var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+            let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height,
+                                              bitsPerComponent: 8, bytesPerRow: image.width * 4, space: space,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                return true
+            }
+            XCTAssertTrue(drawn, "the gear's picture could not be read")
+            var darkest = 255, lightest = 0, widest = 0
+            for start in stride(from: 0, to: pixels.count, by: 4) {
+                let red = Int(pixels[start]), green = Int(pixels[start + 1]), blue = Int(pixels[start + 2])
+                darkest = min(darkest, green)
+                lightest = max(lightest, green)
+                widest = max(widest, max(red, green, blue) - min(red, green, blue))
+            }
+            contrast = lightest - darkest
+            saturation = widest
+        }
+    }
+
     // MARK: - Steps
+
+    /// Show the open list as `view` ("List", "Board" or "Messages"), from the header's menu.
+    @MainActor
+    private func switchView(to view: String) throws {
+        let rotator = try element("taskList.viewModeRotator")
+        guard rotator.value as? String != view else { return }
+        rotator.tap()
+        let option = app.buttons[view].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "the view menu offers \(view)")
+        option.tap()
+        try waitFor("the list to show as \(view)") {
+            (self.app.buttons["taskList.viewModeRotator"].firstMatch.value as? String) == view
+        }
+    }
 
     @MainActor
     private func launchSignedIn() throws {
