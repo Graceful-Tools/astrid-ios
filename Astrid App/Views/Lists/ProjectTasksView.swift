@@ -87,8 +87,7 @@ struct ProjectTasksView: View {
         .accessibilityIdentifier("projectView.\(projectId)")
     }
 
-    /// A list's floating header (ADEV-869), the one `SurfaceHeader` (ADEV-955), and on iPad the
-    /// same full-screen button beside the list/board switch.
+    /// A list's floating header (ADEV-869), the one `SurfaceHeader` (ADEV-955).
     private var header: some View {
         SurfaceHeader(showsMenu: onMenuTap != nil, onMenuTap: onMenuTap) {
             Text(verbatim: project?.name ?? "")
@@ -101,8 +100,7 @@ struct ProjectTasksView: View {
         }
     }
 
-    /// Which controls the project header draws: astrid-core's `surfaceHeader` answer, in its
-    /// order, full screen included (a board in the split layout, ADEV-997).
+    /// Which controls the project header draws: astrid-core's `surfaceHeader` answer, in its order.
     private var headerControls: [SurfaceHeaderPlan.ProjectControl] {
         let canManage = project.map {
             ListProjectControl.offersEdit(of: $0, userId: AuthManager.shared.userId, offered: ListProjectControl.isOffered)
@@ -123,8 +121,6 @@ struct ProjectTasksView: View {
                 get: { viewSegment },
                 set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
                 hasBoard: true, includesMessages: false)
-        case .boardFullScreen:
-            BoardFullScreenButton()
         case .sort:
             sortMenu
         case .settings:

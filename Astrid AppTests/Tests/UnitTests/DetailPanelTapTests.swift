@@ -48,16 +48,4 @@ final class DetailPanelTapTests: XCTestCase {
         XCTAssertEqual(DetailPanelTap.selection(after: .panel("a"), tapped: a)?.id, "a")
         XCTAssertNil(DetailPanelTap.selection(after: .panel(nil), tapped: a))
     }
-
-    /// ADEV-869 — "Project board view should work exactly like list board view!": a project's
-    /// board goes full screen as a list's board does (ADEV-861 had kept it out, with no control).
-    /// A list view of either never loses its picker.
-    func testADEV869_aProjectBoardGoesFullScreenLikeAListBoard() {
-        let project = ProjectViewRule.selectionId(for: "p1")
-        XCTAssertTrue(iPadPaneLayout.isBoardFullScreen(flag: true, viewMode: .board, selectionId: "list-1"))
-        XCTAssertTrue(iPadPaneLayout.isBoardFullScreen(flag: true, viewMode: .board, selectionId: project))
-        XCTAssertFalse(iPadPaneLayout.isBoardFullScreen(flag: true, viewMode: .list, selectionId: "list-1"))
-        XCTAssertFalse(iPadPaneLayout.isBoardFullScreen(flag: true, viewMode: .list, selectionId: project))
-        XCTAssertFalse(iPadPaneLayout.isBoardFullScreen(flag: false, viewMode: .board, selectionId: project))
-    }
 }

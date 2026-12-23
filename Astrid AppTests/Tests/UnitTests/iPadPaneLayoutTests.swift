@@ -22,7 +22,7 @@ final class iPadPaneLayoutTests: XCTestCase {
     func testListViewShowsMessagesInBothLayouts() {
         for columns in [2, 3] {
             XCTAssertTrue(iPadPaneLayout.showsMessages(columns: columns, viewMode: .list,
-                                                       listId: "list-1", boardFullScreen: false),
+                                                       listId: "list-1"),
                           "\(columns)-column list view must show list messages")
         }
     }
@@ -34,16 +34,15 @@ final class iPadPaneLayoutTests: XCTestCase {
     func testAITD485_boardKeepsTheMessagesPaneBesideIt() {
         for columns in [2, 3] {
             XCTAssertTrue(iPadPaneLayout.showsMessages(columns: columns, viewMode: .board,
-                                                       listId: "list-1", boardFullScreen: false))
+                                                       listId: "list-1"))
         }
     }
 
     /// Beside a board the pane is a fixed narrow column, so the board's columns get the width.
     func testAITD485_messagesBesideABoardAreNarrowerThanBesideAList() {
-        let list = iPadPaneLayout.widths(total: 1366, columns: 3, showsMessages: true,
-                                         boardFullScreen: false)
+        let list = iPadPaneLayout.widths(total: 1366, columns: 3, showsMessages: true)
         let board = iPadPaneLayout.widths(total: 1366, columns: 3, showsMessages: true,
-                                          boardFullScreen: false, besideBoard: true)
+                                          besideBoard: true)
         XCTAssertEqual(board.messages, iPadPaneLayout.messagesWidthBesideBoard)
         XCTAssertLessThan(board.messages, list.messages)
         XCTAssertEqual(board.sidebar + board.list + board.messages, 1366, accuracy: 0.001)
@@ -54,7 +53,7 @@ final class iPadPaneLayoutTests: XCTestCase {
         for columns in [2, 3] {
             for besideBoard in [false, true] {
                 let panes = iPadPaneLayout.widths(total: 1024, columns: columns, showsMessages: true,
-                                                  boardFullScreen: false, messagesHidden: true,
+                                                  messagesHidden: true,
                                                   besideBoard: besideBoard)
                 XCTAssertEqual(panes.messages, 0)
                 XCTAssertEqual(panes.sidebar + panes.list + panes.messages, 1024, accuracy: 0.001)
@@ -65,11 +64,8 @@ final class iPadPaneLayoutTests: XCTestCase {
     /// Hiding the pane is not a way to lose the list picker or summon a pane that isn't there.
     func testAITD485_hidingChangesNothingWhereThereIsNoMessagesPane() {
         XCTAssertEqual(iPadPaneLayout.widths(total: 1024, columns: 3, showsMessages: false,
-                                             boardFullScreen: false, messagesHidden: true),
-                       iPadPaneLayout.widths(total: 1024, columns: 3, showsMessages: false,
-                                             boardFullScreen: false))
-        XCTAssertEqual(iPadPaneLayout.widths(total: 1024, columns: 3, showsMessages: true,
-                                             boardFullScreen: true, messagesHidden: true).messages, 0)
+                                             messagesHidden: true),
+                       iPadPaneLayout.widths(total: 1024, columns: 3, showsMessages: false))
     }
 
     /// A task must never open into a hidden pane, or into the narrow column beside a board.
@@ -88,14 +84,14 @@ final class iPadPaneLayoutTests: XCTestCase {
     func testOnlyListsWithAChannelShowMessages() {
         for listId in ["search", "shared", "favorites", "settings", "profile"] {
             XCTAssertFalse(iPadPaneLayout.showsMessages(columns: 3, viewMode: .list,
-                                                        listId: listId, boardFullScreen: false),
+                                                        listId: listId),
                            "\(listId) has no chat channel")
         }
         XCTAssertTrue(iPadPaneLayout.showsMessages(columns: 3, viewMode: .list,
-                                                   listId: "my-tasks", boardFullScreen: false),
+                                                   listId: "my-tasks"),
                       "My Tasks has a virtual channel")
         XCTAssertFalse(iPadPaneLayout.showsMessages(columns: 3, viewMode: .list,
-                                                    listId: nil, boardFullScreen: false))
+                                                    listId: nil))
     }
 
     // MARK: widths
@@ -105,7 +101,7 @@ final class iPadPaneLayoutTests: XCTestCase {
         for columns in [2, 3] {
             for messages in [true, false] {
                 let panes = iPadPaneLayout.widths(total: width, columns: columns,
-                                                  showsMessages: messages, boardFullScreen: false)
+                                                  showsMessages: messages)
                 XCTAssertEqual(panes.sidebar + panes.list + panes.messages, width, accuracy: 0.5,
                                "\(columns)-column, messages=\(messages) does not fill the width")
             }
@@ -115,18 +111,15 @@ final class iPadPaneLayoutTests: XCTestCase {
     /// 3 column is the only one that spends width on a permanently visible list picker; in
     /// 2 column the picker is the sliding drawer, so it takes no room.
     func testOnlyThreeColumnReservesTheListPicker() {
-        XCTAssertGreaterThan(iPadPaneLayout.widths(total: width, columns: 3, showsMessages: true,
-                                                   boardFullScreen: false).sidebar, 0)
-        XCTAssertEqual(iPadPaneLayout.widths(total: width, columns: 2, showsMessages: true,
-                                             boardFullScreen: false).sidebar, 0)
+        XCTAssertGreaterThan(iPadPaneLayout.widths(total: width, columns: 3, showsMessages: true).sidebar, 0)
+        XCTAssertEqual(iPadPaneLayout.widths(total: width, columns: 2, showsMessages: true).sidebar, 0)
     }
 
     /// "Task details appearing over list messages" — the detail panel is exactly as wide as the
     /// messages pane it covers, so opening a task never hides the task list you are working in.
     func testDetailPanelExactlyCoversTheMessagesPane() {
         for columns in [2, 3] {
-            let panes = iPadPaneLayout.widths(total: width, columns: columns, showsMessages: true,
-                                              boardFullScreen: false)
+            let panes = iPadPaneLayout.widths(total: width, columns: columns, showsMessages: true)
             XCTAssertEqual(iPadPaneLayout.detailWidth(total: width, columns: columns,
                                                       showsMessages: true),
                            panes.messages, accuracy: 0.5,
@@ -146,77 +139,21 @@ final class iPadPaneLayoutTests: XCTestCase {
     /// The task list never loses its place to the messages pane.
     func testTheTaskListIsNeverNarrowerThanTheMessagesPane() {
         for columns in [2, 3] {
-            let panes = iPadPaneLayout.widths(total: width, columns: columns, showsMessages: true,
-                                              boardFullScreen: false)
+            let panes = iPadPaneLayout.widths(total: width, columns: columns, showsMessages: true)
             XCTAssertGreaterThanOrEqual(panes.list, panes.messages,
                                         "\(columns)-column: messages must not outgrow the list")
         }
     }
 
-    // MARK: board full screen (item 4)
+    // MARK: the picker is always reachable (AITD-388)
 
-    /// Full screen means full screen: no picker, no messages, board takes the window.
-    func testFullScreenBoardTakesTheWholeWindow() {
-        let panes = iPadPaneLayout.widths(total: width, columns: 3, showsMessages: false,
-                                          boardFullScreen: true)
-        XCTAssertEqual(panes.list, width, accuracy: 0.5)
-        XCTAssertEqual(panes.sidebar, 0)
-        XCTAssertEqual(panes.messages, 0)
-    }
-
-    /// Full screen is a board affordance — it must not strip the picker off a list view.
-    func testFullScreenOnlyAppliesToTheBoard() {
-        XCTAssertGreaterThan(iPadPaneLayout.widths(total: width, columns: 3, showsMessages: true,
-                                                   boardFullScreen: false).sidebar, 0)
-        XCTAssertFalse(iPadPaneLayout.offersFullScreen(viewMode: .list))
-        XCTAssertTrue(iPadPaneLayout.offersFullScreen(viewMode: .board))
-    }
-
-    /// A full-screen board cannot also be showing messages — belt and braces with the caller.
-    func testFullScreenBoardHidesMessages() {
-        XCTAssertFalse(iPadPaneLayout.showsMessages(columns: 3, viewMode: .board,
-                                                    listId: "list-1", boardFullScreen: true))
-    }
-
-    // MARK: the picker is reachable from a full-screen board (AITD-388)
-
-    /// The bug: on 3-column, full screen takes the picker's pane away, and the hamburger in the
-    /// header was wired to nothing there ("the sidebar is always visible" — it no longer is), so
-    /// a full-screen board had no way back to the lists at all.
-    func testFullScreenBoardFallsBackToTheSlidingPicker() {
-        XCTAssertTrue(iPadPaneLayout.showsSlidingPicker(columns: 3, boardFullScreen: true),
-                      "a full-screen board has no picker pane, so the hamburger must open the drawer")
-    }
-
-    /// With the picker pane on screen there is nothing for the hamburger to open — the drawer
-    /// would just cover a list of lists with the same list of lists.
-    func testThreeColumnWithItsPickerPaneHasNoDrawer() {
-        XCTAssertFalse(iPadPaneLayout.showsSlidingPicker(columns: 3, boardFullScreen: false))
-    }
-
-    /// 2-column is the behaviour being matched: the drawer IS the picker there, full screen or not.
-    func testTwoColumnAlwaysUsesTheSlidingPicker() {
-        for fullScreen in [true, false] {
-            XCTAssertTrue(iPadPaneLayout.showsSlidingPicker(columns: 2, boardFullScreen: fullScreen),
-                          "2-column has no picker pane, so the drawer is the only picker")
-        }
-    }
-
-    /// The rule that makes the bug impossible to reintroduce: a layout that spends no width on
-    /// the picker must offer the drawer. Lists are never unreachable.
-    func testWhereverThePickerHasNoPaneTheDrawerStandsIn() {
+    /// 3-column has the picker's pane; 2-column spends no width on it, so the drawer is the picker.
+    /// A layout with neither would leave no way back to the lists.
+    func testThePickerIsAPaneOrADrawerNeverNeither() {
         for columns in [2, 3] {
-            for fullScreen in [true, false] {
-                let panes = iPadPaneLayout.widths(total: width, columns: columns,
-                                                  showsMessages: false, boardFullScreen: fullScreen)
-                if panes.sidebar == 0 {
-                    XCTAssertTrue(
-                        iPadPaneLayout.showsSlidingPicker(columns: columns,
-                                                          boardFullScreen: fullScreen),
-                        "\(columns)-column, fullScreen=\(fullScreen): no picker pane and no drawer"
-                    )
-                }
-            }
+            let panes = iPadPaneLayout.widths(total: width, columns: columns, showsMessages: false)
+            XCTAssertEqual(iPadPaneLayout.showsSlidingPicker(columns: columns), panes.sidebar == 0,
+                           "\(columns)-column")
         }
     }
 
@@ -277,7 +214,7 @@ final class iPadPaneLayoutTests: XCTestCase {
             for columns in [2, 3] {
                 for (hidden, beside) in [(false, false), (true, false), (false, true)] {
                     let panes = iPadPaneLayout.widths(total: total, columns: columns,
-                                                      showsMessages: true, boardFullScreen: false,
+                                                      showsMessages: true,
                                                       messagesHidden: hidden, besideBoard: beside)
                     for dimension in [panes.sidebar, panes.list, panes.messages] {
                         XCTAssertTrue(dimension.isFinite, "total=\(total) columns=\(columns) hidden=\(hidden)")
@@ -292,8 +229,6 @@ final class iPadPaneLayoutTests: XCTestCase {
                     }
                 }
             }
-            let full = iPadPaneLayout.widths(total: total, columns: 3, showsMessages: false, boardFullScreen: true)
-            XCTAssertTrue(full.list.isFinite && full.list >= 0, "full screen, total=\(total)")
             let safe = iPadPaneLayout.frameDimension(total)
             XCTAssertTrue(safe.isFinite && safe >= 0, "frameDimension(\(total))")
         }
@@ -302,7 +237,7 @@ final class iPadPaneLayoutTests: XCTestCase {
     /// The panes still add up to the window when it is a real size: clamping must not change a
     /// normal layout.
     func testADEV_447ClampingLeavesANormalWindowAlone() {
-        let panes = iPadPaneLayout.widths(total: width, columns: 3, showsMessages: true, boardFullScreen: false)
+        let panes = iPadPaneLayout.widths(total: width, columns: 3, showsMessages: true)
         XCTAssertEqual(panes.sidebar + panes.list + panes.messages, width, accuracy: 0.001)
         XCTAssertEqual(iPadPaneLayout.frameDimension(width), width)
     }
@@ -346,7 +281,7 @@ final class ADEV877FoldAlignedTwoColumnTests: XCTestCase {
     private let width: CGFloat = 1_766  // an unfolded Duo-sized window; any width splits the same
 
     func testADEV_877TaskListEndsAtTheFoldBesideMessages() {
-        let panes = iPadPaneLayout.widths(total: width, columns: 2, showsMessages: true, boardFullScreen: false)
+        let panes = iPadPaneLayout.widths(total: width, columns: 2, showsMessages: true)
         XCTAssertEqual(panes.list, width / 2, accuracy: 0.5)
         XCTAssertEqual(panes.messages, width / 2, accuracy: 0.5)
     }

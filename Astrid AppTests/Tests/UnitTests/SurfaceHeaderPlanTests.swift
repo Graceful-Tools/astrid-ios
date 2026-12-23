@@ -27,8 +27,8 @@ final class SurfaceHeaderPlanTests: XCTestCase {
 
     func testADEV958_controlsAreDrawnInCoresOrderWhateverOrderTheyAreGiven() {
         XCTAssertEqual(SurfaceHeaderPlan.arrange([(.gear, "gear"), (.viewSwitch, "switch"), (.funnel, "funnel"),
-                                                  (.fullScreen, "fullScreen"), (.copy, "copy")]),
-                       ["copy", "switch", "fullScreen", "funnel", "gear"])
+                                                  (.copy, "copy")]),
+                       ["copy", "switch", "funnel", "gear"])
     }
 
     // MARK: the iOS list header
@@ -47,11 +47,13 @@ final class SurfaceHeaderPlanTests: XCTestCase {
         XCTAssertEqual(list(hasBoard: true, pinned: true), [.viewModeRotator, .listSettings])
     }
 
-    func testADEV997_listHeader_aBoardBesideItsMessagesGoesFullScreen() {
-        XCTAssertEqual(list(hasBoard: true, onBoard: true, pinned: true),
-                       [.viewModeRotator, .boardFullScreen, .listSettings])
-        XCTAssertEqual(list(hasBoard: true, onBoard: true, pinned: false), [.viewModeRotator, .listSettings],
-                       "iPhone: no full screen")
+    /// ADEV-1159: an iPad board had a full-screen button that did what the hamburger does.
+    func testADEV1159_listHeader_aBoardHasItsListsHeader() {
+        for pinned in [true, false] {
+            XCTAssertEqual(list(hasBoard: true, onBoard: true, pinned: pinned),
+                           list(hasBoard: true, onBoard: false, pinned: pinned))
+            XCTAssertEqual(list(hasBoard: true, onBoard: true, pinned: pinned), [.viewModeRotator, .listSettings])
+        }
     }
 
     func testADEV997_listHeader_aFeaturedListOffersCopyAlone() {
@@ -74,13 +76,13 @@ final class SurfaceHeaderPlanTests: XCTestCase {
 
     // MARK: the iOS project header
 
-    func testADEV997_projectHeader_isTheSwitchThenFullScreenThenSortThenTheGear() {
+    func testADEV1159_projectHeader_isTheSwitchThenSortThenTheGearOnABoardToo() {
         XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: false, wide: true, settingsOffered: true),
                        [.viewSwitch, .sort, .settings])
         XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: false, onBoard: true, wide: true, settingsOffered: true),
-                       [.viewSwitch, .boardFullScreen, .sort, .settings], "a member keeps the gear")
+                       [.viewSwitch, .sort, .settings], "an iPad board; a member keeps the gear")
         XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: true, wide: false, settingsOffered: true),
-                       [.viewSwitch, .sort, .settings], "no full screen on an iPhone")
+                       [.viewSwitch, .sort, .settings], "an iPhone board")
         XCTAssertEqual(SurfaceHeaderPlan.projectHeader(canManage: true, onBoard: false, wide: true, settingsOffered: false),
                        [.viewSwitch, .sort], "no gear without Project Mode")
     }
@@ -89,7 +91,7 @@ final class SurfaceHeaderPlanTests: XCTestCase {
 
     func testADEV997_withoutTheCoreTheHeaderKeepsEveryControlItCouldHave() {
         XCTAssertEqual(SurfaceHeaderPlan.fallback(.init(surface: .list, view: .board)),
-                       [.title, .viewSwitch, .fullScreen, .gear])
+                       [.title, .viewSwitch, .gear])
         XCTAssertEqual(SurfaceHeaderPlan.fallback(.init(surface: .list, featured: true)), [.title, .copy])
         XCTAssertEqual(SurfaceHeaderPlan.fallback(.init(surface: .systemList)), [.title, .funnel])
     }

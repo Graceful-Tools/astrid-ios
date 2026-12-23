@@ -333,10 +333,10 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
 
     /// The app on an empty project's board, no account (`UITestSession.projectBoardArgument`).
     @MainActor
-    private func launchBoard(_ orientation: UIDeviceOrientation) {
+    private func launchBoard(_ orientation: UIDeviceOrientation, extraArguments: [String] = []) {
         XCUIDevice.shared.orientation = orientation
         app = UITestLaunch.makeApp(offline: true)
-        app.launchArguments += [UITestLaunch.projectBoardArgument]
+        app.launchArguments += [UITestLaunch.projectBoardArgument] + extraArguments
         app.launch()
         let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
         if local.waitForExistence(timeout: 10) { local.tap() }
@@ -460,6 +460,17 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         attach("ADEV-1145 landscape board shown")
         XCTAssertTrue(addList.exists, "a swipe right at the first column did not bring the pane back")
         XCTAssertEqual(menu.frame.minX, shownX, accuracy: 12, "the pane did not come back to its place")
+    }
+
+    /// ADEV-1159: a board's full-screen button did what the hamburger does, so it is gone. An iPad
+    /// whose board was left in full screen (the state was remembered) opens with its lists in view.
+    @MainActor
+    func test_ADEV1159_aBoardHasNoFullScreenButtonAndIsNotLeftInFullScreen() throws {
+        launchBoard(.landscapeLeft, extraArguments: ["-iPadBoardFullScreen", "YES", "-iPadSidebarHidden", "NO"])
+        attach("ADEV-1159 landscape board")
+        XCTAssertFalse(app.buttons["board.fullScreen"].exists, "the full-screen button is still in the header")
+        XCTAssertTrue(addList.waitForExistence(timeout: 5), "the board opened in full screen, with no lists")
+        XCTAssertGreaterThan(menu.frame.minX, addList.frame.minX, "the lists' pane is not beside the board")
     }
 
     /// Settings has no hamburger in landscape, so a pane swiped away there needs the swipe back.

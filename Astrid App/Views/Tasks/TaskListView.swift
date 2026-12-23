@@ -392,7 +392,7 @@ struct TaskListView: View {
 
     /// Which controls the list header draws: astrid-core's `surfaceHeader` answer, in its order
     /// (ADEV-997: core's rule is iOS's header). The rotator (list → messages → board) is offered
-    /// while it has somewhere to turn to; full screen drops the picker and the messages pane.
+    /// while it has somewhere to turn to.
     private var headerControls: [SurfaceHeaderPlan.ListControl] {
         guard selectedListId != nil else { return [] }
         return SurfaceHeaderPlan.listHeader(
@@ -433,8 +433,6 @@ struct TaskListView: View {
                 hasBoard: selectedList?.projectId != nil,
                 includesMessages: !messagesArePinnedBeside
             )
-        case .boardFullScreen:
-            BoardFullScreenButton()
         case .myTasksFilter:
             // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
             let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
