@@ -156,6 +156,14 @@ enum UITestAPI {
         return task
     }
 
+    /// Set a list's completion filter ("incomplete" hides completed; "default" is off), as another
+    /// device would (ADEV-1165).
+    static func setCompletionFilter(_ value: String, onList id: String) throws {
+        guard try send("PUT", "/api/v1/lists/\(id)", body: ["filterCompletion": value]) != nil else {
+            throw UITestFailure("PUT /api/v1/lists/\(id) found no list")
+        }
+    }
+
     // MARK: - Transport
 
     /// Rename a task the way another of the account's apps would: the write names a client of

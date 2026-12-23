@@ -248,6 +248,28 @@ export const rules = [
     },
   },
   {
+    id: 'settings-gear-one-colour',
+    why: 'ADEV-1165: the settings gear is one colour within a theme, in every view of a list. "Hide completed" is a filter on the list and not on the board, so a gear tinted while filters are on turned from blue to white with the view. VoiceOver says "Filtered"; the gear does not change.',
+    run(ctx) {
+      const dirs = ['Astrid App/Views', 'Astrid Mac/App', 'Astrid Mac/Views']
+      const violations = []
+      for (const file of ctx.files(dirs)) {
+        const lines = ctx.read(file).split('\n').map((l) => l.replace(/\/\/.*$/, ''))
+        lines.forEach((line, i) => {
+          if (!/"gearshape"|\bsettingsSymbol\b|systemImage: Self\.symbol\b/.test(line)) return
+          // The gear's own modifiers, up to the next view.
+          for (let j = i; j < lines.length && (j === i || lines[j].trim().startsWith('.')); j++) {
+            const colour = lines[j].match(/\.(?:foregroundColor|foregroundStyle|tint)\((.*)$/)
+            if (colour && /\?|accent/i.test(colour[1])) {
+              violations.push({ file, line: j + 1, message: 'tints the settings gear by state — draw it in the theme\'s text colour, always' })
+            }
+          }
+        })
+      }
+      return [...missingDirs(ctx, dirs), ...violations]
+    },
+  },
+  {
     id: 'ui-calls-a-service',
     why: 'ASTRID.md §0 rule 1: UI and utility code reach the backend through the service layer, on both targets (AITD-319). Widened from six audited views to every view.',
     run(ctx) {

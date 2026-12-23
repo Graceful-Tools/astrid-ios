@@ -3,8 +3,8 @@
 //  and the board (ADEV-702).
 //
 //  Since core ADEV-695 (CONTRACTS D76) the board follows the opened list's filters, so a board
-//  with hidden cards would otherwise look complete. The header's settings button shows this
-//  state in both modes. The board ignores the completion filter (Done and its window decide), so
+//  with hidden cards would otherwise look complete. The header's settings button tells VoiceOver
+//  in both modes; it looks the same either way (ADEV-1165). The board ignores the completion filter (Done and its window decide), so
 //  `hidesTasksOnBoard` leaves it out; the list view counts it.
 
 import Foundation
@@ -45,8 +45,9 @@ enum ListViewFilters {
     }
 
     /// The list settings button's glyph, on iOS and the Mac: always the gear, as a list, a board
-    /// and messages (ADEV-1165). Filters that hide tasks tint it and never swap it: "hide
-    /// completed" counts only on the list, so a swapped glyph changed with the view.
+    /// and messages, in the theme's text colour (ADEV-1165). Filters that hide tasks neither swap
+    /// nor tint it: "hide completed" counts only on the list, so either changed with the view.
+    /// `check:contracts` (`settings-gear-one-colour`) holds the colour.
     static let settingsSymbol = "gearshape"
 
     /// The header button's accessibility value: "Filtered" (core key `filter.button.active`, as

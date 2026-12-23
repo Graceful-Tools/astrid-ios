@@ -96,11 +96,11 @@ struct MacListSettingsButton: View {
     var onBoard = false
     var onDelete: (TaskList) -> Void = { _ in }
     @ObservedObject private var listService = ListService.shared
-    @ThemedPalette private var palette
 
     /// A gear, the Mac's settings glyph (AITD-522). It was `slider.horizontal.3`, which beside
     /// the filter button read as a second filter.
-    /// Filters that hide tasks (ADEV-702) tint it, as on iOS; the glyph stays the gear (ADEV-1165).
+    /// Filters that hide tasks (ADEV-702) change neither glyph nor colour, as on iOS (ADEV-1165);
+    /// VoiceOver says "Filtered".
     static let symbol = ListViewFilters.settingsSymbol
 
     /// A plain button, not a `Menu` (AITD-553).
@@ -111,7 +111,7 @@ struct MacListSettingsButton: View {
         let filtered = ListViewFilters.hidesTasks(current, onBoard: onBoard)
         Button { isPresented.toggle() } label: {
             Label(NSLocalizedString("lists.list_settings", comment: ""), systemImage: Self.symbol)
-                .foregroundStyle(filtered ? AnyShapeStyle(palette.accentInk) : AnyShapeStyle(.primary))
+                .foregroundStyle(.primary)
         }
         .help(NSLocalizedString("lists.list_settings", comment: ""))
         .accessibilityIdentifier("board.listSettings")
