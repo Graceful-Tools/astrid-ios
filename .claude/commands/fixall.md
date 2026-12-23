@@ -675,6 +675,14 @@ chain starts the next run at once while Ready still holds work.
   If a change lowers a count, run `npm run design:metrics -- --update` in the same commit, so
   the next change can't quietly spend the gain.
 
+- **A visible change is captured beside the web** (ADEV-1018). When a change moves something a
+  person sees on a screen `npm run parity:check` covers, run it for those screens
+  (`npm run parity:check -- --screens list,board`), open the pictures, and attach them to the task
+  with `upload-task-attachment.ts`. Name each difference that `summary.md` does not list as agreed.
+  A bug fix also looks at the other side for the same bug. The loop runs the full set every night
+  and files a web-board task for a screen that moved apart (`npm run parity:nightly`), so a change
+  meant to move one side says so on its task.
+
 - **Fix the pattern, not the place** (ADEV-956; the rule is in [ASTRID.md](../../ASTRID.md) §1).
   Before the strategy comment, name the pattern and every surface that shows it, iOS and Mac
   and the share extension. Fix it in core or the one shared view, not in the screen the task
