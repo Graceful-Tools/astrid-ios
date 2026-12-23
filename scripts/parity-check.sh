@@ -12,7 +12,8 @@
 # holds the table). A low score is a finding to look at, not a failure.
 #
 # Screens so far: `list`, task `details`, the project `board`, and on the iPhone and iPad only,
-# `settings` and the open `sidebar`. Each is captured in every variant:
+# `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up) and
+# quick add's `options` sheet. Each is captured in every variant:
 # the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
 # since neither follows the system appearance. The Mac has no landscape, so those are left out
@@ -38,7 +39,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,sidebar"
+SCREENS="list,details,board,settings,sidebar,quickadd,options"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -94,14 +95,16 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-if [[ ! "$SCREENS" =~ ^(list|details|board|settings|sidebar)(,(list|details|board|settings|sidebar))*$ ]]; then
-    result "FAILED — --screens takes a comma list of list, details, board, settings or sidebar; got: $SCREENS"
+SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options"
+if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
+    result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
 fi
 
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
-# The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page) and
-# `sidebar` (open in every other Mac capture).
+# The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page),
+# `sidebar` (open in every other Mac capture), and `quickadd` and `options` (no on-screen keyboard
+# or sheet there).
 ONLY_TESTING=()
 MAC_ONLY_TESTING=()
 MAC_LEFT_OUT=""
@@ -113,10 +116,12 @@ for screen in "${SCREEN_LIST[@]}"; do
         board) test_name="testADEV1018_projectBoard" ;;
         settings) test_name="testADEV1018_settings" ;;
         sidebar) test_name="testADEV1018_sidebar" ;;
+        quickadd) test_name="testADEV1018_quickAdd" ;;
+        options) test_name="testADEV1018_quickAddOptions" ;;
     esac
     ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
     case "$screen" in
-        settings|sidebar) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|sidebar|quickadd|options) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
@@ -187,6 +192,7 @@ SESSION_PLIST="$PROJECT_DIR/Astrid AppUITests/UITestSession.plist"
 MAC_SESSION_PLIST="$PROJECT_DIR/Astrid MacUITests/UITestSession.plist"
 source "$SCRIPT_DIR/lib/uitest-session.sh"
 source "$SCRIPT_DIR/lib/mac-ui-ready.sh"
+source "$SCRIPT_DIR/lib/sim-keyboard.sh"
 
 finish() {
     rm -f "$MAC_SESSION_PLIST"
@@ -249,6 +255,9 @@ for entry in "${DEVICES[@]}"; do
             FAILED_DEVICES+=("mac (the test copy was not re-identified)")
             continue
         fi
+    else
+        # A remembered hardware keyboard hides the on-screen one `quickadd` shows (ADEV-214).
+        ensure_software_keyboard "$(sim_udid_for_destination "$destination")"
     fi
 
     echo "Capturing on $kind ($destination)..."
