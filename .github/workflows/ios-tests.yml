@@ -178,7 +178,9 @@ jobs:
           # cookie, and deletes the account when it exits (AITD-527). The shared account it
           # replaces was wiped by every other runner's mint.
           ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:ui -- --destination "${DESTINATION}"
-        timeout-minutes: 30
+        # The suite, then the monkey, which doesn't gate it. At 30 the job was cut off mid-suite
+        # with no failed test and no count (run 51264984177, ADEV-1140).
+        timeout-minutes: 45
 
       - name: Upload UI test results
         uses: actions/upload-artifact@v4
