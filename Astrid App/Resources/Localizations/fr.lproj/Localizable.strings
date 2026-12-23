@@ -180,7 +180,7 @@
 "board.card.completed_on" = "Terminée le %@";
 "board.card.completed_pill" = "✓ le %@";
 "board.card.attention_label" = "A besoin de vous";
-"board.card.attention_agent_stalled" = "L’agent s’est arrêté sans terminer · %@";
+"board.card.attention_agent_stalled" = "L’agent n’a pas fini la tâche · %@";
 "board.card.attention_agent_wake_capped" = "Les agents se réveillaient mutuellement · %@";
 "board.card.working_in_progress" = "En cours · %@";
 "board.card.working_waiting_to_land" = "En attente d’intégration · %@";

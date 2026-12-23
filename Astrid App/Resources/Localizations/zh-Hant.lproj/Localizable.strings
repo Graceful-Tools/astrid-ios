@@ -198,7 +198,7 @@
 "board.card.completed_on" = "完成於 %@";
 "board.card.completed_pill" = "✓ %@";
 "board.card.attention_label" = "需要你處理";
-"board.card.attention_agent_stalled" = "代理未完成就停止了 · %@";
+"board.card.attention_agent_stalled" = "代理未完成任務 · %@";
 "board.card.attention_agent_wake_capped" = "代理不斷互相喚醒 · %@";
 "board.card.working_in_progress" = "進行中 · %@";
 "board.card.working_waiting_to_land" = "等待合併 · %@";

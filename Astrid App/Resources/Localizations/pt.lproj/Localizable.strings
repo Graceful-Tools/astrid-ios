@@ -198,7 +198,7 @@
 "board.card.completed_on" = "Concluída em %@";
 "board.card.completed_pill" = "✓ em %@";
 "board.card.attention_label" = "Precisa de você";
-"board.card.attention_agent_stalled" = "O agente parou sem terminar · %@";
+"board.card.attention_agent_stalled" = "O agente não concluiu a tarefa · %@";
 "board.card.attention_agent_wake_capped" = "Os agentes ficaram acordando uns aos outros · %@";
 "board.card.working_in_progress" = "Em andamento · %@";
 "board.card.working_waiting_to_land" = "Aguardando integração · %@";

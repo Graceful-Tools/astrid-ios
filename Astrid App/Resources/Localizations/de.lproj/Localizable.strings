@@ -308,7 +308,7 @@
 "board.card.completed_on" = "Erledigt am %@";
 "board.card.completed_pill" = "✓ am %@";
 "board.card.attention_label" = "Braucht dich";
-"board.card.attention_agent_stalled" = "Agent hat ohne Abschluss aufgehört · %@";
+"board.card.attention_agent_stalled" = "Agent hat Aufgabe nicht beendet · %@";
 "board.card.attention_agent_wake_capped" = "Agenten haben sich gegenseitig geweckt · %@";
 "board.card.working_in_progress" = "In Arbeit · %@";
 "board.card.working_waiting_to_land" = "Wartet auf Übernahme · %@";

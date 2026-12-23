@@ -1,6 +1,6 @@
 //  MacSharedDesignViewsTests.swift
 //  ADEV-166: one pill, one Done header and one empty state, shared by iOS and the Mac. iOS is the
-//  reference: a pill's wash is iOS's 15%, the Done header is iOS's capsule, and the Mac follows.
+//  reference: the Done header is iOS's capsule, and the Mac follows.
 
 import SwiftUI
 import XCTest
@@ -8,11 +8,12 @@ import XCTest
 
 final class MacSharedDesignViewsTests: XCTestCase {
 
-    func testADEV166_thePillIsTheIOSCapsule() {
-        XCTAssertEqual(AstridPill.fillOpacity, 0.15)
-        XCTAssertEqual(AstridPill.strokeOpacity, 0.4)
-        XCTAssertEqual(AstridPill.strokeWidth, 1)
-        _ = AstridPill(text: "Ready", tint: Theme.success)
+    /// ADEV-1117: the Mac draws the same solid pills as iOS, in core's status fills.
+    func testADEV1117_theMacsStatusPillsAreTheSharedSolidOnes() {
+        for palette in [AstridTokens.light, AstridTokens.dark, AstridTokens.ocean] {
+            XCTAssertEqual(TaskBoardStatusPill.style(for: .ready, palette: palette),
+                           .solid(fill: palette.statusFillReady, text: palette.statusFillText))
+        }
     }
 
     func testADEV166_theMacBuildsTheSharedHeaderBadgeAndEmptyState() {

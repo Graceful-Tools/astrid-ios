@@ -198,7 +198,7 @@
 "board.card.completed_on" = "%@ に完了";
 "board.card.completed_pill" = "✓ %@";
 "board.card.attention_label" = "あなたの対応が必要";
-"board.card.attention_agent_stalled" = "エージェントが完了せずに停止 · %@";
+"board.card.attention_agent_stalled" = "エージェントがタスクを未完了 · %@";
 "board.card.attention_agent_wake_capped" = "エージェント同士が起こし合っていました · %@";
 "board.card.working_in_progress" = "作業中 · %@";
 "board.card.working_waiting_to_land" = "反映待ち · %@";
