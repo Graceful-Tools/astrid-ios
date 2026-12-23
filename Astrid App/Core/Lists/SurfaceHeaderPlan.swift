@@ -2,7 +2,7 @@
 //  The header over a list, a project and a board, on iOS and the Mac: astrid-core's
 //  `surfaceHeader` rule (core ADEV-945, Apple ADEV-958). Since ADEV-997 core's rule IS iOS's header
 //  (iOS wins a divergence), so the core decides which controls show and in what order:
-//  sidebarToggle, title, copy, viewSwitch, fullScreen, funnel, gear. Each platform draws the
+//  sidebarToggle, title, copy, viewSwitch, funnel, gear. Each platform draws the
 //  control it has for each id:
 //  - a list's gear is iOS's one settings button (it turns into a funnel while filters hide tasks);
 //  - a list's viewSwitch is the rotator list → messages → board;
@@ -17,7 +17,7 @@ enum SurfaceHeaderPlan {
     /// Core's one order for every control it has. Every core answer is in this order
     /// (`SurfaceHeaderPlanTests` holds each to it), so a platform control placed on a slot core
     /// left out on that surface (the Mac's sort on a list) still has its place.
-    static let slotOrder: [HeaderControl.ID] = [.sidebarToggle, .title, .copy, .viewSwitch, .fullScreen, .funnel, .gear]
+    static let slotOrder: [HeaderControl.ID] = [.sidebarToggle, .title, .copy, .viewSwitch, .funnel, .gear]
 
     /// What the core offers on this surface, in order; nil when it cannot answer.
     static func offered(_ request: SurfaceHeaderRequest) -> [HeaderControl.ID]? {
@@ -41,8 +41,6 @@ enum SurfaceHeaderPlan {
         case copyList
         /// List → messages → board: core's viewSwitch.
         case viewModeRotator
-        /// iPad board full screen: core's fullScreen.
-        case boardFullScreen
         /// My Tasks' sort and filters: core's funnel.
         case myTasksFilter
         /// A list's settings and filters: core's gear.
@@ -70,7 +68,6 @@ enum SurfaceHeaderPlan {
             switch id {
             case .copy: return hasList ? .copyList : nil
             case .viewSwitch: return .viewModeRotator
-            case .fullScreen: return .boardFullScreen
             case .funnel: return isMyTasks ? .myTasksFilter : nil
             case .gear: return hasList ? .listSettings : nil
             case .sidebarToggle, .title, .unknown: return nil
@@ -84,8 +81,6 @@ enum SurfaceHeaderPlan {
     enum ProjectControl: Hashable {
         /// List / board: core's viewSwitch.
         case viewSwitch
-        /// iPad board full screen: core's fullScreen.
-        case boardFullScreen
         /// The project's sort: core's funnel.
         case sort
         /// Project Settings: core's gear.
@@ -93,7 +88,7 @@ enum SurfaceHeaderPlan {
     }
 
     /// What the iOS project header shows: core's answer, in its order. `wide` is the split
-    /// layout, where a board can go full screen; `settingsOffered` is Project Mode
+    /// layout; `settingsOffered` is Project Mode
     /// (`ProjectSettings.showsGear`).
     static func projectHeader(canManage: Bool, onBoard: Bool, wide: Bool,
                               settingsOffered: Bool) -> [ProjectControl] {
@@ -104,7 +99,6 @@ enum SurfaceHeaderPlan {
         return ids.compactMap { id -> ProjectControl? in
             switch id {
             case .viewSwitch: return .viewSwitch
-            case .fullScreen: return .boardFullScreen
             case .funnel: return .sort
             case .gear: return .settings
             case .sidebarToggle, .title, .copy, .unknown: return nil
@@ -120,9 +114,9 @@ enum SurfaceHeaderPlan {
         switch request.surface {
         case .list:
             if request.featured { return [.title, .copy] }
-            return [.title, .viewSwitch] + (request.view == .board ? [.fullScreen] : []) + [.gear]
+            return [.title, .viewSwitch, .gear]
         case .project:
-            return [.title, .viewSwitch] + (request.view == .board ? [.fullScreen] : []) + [.funnel, .gear]
+            return [.title, .viewSwitch, .funnel, .gear]
         case .systemList, .savedView:
             return [.title, .funnel]
         }

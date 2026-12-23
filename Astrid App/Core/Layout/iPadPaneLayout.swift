@@ -65,52 +65,34 @@ enum iPadPaneLayout {
     ///
     /// Beside a list and beside a board. A board used to lose the pane outright, which left it
     /// with no route to its messages at all — the rotator has no messages step here (AITD-485).
-    /// A full-screen board still keeps the whole window. Messages replacing the list is a
-    /// one-column behaviour; here it sits beside it.
+    /// Messages replacing the list is a one-column behaviour; here it sits beside it.
     ///
     /// Whether the user has HIDDEN the pane is not asked here: a hidden pane still belongs to this
     /// selection, which is why the header offers the button that shows it (ADEV-1130).
     static func showsMessages(columns: Int, viewMode: HeaderToggleSegment,
-                              listId: String?, boardFullScreen: Bool) -> Bool {
-        guard viewMode == .list || viewMode == .board, !boardFullScreen else { return false }
+                              listId: String?) -> Bool {
+        guard viewMode == .list || viewMode == .board else { return false }
         guard let listId, !listId.isEmpty else { return false }
         return !selectionsWithoutChannel.contains(listId)
     }
 
-    /// Is a board taking the whole window right now? The flag persists, so a board you expanded
-    /// stays expanded, but a list view must never lose its picker to it. A project's board goes
-    /// full screen exactly as a list's does, from the same header button (ADEV-869; ADEV-861 had
-    /// kept it out, back when it had no button). `selectionId` stays so the rule reads the same
-    /// for both.
-    static func isBoardFullScreen(flag: Bool, viewMode: HeaderToggleSegment, selectionId: String?) -> Bool {
-        flag && viewMode == .board
-    }
-
-    /// Full screen is a board affordance — offering it on a list view would just hide the picker.
-    static func offersFullScreen(viewMode: HeaderToggleSegment) -> Bool {
-        viewMode == .board
-    }
-
     /// Is the list picker a sliding drawer right now — the thing the hamburger opens?
     ///
-    /// It is whenever the picker has no pane of its own: always in 2-column, where the drawer IS
-    /// the picker, and under a full-screen board in 3-column, where full screen takes the pane
-    /// away (AITD-388). That second case shipped with the hamburger wired to nothing, on the
-    /// reasoning that "the sidebar is always visible in landscape" — which stopped being true the
-    /// moment a board could fill the window, leaving no way back to the lists at all.
-    ///
-    /// The invariant, pinned by the tests: `widths(...).sidebar == 0` implies this is true.
-    static func showsSlidingPicker(columns: Int, boardFullScreen: Bool) -> Bool {
-        columns < 3 || boardFullScreen
+    /// It is wherever the picker has no pane of its own: in 2-column, where the drawer IS the
+    /// picker. 3-column has the pane, which the hamburger hides and shows. A board used to have a
+    /// full-screen button that took the pane away as well; it went in ADEV-1159, because the
+    /// hamburger and the messages button already do both halves of it.
+    static func showsSlidingPicker(columns: Int) -> Bool {
+        columns < 3
     }
 
     /// What the header's hamburger does (ADEV-879). In 3-column, where the picker has a pane, it
-    /// hides and shows that pane, in list view and on a board alike. Wherever the picker has no
-    /// pane — 2-column, a full-screen board — it opens the drawer.
+    /// hides and shows that pane, in list view and on a board alike. In 2-column, where the picker
+    /// has no pane, it opens the drawer.
     enum MenuAction: Equatable { case togglePane, openDrawer }
 
-    static func menuAction(columns: Int, boardFullScreen: Bool) -> MenuAction {
-        showsSlidingPicker(columns: columns, boardFullScreen: boardFullScreen) ? .openDrawer : .togglePane
+    static func menuAction(columns: Int) -> MenuAction {
+        showsSlidingPicker(columns: columns) ? .openDrawer : .togglePane
     }
 
     /// Is the shell laid out for landscape (ADEV-963)? Judged on the size with the keyboard
@@ -159,11 +141,10 @@ enum iPadPaneLayout {
     /// landscape with a task open the swipe closes the task instead, as it always has there.
     enum RevealSwipe: Equatable { case openDrawer, showPane, closeTask, none }
 
-    static func revealSwipe(columns: Int, boardFullScreen: Bool, sidebarHidden: Bool,
+    static func revealSwipe(columns: Int, sidebarHidden: Bool,
                             drawerOpen: Bool, isLandscape: Bool, taskOpen: Bool) -> RevealSwipe {
         if drawerOpen { return .none }
         if columns >= 3 {
-            if boardFullScreen { return .openDrawer }
             return sidebarHidden ? .showPane : .none
         }
         return isLandscape && taskOpen ? .closeTask : .openDrawer
@@ -173,9 +154,7 @@ enum iPadPaneLayout {
     /// middle — the fold on an unfolded foldable (ADEV-877).
     static let twoColumnDrawerShare: CGFloat = 0.5
 
-    /// How wide the picker is, as a pane or a drawer (ADEV-880). In 3-column the drawer that stands
-    /// in for the pane over a full-screen board is the pane's width, so the lists look the same
-    /// wherever they are revealed.
+    /// How wide the picker is: the 3-column pane, or the 2-column drawer (ADEV-880).
     static func pickerWidth(total: CGFloat, columns: Int) -> CGFloat {
         frameDimension(total) * (columns >= 3 ? sidebarShare : twoColumnDrawerShare)
     }
@@ -193,13 +172,9 @@ enum iPadPaneLayout {
 
     /// `sidebarHidden`: the person hid the 3-column picker's pane with the hamburger (ADEV-879).
     static func widths(total: CGFloat, columns: Int,
-                       showsMessages: Bool, boardFullScreen: Bool,
-                       messagesHidden: Bool = false, besideBoard: Bool = false,
-                       sidebarHidden: Bool = false) -> Panes {
+                       showsMessages: Bool, messagesHidden: Bool = false,
+                       besideBoard: Bool = false, sidebarHidden: Bool = false) -> Panes {
         let total = frameDimension(total)
-        if boardFullScreen {
-            return Panes(sidebar: 0, list: total, messages: 0)
-        }
         // In 2-column the picker is the sliding drawer, so it costs no width; hidden, neither.
         let sidebar = columns >= 3 && !sidebarHidden ? pickerWidth(total: total, columns: columns) : 0
         let remaining = total - sidebar
@@ -233,11 +208,11 @@ enum iPadPaneLayout {
         let total = frameDimension(total)
         if isFullScreen {
             return total - widths(total: total, columns: columns, showsMessages: false,
-                                  boardFullScreen: false, sidebarHidden: sidebarHidden).sidebar
+                                  sidebarHidden: sidebarHidden).sidebar
         }
         if showsMessages, !messagesHidden, !besideBoard {
             return widths(total: total, columns: columns, showsMessages: true,
-                          boardFullScreen: false, sidebarHidden: sidebarHidden).messages
+                          sidebarHidden: sidebarHidden).messages
         }
         return columns >= 3 ? total * 0.40 : total * 0.50
     }

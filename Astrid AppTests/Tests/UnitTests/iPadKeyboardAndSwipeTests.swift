@@ -89,10 +89,10 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
 
     // MARK: - ADEV-967
 
-    private func reveal(columns: Int, boardFullScreen: Bool = false, sidebarHidden: Bool = false,
+    private func reveal(columns: Int, sidebarHidden: Bool = false,
                         drawerOpen: Bool = false, isLandscape: Bool = false,
                         taskOpen: Bool = false) -> iPadPaneLayout.RevealSwipe {
-        iPadPaneLayout.revealSwipe(columns: columns, boardFullScreen: boardFullScreen,
+        iPadPaneLayout.revealSwipe(columns: columns,
                                    sidebarHidden: sidebarHidden, drawerOpen: drawerOpen,
                                    isLandscape: isLandscape, taskOpen: taskOpen)
     }
@@ -108,10 +108,6 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
 
     func test_ADEV967_threeColumnsShowAHiddenPane() {
         XCTAssertEqual(reveal(columns: 3, sidebarHidden: true, isLandscape: true), .showPane)
-    }
-
-    func test_ADEV967_threeColumnsOverAFullScreenBoardOpenTheDrawer() {
-        XCTAssertEqual(reveal(columns: 3, boardFullScreen: true, isLandscape: true), .openDrawer)
     }
 
     func test_ADEV967_nothingToRevealDoesNothing() {

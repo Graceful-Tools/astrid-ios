@@ -79,7 +79,6 @@ final class SurfaceRulesTests: XCTestCase {
     private let listGear = HeaderControl(.gear, opens: "listSettings")
     private let projectGear = HeaderControl(.gear, opens: "projectSettings")
     private let viewSwitch = HeaderControl(.viewSwitch, opens: "view")
-    private let fullScreen = HeaderControl(.fullScreen, opens: "fullScreen")
     private let sidebar = HeaderControl(.sidebarToggle, opens: "sidebar")
 
     func testADEV997_header_list_theOwnerGetsTitleAndOneGearNoShare() throws {
@@ -106,12 +105,12 @@ final class SurfaceRulesTests: XCTestCase {
                        [title, viewSwitch, listGear])
     }
 
-    func testADEV997_header_list_wideBoardBesideItsMessagesHasFullScreen() throws {
+    func testADEV1159_header_list_wideBoardHasTheListsHeaderNoFullScreen() throws {
         XCTAssertEqual(try header(.init(surface: .list, view: .board, canManage: true, hasBoard: true)),
-                       [title, viewSwitch, fullScreen, listGear])
+                       [title, viewSwitch, listGear])
     }
 
-    func testADEV997_header_list_narrowBoardHasNoFullScreen() throws {
+    func testADEV997_header_list_narrowBoardHasTheToggleAndTheRotator() throws {
         XCTAssertEqual(try header(.init(surface: .list, view: .board, width: .compact, canManage: true,
                                         chatPaneHidden: true, hasBoard: true)),
                        [sidebar, title, viewSwitch, listGear])
@@ -165,9 +164,9 @@ final class SurfaceRulesTests: XCTestCase {
                        "project/a-member-has-the-same-header")
     }
 
-    func testADEV997_header_project_aWideBoardAddsFullScreenAndKeepsItsFunnel() throws {
+    func testADEV1159_header_project_aWideBoardHasTheProjectsHeaderNoFullScreen() throws {
         XCTAssertEqual(try header(.init(surface: .project, view: .board, canManage: true)),
-                       [title, viewSwitch, fullScreen, funnel, projectGear])
+                       [title, viewSwitch, funnel, projectGear])
     }
 
     func testADEV997_header_project_theGearNeedsProjectMode() throws {

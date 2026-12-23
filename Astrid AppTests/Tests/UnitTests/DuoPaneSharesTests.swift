@@ -14,8 +14,7 @@ final class DuoPaneSharesTests: XCTestCase {
 
     func testThreeColumnsAreNearEqualThirds_ADEV877() {
         for total in widths {
-            let panes = iPadPaneLayout.widths(total: total, columns: 3, showsMessages: true,
-                                              boardFullScreen: false)
+            let panes = iPadPaneLayout.widths(total: total, columns: 3, showsMessages: true)
             XCTAssertEqual(panes.sidebar / total, 0.32, accuracy: 0.005, "picker at \(total)")
             XCTAssertEqual(panes.messages / total, 0.33, accuracy: 0.01, "messages at \(total)")
             XCTAssertEqual(panes.list / total, 0.35, accuracy: 0.01, "list at \(total)")
@@ -27,8 +26,7 @@ final class DuoPaneSharesTests: XCTestCase {
     /// list's trailing edge — the row's arrow points straight at it.
     func testDetailsCoverTheMessagesPaneEdgeToEdge_ADEV877() {
         for total in widths {
-            let panes = iPadPaneLayout.widths(total: total, columns: 3, showsMessages: true,
-                                              boardFullScreen: false)
+            let panes = iPadPaneLayout.widths(total: total, columns: 3, showsMessages: true)
             XCTAssertEqual(iPadPaneLayout.detailWidth(total: total, columns: 3, showsMessages: true),
                            panes.messages, accuracy: 0.001)
         }

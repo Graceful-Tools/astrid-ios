@@ -129,28 +129,4 @@ struct MessagesPaneButton: View {
     }
 }
 
-/// Board full screen on iPad (a34d0163): drops the picker and the messages pane so the board fills
-/// the window. One button for a list's board and a project's (ADEV-869). Shared with the pane
-/// container through AppStorage, and it survives a relaunch, so a board you expanded stays expanded.
-struct BoardFullScreenButton: View {
-    @AppStorage("iPadBoardFullScreen") private var boardFullScreen: Bool = false
-    @ThemedPalette private var palette
-
-    var body: some View {
-        Button {
-            withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) { boardFullScreen.toggle() }
-        } label: {
-            Image(systemName: boardFullScreen
-                  ? "arrow.down.right.and.arrow.up.left"
-                  : "arrow.up.left.and.arrow.down.right")
-                .font(Theme.Typography.headline())
-                .foregroundColor(palette.textPrimary)
-                .accessibilityLabel(Text(NSLocalizedString(
-                    boardFullScreen ? "board.exit_full_screen" : "board.full_screen",
-                    comment: "")))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("board.fullScreen")
-    }
-}
 #endif
