@@ -48,6 +48,8 @@
 #                       node scripts/close-built-tasks.mjs; empty = skip, as the test does)
 #   FIXALL_WAKE_UNBLOCKED  moves Waiting tasks whose blockers are all done (and date passed) back
 #                       to Ready (default: node scripts/wake-unblocked-tasks.mjs; empty = skip)
+#   FIXALL_PARITY_NIGHTLY  the app-beside-web check, once a night (default:
+#                       node scripts/parity-nightly.mjs --if-due; empty = skip, as the test does)
 #   FIXALL_WEB_UPDATE   keeps the astrid-web tooling checkout on origin/main (default:
 #                       scripts/update-web-tooling.sh; empty = skip, as the test does)
 #   ASTRID_WEB_DIR      shared task tooling checkout (default: sibling astrid-web)
@@ -161,6 +163,7 @@ STALL_ALERT_AFTER="${FIXALL_STALL_ALERT_AFTER:-15}"
 PROD_SYNC="${FIXALL_PROD_SYNC-$REPO/scripts/sync-prod-branches.sh}"
 CLOSE_BUILT="${FIXALL_CLOSE_BUILT-node $REPO/scripts/close-built-tasks.mjs}"
 WAKE_UNBLOCKED="${FIXALL_WAKE_UNBLOCKED-node $REPO/scripts/wake-unblocked-tasks.mjs}"
+PARITY_NIGHTLY="${FIXALL_PARITY_NIGHTLY-node $REPO/scripts/parity-nightly.mjs --if-due}"
 WEB_UPDATE="${FIXALL_WEB_UPDATE-$REPO/scripts/update-web-tooling.sh}"
 RUN_STATE="${FIXALL_RUN_STATE:-$HOME/Library/Application Support/Astrid/fixall-ios/$(printf '%s' "$REPO" | cksum | awk '{print $1}')}"
 ACTIVE_RUN="$RUN_STATE/active"
@@ -611,6 +614,16 @@ fi
 # lease (web ADEV-449): the run below renews it with the heartbeat sidecar, and a run that
 # dies stops renewing, so its task returns to Ready by lease expiry on the server. What
 # stays here is the release of THIS run's own claims after it (finalize_run), ADEV-470.
+
+# ── Once a night: the app beside the web ─────────────────────────────────────
+# (ADEV-1018.) Its own script says whether it is due (first tick between 02:00 and 06:00) and
+# prints nothing when it is not. Here, because it drives the simulators and the screen: under the
+# machine lock, with nobody working this Mac, in a clean tree on what is merged. Before the queue
+# check, so a night with nothing queued still gets one. It stops itself after 90 minutes. Never
+# fatal to the loop.
+if [ -n "$PARITY_NIGHTLY" ] && [ "$GUARDS_CONFIRMED_CLEAN" -eq 1 ]; then
+  ${=PARITY_NIGHTLY} 2>&1 | sed 's/^/  parity: /'
+fi
 
 # ── Guard 3: is there actually any work? ─────────────────────────────────────
 # THE expensive question, asked the cheap way. Without this a quiet tick still

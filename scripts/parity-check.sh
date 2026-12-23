@@ -35,8 +35,9 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${ASTRID_PARITY_CHECK_PROJECT_DIR:-$(dirname "$SCRIPT_DIR")}"
 
-IPHONE="${ASTRID_PARITY_CHECK_IPHONE:-iPhone 17}"
-IPAD="${ASTRID_PARITY_CHECK_IPAD:-iPad Air 11-inch (M4)}"
+# Simulators of its own: CI uses "iPhone 17" on this Mac (lib/parity-machine.sh).
+IPHONE="${ASTRID_PARITY_CHECK_IPHONE:-Astrid Parity iPhone 17}"
+IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
@@ -194,6 +195,7 @@ MAC_SESSION_PLIST="$PROJECT_DIR/Astrid MacUITests/UITestSession.plist"
 source "$SCRIPT_DIR/lib/uitest-session.sh"
 source "$SCRIPT_DIR/lib/mac-ui-ready.sh"
 source "$SCRIPT_DIR/lib/sim-keyboard.sh"
+source "$SCRIPT_DIR/lib/parity-machine.sh"
 
 finish() {
     rm -f "$MAC_SESSION_PLIST"
@@ -204,7 +206,17 @@ trap finish EXIT
 
 [[ -n "$BASE_URL" ]] && export ASTRID_UITEST_BASE_URL="$BASE_URL"
 export ASTRID_PARITY_CHECK=1
+# The account is named after the run, and its name is on screen: always the same length, so a
+# longer process id cannot wrap a line and move the score.
+export ASTRID_UITEST_RUN_ID="${ASTRID_UITEST_RUN_ID:-local-$(printf %05d $$)-$(date +%s)}"
 write_uitest_session
+
+for entry in "${DEVICES[@]}"; do
+    if ! ensure_parity_simulator "${entry#*:}"; then
+        result "FAILED — could not make the simulator ${entry#*:} (does Xcode have that device type?)"
+        exit 1
+    fi
+done
 
 DD_FLAGS=()
 [[ -n "$DERIVED_DATA" ]] && DD_FLAGS=(-derivedDataPath "$DERIVED_DATA")
@@ -239,6 +251,10 @@ for entry in "${DEVICES[@]}"; do
 
     if [[ "$kind" == "mac" ]]; then
         # The simulators' captures stand even when the Mac cannot run its own.
+        if ! wait_for_ci_idle "${ASTRID_PARITY_CHECK_CI_WAIT_MINUTES:-30}"; then
+            FAILED_DEVICES+=("mac (a CI job kept this Mac's screen)")
+            continue
+        fi
         if ! mac_ui_ready; then
             FAILED_DEVICES+=("mac ($MAC_UI_NOT_READY)")
             continue
