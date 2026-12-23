@@ -57,7 +57,7 @@ struct ListSidebarView: View {
 
     /// The sidebar as the core draws it; the Mac draws the same answer (ADEV-1047).
     private var sections: SidebarSections {
-        let inputs = SidebarSections.Inputs(lists: listService.lists, publicLists: publicLists,
+        let inputs = SidebarSections.Inputs(lists: listService.lists + UITestSession.standInSidebarLists, publicLists: publicLists,
                                             publicListsEnabled: featureFlags.isEnabled(.publicLists),
                                             viewerId: authManager.userId, myTasksBadge: myTasksCount)
         return sectionsMemo.value(for: inputs) { SidebarSections.make(inputs) }
