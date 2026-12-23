@@ -30,7 +30,14 @@ test('AITD-447: CI uses its pinned web checkout for all standard-gate checks', (
   const job = workflow.jobs.predeploy
   const web = job.steps.find((step) => step.with?.repository === 'Graceful-Tools/astrid-web')
   assert.equal(web?.with?.path, 'astrid-web')
-  assert.equal(web?.with?.ref, 'uitest-run-accounts-v2')
+  assert.equal(web?.with?.ref, 'uitest-run-accounts-v3')
   assert.match(job.env?.ASTRID_WEB_DIR ?? '', /github\.workspace.*astrid-web/)
   assert.match(job.env?.APP_VERSION_TABLE_FILE ?? '', /github\.workspace.*astrid-web\/lib\/app-version\.ts/)
+})
+
+// ADEV-1140: v2 stayed pinned for two weeks after astrid-web fixed the mint, so no UI test ran in CI.
+test('ADEV-1140: every workflow checks out the same astrid-web UI-test helper', () => {
+  const refs = execFileSync('grep', ['-rhoE', 'uitest-run-accounts-v[0-9]+', '.github/workflows'], { encoding: 'utf8' })
+    .trim().split('\n')
+  assert.deepEqual([...new Set(refs)], ['uitest-run-accounts-v3'])
 })

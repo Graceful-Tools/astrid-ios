@@ -34,7 +34,7 @@ jobs:
           repository: Graceful-Tools/astrid-web
           # A tag astrid-web moves when the UI-test seeder's shape changes (AITD-527), not a
           # bare sha that silently drifts from what run-tests.sh expects.
-          ref: uitest-run-accounts-v2
+          ref: uitest-run-accounts-v3
           path: astrid-web
           persist-credentials: false
 
