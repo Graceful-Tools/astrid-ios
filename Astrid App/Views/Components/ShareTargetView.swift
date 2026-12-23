@@ -244,6 +244,7 @@ struct ShareTargetView: View {
                 await generateShareLink()
             }
         }
+        .pickerSheetGround()
     }
 
     // MARK: - Functions
