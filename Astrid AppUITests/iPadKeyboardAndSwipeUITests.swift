@@ -20,9 +20,10 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
 
     /// Portrait, no account: the welcome screen's "Use without account".
     @MainActor
-    private func launchLocal(_ orientation: UIDeviceOrientation = .portrait) {
+    private func launchLocal(_ orientation: UIDeviceOrientation = .portrait, extraArguments: [String] = []) {
         XCUIDevice.shared.orientation = orientation
         app = UITestLaunch.makeApp(offline: true)
+        app.launchArguments += extraArguments
         app.launch()
         let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
         if local.waitForExistence(timeout: 10) { local.tap() }
@@ -87,6 +88,23 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         }
     }
 
+    /// For a test about where the keyboard is, a drawn one. A simulator that minimises it for a
+    /// hardware keyboard has a Keyboard element and draws nothing (ADEV-1163): a failure that says
+    /// how to put it right, not a skip, because the test would otherwise guard nothing unnoticed.
+    @MainActor
+    private func requireOnScreenKeyboard() throws {
+        let deadline = Date().addingTimeInterval(5)
+        while UITestLaunch.onScreenKeyboardFrame(app) == nil {
+            guard Date() < deadline else {
+                attach("no on-screen keyboard")
+                throw UITestFailure(
+                    "No on-screen keyboard (its frame is \(app.keyboards.firstMatch.frame)): the simulator minimises "
+                    + "it for a hardware keyboard. Erasing the simulator resets that (ADEV-1163)")
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+    }
+
     @MainActor
     private var listTitle: XCUIElement {
         app.descendants(matching: .any).matching(identifier: UITestLaunch.taskListTitleIdentifier).firstMatch
@@ -117,7 +135,7 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     /// keyboard takes no room, so the bar must stay where it rests.
     @MainActor
     func test_ADEV963_theFloatingKeyboardLeavesTheAddBarWhereItRests() throws {
-        launchLocal(.landscapeLeft)
+        launchLocal(.landscapeLeft, extraArguments: UITestLaunch.onScreenKeyboardArguments)
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
         // The add button, not the field: the focused field grows toward the keyboard's top, and
         // with no docked keyboard its frame runs to the window's edge while the bar stays put.
@@ -126,34 +144,20 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         let restingMaxY = addButton.frame.maxY
         field.tap()
         try waitForKeyboard()
-        let keyboard = app.keyboards.firstMatch
-        let window = app.windows.firstMatch.frame
+        try requireOnScreenKeyboard()
         // Docked first, the path Jon hit: the simulator remembers a floating keyboard, so spread
         // it back out when it comes up floating. The app keeps the docked room itself on iPad now,
         // so the bar must clear it.
-        var docked = false
-        for _ in 0..<4 where !docked {
-            Thread.sleep(forTimeInterval: 1)
-            docked = keyboard.exists && keyboard.frame.width >= window.width - 1
-            if !docked { keyboard.pinch(withScale: 3, velocity: 2) }
-        }
-        if docked {
+        if UITestLaunch.dockKeyboard(app) {
             attach("ADEV-963 docked keyboard")
-            XCTAssertLessThanOrEqual(addButton.frame.maxY, keyboard.frame.minY + 2,
+            XCTAssertLessThanOrEqual(addButton.frame.maxY, app.keyboards.firstMatch.frame.minY + 2,
                                      "the docked keyboard covers the add-task field")
         }
-        // Pinching the docked keyboard in floats it, as on a real iPad. The simulator misses the
-        // pinch now and then (measured: one run in two), so try a few times.
-        var floated = false
-        for _ in 0..<4 where !floated {
-            keyboard.pinch(withScale: 0.3, velocity: -2)
-            Thread.sleep(forTimeInterval: 2)
-            floated = keyboard.exists && keyboard.frame.width < window.width - 1
-        }
-        guard floated else {
+        guard UITestLaunch.floatKeyboard(app) else {
             attach("ADEV-963 keyboard did not float")
             throw XCTSkip("The keyboard did not float on this simulator.")
         }
+        Thread.sleep(forTimeInterval: 1)  // the bar's own animation
         attach("ADEV-963 floating keyboard")
         XCTAssertEqual(addButton.frame.maxY, restingMaxY, accuracy: 8,
                        "the add-task bar moved up for a floating keyboard")
@@ -167,6 +171,7 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     func test_ADEV963_theListMessagesInputClearsTheDockedKeyboard() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
         app = UITestLaunch.makeApp()
+        app.launchArguments += UITestLaunch.onScreenKeyboardArguments
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
         XCTAssertTrue(UITestLaunch.waitForTaskList(app, timeout: 20), "the task list never appeared")
@@ -183,6 +188,7 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertTrue(attachButton.waitForExistence(timeout: 5), "no attach button on the messages input")
         input.tap()
         try waitForKeyboard()
+        try requireOnScreenKeyboard()
         let keyboard = try dockKeyboard()
         attach("ADEV-963 list messages, docked keyboard")
         XCTAssertLessThanOrEqual(attachButton.frame.maxY, keyboard.frame.minY + 2,
