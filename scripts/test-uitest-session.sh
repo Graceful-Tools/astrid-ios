@@ -86,5 +86,25 @@ if [ "$status" -ne 0 ] || [[ "$(read_parity_check)" != "absent" ]]; then
   fail=1
 fi
 
+# ADEV-1140: from 2026-12-06 to 12-23 every CI mint failed and the log never said why. The helper
+# printed the last 5 lines of the error, and Prisma's name, code and message come first.
+cat > "$tmp/bin/npx" <<'EOF'
+#!/bin/bash
+echo "uitest-account failed: PrismaClientKnownRequestError: MINT-REASON" >&2
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "  detail $i" >&2; done
+echo "}" >&2
+exit 1
+EOF
+out="$(PATH="$tmp/bin:$PATH" ASTRID_UITEST_COOKIE= /bin/bash -c '
+  set -euo pipefail
+  PROJECT_DIR="$1"; ASTRID_WEB_DIR="$2"; SESSION_PLIST="$3"
+  source "$1/scripts/lib/uitest-session.sh"
+  write_uitest_session
+' _ "$REPO" "$tmp/web" "$tmp/session.plist" 2>&1)"; status=$?
+if [ "$status" -ne 1 ] || [[ "$out" != *"MINT-REASON"* ]]; then
+  echo "✗ a failed mint must stop the run and print why; got ($status): $out"
+  fail=1
+fi
+
 [ "$fail" -eq 0 ] || exit 1
-echo "✓ uitest-session: the mint runs with and without .env.local under set -u; keyboardCheck and parityCheck only when asked"
+echo "✓ uitest-session: the mint runs with and without .env.local under set -u; keyboardCheck and parityCheck only when asked; a failed mint says why"

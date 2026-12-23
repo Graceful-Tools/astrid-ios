@@ -68,7 +68,9 @@ write_uitest_session() {
             cookie="$(printf '%s' "$minted" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).cookie||"")}catch{}})')"
             fixtures="$(printf '%s' "$minted" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.stringify(JSON.parse(s).fixtures||null))}catch{}})')"
         else
-            tail -5 /tmp/uitest_mint.log >&2 || true
+            # From the top: Prisma's error name, code and message come first, and `tail -5` showed
+            # only closing braces for two weeks of red CI (ADEV-1140). Never a connection string.
+            head -60 /tmp/uitest_mint.log | sed -E 's#postgres(ql)?://[^[:space:]"]+#postgres://<redacted>#g' >&2 || true
         fi
     fi
 
