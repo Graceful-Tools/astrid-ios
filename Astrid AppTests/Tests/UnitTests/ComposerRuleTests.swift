@@ -39,9 +39,10 @@ final class ComposerRuleTests: XCTestCase {
         XCTAssertEqual(composer.afterCreate, .openTask)
         XCTAssertEqual(composer.defaults.listId, "a")
         XCTAssertFalse(composer.defaults.followsPickedList)
-        XCTAssertEqual(composer.placeholder, .init(key: "tasks.addTaskShort", listName: nil))
+        // The bar is the foot of the list's own column (core ADEV-1156), as the iPad draws it.
+        XCTAssertEqual(composer.placeholder, .init(key: "tasks.addTaskPlaceholder", listName: nil))
         XCTAssertEqual(composer.layout, "twoColumn")
-        XCTAssertEqual(composer.placement, "inline")
+        XCTAssertEqual(composer.placement, "columnFooter")
     }
 
     /// fixtures `list/wide-names-the-list-in-the-prompt`, `list/compact-is-fixed-to-the-bottom`
