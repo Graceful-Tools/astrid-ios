@@ -61,29 +61,9 @@ struct InlineDatePicker: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("datePicker.trigger")
             .sheet(isPresented: $showingPicker) {
-                NavigationStack {
-                    // Scrolls, like the Time and Repeat sheets. The quick picks plus a whole
-                    // calendar are taller than an iPad form sheet, and a bare VStack clipped the
-                    // overflow at BOTH ends — so "No due date", the first row, sat above the
-                    // sheet's top where nothing could reach it (AITD-511).
-                    ScrollView {
-                        DueEditor(date: date, isAllDay: isAllDay, onChoose: choose)
-                            .padding(.vertical, Theme.spacing16)
-                            // A ScrollView hands its content the IDEAL width; the rows have to
-                            // fill (42013da7).
-                            .frame(maxWidth: .infinity)
-                    }
-                    .navigationTitle(label)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        // "No due date" moved into the quick picks; this is just the way out.
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(NSLocalizedString("actions.close", comment: "Close")) {
-                                showingPicker = false
-                            }
-                            .accessibilityIdentifier("sheet.close")
-                        }
-                    }
+                PickerSheet(title: label, onClose: { showingPicker = false }) {
+                    DueEditor(date: date, isAllDay: isAllDay, onChoose: choose)
+                        .padding(.vertical, Theme.spacing16)
                 }
                 .presentationDetents([.large])
             }

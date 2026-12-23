@@ -47,25 +47,8 @@ struct InlineTimePicker: View {
         }
         .sheet(isPresented: Binding(get: { compact && isEditing },
                                     set: { isEditing = $0 })) {
-            NavigationStack {
-                ScrollView {
-                    editor
-                        .padding(Theme.spacing16)
-                        // See InlineRepeatPicker: a ScrollView hands its content the IDEAL width,
-                        // so rows shrink to their text unless told to fill (42013da7).
-                        .frame(maxWidth: .infinity)
-                }
-                .navigationTitle(label)
-                .navigationBarTitleDisplayMode(.inline)
-                // Every picker sheet closes the same way (42013da7) — one word, same place.
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(NSLocalizedString("actions.close", comment: "Close")) {
-                            isEditing = false
-                        }
-                        .accessibilityIdentifier("sheet.close")
-                    }
-                }
+            PickerSheet(title: label, onClose: { isEditing = false }) {
+                editor.padding(Theme.spacing16)
             }
             .presentationDetents([.large])
         }

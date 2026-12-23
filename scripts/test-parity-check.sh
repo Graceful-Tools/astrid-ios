@@ -44,7 +44,7 @@ check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dr
 grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
 # ADEV-1018 fourth slice: the project board, and --screens to run only some.
-check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options$" --dry-run
+check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options, assignee, due$" --dry-run
 check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
 check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,settingz
 check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
@@ -66,7 +66,7 @@ done
 # ADEV-1018 sixth slice: Settings and the open sidebar, on the iPhone and iPad only (the Mac's
 # Settings is a window of its own size, and its sidebar is open in every other capture).
 check "settings and sidebar can be picked" 0 "Screens: settings, sidebar$" --dry-run --screens settings,sidebar
-check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar, quickadd, options$" --dry-run
+check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar, quickadd, options, assignee, due$" --dry-run
 out="$("$SCRIPT" --dry-run --screens settings,sidebar 2>&1)"
 if grep -q "mac:" <<<"$out"; then echo "✗ a run of only iPhone and iPad screens still planned the Mac"; fail=1; fi
 check "--only mac with none of its screens is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens settings
@@ -79,6 +79,14 @@ done
 check "quickadd and options can be picked" 0 "Screens: quickadd, options$" --dry-run --screens quickadd,options
 check "--only mac with only quick add is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens quickadd,options
 for screen in quickAdd quickAddOptions; do
+  grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
+    || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
+done
+# ADEV-1018 tenth slice: the assignee and due date pickers, opened from task details, on the iPhone
+# and iPad only (the Mac opens popovers).
+check "the pickers can be picked" 0 "Screens: assignee, due$" --dry-run --screens assignee,due
+check "--only mac with only the pickers is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens assignee,due
+for screen in assigneePicker duePicker; do
   grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
     || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
 done
@@ -117,6 +125,25 @@ if grep -q 'simctl create' "$CALLS"; then echo "✗ a simulator the caller named
 for call in ensure_parity_simulator heavy_step; do
   grep -qE "^ *(if ! )?$call " "$SCRIPT" || { echo "✗ parity-check.sh never calls $call"; fail=1; }
 done
+# ADEV-1018 tenth slice: a local core framework a pin behind drew an assignee picker with nobody in
+# it. Fakes: a check that passes once the rebuild has run, and a rebuild that says it ran.
+printf '#!/bin/bash\necho "RESULT: checked"\n[ -e "$BUILT" ]\n' > "$TMP/check-framework"
+printf '#!/bin/bash\necho rebuild >> "$CALLS"\n[ -n "${STUB_BUILD_FAILS:-}" ] || touch "$BUILT"\n[ -z "${STUB_BUILD_FAILS:-}" ]\n' > "$TMP/build-framework"
+chmod +x "$TMP/check-framework" "$TMP/build-framework"
+export BUILT="$TMP/built"
+core() { : > "$CALLS"; CHECK_FRAMEWORK="$TMP/check-framework" BUILD_FRAMEWORK="$TMP/build-framework" bash -c "source scripts/lib/core-framework.sh; ensure_core_framework '$TMP'" > "$TMP/said" 2>&1; }
+if STUB_BUILD_FAILS=1 core; then echo "✗ a core framework that will not build reads as ready"; fail=1; fi
+core || { echo "✗ an old core framework is not rebuilt"; fail=1; }
+if grep -q '^RESULT: ' "$TMP/said"; then echo "✗ the core check prints a RESULT line of its own"; fail=1; fi
+grep -qx rebuild "$CALLS" || { echo "✗ an old core framework is captured as it is"; fail=1; }
+core || { echo "✗ the pinned core framework is refused"; fail=1; }
+if grep -q rebuild "$CALLS"; then echo "✗ the pinned core framework is built again"; fail=1; fi
+rm "$BUILT"; mkdir -p "$TMP/Packages/AstridCore/AstridCoreFFI.xcframework"
+echo "abc1234+local" > "$TMP/Packages/AstridCore/AstridCoreFFI.xcframework/astrid-core-revision"
+core || { echo "✗ a core framework built from a local checkout is refused"; fail=1; }
+if grep -q rebuild "$CALLS"; then echo "✗ a core framework built from a local checkout is overwritten"; fail=1; fi
+grep -qE '^ *if ! ensure_core_framework ' "$SCRIPT" \
+  || { echo "✗ parity-check.sh does not check which core the app links"; fail=1; }
 # The web's menu button has been named since web ADEV-1111; looking for a nameless one found none.
 grep -q 'buttons\["Open menu"\]' "Astrid AppUITests/WebParityCaptureUITests.swift" \
   || { echo "✗ the sidebar capture does not find the web's menu button by its name"; fail=1; }

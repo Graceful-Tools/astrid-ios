@@ -97,7 +97,13 @@ struct WaitingConditionPrompt: View {
         }
         .padding(Theme.spacing20)
         .frame(minWidth: 320, idealWidth: 420)
+        #if os(macOS)
+        // The Mac's sheet is exactly the prompt's size.
         .background(palette.bgPrimary)
+        #else
+        // iOS's is taller than the prompt, so the whole sheet takes the ground (ADEV-1149).
+        .pickerSheetGround()
+        #endif
     }
 
     private var untilSection: some View {

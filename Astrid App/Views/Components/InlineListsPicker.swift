@@ -10,7 +10,8 @@ struct InlineListsPicker: View {
     let onSave: (() async -> Void)?
     var showLabel: Bool = true
 
-    @State private var isEditing = false
+    /// Not private, so a test can draw the row with its editor open (ADEV-1149).
+    @State var isEditing = false
     @State private var tempSelection: Set<String> = []
     @State private var searchText = ""
     @State private var isSaving = false
@@ -53,6 +54,8 @@ struct InlineListsPicker: View {
                         RoundedRectangle(cornerRadius: Theme.radiusSmall)
                             .stroke(palette.inputBorder, lineWidth: 1)
                     )
+                    // The row's icon stays beside the search field (ADEV-1149).
+                    .alignmentGuide(.rowMark) { $0[VerticalAlignment.center] }
 
                     // List selection — the shared editor (ADEV-959), the Mac popover's rows too.
                     ListsEditor(lists: filteredLists, selectedIds: tempSelection, layout: .detail) { id in

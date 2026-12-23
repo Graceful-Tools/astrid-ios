@@ -13,8 +13,8 @@
 # `parity-exceptions.mjs` lists the differences core's exceptions register already agrees to.
 #
 # Screens so far: `list`, task `details`, the project `board`, and on the iPhone and iPad only,
-# `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up) and
-# quick add's `options` sheet. Each is captured in every variant:
+# `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
+# quick add's `options` sheet, and task details' `assignee` and `due` pickers. Every variant:
 # the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
 # since neither follows the system appearance. The Mac has no landscape, so those are left out
@@ -41,7 +41,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,sidebar,quickadd,options"
+SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -98,7 +98,7 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options"
+SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due"
 if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
     result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
@@ -106,8 +106,8 @@ fi
 
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
 # The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page),
-# `sidebar` (open in every other Mac capture), and `quickadd` and `options` (no on-screen keyboard
-# or sheet there).
+# `sidebar` (open in every other Mac capture), `quickadd` and `options` (no on-screen keyboard
+# or sheet there), and `assignee` and `due` (popovers there).
 ONLY_TESTING=()
 MAC_ONLY_TESTING=()
 MAC_LEFT_OUT=""
@@ -121,10 +121,12 @@ for screen in "${SCREEN_LIST[@]}"; do
         sidebar) test_name="testADEV1018_sidebar" ;;
         quickadd) test_name="testADEV1018_quickAdd" ;;
         options) test_name="testADEV1018_quickAddOptions" ;;
+        assignee) test_name="testADEV1018_assigneePicker" ;;
+        due) test_name="testADEV1018_duePicker" ;;
     esac
     ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
     case "$screen" in
-        settings|sidebar|quickadd|options) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|sidebar|quickadd|options|assignee|due) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
@@ -208,6 +210,12 @@ finish() {
     [[ "$RESULT_PRINTED" == "true" ]] || echo "RESULT: FAILED — no test-account session (mint log: /tmp/uitest_mint.log)"
 }
 trap finish EXIT
+
+source "$SCRIPT_DIR/lib/core-framework.sh"
+if ! ensure_core_framework "$PROJECT_DIR"; then
+    result "FAILED — the app would link an astrid-core other than the pinned one (scripts/core/check-framework.sh)"
+    exit 1
+fi
 
 [[ -n "$BASE_URL" ]] && export ASTRID_UITEST_BASE_URL="$BASE_URL"
 export ASTRID_PARITY_CHECK=1
