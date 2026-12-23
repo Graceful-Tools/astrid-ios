@@ -319,6 +319,12 @@ struct iPadTaskManagerView: View {
                     }
                     .frame(width: panes.sidebar)
                     .background(themeBackground)
+                    // A swipe left on the pane hides it (ADEV-1145); the hamburger, or a swipe right
+                    // on the list or board, brings it back. Not from the list or board: there a
+                    // swipe left is a row's Delete and the board's next column.
+                    .hidesSidebarPaneOnSwipe {
+                        withAnimation(Self.panelAnimation) { sidebarHidden = true }
+                    }
 
                     Divider()
                 }
@@ -331,7 +337,9 @@ struct iPadTaskManagerView: View {
                         Group {
                             if selectedListId == "settings" {
                                 NavigationStack {
-                                    SettingsView()
+                                    // No hamburger here, so the swipe is the way back to a hidden
+                                    // pane (ADEV-1145).
+                                    SettingsView(onMenuTap: revealSwipeAction(columns: 3, isLandscape: true))
                                         .environmentObject(authManager)
                                         .ignoresFloatingKeyboard()
                                 }
@@ -340,6 +348,7 @@ struct iPadTaskManagerView: View {
                                     UserProfileView(userId: userId, isRootDestination: true)
                                         .environmentObject(authManager)
                                         .ignoresFloatingKeyboard()
+                                        .revealsSidebarOnSwipe(revealSwipeAction(columns: 3, isLandscape: true))
                                 }
                             } else {
                                 // The hamburger hides and shows the picker's pane, or opens the
@@ -359,6 +368,7 @@ struct iPadTaskManagerView: View {
 
                         if showsMessages, !messagesPaneHidden, let listId = selectedListId {
                             messagesPane(listId: listId, width: panes.messages)
+                                .revealsSidebarOnSwipe(revealSwipeAction(columns: 3, isLandscape: true))
                         }
                     }
                     .frame(width: panes.list + panes.messages)
@@ -487,18 +497,7 @@ struct iPadTaskManagerView: View {
                         UserProfileView(userId: userId, isRootDestination: true)
                             .environmentObject(authManager)
                             .ignoresFloatingKeyboard()
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)
-                                    .onEnded { value in
-                                        if isRightwardSwipeGesture(
-                                            translationWidth: value.translation.width,
-                                            translationHeight: value.translation.height,
-                                            predictedEndTranslationWidth: value.predictedEndTranslation.width
-                                        ) {
-                                            openSidebar()
-                                        }
-                                    }
-                            )
+                            .revealsSidebarOnSwipe { openSidebar() }
                     }
                     .frame(width: width)
                 } else {
@@ -518,6 +517,7 @@ struct iPadTaskManagerView: View {
 
                         if showsMessages, !messagesPaneHidden, let listId = selectedListId {
                             messagesPane(listId: listId, width: panes.messages)
+                                .revealsSidebarOnSwipe(revealSwipeAction(columns: 2, isLandscape: isLandscape))
                         }
                     }
                     .frame(width: width)
@@ -540,40 +540,8 @@ struct iPadTaskManagerView: View {
             .modifier(SlidingPickerChrome(isAvailable: true, isOpen: showingSidebar,
                                           drawerWidth: sidebarWidth, dragOffset: dragOffset,
                                           progress: sidebarProgress(drawerWidth: sidebarWidth)))
-            // Swipe left-to-right on the LIST. In PORTRAIT it reveals the sliding
-            // sidebar (matches iPhone), closing any open task on the way. In
-            // LANDSCAPE there's room for everything, so it only closes the open
-            // task to reveal the list — it must NOT pull in the sidebar. A swipe
-            // that starts over the open task's panel is handled by the panel's own
-            // gesture, so it's excluded here.
-            .simultaneousGesture(
-                DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)
-                    .onEnded { value in
-                        guard !showingSidebar else { return }
-                        guard isRightwardSwipeGesture(
-                            translationWidth: value.translation.width,
-                            translationHeight: value.translation.height,
-                            predictedEndTranslationWidth: value.predictedEndTranslation.width
-                        ) else { return }
-                        // Only act for swipes that begin in the list area; the task
-                        // detail panel (the trailing pane when open) handles its own.
-                        let listWidth = selectedTask != nil ? width - detailWidth : width
-                        guard value.startLocation.x < listWidth else { return }
-                        if isLandscape && selectedTask != nil {
-                            // Landscape WITH a task open: just close it to reveal the
-                            // list. Bare — the container animates the panel slide.
-                            selectedTask = nil
-                        } else {
-                            // Otherwise — portrait, or a landscape list/board with no
-                            // task open — reveal the sliding sidebar (the "open list
-                            // menu" gesture), closing any open task on the way. The
-                            // panel slide is driven by the container; only the sidebar
-                            // drawer is animated here.
-                            selectedTask = nil
-                            openSidebar()
-                        }
-                    }
-            )
+            // No swipe of its own here: each pane has one, and all of them run `revealSwipeAction`
+            // (ADEV-1145). A shell-wide drag also fired for a swipe that turned a board's column.
 
             // Overlay to capture taps/drags when sidebar is open
             if showingSidebar {
@@ -592,7 +560,8 @@ struct iPadTaskManagerView: View {
         }
     }
 
-    /// What a left-to-right swipe on the list does here (ADEV-967): the list's own swipe calls it,
+    /// What a left-to-right swipe does here (ADEV-967): the list's, the board's (ADEV-1145) and the
+    /// other panes' own swipes call it,
     /// as it calls the sidebar on a phone. Nil when the picker is already in view.
     private func revealSwipeAction(columns: Int, isLandscape: Bool) -> (() -> Void)? {
         let reveal = iPadPaneLayout.revealSwipe(columns: columns, boardFullScreen: isBoardFullScreen,

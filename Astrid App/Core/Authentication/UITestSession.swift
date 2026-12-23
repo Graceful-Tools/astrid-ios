@@ -189,6 +189,22 @@ enum UITestSession {
         return value
     }
 
+    /// The launch argument that opens the app on a project's board (ADEV-1145). A board cannot be
+    /// reached without an account: the server makes the project. This opens the project view on an
+    /// empty stand-in project, so a gesture test drives the real shell and the real `PagedBoard`,
+    /// drawn with the core's own columns.
+    static let projectBoardArgument = "-uiTestProjectBoard"
+
+    /// The stand-in project's id.
+    nonisolated static let projectBoardId = "ui-test-board"
+
+    /// Only under the UI-test flag.
+    nonisolated static func opensProjectBoard(arguments: [String]) -> Bool {
+        isUITesting(arguments: arguments) && arguments.contains(projectBoardArgument)
+    }
+
+    static var opensProjectBoard: Bool { opensProjectBoard(arguments: ProcessInfo.processInfo.arguments) }
+
     /// The launch argument that stands in for the Share Extension (AITD-542). A test cannot drive
     /// the system share sheet, so the app queues a share titled with this value in the App Group
     /// at launch — exactly what the extension writes — and the ordinary drain makes it a task.
