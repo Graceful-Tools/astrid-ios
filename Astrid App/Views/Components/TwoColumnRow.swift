@@ -19,8 +19,9 @@ struct TwoColumnRow<Content: View>: View {
     /// Takes precedence over `icon` when both are set.
     var glyph: String? = nil
     /// `.top` for content taller than one line (the quick-add sheet's Who list, ADEV-927), so
-    /// the mark stays beside the first choice instead of floating to the middle.
-    var alignment: VerticalAlignment = .center
+    /// the mark stays beside the first choice instead of floating to the middle. The default is
+    /// the middle too, until the content opens an editor in place and names its first line.
+    var alignment: VerticalAlignment = .rowMark
     @ViewBuilder let content: () -> Content
 
     // The icon column is exactly as wide as the title row's CHECKBOX (34pt), and this row uses
@@ -60,6 +61,17 @@ struct TwoColumnRow<Content: View>: View {
         .padding(.horizontal, Theme.spacing16)
         .padding(.vertical, Theme.spacing8)
     }
+}
+
+extension VerticalAlignment {
+    private enum RowMark: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    /// Where a `TwoColumnRow`'s icon sits against its content (ADEV-1149): the middle, unless the
+    /// content sets this guide. An editor that opens in the row sets it to the middle of its first
+    /// line, or the icon would drop to the middle of the open editor.
+    static let rowMark = VerticalAlignment(RowMark.self)
 }
 
 #Preview {

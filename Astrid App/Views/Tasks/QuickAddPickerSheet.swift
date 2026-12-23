@@ -71,6 +71,7 @@ struct QuickAddPickerSheet: View {
         }
         .padding(.vertical, Theme.spacing16)
         .padding(.top, Theme.spacing8)
+        .pickerSheetGround()
         .task { if authManager.isAuthenticated { await assignableAgents.refresh() } }
         .task(id: question) {
             await AssigneePicks.ask(question)

@@ -90,6 +90,10 @@ struct AssigneeEditorLayout: Equatable {
     /// The checkmark's size and weight; nil is the body style.
     var markSize: CGFloat?
 
+    /// From the editor's top to the middle of its first row, "no one": what an icon beside the
+    /// editor lines up with (ADEV-1149).
+    var firstRowMidY: CGFloat { rowVerticalPadding + avatarSize / 2 }
+
     /// Task details on iOS: what `InlineAssigneePicker` drew.
     static let detail = Self(avatarSize: 32, rowSpacing: Theme.spacing12, itemSpacing: Theme.spacing12,
                              rowHorizontalPadding: Theme.spacing12, rowVerticalPadding: Theme.spacing8,
