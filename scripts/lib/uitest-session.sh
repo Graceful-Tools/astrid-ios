@@ -51,7 +51,9 @@ uitest_account() {
     [[ -f "$ASTRID_WEB_DIR/.env.local" ]] && env_flag=(--env-file=.env.local)
     # `${a[@]+"${a[@]}"}`, not "${a[@]}": bash 3.2 calls an empty array unbound under `set -u`,
     # and that killed every CI Mac UI run before a test (ADEV-117; scripts/test-uitest-session.sh).
-    (cd "$ASTRID_WEB_DIR" && npx tsx ${env_flag[@]+"${env_flag[@]}"} scripts/uitest-account.ts "$@")
+    # LOG_TO_STDERR: the caller parses stdout as one JSON document, and astrid-web's logger
+    # writes there by default (ADEV-1140).
+    (cd "$ASTRID_WEB_DIR" && LOG_TO_STDERR=1 npx tsx ${env_flag[@]+"${env_flag[@]}"} scripts/uitest-account.ts "$@")
 }
 
 write_uitest_session() {

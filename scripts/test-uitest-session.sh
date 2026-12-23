@@ -86,6 +86,27 @@ if [ "$status" -ne 0 ] || [[ "$(read_parity_check)" != "absent" ]]; then
   fail=1
 fi
 
+# ADEV-1140: stdout carries the mint's one JSON document. astrid-web's logger writes to stdout
+# unless LOG_TO_STDERR=1, and it warns when a stale run cannot be deleted, so that warning would
+# make a good mint unreadable. This fake logs the way the real one does.
+cat > "$tmp/bin/npx" <<'EOF'
+#!/bin/bash
+if [ "${LOG_TO_STDERR:-}" = 1 ]; then echo "WARN: Could not reap stale UI-test run" >&2
+else echo "WARN: Could not reap stale UI-test run"; fi
+echo '{"cookie":"name=minted","fixtures":{"a":1}}'
+EOF
+rm -f "$tmp/session.plist"
+out="$(PATH="$tmp/bin:$PATH" ASTRID_UITEST_COOKIE= /bin/bash -c '
+  set -euo pipefail
+  PROJECT_DIR="$1"; ASTRID_WEB_DIR="$2"; SESSION_PLIST="$3"
+  source "$1/scripts/lib/uitest-session.sh"
+  write_uitest_session
+' _ "$REPO" "$tmp/web" "$tmp/session.plist" 2>&1)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$(plutil -extract sessionCookie raw -o - "$tmp/session.plist" 2>/dev/null)" != "name=minted" ]]; then
+  echo "✗ a warning from the mint must not spoil its JSON; got ($status): $out"
+  fail=1
+fi
+
 # ADEV-1140: from 2026-12-06 to 12-23 every CI mint failed and the log never said why. The helper
 # printed the last 5 lines of the error, and Prisma's name, code and message come first.
 cat > "$tmp/bin/npx" <<'EOF'
