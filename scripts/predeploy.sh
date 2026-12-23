@@ -23,6 +23,7 @@ SKIP_BUILD=false
 QUICK_MODE=false
 
 # Parse arguments
+ORIGINAL_ARGS=("$@")
 while [[ $# -gt 0 ]]; do
     case $1 in
         --full)
@@ -64,6 +65,10 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$SCRIPT_DIR/lib/heavy-step.sh"
+heavy_step "predeploy${ORIGINAL_ARGS[*]+ ${ORIGINAL_ARGS[*]}}" "$SCRIPT_DIR/predeploy.sh" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
 
 cd "$PROJECT_DIR"
 

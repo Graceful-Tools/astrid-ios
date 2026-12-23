@@ -46,6 +46,7 @@ usage() {
     sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
+ORIGINAL_ARGS=("$@")
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --url) BASE_URL="${2:-}"; shift 2 ;;
@@ -92,6 +93,10 @@ if [[ "$DRY_RUN" == "true" ]]; then
     result "OK — dry run, nothing minted or run"
     exit 0
 fi
+
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$SCRIPT_DIR/lib/heavy-step.sh"
+heavy_step "keyboard check" "$SCRIPT_DIR/keyboard-check.sh" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
 
 cd "$PROJECT_DIR" || { result "FAILED — no project at $PROJECT_DIR"; exit 1; }
 

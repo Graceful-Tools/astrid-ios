@@ -93,6 +93,10 @@ if [[ "${1:-}" == "--verify" ]]; then
     echo "RESULT: FAILED — $FAILURES check(s)"; exit 1
 fi
 
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$ROOT/scripts/lib/heavy-step.sh"
+heavy_step "brand variant smoke" "$ROOT/scripts/brand-variant-smoke.sh" "$@"
+
 LAUNCH=1
 [[ "${1:-}" == "--no-launch" ]] && LAUNCH=0
 

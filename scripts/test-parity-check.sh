@@ -94,8 +94,8 @@ node --test scripts/test-parity-exceptions.mjs >/dev/null \
   || { echo "✗ parity-exceptions: run node --test scripts/test-parity-exceptions.mjs"; fail=1; }
 
 # ADEV-1018 ninth slice: CI's unit tests run on this Mac's "iPhone 17" and ended two captures with
-# SIGTERM, so the check makes simulators of its own; and it waits for CI to be off the screen
-# before the Mac app takes it. Fakes: an xcrun that logs, and a pgrep that says CI is busy once.
+# SIGTERM, so the check makes simulators of its own. It also takes a turn (ADEV-1142), which
+# keeps CI off the screen while the Mac app has it. Fake: an xcrun that logs.
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/astrid-parity-check.XXXXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/xcrun" <<'STUB'
@@ -103,14 +103,9 @@ cat > "$TMP/xcrun" <<'STUB'
 echo "$*" >> "$CALLS"
 [ "$*" != "simctl list devices available" ] || echo "    ${STUB_DEVICE:-iPhone 17} (AAAA-1) (Booted)"
 STUB
-cat > "$TMP/pgrep" <<'STUB'
-#!/bin/bash
-echo "pgrep $*" >> "$CALLS"
-[ "$(grep -c '^pgrep' "$CALLS")" -le "${STUB_BUSY:-0}" ]
-STUB
-chmod +x "$TMP/xcrun" "$TMP/pgrep"
+chmod +x "$TMP/xcrun"
 export CALLS="$TMP/calls"
-lib() { : > "$CALLS"; XCRUN="$TMP/xcrun" PGREP="$TMP/pgrep" CI_POLL_SECONDS=0 bash -c "source scripts/lib/parity-machine.sh; $1" 2>&1; }
+lib() { : > "$CALLS"; XCRUN="$TMP/xcrun" bash -c "source scripts/lib/parity-machine.sh; $1" 2>&1; }
 
 lib 'ensure_parity_simulator "Astrid Parity iPhone 17"' >/dev/null
 grep -qx 'simctl create Astrid Parity iPhone 17 iPhone 17' "$CALLS" \
@@ -119,10 +114,7 @@ STUB_DEVICE="Astrid Parity iPhone 17" lib 'ensure_parity_simulator "Astrid Parit
 if grep -q 'simctl create' "$CALLS"; then echo "✗ an existing parity simulator is created again"; fail=1; fi
 lib 'ensure_parity_simulator "iPhone 17"; ensure_parity_simulator "id=ABC-123"' >/dev/null
 if grep -q 'simctl create' "$CALLS"; then echo "✗ a simulator the caller named is created"; fail=1; fi
-STUB_BUSY=2 lib 'wait_for_ci_idle 5' >/dev/null || { echo "✗ waiting for CI fails though CI finished"; fail=1; }
-[ "$(grep -c '^pgrep' "$CALLS")" -eq 3 ] || { echo "✗ the wait does not end when CI does"; fail=1; }
-if STUB_BUSY=999 lib 'wait_for_ci_idle 0' >/dev/null; then echo "✗ a CI job that never ends reads as idle"; fail=1; fi
-for call in ensure_parity_simulator wait_for_ci_idle; do
+for call in ensure_parity_simulator heavy_step; do
   grep -qE "^ *(if ! )?$call " "$SCRIPT" || { echo "✗ parity-check.sh never calls $call"; fail=1; }
 done
 # The web's menu button has been named since web ADEV-1111; looking for a nameless one found none.

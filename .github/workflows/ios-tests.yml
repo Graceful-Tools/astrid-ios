@@ -5,6 +5,9 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+    # `closed` runs no job: it joins the PR's concurrency group, which cancels the run still
+    # testing a PR that has already merged (ADEV-1142).
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
     inputs:
       include_ui_tests:
@@ -23,8 +26,10 @@ on:
 
 # A new commit supersedes an older run for the same branch. Without this, one
 # physical runner drains obsolete unit/UI/build jobs before reaching current code.
+# By PR number, not ref: on a merged PR's `closed` event the ref is the base branch, and that
+# would cancel main's own run.
 concurrency:
-  group: ios-tests-${{ github.ref }}
+  group: ios-tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # The dedicated iOS runner is the default. It queues while offline; there is no
@@ -37,6 +42,7 @@ jobs:
   # simulator jobs on the dedicated one. predeploy runs the same check locally.
   design-ratchet:
     name: 'Design ratchet'
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -55,6 +61,7 @@ jobs:
 
   unit-tests:
     name: 'Unit Tests'
+    if: github.event.action != 'closed'
     runs-on: ${{ fromJSON(inputs.runner == 'macos-latest' && '["macos-latest"]' || '["self-hosted","astrid-ios"]') }}
     steps:
       - name: Checkout
@@ -65,6 +72,10 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
+
+      # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
+      - name: Take this Mac's turn
+        run: node scripts/heavy-step.mjs job "CI ${{ github.job }} ${{ github.run_id }}"
 
       - name: Install dependencies
         run: npm ci
@@ -95,11 +106,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
+      - name: Give the turn back
+        if: always()
+        run: node scripts/heavy-step.mjs release
+
   ui-tests:
     name: 'UI Tests (Simulator / Device)'
     runs-on: ${{ fromJSON(inputs.runner == 'macos-latest' && '["macos-latest"]' || '["self-hosted","astrid-ios"]') }}
     # Authenticated UI tests cannot safely run for forks because Actions withholds secrets.
     if: >
+      github.event.action != 'closed' &&
       (
         github.event_name == 'push' ||
         (github.event_name == 'pull_request' && github.base_ref == 'main') ||
@@ -131,6 +147,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             astrid-web/package-lock.json
+
+      # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
+      - name: Take this Mac's turn
+        run: node scripts/heavy-step.mjs job "CI ${{ github.job }} ${{ github.run_id }}"
 
       - name: Install dependencies
         run: npm ci
@@ -188,8 +208,15 @@ jobs:
             "${GITHUB_SHA::7}" "${GITHUB_RUN_ID}" "${RUN_URL}" "${failures}" \
             | npx tsx scripts/post-list-message.ts aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36 -
 
+      - name: Give the turn back
+        if: always()
+        run: node scripts/heavy-step.mjs release
+
   mac-tests:
     name: 'Mac Tests'
+    if: github.event.action != 'closed'
+    outputs:
+      screen_locked: ${{ steps.screen.outputs.locked }}
     runs-on: ${{ fromJSON(inputs.runner == 'macos-latest' && '["macos-latest"]' || '["self-hosted","astrid-ios"]') }}
     steps:
       - name: Checkout
@@ -200,6 +227,10 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
+
+      # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
+      - name: Take this Mac's turn
+        run: node scripts/heavy-step.mjs job "CI ${{ github.job }} ${{ github.run_id }}"
 
       - name: Install dependencies
         run: npm ci
@@ -214,6 +245,19 @@ jobs:
         run: npm run test:mac
         timeout-minutes: 30
 
+      # A locked screen says nothing about the app, so "Mac UI Tests" is then SKIPPED, with the
+      # reason here. It used to run nothing and report green (ADEV-1142).
+      - name: Can the screen run Mac UI tests?
+        id: screen
+        run: |
+          source scripts/lib/mac-ui-ready.sh
+          rc=0; mac_ui_ready || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "locked=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Mac UI Tests skipped::$MAC_UI_NOT_READY"
+            echo "**Mac UI Tests skipped:** $MAC_UI_NOT_READY" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         if: always()
@@ -222,6 +266,10 @@ jobs:
           path: build/coverage/*.json
           if-no-files-found: warn
           retention-days: 90
+
+      - name: Give the turn back
+        if: always()
+        run: node scripts/heavy-step.mjs release
 
   # The Mac UI suite, signed in with a per-run account (AITD-529). Self-hosted only: it needs
   # developer mode (`sudo DevToolsSecurity -enable`) and an unlocked console session — the same
@@ -232,6 +280,7 @@ jobs:
     runs-on: ["self-hosted", "astrid-ios"]
     needs: mac-tests
     if: >
+      github.event.action != 'closed' &&
       (
         github.event_name == 'push' ||
         (github.event_name == 'pull_request' && github.base_ref == 'main') ||
@@ -241,7 +290,8 @@ jobs:
         github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository
       ) &&
-      inputs.runner != 'macos-latest'
+      inputs.runner != 'macos-latest' &&
+      needs.mac-tests.outputs.screen_locked != 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -263,6 +313,10 @@ jobs:
             package-lock.json
             astrid-web/package-lock.json
 
+      # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
+      - name: Take this Mac's turn
+        run: node scripts/heavy-step.mjs job "CI ${{ github.job }} ${{ github.run_id }}"
+
       - name: Install dependencies
         run: npm ci
 
@@ -280,16 +334,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-        run: |
-          set +e
-          ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:mac:ui
-          rc=$?
-          # 3 = the screen is locked: the harness cannot run, which says nothing about the app.
-          if [ "$rc" -eq 3 ]; then
-            echo "::warning::Mac UI tests not run — the runner's screen is locked"
-            exit 0
-          fi
-          exit "$rc"
+        # Exits 3 if the screen was locked after mac-tests looked: red, with the reason in the log.
+        run: ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:mac:ui
         timeout-minutes: 30
 
       - name: Upload Mac UI test results
@@ -301,8 +347,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Give the turn back
+        if: always()
+        run: node scripts/heavy-step.mjs release
+
   build-check:
     name: 'Build Check'
+    if: github.event.action != 'closed'
     runs-on: ${{ fromJSON(inputs.runner == 'macos-latest' && '["macos-latest"]' || '["self-hosted","astrid-ios"]') }}
     steps:
       - name: Checkout
@@ -314,12 +365,20 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
+      - name: Take this Mac's turn
+        run: node scripts/heavy-step.mjs job "CI ${{ github.job }} ${{ github.run_id }}"
+
       - name: Install dependencies
         run: npm ci
 
       - name: Build (simulator)
         run: npm run build
         timeout-minutes: 20
+
+      - name: Give the turn back
+        if: always()
+        run: node scripts/heavy-step.mjs release
 
   # A client's brand variant: a non-default identity on a host that is not astrid.cc, built for
   # the simulator and launched (ADEV-109). The other checks compare files. Only this one compiles
@@ -342,9 +401,17 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
+      - name: Take this Mac's turn
+        run: node scripts/heavy-step.mjs job "CI ${{ github.job }} ${{ github.run_id }}"
+
       - name: Install dependencies
         run: npm ci
 
       - name: Build and launch a client variant
         run: npm run smoke:brand-variant
         timeout-minutes: 30
+
+      - name: Give the turn back
+        if: always()
+        run: node scripts/heavy-step.mjs release

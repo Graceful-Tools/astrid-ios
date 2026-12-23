@@ -62,6 +62,7 @@ usage() {
     sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
+ORIGINAL_ARGS=("$@")
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --url) BASE_URL="${2:-}"; shift 2 ;;
@@ -183,6 +184,10 @@ if [[ "$DRY_RUN" == "true" ]]; then
     exit 0
 fi
 
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$SCRIPT_DIR/lib/heavy-step.sh"
+heavy_step "parity check" "$SCRIPT_DIR/parity-check.sh" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
+
 cd "$PROJECT_DIR" || { result "FAILED — no project at $PROJECT_DIR"; exit 1; }
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -251,10 +256,6 @@ for entry in "${DEVICES[@]}"; do
 
     if [[ "$kind" == "mac" ]]; then
         # The simulators' captures stand even when the Mac cannot run its own.
-        if ! wait_for_ci_idle "${ASTRID_PARITY_CHECK_CI_WAIT_MINUTES:-30}"; then
-            FAILED_DEVICES+=("mac (a CI job kept this Mac's screen)")
-            continue
-        fi
         if ! mac_ui_ready; then
             FAILED_DEVICES+=("mac ($MAC_UI_NOT_READY)")
             continue

@@ -25,7 +25,7 @@ function fixture(t) {
   mkdirSync(bin);
   copyFileSync(resolve('scripts/run-tests.sh'), join(scripts, 'run-tests.sh'));
   chmodSync(join(scripts, 'run-tests.sh'), 0o755);
-  for (const name of ['ios-destination.sh', 'uitest-session.sh']) {
+  for (const name of ['ios-destination.sh', 'uitest-session.sh', 'heavy-step.sh']) {
     copyFileSync(resolve('scripts/lib', name), join(scripts, 'lib', name));
   }
   const session = join(root, 'Astrid AppUITests/UITestSession.plist');
