@@ -45,6 +45,9 @@ enum SidebarDrawer {
 
     static func open(animation: Animation?, effects: Effects, _ setOpen: () -> Void) {
         effects.dismissKeyboard()
+        #if DEBUG
+        SidebarMotionTrace.begin()
+        #endif
         withAnimation(animation) { setOpen() }
         effects.after(settleDelay, effects.haptic)
     }
