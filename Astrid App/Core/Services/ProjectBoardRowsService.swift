@@ -68,6 +68,10 @@ final class ProjectBoardRowsService: ObservableObject {
         self.run = run ?? { command in
             try await AppCore.shared.session.run(command, as: Answer.self)
         }
+        // A UI test's stand-in project opens on its board (ADEV-1145).
+        if UITestSession.opensProjectBoard {
+            views[UITestSession.projectBoardId] = ProjectView(viewMode: ProjectViewMode.board)
+        }
     }
 
     /// Whether `projectId` has an answer yet.

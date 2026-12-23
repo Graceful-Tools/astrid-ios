@@ -58,6 +58,28 @@ func isDrawerCloseSwipe(translationWidth: CGFloat, predictedEndTranslationWidth:
         || predictedEndTranslationWidth < -AstridTokens.Gesture.drawerClosePredicted
 }
 
+/// The iPad's 3-column lists pane, swiped away (ADEV-1145): a right-to-left swipe that starts on the
+/// pane hides it, as far or as hard as the drawer's close. Mostly sideways, because the pane also
+/// scrolls its lists up and down.
+func shouldSwipeHideSidebarPane(
+    translationWidth: CGFloat,
+    translationHeight: CGFloat,
+    predictedEndTranslationWidth: CGFloat
+) -> Bool {
+    guard -translationWidth > abs(translationHeight) else { return false }
+    return isDrawerCloseSwipe(translationWidth: translationWidth,
+                              predictedEndTranslationWidth: predictedEndTranslationWidth)
+}
+
+/// What an opening swipe calls, one answer for a list and a board (ADEV-1145): on a phone the
+/// screen's own action, which opens the sidebar; in the split layout what the shell can reveal, nil
+/// when nothing is out of sight. Never the hamburger's action there: it TOGGLES the 3-column pane,
+/// so a board that called it hid the pane that was showing.
+func sidebarSwipeAction(isSplitLayout: Bool, splitReveal: (() -> Void)?,
+                        onOpenSidebar: (() -> Void)?) -> (() -> Void)? {
+    isSplitLayout ? splitReveal : onOpenSidebar
+}
+
 /// How far in from the screen's leading edge a swipe still counts as "back" over a
 /// sideways-scrolling grid (AITD-595, as web's edge swipe).
 let taskPanelEdgeSwipeWidth = CGFloat(AstridTokens.Gesture.edgeZone)

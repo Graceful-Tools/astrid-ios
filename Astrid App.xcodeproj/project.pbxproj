@@ -132,6 +132,7 @@
 				Views/Components/InlineTimePicker.swift,
 				Views/Components/LazyView.swift,
 				Views/Components/ListImageView.swift,
+				Views/Components/PickerSheet.swift,
 				Views/Components/PriorityButtonPicker.swift,
 				Views/Components/QuickLookController.swift,
 				Views/Components/RichTextInput.swift,

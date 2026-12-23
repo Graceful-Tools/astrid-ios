@@ -47,7 +47,8 @@ struct ReadOnlyDescriptionRow: View {
     @Binding var text: String
 
     var body: some View {
-        TwoColumnRow(label: "Description") {
+        // The label beside the first line, not the middle of a long description (ADEV-1149).
+        TwoColumnRow(label: "Description", alignment: .firstTextBaseline) {
             HStack(alignment: .top, spacing: 0) {
                 // As a comment draws it — tables, lists, traffic-light grids (AITD-659).
                 MarkdownText(source: text, defaultColor: palette.textPrimary)

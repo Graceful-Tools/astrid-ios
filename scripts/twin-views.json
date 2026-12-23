@@ -12,7 +12,8 @@
         "ADEV-962: MacQuickAddBar's ⊕ asks the core composer's afterCreate, as QuickAddTaskView's plus has since ADEV-957: the Mac catching up to iOS; nothing changes on iOS",
         "ADEV-962: QuickAddTaskView's field reads the core's composer-field tokens (DS44), which exist for the comfortable (touch) density only; MacQuickAddBar is the compact row-shaped bar on the compact row tokens, and the core has no compact composer tokens for it to read",
         "ADEV-1004: MacQuickAddBar's list bar reads the core's compact composer-field tokens (DS45, at the numbers it drew), the compact twin of the comfortable ones QuickAddTaskView reads since ADEV-962; nothing changes on iOS",
-        "ADEV-959: the iOS sheet's Who row draws the shared AssigneeEditor, the editor iOS task details and MacAssigneePicker draw; MacQuickAddBar's Who is MacDraftDefaultsPicker's menu, which offers the list's default as its own choice, so it has no checklist rows to change"
+        "ADEV-959: the iOS sheet's Who row draws the shared AssigneeEditor, the editor iOS task details and MacAssigneePicker draw; MacQuickAddBar's Who is MacDraftDefaultsPicker's menu, which offers the list's default as its own choice, so it has no checklist rows to change",
+        "ADEV-1149: the iOS sheet takes the theme's ground (pickerSheetGround); the Mac's choices open in a popover, which macOS draws on its own material, so there is no sheet ground to set"
       ]
     },
     {
@@ -34,7 +35,7 @@
       "what": "the Repeat field's editor",
       "ios": ["Astrid App/Views/Components/InlineRepeatPicker.swift"],
       "mac": ["Astrid Mac/Views/MacRepeatPicker.swift"],
-      "platform": []
+      "platform": ["ADEV-1149: InlineRepeatPicker's sheet is the shared iOS PickerSheet, on the theme's ground; MacRepeatPicker opens a popover, which macOS draws on its own material, with no title bar or Close"]
     },
     {
       "pattern": "empty-state",
@@ -48,7 +49,7 @@
       "what": "task details: the Blocked by row",
       "ios": ["Astrid App/Views/Tasks/TaskDetailBlockersRow.swift"],
       "mac": ["Astrid Mac/Views/MacTaskBlockersRow.swift"],
-      "platform": ["ADEV-1049: MacTaskBlockersRow takes isReadOnly and asks TaskBlockers.showsRow once its blockers load, as TaskDetailBlockersRow already did: a reader gets the chips without add or remove, and no row while there are none; the Mac catching up to iOS, nothing changes on iOS"]
+      "platform": ["ADEV-1049: MacTaskBlockersRow takes isReadOnly and asks TaskBlockers.showsRow once its blockers load, as TaskDetailBlockersRow already did: a reader gets the chips without add or remove, and no row while there are none; the Mac catching up to iOS, nothing changes on iOS", "ADEV-1149: the iOS blocker search is a sheet and takes the theme's ground (pickerSheetGround); the Mac's is a popover, which macOS draws on its own material"]
     },
     {
       "pattern": "detail-goal-signals-rows",
