@@ -454,7 +454,7 @@ struct TaskListView: View {
                 Button {
                     showingListSettings = true
                 } label: {
-                    Image(systemName: filtered ? "line.3.horizontal.decrease.circle.fill" : "gearshape")
+                    Image(systemName: ListViewFilters.settingsSymbol)  // Always the gear (ADEV-1165)
                         .font(Theme.Typography.headline())
                         .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
                 }

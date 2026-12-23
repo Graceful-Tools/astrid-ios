@@ -1,28 +1,17 @@
 //  MacListSettingsFilteringTests.swift
-//  ADEV-702 — the list settings button shows "filters are on" as a list and as a board. The board
-//  follows the list's filters (core ADEV-695) but decides completion itself.
+//  ADEV-1165 — the list settings button is the gear as a list and as a board, filtered or not. It
+//  swapped to a funnel while filters hid tasks (ADEV-702), so it changed with the view. When the
+//  filters count as on is `BoardFollowsListViewTests`' (shared rule).
 
+import AppKit
 import XCTest
 @testable import Astrid_Mac
 
 final class MacListSettingsFilteringTests: XCTestCase {
 
-    func testADEV702_gearUntilAFilterHidesTasks() {
-        let plain = TaskList(id: "l", name: "List")
-        XCTAssertEqual(MacListSettingsButton.symbol(for: plain, onBoard: true), MacListSettingsButton.symbol)
-
-        var filtered = plain
-        filtered.filterPriority = "3"
-        XCTAssertEqual(MacListSettingsButton.symbol(for: filtered, onBoard: true),
-                       MacListSettingsButton.filteringSymbol)
-        XCTAssertEqual(MacListSettingsButton.symbol(for: filtered, onBoard: false),
-                       MacListSettingsButton.filteringSymbol)
-    }
-
-    func testADEV702_completionFilterShowsOnlyOnTheList() {
-        var list = TaskList(id: "l", name: "List")
-        list.filterCompletion = "incomplete"
-        XCTAssertEqual(MacListSettingsButton.symbol(for: list, onBoard: false), MacListSettingsButton.filteringSymbol)
-        XCTAssertEqual(MacListSettingsButton.symbol(for: list, onBoard: true), MacListSettingsButton.symbol)
+    func testADEV1165_theSettingsButtonIsTheSharedGear() {
+        XCTAssertEqual(MacListSettingsButton.symbol, "gearshape")
+        XCTAssertEqual(MacListSettingsButton.symbol, ListViewFilters.settingsSymbol)
+        XCTAssertNotNil(NSImage(systemSymbolName: MacListSettingsButton.symbol, accessibilityDescription: nil))
     }
 }
