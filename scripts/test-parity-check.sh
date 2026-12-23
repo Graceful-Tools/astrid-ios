@@ -44,7 +44,7 @@ check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dr
 grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
 # ADEV-1018 fourth slice: the project board, and --screens to run only some.
-check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar$" --dry-run
+check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options$" --dry-run
 check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
 check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,settingz
 check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
@@ -66,7 +66,7 @@ done
 # ADEV-1018 sixth slice: Settings and the open sidebar, on the iPhone and iPad only (the Mac's
 # Settings is a window of its own size, and its sidebar is open in every other capture).
 check "settings and sidebar can be picked" 0 "Screens: settings, sidebar$" --dry-run --screens settings,sidebar
-check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar$" --dry-run
+check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar, quickadd, options$" --dry-run
 out="$("$SCRIPT" --dry-run --screens settings,sidebar 2>&1)"
 if grep -q "mac:" <<<"$out"; then echo "✗ a run of only iPhone and iPad screens still planned the Mac"; fail=1; fi
 check "--only mac with none of its screens is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens settings
@@ -74,6 +74,16 @@ for screen in settings sidebar; do
   grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
     || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
 done
+# ADEV-1018 seventh slice: quick add with the keyboard up, and the sheet behind its checkbox, on
+# the iPhone and iPad only (the Mac has neither an on-screen keyboard nor a sheet there).
+check "quickadd and options can be picked" 0 "Screens: quickadd, options$" --dry-run --screens quickadd,options
+check "--only mac with only quick add is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens quickadd,options
+for screen in quickAdd quickAddOptions; do
+  grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
+    || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
+done
+grep -q '^ *ensure_software_keyboard ' "$SCRIPT" \
+  || { echo "✗ parity-check.sh does not restore the on-screen keyboard before a simulator run"; fail=1; }
 grep -q 'mac-uitest-identity.sh' "$SCRIPT" \
   || { echo "✗ parity-check.sh runs the Mac app under the shipping identity"; fail=1; }
 

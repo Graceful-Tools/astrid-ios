@@ -349,6 +349,26 @@ enum UITestLaunch {
         return app.keyboards.element.waitForExistence(timeout: timeout)
     }
 
+    /// Tap `text` out on the on-screen keyboard, a key at a time. False when a key is not there.
+    ///
+    /// Not `typeText`: iOS takes it for a hardware keyboard and can put the on-screen one away, and
+    /// a web page then scrolls back as if there were none, which left the parity check's web field
+    /// hidden under the keyboard when it came back (ADEV-1018).
+    @MainActor
+    static func tapKeys(_ text: String, in app: XCUIApplication) -> Bool {
+        Thread.sleep(forTimeInterval: 1.0)  // keys tapped while the keyboard lands are dropped
+        for character in text {
+            // The keys read upper case while shift is on, which the field decides.
+            let names = character == " " ? ["space"]
+                : [String(character), character.lowercased(), character.uppercased()]
+            guard let key = names.map({ app.keyboards.keys[$0].firstMatch }).first(where: { $0.exists }) else {
+                return false
+            }
+            key.tap()
+        }
+        return true
+    }
+
     /// Put the keyboard away the way a person can: Return in an empty quick add drops its focus
     /// (`QuickAddTaskView`). Swiping does not — and on the way back from a task, quick add takes
     /// focus again and the keyboard rises over the bottom of the list, where a task created a

@@ -7,7 +7,8 @@
 //  the screen the way the app does). Each capture is attached as `parity-<screen>-app` or
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
 //  puts each pair side by side with a difference image and a score. Screens: list, task details,
-//  project board, settings, the open sidebar (`--screens` picks some).
+//  project board, settings, the open sidebar, quick add with the keyboard up, and the sheet behind
+//  quick add's checkbox (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -33,6 +34,8 @@ final class WebParityCaptureUITests: XCTestCase {
     static let watchArgument = "-keyboardCheckWatch"
     /// Must match `WebKeyboardCheck.watchIdentifier`.
     static let watchIdentifier = "keyboardCheck.watch"
+    /// Must match `WebKeyboardCheck.viewportIdentifier`.
+    static let viewportIdentifier = "keyboardCheck.viewport"
     /// Must match `Brand.urlScheme` for the stock app.
     static let urlScheme = "astrid"
 
@@ -233,7 +236,128 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// Quick add on the run's list, the same words typed and the on-screen keyboard up. Nothing is
+    /// submitted, so both sides show the same list.
+    @MainActor
+    func testADEV1018_quickAdd() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            let screen = variant.screen("quickadd")
+            let native = try openNativeQuickAdd(on: list.id, showing: task.title, screen)
+            guard UITestLaunch.focusQuickAdd(native), type(quickAddDraft, in: native, showing: {
+                (UITestLaunch.quickAddField(native).value as? String) == self.quickAddDraft
+            }) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's quick add never held \"\(quickAddDraft)\" with the keyboard up")
+            }
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            UITestLaunch.tapCenter(try webQuickAdd(web, screen).field)
+            let line = web.staticTexts[Self.viewportIdentifier].firstMatch
+            guard web.keyboards.firstMatch.waitForExistence(timeout: 10),
+                  type(quickAddDraft, in: web, showing: { line.exists && line.label.contains(self.quickAddDraft) }) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's quick add never held \"\(quickAddDraft)\" with the keyboard up (\(line.exists ? line.label : "no viewport line"))")
+            }
+            // Where the page says the field is, for whoever reads the pair.
+            let verdict = XCTAttachment(string: line.label)
+            verdict.name = "\(screen) web field"
+            verdict.lifetime = .keepAlways
+            add(verdict)
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The sheet behind quick add's checkbox: who, priority and date for the next task.
+    @MainActor
+    func testADEV1018_quickAddOptions() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            let screen = variant.screen("options")
+            let native = try openNativeQuickAdd(on: list.id, showing: task.title, screen)
+            // The 34 pt checkbox to the field's left has no name of its own (`QuickAddTaskView`).
+            let field = UITestLaunch.quickAddField(native).frame
+            native.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: field.minX - 12 - 17, dy: field.midY)).tap()
+            guard waitUntilHittable(native.staticTexts["Unassigned"].firstMatch) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's quick add options never opened")
+            }
+            // The sheet opens on cached agents, then asks the server who can be assigned. Nothing on
+            // screen says the answer is in, and it may be nobody, so give it a moment.
+            Thread.sleep(forTimeInterval: 4)
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            UITestLaunch.tapCenter(try webQuickAdd(web, screen).options)
+            // Only this sheet says it (en.json `tasks.noOneAssigned`).
+            // WebKit folds the row's two lines into its button's label ("U Unassigned No one assigned").
+            let unassigned = web.webViews.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "No one assigned")).firstMatch
+            guard unassigned.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's quick add options never opened")
+            }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
     // MARK: - Steps
+
+    /// Letters and spaces only: `#`, `@` and `!` open pickers.
+    private let quickAddDraft = "Buy oat milk"
+
+    /// The native app on list `listId`, its sidebar closed and its quick add in reach.
+    @MainActor
+    private func openNativeQuickAdd(on listId: String, showing title: String,
+                                    _ screen: String) throws -> XCUIApplication {
+        let app = try openNative(list: listId)
+        guard app.staticTexts[title].firstMatch.waitForExistence(timeout: 20) else {
+            capture(app, "\(screen)-app-unreached")
+            throw UITestFailure("The app's list never showed \"\(title)\"")
+        }
+        settleSidebar(app)
+        guard waitUntilHittable(UITestLaunch.quickAddField(app)) else {
+            capture(app, "\(screen)-app-unreached")
+            throw UITestFailure("The app's list shows no quick add")
+        }
+        return app
+    }
+
+    /// The web list's quick add: its field, and the checkbox that opens its options
+    /// (en.json `tasks.selectPriorityOrAssignee`).
+    @MainActor
+    private func webQuickAdd(_ app: XCUIApplication,
+                             _ screen: String) throws -> (field: XCUIElement, options: XCUIElement) {
+        let options = app.webViews.buttons["Select priority or assignee"].firstMatch
+        let field = app.webViews.textViews
+            // "Add a task to <list>", or "Add task" where the column is narrow (an iPad in portrait).
+            .matching(NSPredicate(format: "placeholderValue BEGINSWITH %@ AND placeholderValue CONTAINS %@",
+                                  "Add", "task")).firstMatch
+        guard waitUntilHittable(options), waitUntilHittable(field) else {
+            capture(app, "\(screen)-web-unreached")
+            throw UITestFailure("The web's list shows no quick add")
+        }
+        return (field, options)
+    }
+
+    /// Tap the words out on the on-screen keyboard, then wait until the field is showing them.
+    @MainActor
+    private func type(_ text: String, in app: XCUIApplication, showing arrived: () -> Bool) -> Bool {
+        guard UITestLaunch.tapKeys(text, in: app) else { return false }
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, !arrived() { Thread.sleep(forTimeInterval: 0.25) }
+        return arrived()
+    }
 
     /// The native app, signed in, on list `listId`, chosen from the sidebar as a person would.
     /// (`XCUIApplication.open(_:)` with an `astrid://` link left the app on My Tasks in the
