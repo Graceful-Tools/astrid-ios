@@ -64,6 +64,11 @@ enum UITestLaunch {
     static let cacheNameArgument = "-uiTestCacheName"
     /// Opens the app on an empty project's board. Must match `UITestSession.projectBoardArgument`.
     static let projectBoardArgument = "-uiTestProjectBoard"
+    /// Records the sidebar's opening, frame by frame (ADEV-1161). Must match `SidebarMotionTrace`.
+    static let sidebarTraceArgument = "-uiTestSidebarTrace"
+    static let sidebarTraceIdentifier = "uitest.sidebarTrace"
+    /// Fills the sidebar past one screen. Must match `UITestSession.longSidebarArgument`.
+    static let longSidebarArgument = "-uiTestLongSidebar"
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.
     static let sharePayloadArgument = "-uiTestSharePayload"
 
