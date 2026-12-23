@@ -29,4 +29,8 @@ extension EnvironmentValues {
     /// reveal the list picker, or close the open task. Nil when there is nothing to reveal, which
     /// leaves the list's swipe inert in the split layout.
     @Entry var splitSidebarReveal: (() -> Void)? = nil
+
+    /// Shows the iPad's hidden messages pane (ADEV-1130). Nil while the pane is on screen, or where
+    /// there is none; set, the header over the list draws the button that calls it.
+    @Entry var showMessagesPane: (() -> Void)? = nil
 }

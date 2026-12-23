@@ -16,7 +16,7 @@ struct MacMessagesToggleButton: View {
     var body: some View {
         let title = NSLocalizedString(isHidden ? "chat.show_messages" : "chat.hide_messages", comment: "")
         Button { withAnimation(MacMotion.medium) { isHidden.toggle() } } label: {
-            Label(title, systemImage: "sidebar.right")
+            Label(title, systemImage: MessagesPaneIcon.systemName)
         }
         .help(title)
         .accessibilityIdentifier("messages.togglePane")
