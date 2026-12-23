@@ -48,7 +48,8 @@ struct MacQuickAddBar: View {
     @ObservedObject private var memberService = ListMemberService.shared
     /// Who the popover offers is astrid-core's `assigneeOptions` (ADEV-953), as task details'.
     @ObservedObject private var assigneePicks = AssigneePicks.shared
-    @State private var agents: [User] = AIAgentCache.shared.load() ?? []
+    /// The agents every picker offers; the popover asks for them as it opens (ADEV-1123).
+    @ObservedObject private var assignableAgents = AssignableAgents.shared
     /// The add row's control grows with the text, in step with the rows above it (ADEV-406).
     @Environment(\.macTextScale) private var textScale
     @State private var draftTitle = ""
@@ -398,21 +399,17 @@ struct MacQuickAddBar: View {
         return composer.listChoices(in: listChoices)
     }
 
-    /// What the Who row asks the core: the destination list, the agents the app keeps and who is
+    /// What the Who row asks the core: the destination list, the agents on offer and who is
     /// signed in — the question the task details' picker asks.
     private var assigneeQuestion: AssigneeQuestion {
-        AssigneeQuestion(listIds: list.map { [$0.id] } ?? [], agents: agents,
+        AssigneeQuestion(listIds: list.map { [$0.id] } ?? [], agents: assignableAgents.agents,
                          currentUser: auth.currentUser)
     }
 
     /// Who the task can go to, in the core's order (CONTRACTS D47); the list's members only for the
     /// moment before the core has answered.
     private var listMemberChoices: [MacAssigneeChoice] {
-        if let people = AssigneePicks.answer(assigneeQuestion)?.people {
-            return people.map { MacAssigneeChoice(id: $0.id, label: $0.displayName) }
-        }
-        return listMembers.map { MacAssigneeChoice(id: $0.userId,
-                                                   label: $0.user?.displayName ?? $0.userId) }
+        MacAssigneeOptions.choices(AssigneePicks.answer(assigneeQuestion), members: listMembers)
     }
 
     /// Whether a task added right now would repeat — i.e. the list carries a default repeat.

@@ -399,6 +399,7 @@
 "assignee.unassigned" = "Unassigned";
 "assignee.you" = "You";
 "assignee.clear" = "Unassign";
+"assignee.agent_connect_to_use" = "Connect to use";
 
 /* Reminders */
 "reminders.counting_on_you" = "These people are counting on you!";

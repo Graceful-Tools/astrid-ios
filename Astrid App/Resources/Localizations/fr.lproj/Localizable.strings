@@ -256,6 +256,7 @@
 "assignee.unassigned" = "Non assigné";
 "assignee.you" = "Vous";
 "assignee.clear" = "Désassigner";
+"assignee.agent_connect_to_use" = "Connecter pour utiliser";
 
 /* Reminders */
 "reminders.counting_on_you" = "Ces personnes comptent sur vous !";

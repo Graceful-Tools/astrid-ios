@@ -28,84 +28,45 @@ struct InlineAssigneePicker: View {
     @State private var someoneElseQuery = ""
     @State private var contactSuggestions: [ContactSearchResult] = []
     @State private var someoneElseError: String?
-    // Initialize with cached agents to prevent flash on first render
-    @State private var aiAgents: [User] = AIAgentCache.shared.load() ?? []
+    /// The agents every picker offers (ADEV-1123). They belong to the account, not to a list: a
+    /// board card's lists include a STATUS list with no members of its own, and a search scoped to
+    /// it can come back with none (task 1484ea4a).
+    @ObservedObject private var assignableAgents = AssignableAgents.shared
     @State private var discoveredUsers: [User] = []
     @State private var isLoadingAgents = false
 
-    /// The last people the core offered, drawn while a new question is out.
-    @State private var lastMembers: [User]?
+    /// The last answer the core gave, drawn while a new question is out.
+    @State private var lastAnswer: AssigneeAnswer?
     @ObservedObject private var assigneePicks = AssigneePicks.shared
 
     /// What this picker asks: the task's lists as the editor holds them, the people its search
-    /// found, the agents it keeps, and who is signed in.
+    /// found, the agents on offer, and who is signed in.
     private var question: AssigneeQuestion {
-        AssigneeQuestion(listIds: taskListIds, discovered: discoveredUsers, agents: aiAgents,
+        AssigneeQuestion(listIds: taskListIds, discovered: discoveredUsers, agents: assignableAgents.agents,
                          currentUser: authManager.currentUser)
     }
 
     /// Who this task can be assigned to — astrid-core's answer (`assigneeOptions`, CONTRACTS D47),
     /// the one the board, the task detail, the list view and the Mac all read (tasks 1484ea4a,
     /// AITD-461). It used to be built here, which made it a view detail rather than a rule.
-    private var availableMembers: [User] {
-        AssigneePicks.answer(question)?.people ?? lastMembers ?? []
+    private var answer: AssigneeAnswer? { AssigneePicks.answer(question) ?? lastAnswer }
+    private var availableMembers: [User] { answer?.people ?? [] }
+
+    private func fetchAgents() async {
+        // Only show the loading row when there is nothing cached to draw.
+        isLoadingAgents = assignableAgents.agents.isEmpty
+        await assignableAgents.refresh()
+        isLoadingAgents = false
     }
 
-    // Fetch fresh assignees from API (AI agents are also cached across launches).
-    private func fetchAssignees() async {
-        guard !isLoadingAgents else { return }
-
-        // Only show loading indicator if we have no cached data
-        if aiAgents.isEmpty {
-            isLoadingAgents = true
-        }
-
-        // Fetch fresh data from API
+    /// The people on the task's lists, for a list whose roster has not loaded (task 8ffe30ce).
+    private func fetchPeople() async {
         do {
             let users = try await RemoteResourceService.shared.searchUsersWithAIAgents(
-                query: "",
-                taskId: taskId,
-                listIds: taskListIds.isEmpty ? nil : taskListIds
-            )
-            var agents = users.filter { $0.isAIAgent == true }
-            let people = users.filter { $0.isAIAgent != true }
-
-            // Scoping the search to the task's lists can come back with no agents — a board
-            // card's lists include a STATUS list, which has no members of its own. Agents belong
-            // to the account, not to a list, so ask again without the scope rather than showing
-            // a picker with none (task 1484ea4a).
-            if agents.isEmpty {
-                let unscoped = try await RemoteResourceService.shared.searchUsersWithAIAgents(
-                    query: "", taskId: nil, listIds: nil)
-                agents = unscoped.filter { $0.isAIAgent == true }
-            }
-
-            // Check if agent set has changed (ignore order differences)
-            let newAgentIds = Set(agents.map { $0.id })
-            let currentAgentIds = Set(aiAgents.map { $0.id })
-            let hasChanged = newAgentIds != currentAgentIds
-
-            await MainActor.run {
-                self.discoveredUsers = people
-                if hasChanged {
-                    self.aiAgents = agents
-                    // Cache AI agent images in UserImageCache for avatar display
-                    for agent in agents {
-                        UserImageCache.shared.cacheUser(agent)
-                    }
-                }
-                self.isLoadingAgents = false
-            }
-
-            // Cache for offline use (only if changed)
-            if hasChanged {
-                AIAgentCache.shared.save(agents)
-            }
+                query: "", taskId: taskId, listIds: taskListIds.isEmpty ? nil : taskListIds)
+            discoveredUsers = users.filter { $0.isAIAgent != true }
         } catch {
-            AppLog.debug("❌ [InlineAssigneePicker] Failed to fetch AI agents: \(error)")
-            await MainActor.run {
-                self.isLoadingAgents = false
-            }
+            AppLog.debug("❌ [InlineAssigneePicker] Failed to fetch assignees: \(error)")
         }
     }
 
@@ -144,7 +105,7 @@ struct InlineAssigneePicker: View {
             HStack(spacing: -6) {
                 ForEach(faces.shown, id: \.self) { id in
                     let user = AssigneeResolver.resolve(id: id, members: availableMembers,
-                                                        taskAssignee: nil, agents: aiAgents)
+                                                        taskAssignee: nil, agents: AIAgentCache.known)
                     CachedAsyncImage(url: user?.cachedImageURL.flatMap { URL(string: $0) }) { image in
                         image.resizable().aspectRatio(contentMode: .fill)
                     } placeholder: {
@@ -166,12 +127,14 @@ struct InlineAssigneePicker: View {
 
     private var currentAssignee: User? {
         guard let id = assigneeId else { return nil }
-        if AssigneePicks.answer(question) == nil, lastMembers == nil {
-            let known = availableLists.filter { taskListIds.contains($0.id) }
-                .flatMap { [$0.owner].compactMap { $0 } + ($0.listMembers ?? []).compactMap(\.user) }
-            return AssigneeResolver.resolve(id: id, members: known, taskAssignee: nil, agents: aiAgents)
-        }
-        return availableMembers.first { $0.id == id }
+        if let offered = availableMembers.first(where: { $0.id == id }) { return offered }
+        // Whoever holds the task is shown even when they are not one of the choices, as on the Mac:
+        // an agent that is no longer on offer still has the task (ADEV-1123).
+        let known = availableLists.filter { taskListIds.contains($0.id) }
+            .flatMap { [$0.owner].compactMap { $0 } + ($0.listMembers ?? []).compactMap(\.user) }
+        return AssigneeResolver.resolve(id: id, members: known,
+                                        taskAssignee: taskService.tasks.first { $0.id == taskId }?.assignee,
+                                        agents: AIAgentCache.known)
     }
 
     var body: some View {
@@ -217,16 +180,15 @@ struct InlineAssigneePicker: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .task {
-            await fetchAssignees()
-        }
+        .task { await fetchAgents() }
+        .task { await fetchPeople() }
         // The task has caught up with the taps: it is the answer again (AITD-491).
         .onChange(of: taskService.tasks.first(where: { $0.id == taskId }).map(AssigneeResolver.assigneeIds(of:))) {
             pickedIds = nil
         }
         .task(id: question) {
             await AssigneePicks.ask(question)
-            if let people = AssigneePicks.answer(question)?.people { lastMembers = people }
+            if let answer = AssigneePicks.answer(question) { lastAnswer = answer }
         }
     }
 
@@ -334,10 +296,10 @@ struct InlineAssigneePicker: View {
         ScrollView {
             VStack(spacing: Theme.spacing12) {
                 // No one, then the members and agents: the shared Who editor (ADEV-959).
-                AssigneeEditor(rows: AssigneeRow.rows(people: availableMembers,
-                                                      currentUserId: authManager.currentUser?.id),
+                AssigneeEditor(rows: AssigneeRow.rows(answer, currentUserId: authManager.currentUser?.id),
                                layout: .detail,
                                isLoadingAgents: isLoadingAgents,
+                               tapRemoves: allowsMultiple,
                                isSelected: { isSelected($0.userId) },
                                onPick: { pick($0.userId) })
 
@@ -493,7 +455,6 @@ struct InlineAssigneePicker: View {
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
                 }
                 .buttonStyle(.plain)
-        // Note: aiAgents initialized from cache at declaration to prevent flash on first render
     }
 
     /// A tap on a row of the editor.

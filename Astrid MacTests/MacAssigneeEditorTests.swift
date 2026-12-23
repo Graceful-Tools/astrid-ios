@@ -29,19 +29,24 @@ final class MacAssigneeEditorTests: XCTestCase {
     /// The Mac's options are the shared rows: the same type and the same shaping as iOS.
     func testADEV959TheMacOptionsAreTheSharedRows() {
         let rows: [AssigneeRow] = MacAssigneeOptions.rows(nil, currentUserId: "u1")
-        XCTAssertEqual(rows, AssigneeRow.rows(people: [], currentUserId: "u1"))
+        XCTAssertEqual(rows, AssigneeRow.rows(nil, currentUserId: "u1"))
     }
 
     /// The shared editor lays out on the Mac with the popover's faces.
     func testADEV959TheSharedEditorLaysOutOnTheMac() {
-        let rows = AssigneeRow.rows(people: [User(id: "u1", email: nil, name: "Ada", image: nil)],
-                                    currentUserId: "u1")
+        // Ada, and an agent with no connection: its row says so and offers to connect it (ADEV-1123).
+        let rows = [AssigneeRow(userId: nil, user: nil, isCurrentUser: false),
+                    AssigneeRow(userId: "u1", user: User(id: "u1", email: nil, name: "Ada", image: nil),
+                                isCurrentUser: true),
+                    AssigneeRow(userId: "claude", user: User(id: "claude", email: nil, name: "Claude", image: nil),
+                                isCurrentUser: false, isAssignable: false)]
         let editor = AssigneeEditor(rows: rows, layout: .mac, isSelected: { $0.isUnassigned },
                                     face: { _, size in Color.clear.frame(width: size, height: size) },
                                     onPick: { _ in })
         let host = NSHostingView(rootView: editor.frame(width: 220))
         host.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(host.fittingSize.height, 0)
+        XCTAssertEqual(rows.map(editor.canPick), [true, true, false])
     }
 }
 #endif

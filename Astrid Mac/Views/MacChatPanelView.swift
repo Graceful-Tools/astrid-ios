@@ -142,7 +142,7 @@ struct MacChatPanelView: View {
         if case .list(let id) = source { listId = id } else { listId = nil }
         suggestions = MacAutocomplete.suggestions(for: hit, task: nil, listId: listId, members: members,
                                                   lists: ListService.shared.lists, tasks: TaskService.shared.tasks,
-                                                  agents: AIAgentCache.shared.load() ?? [],
+                                                  agents: AIAgentCache.known,
                                                   me: AuthManager.shared.userId)
     }
 

@@ -22,6 +22,14 @@ import SwiftUI
 struct MacAssigneeChoice: Identifiable, Equatable {
     let id: String
     let label: String
+    /// False for an agent with no connection (the core's `isAssignable`, ADEV-1123).
+    var isAssignable = true
+
+    /// The row's words. A menu row has no second line, so an agent that cannot be picked says why
+    /// beside its name.
+    var menuLabel: String {
+        isAssignable ? label : "\(label) · \(NSLocalizedString(AssigneeRow.notConnectedKey, comment: "Not connected"))"
+    }
 }
 
 /// The pure half — what the picker offers and what it calls the default.
@@ -57,6 +65,16 @@ enum MacDraftDefaults {
         guard let currentUserId, !currentUserId.isEmpty else { return [] }
         return [MacAssigneeChoice(id: currentUserId,
                                   label: NSLocalizedString("lists.me", comment: ""))]
+    }
+
+    /// The override after `tag` is picked in the Who menu: nil for the default row, and the old one
+    /// for an agent that cannot be picked — the menu disables its row, and this holds the rule
+    /// whatever AppKit makes of that (ADEV-1123).
+    static func assigneeOverride(picking tag: String, from choices: [MacAssigneeChoice],
+                                 current: String?) -> String? {
+        if tag.isEmpty { return nil }
+        if choices.contains(where: { $0.id == tag && !$0.isAssignable }) { return current }
+        return tag
     }
 }
 
@@ -137,14 +155,20 @@ struct MacDraftDefaultsPicker: View {
                 .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
             Picker("", selection: Binding(
                 get: { assigneeOverride ?? "" },
-                set: { assigneeOverride = $0.isEmpty ? nil : $0 }
+                set: {
+                    assigneeOverride = MacDraftDefaults.assigneeOverride(picking: $0, from: assigneeChoices,
+                                                                         current: assigneeOverride)
+                }
             )) {
                 Text(String(format: NSLocalizedString("mac.list_default_is", comment: ""),
                             defaultAssigneeLabel)).tag("")
                 Text(NSLocalizedString("assignee.unassigned", comment: "")).tag("unassigned")
-                ForEach(assigneeChoices) { choice in Text(choice.label).tag(choice.id) }
+                ForEach(assigneeChoices) { choice in
+                    Text(choice.menuLabel).tag(choice.id).selectionDisabled(!choice.isAssignable)
+                }
             }
             .labelsHidden()
+            .task { await AssignableAgents.shared.refresh() }
             if let duePick { dueRow(duePick) }
             Divider()
             Button(NSLocalizedString("mac.list_default", comment: "")) {

@@ -43,7 +43,7 @@ final class MacCommentDraft: ObservableObject {
         suggestions = MacAutocomplete.suggestions(for: found, task: tasks.first(where: { $0.id == taskId }),
                                                   listId: nil, members: members,
                                                   lists: ListService.shared.lists, tasks: tasks,
-                                                  agents: AIAgentCache.shared.load() ?? [],
+                                                  agents: AIAgentCache.known,
                                                   me: AuthManager.shared.userId)
     }
 

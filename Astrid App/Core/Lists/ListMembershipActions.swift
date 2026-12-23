@@ -104,21 +104,10 @@ enum ListMembershipActions {
         try await members.removeMember(listId: list.id, userId: userId)
     }
 
-    /// Every AI agent this account can add to a list, newest answer first and the cache behind it.
-    ///
-    /// The cache WRITE is the part that used to be iOS-only, which left the Mac's offline
-    /// fallback permanently empty — it read a cache nothing on that platform ever filled.
+    /// Every AI agent this account can add to a list, newest answer first and the cache behind it:
+    /// the list the assignee pickers offer (`AssignableAgents`, ADEV-1123).
     static func availableAgents() async -> [User] {
-        do {
-            let users = try await RemoteResourceService.shared.searchUsersWithAIAgents(
-                query: "", taskId: nil, listIds: nil
-            )
-            let agents = users.filter { $0.isAIAgent == true }
-            AIAgentCache.shared.save(agents)
-            return agents
-        } catch {
-            AppLog.debug("❌ [ListMembershipActions] Failed to load AI agents: \(error)")
-            return AIAgentCache.shared.load() ?? []
-        }
+        await AssignableAgents.shared.refresh()
+        return AssignableAgents.shared.agents
     }
 }

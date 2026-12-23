@@ -3,11 +3,26 @@ import Foundation
 /// Cache for AI agents to support offline mode
 /// Stores AI agents locally so they're available when the API is unreachable
 final class AIAgentCache {
+    /// Chat's list: every agent there is to mention or chat with (`ChatService.fetchAvailableAgents`).
     static let shared = AIAgentCache()
 
+    /// The assignee pickers' list, which says who is connected. Only `AssignableAgents` writes it:
+    /// while chat wrote to the same place, a picker offered whichever list came last (ADEV-1123).
+    static let assignable = AIAgentCache(key: assignableKey)
+    static let assignableKey = "cached_assignable_agents"
+
+    /// Every agent the app has a record of, for putting a name or a face to one — a mention, an
+    /// avatar. Never for deciding who can be assigned; that is `AssignableAgents`.
+    static var known: [User] { merged(shared.load() ?? [], assignable.load() ?? []) }
+
+    static func merged(_ first: [User], _ second: [User]) -> [User] {
+        guard !first.isEmpty else { return second }
+        return first + second.filter { agent in !first.contains { $0.id == agent.id } }
+    }
+
     private let userDefaults: UserDefaults
-    private let cacheKey = "cached_ai_agents"
-    private let cacheTimestampKey = "cached_ai_agents_timestamp"
+    private let cacheKey: String
+    private let cacheTimestampKey: String
 
     /// Cache duration: 1 hour (refresh frequently to pick up image/name changes)
     private let cacheDuration: TimeInterval = 1 * 60 * 60
@@ -36,8 +51,10 @@ final class AIAgentCache {
     /// The store is injected so a test can use a suite of its own rather than the app's
     /// (AITD-534); the app always uses `shared`, on `.standard` — the store the share extension
     /// writes to as well.
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, key: String = "cached_ai_agents") {
         userDefaults = defaults
+        cacheKey = key
+        cacheTimestampKey = "\(key)_timestamp"
     }
 
     /// Save AI agents to local cache

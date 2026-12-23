@@ -210,7 +210,7 @@ struct TaskDetailLeadingControl: View {
         // the task's assignee, then to a minimal User that UserImageCache can still supply a
         // photo for.
         AssigneeResolver.resolve(id: assigneeId, members: [], taskAssignee: task.assignee,
-                                 agents: AIAgentCache.shared.load() ?? [])
+                                 agents: AIAgentCache.known)
     }
 
     @ThemedPalette private var palette

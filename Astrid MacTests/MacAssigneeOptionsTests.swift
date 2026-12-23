@@ -128,6 +128,69 @@ final class MacAssigneeOptionsTests: XCTestCase {
         XCTAssertTrue(rows.first?.isUnassigned == true, "'no one' stays the first row")
     }
 
+    // MARK: - ADEV-1123: an agent with no connection is drawn, never picked
+
+    private func agents() -> [User] {
+        [("claude", false), ("neo", true)].map { id, connected in
+            var agent = User(id: id, email: "\(id)@example.com", name: id.capitalized, image: nil)
+            agent.isAIAgent = true
+            agent.isConnected = connected
+            return agent
+        }
+    }
+
+    /// Task details: the row is there, and is not one that can be picked.
+    func testADEV1123ANotConnectedAgentIsOfferedButNotPickable() {
+        let rows = options(members: [member("me", name: "Zoe")], currentUserId: "me", aiAgents: agents())
+        XCTAssertEqual(rows.map(\.userId), [nil, "claude", "neo", "me"])
+        XCTAssertEqual(rows.map(\.isAssignable), [true, false, true, true])
+    }
+
+    /// The composers' Who menu: the same agents, the reason beside the name, and a pick of the one
+    /// that is not connected leaves the menu where it was.
+    func testADEV1123TheComposersMenuDoesNotPickANotConnectedAgent() {
+        var list = TaskList(id: "list-1", name: "List")
+        list.listMembers = [member("me", name: "Zoe")]
+        let session = try! CoreBoardFixture.session(lists: [list], projects: [])
+        let question = AssigneeQuestion(listIds: ["list-1"], agents: agents(), currentUser: nil)
+        let answer = try! CoreRowsFixture.wait(session, question.command, as: AssigneeAnswer.self)
+
+        let choices = MacAssigneeOptions.choices(answer, members: [])
+        XCTAssertEqual(choices.map(\.id), ["claude", "neo", "me"])
+        let notConnected = NSLocalizedString("agents.status.not_connected", comment: "")
+        XCTAssertEqual(choices.map(\.menuLabel), ["Claude · \(notConnected)", "Neo", "Zoe"])
+
+        func pick(_ tag: String, over current: String?) -> String? {
+            MacDraftDefaults.assigneeOverride(picking: tag, from: choices, current: current)
+        }
+        XCTAssertNil(pick("claude", over: nil))
+        XCTAssertEqual(pick("claude", over: "me"), "me")
+        XCTAssertEqual(pick("neo", over: "me"), "neo")
+        XCTAssertEqual(pick("unassigned", over: nil), "unassigned")
+        XCTAssertNil(pick("", over: "me"), "the default row")
+    }
+
+    /// Before the core has answered, the list's members stand in.
+    func testADEV1123TheComposersMenuStartsFromTheListsMembers() {
+        let choices = MacAssigneeOptions.choices(nil, members: [member("u1", name: "Adam")])
+        XCTAssertEqual(choices, [MacAssigneeChoice(id: "u1", label: "Adam")])
+    }
+
+    /// Chat filling its own cache does not change what the Mac's pickers offer.
+    @MainActor
+    func testADEV1123ChatsListIsNotThePickers() async {
+        let suite = "ADEV-1123-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        AIAgentCache(defaults: defaults).save([User(id: "astrid", email: nil, name: "Astrid", image: nil)])
+
+        let store = AssignableAgents(cache: AIAgentCache(defaults: defaults, key: AIAgentCache.assignableKey),
+                                     search: { self.agents() })
+        XCTAssertEqual(store.agents, [])
+        await store.refresh()
+        XCTAssertEqual(store.agents, agents())
+    }
+
     func testAITD401_WithNoAgentsTheOrderIsUnchanged() {
         let rows = options(members: [member("u1", name: "Adam"), member("me", name: "Zoe"), member("u2", name: "Bea")],
                            currentUserId: "me", aiAgents: [])

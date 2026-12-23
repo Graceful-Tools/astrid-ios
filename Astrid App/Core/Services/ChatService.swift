@@ -229,7 +229,8 @@ class ChatService: ObservableObject {
             AIAgentCache.shared.save(agents.map(Self.agentUser))
             return agents
         } catch {
-            if useCacheOnFailure, let cachedUsers = AIAgentCache.shared.load() {
+            let cachedUsers = AIAgentCache.known
+            if useCacheOnFailure, !cachedUsers.isEmpty {
                 return cachedUsers.map {
                     AvailableAgent(id: $0.id, name: $0.displayName, email: $0.email ?? "",
                                    image: $0.image, service: $0.aiAgentType ?? "")

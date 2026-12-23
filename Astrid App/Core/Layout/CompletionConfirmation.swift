@@ -43,7 +43,7 @@ enum CompletionConfirmation {
         let id = assigneeId ?? task.assigneeId
         guard let id, !id.isEmpty else { return nil }
         let user = AssigneeResolver.resolve(id: id, members: [], taskAssignee: task.assignee,
-                                            agents: AIAgentCache.shared.load() ?? [])
+                                            agents: AIAgentCache.known)
         return assigneeLabel(assigneeId: id, assignee: user)
     }
 }

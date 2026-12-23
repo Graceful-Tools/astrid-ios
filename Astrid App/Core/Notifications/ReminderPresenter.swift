@@ -131,10 +131,10 @@ class ReminderPresenter: ObservableObject {
 
     /// Find the assistant for the up swipe — from the agent cache, or the server if it is empty.
     private func loadTriageAssistant() async {
-        var assistant = ReminderTriage.assistant(in: AIAgentCache.shared.load() ?? [])
+        var assistant = ReminderTriage.assistant(in: AIAgentCache.known)
         if assistant == nil {
             _ = try? await ChatService.shared.fetchAvailableAgents()
-            assistant = ReminderTriage.assistant(in: AIAgentCache.shared.load() ?? [])
+            assistant = ReminderTriage.assistant(in: AIAgentCache.known)
         }
         triageAssistantId = assistant?.id
         triageAssistantName = assistant.map { $0.name ?? Brand.appName }

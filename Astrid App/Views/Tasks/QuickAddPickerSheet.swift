@@ -28,10 +28,10 @@ struct QuickAddPickerSheet: View {
     var dueDate: Binding<Date?> = .constant(nil)
     var dueIsAllDay = true
 
-    /// The agents the app keeps (filled by chat, list membership and the task details' picker).
-    @State private var agents: [User] = AIAgentCache.shared.load() ?? []
-    /// The last people the core offered, drawn while a new question is out.
-    @State private var lastMembers: [User]?
+    /// The agents every picker offers, asked of the server when the sheet opens (ADEV-1123).
+    @ObservedObject private var assignableAgents = AssignableAgents.shared
+    /// The last answer the core gave, drawn while a new question is out.
+    @State private var lastAnswer: AssigneeAnswer?
     @ObservedObject private var assigneePicks = AssigneePicks.shared
 
     /// A board that refuses a priority (AITD-491) is not offered one: the new task would drop it.
@@ -42,14 +42,13 @@ struct QuickAddPickerSheet: View {
     /// What the Who row asks the core: the destination list, the agents and who is signed in —
     /// the question task details asks (ADEV-953).
     private var question: AssigneeQuestion {
-        AssigneeQuestion(listIds: listIds ?? [], agents: agents, currentUser: authManager.currentUser)
+        AssigneeQuestion(listIds: listIds ?? [], agents: assignableAgents.agents,
+                         currentUser: authManager.currentUser)
     }
 
     /// Who the task can go to, in order — astrid-core's `assigneeOptions` (CONTRACTS D47): agents,
     /// then you, then everyone by name. Built here in Swift until ADEV-953.
-    private var allMembers: [User] {
-        AssigneePicks.answer(question)?.people ?? lastMembers ?? []
-    }
+    private var answer: AssigneeAnswer? { AssigneePicks.answer(question) ?? lastAnswer }
 
     /// The rows drawn, in order (ADEV-927): List, Who, Priority, as the task details mark them.
     private var rows: [QuickAddSheetRows.Row] {
@@ -72,9 +71,10 @@ struct QuickAddPickerSheet: View {
         }
         .padding(.vertical, Theme.spacing16)
         .padding(.top, Theme.spacing8)
+        .task { if authManager.isAuthenticated { await assignableAgents.refresh() } }
         .task(id: question) {
             await AssigneePicks.ask(question)
-            if let people = AssigneePicks.answer(question)?.people { lastMembers = people }
+            if let answer = AssigneePicks.answer(question) { lastAnswer = answer }
         }
     }
 
@@ -123,8 +123,7 @@ struct QuickAddPickerSheet: View {
         ScrollView {
             // The task details' own Who editor, in quick add's layout (ADEV-959). Every tap
             // chooses and closes the sheet.
-            AssigneeEditor(rows: AssigneeRow.rows(people: allMembers,
-                                                  currentUserId: authManager.currentUser?.id),
+            AssigneeEditor(rows: AssigneeRow.rows(answer, currentUserId: authManager.currentUser?.id),
                            layout: .quickAdd,
                            isSelected: { $0.userId == selectedAssigneeId },
                            onPick: { row in

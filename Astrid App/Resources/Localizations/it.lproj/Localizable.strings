@@ -274,6 +274,7 @@
 "assignee.unassigned" = "Non assegnato";
 "assignee.you" = "Tu";
 "assignee.clear" = "Rimuovi assegnazione";
+"assignee.agent_connect_to_use" = "Collega per usare";
 
 /* Reminders */
 "reminders.counting_on_you" = "Queste persone contano su di te!";

@@ -168,6 +168,8 @@ nonisolated struct AssigneeAnswer: Equatable, Decodable, Sendable {
         let userId: String?
         let isCurrentUser: Bool
         let isAgent: Bool
+        /// False for an agent with no connection: drawn, never picked (ADEV-1123).
+        let isAssignable: Bool
         let user: User?
     }
     let options: [Option]
@@ -177,7 +179,7 @@ nonisolated struct AssigneeAnswer: Equatable, Decodable, Sendable {
 }
 
 /// What one picker holds when it asks: the task's lists as the editor has them, the people its
-/// search found, the agents it keeps and who is signed in.
+/// search found, the agents on offer (`AssignableAgents`) and who is signed in.
 nonisolated struct AssigneeQuestion: Equatable, Sendable {
     var listIds: [String]
     var discovered: [User] = []
@@ -185,9 +187,11 @@ nonisolated struct AssigneeQuestion: Equatable, Sendable {
     var currentUser: User?
 
     /// What the answer is remembered under. Whole records, not ids: a name that arrives later is
-    /// a different answer.
+    /// a different answer, and so is an agent that has since been connected (ADEV-1123).
     var key: String {
-        func ids(_ users: [User]) -> String { users.map { "\($0.id):\($0.name ?? "")" }.joined(separator: ",") }
+        func ids(_ users: [User]) -> String {
+            users.map { "\($0.id):\($0.name ?? "")\($0.isConnected == false ? ":off" : "")" }.joined(separator: ",")
+        }
         return "assignee|\(listIds.joined(separator: ","))|\(ids(discovered))|\(ids(agents))|\(currentUser.map { ids([$0]) } ?? "")"
     }
 

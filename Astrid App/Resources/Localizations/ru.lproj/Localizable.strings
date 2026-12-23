@@ -275,6 +275,7 @@
 "assignee.unassigned" = "Не назначено";
 "assignee.you" = "Вы";
 "assignee.clear" = "Снять назначение";
+"assignee.agent_connect_to_use" = "Подключите, чтобы использовать";
 
 /* Reminders */
 "reminders.counting_on_you" = "Эти люди рассчитывают на вас!";
