@@ -79,6 +79,48 @@ final class PickerGroundAndMarkTests: XCTestCase {
         }
     }
 
+    // MARK: - The ground behind a form in a sheet (ADEV-1151)
+
+    private struct FormSheet {
+        let name: String
+        var hasRows = true
+        let view: AnyView
+    }
+
+    private var formSheets: [FormSheet] {
+        let project = Project(id: "p1", name: "Launch", ownerId: "me")
+        let task = Task(id: "t1", title: "Book the van")
+        return [
+            .init(name: "edit-project", view: AnyView(EditProjectSheet(project: project))),
+            .init(name: "new-list-in-project", view: AnyView(NewListInProjectSheet(project: project) { _ in })),
+            .init(name: "add-member", view: AnyView(AddMemberSheet(onAdd: { _, _ in }))),
+            .init(name: "copy-task", view: AnyView(CopyTaskView(task: task))),
+            .init(name: "decision-composer", view: AnyView(DecisionComposerView { _, _ in })),
+            .init(name: "share", hasRows: false, view: AnyView(ShareTargetView(task: task))),
+        ]
+    }
+
+    func test_ADEV1151_formSheetsStandOnTheThemesGroundWithTheirRowsOnItsSecondary() throws {
+        // The palettes' bgSecondary.
+        let rows: [ThemeMode: [Int]] = [.dark: [31, 41, 55], .light: [249, 250, 251], .ocean: [249, 250, 251]]
+        for form in formSheets {
+            for theme in themes {
+                let image = try sheet(theme.mode, named: "\(form.name)-sheet") { form.view }
+                let pixels = try XCTUnwrap(Pixels(image))
+                // Down the gutter beside the rows, inside a half-height sheet's inset edge.
+                let gutter = pixels.column(x: 14, from: image.size.height * 0.65, to: image.size.height - 60)
+                XCTAssertTrue(gutter.allSatisfy { Self.near($0, theme.ground) },
+                              "\(form.name) in \(theme.mode): drew \(Set(gutter)), expected \(theme.ground)")
+                guard form.hasRows else { continue }
+                let row = try XCTUnwrap(rows[theme.mode])
+                // Inside the rows' trailing edge, past their text.
+                let drawn = pixels.column(x: image.size.width - 28, from: 0, to: image.size.height)
+                XCTAssertGreaterThan(drawn.filter { Self.near($0, row, within: 1) }.count, 20,
+                                     "\(form.name) in \(theme.mode) has no row on \(row)")
+            }
+        }
+    }
+
     // MARK: - The icon beside a row that opens in place
 
     /// Closed, the icon is at the middle of the row, as every other row's is.
@@ -196,8 +238,12 @@ final class PickerGroundAndMarkTests: XCTestCase {
     private func assertGround(_ image: UIImage, x: CGFloat, y: CGFloat, _ expected: [Int], _ message: String,
                               file: StaticString = #filePath, line: UInt = #line) {
         guard let drawn = Pixels(image)?.rgb(x, y) else { return XCTFail("no pixels", file: file, line: line) }
-        XCTAssertTrue(zip(drawn, expected).allSatisfy { abs($0 - $1) <= 3 },
-                      "\(message): drew \(drawn), expected \(expected)", file: file, line: line)
+        XCTAssertTrue(Self.near(drawn, expected), "\(message): drew \(drawn), expected \(expected)",
+                      file: file, line: line)
+    }
+
+    private static func near(_ drawn: [Int], _ expected: [Int], within tolerance: Int = 3) -> Bool {
+        zip(drawn, expected).allSatisfy { abs($0 - $1) <= tolerance }
     }
 
     /// An image's sRGB pixels, read by point.
@@ -223,6 +269,10 @@ final class PickerGroundAndMarkTests: XCTestCase {
         func rgb(_ x: CGFloat, _ y: CGFloat) -> [Int] {
             let column = min(max(Int(x * scale), 0), width - 1), row = min(max(Int(y * scale), 0), height - 1)
             return (0..<3).map { Int(bytes[(row * width + column) * 4 + $0]) }
+        }
+
+        func column(x: CGFloat, from top: CGFloat, to bottom: CGFloat) -> [[Int]] {
+            stride(from: top, to: bottom, by: 1).map { rgb(x, $0) }
         }
     }
 }
