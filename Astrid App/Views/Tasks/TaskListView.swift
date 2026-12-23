@@ -446,6 +446,7 @@ struct TaskListView: View {
                     .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("myTasksFilterButton")
             .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
         case .listSettings:
             if let list = selectedList {

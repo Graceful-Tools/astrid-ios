@@ -275,6 +275,7 @@
 "assignee.unassigned" = "未分配";
 "assignee.you" = "您";
 "assignee.clear" = "取消分配";
+"assignee.agent_connect_to_use" = "连接后使用";
 
 /* Reminders */
 "reminders.counting_on_you" = "这些人正指望着您！";

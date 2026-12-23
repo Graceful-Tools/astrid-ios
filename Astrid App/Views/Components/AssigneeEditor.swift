@@ -13,6 +13,9 @@ struct AssigneeRow: Identifiable, Equatable {
     let userId: String?
     let user: User?
     let isCurrentUser: Bool
+    /// False for an agent with no connection (the core's `isAssignable`, ADEV-1123): the row says
+    /// so and offers to connect it, and cannot be picked.
+    var isAssignable = true
 
     var id: String { userId ?? "__unassigned__" }
     var isUnassigned: Bool { userId == nil }
@@ -27,17 +30,26 @@ struct AssigneeRow: Identifiable, Equatable {
     /// to draw the English literal here, untranslated.
     static let unassignedLabel = NSLocalizedString("assignee.unassigned", comment: "Unassigned")
 
-    /// The editor's rows from the core's people: "no one" first, then the people in the core's
-    /// order (agents, you, everyone by name). Only the shaping is the app's; who and in what
-    /// order is the core's.
-    static func rows(people: [User], currentUserId: String?) -> [AssigneeRow] {
-        [AssigneeRow(userId: nil, user: nil, isCurrentUser: false)]
-            + people.map { AssigneeRow(userId: $0.id, user: $0, isCurrentUser: $0.id == currentUserId) }
+    /// What an agent with no connection is called, the word Agents & Connections uses.
+    static let notConnectedKey = "agents.status.not_connected"
+
+    /// The editor's rows from the core's answer: "no one" first, then the people in the core's
+    /// order (agents, you, everyone by name). Only the shaping is the app's; who, in what order
+    /// and who can be picked is the core's. Before the core has answered there is only "no one".
+    static func rows(_ answer: AssigneeAnswer?, currentUserId: String?) -> [AssigneeRow] {
+        let people = (answer?.options ?? []).compactMap { option in
+            option.user.map {
+                AssigneeRow(userId: $0.id, user: $0, isCurrentUser: $0.id == currentUserId,
+                            isAssignable: option.isAssignable)
+            }
+        }
+        return [AssigneeRow(userId: nil, user: nil, isCurrentUser: false)] + people
     }
 
-    /// The line under a row's name on iOS: "You", "AI Agent", or nothing. One key for the agent
-    /// line on both iOS surfaces (quick add used to read `profile.ai_agent`).
+    /// The line under a row's name on iOS: "Not connected", "You", "AI Agent", or nothing. One key
+    /// for the agent line on both iOS surfaces (quick add used to read `profile.ai_agent`).
     var subtitleKey: String? {
+        if !isAssignable { return Self.notConnectedKey }
         if isCurrentUser { return "assignee.you" }
         if isAIAgent { return "picker.ai_agent" }
         return nil
@@ -57,7 +69,7 @@ struct AssigneeEditorLayout: Equatable {
     enum Subtitle: Equatable {
         /// iOS: "You" / "AI Agent" under the name.
         case below
-        /// Mac: "(you)" beside the name, nothing for an agent.
+        /// Mac: "(you)" beside the name, nothing for an agent that can be picked.
         case inlineYou
     }
 
@@ -99,6 +111,9 @@ struct AssigneeEditor<Face: View>: View {
     var layout: Layout = .detail
     /// Draws "Loading AI agents…" after the "no one" row while the agents are being fetched.
     var isLoadingAgents: Bool = false
+    /// Where a tap on a chosen row takes that person off (a board that allows several), a chosen
+    /// agent stays tappable after its connection is gone, or it could not be taken off (ADEV-1123).
+    var tapRemoves: Bool = false
     let isSelected: (AssigneeRow) -> Bool
     /// The row's face at the layout's size: each app draws faces its own way (the Mac's carry the
     /// task's priority).
@@ -106,6 +121,11 @@ struct AssigneeEditor<Face: View>: View {
     let onPick: (AssigneeRow) -> Void
 
     @ThemedPalette private var palette
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #else
+    @State private var showingConnections = false
+    #endif
 
     var body: some View {
         VStack(spacing: layout.rowSpacing) {
@@ -114,7 +134,40 @@ struct AssigneeEditor<Face: View>: View {
                 if index == 0, isLoadingAgents { loadingRow }
             }
         }
+        #if !os(macOS)
+        .sheet(isPresented: $showingConnections) { connectionsSheet }
+        #endif
     }
+
+    /// Whether a tap on `row` does anything. An agent with no connection cannot be given the task.
+    func canPick(_ row: AssigneeRow) -> Bool {
+        row.isAssignable || (tapRemoves && isSelected(row))
+    }
+
+    /// Agents & Connections, where an agent gets its connection: a sheet over the picker on iOS,
+    /// the Settings window on the Mac.
+    private func connect() {
+        #if os(macOS)
+        MacDeepLinkRouter.route(.settings(.agents), openSettings: openSettings)
+        #else
+        showingConnections = true
+        #endif
+    }
+
+    #if !os(macOS)
+    private var connectionsSheet: some View {
+        NavigationStack {
+            SettingsPageView(page: .agents)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(NSLocalizedString("actions.close", comment: "Close")) { showingConnections = false }
+                    }
+                }
+        }
+        // Back from connecting one: the rows should say so.
+        .onDisappear { _Concurrency.Task { await AssignableAgents.shared.refresh() } }
+    }
+    #endif
 
     private var loadingRow: some View {
         HStack {
@@ -126,14 +179,48 @@ struct AssigneeEditor<Face: View>: View {
         .padding(.vertical, Theme.spacing8)
     }
 
+    @ViewBuilder
     private func rowView(_ row: AssigneeRow, isOn: Bool) -> some View {
-        Button { onPick(row) } label: {
-            HStack(spacing: layout.itemSpacing) {
-                face(row, layout.avatarSize)
-                names(row)
-                Spacer(minLength: layout.minMarkGap)
-                if isOn { mark }
+        if canPick(row) {
+            Button { onPick(row) } label: {
+                rowCard(isOn: isOn) { rowContent(row, isOn: isOn) }
             }
+            .buttonStyle(.plain)
+            .assigneeEditorPointingHand()
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+        } else {
+            // Not a button, so there is nothing to pick; Connect is the row's one action, as on
+            // the web (ADEV-1123). The task's own agent still wears its check.
+            rowCard(isOn: isOn) {
+                rowContent(row, isOn: isOn)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                Button(action: connect) {
+                    Text(NSLocalizedString("assignee.agent_connect_to_use", comment: "Connect to use"))
+                        .assigneeEditorFont(layout.subtitleSize, style: .caption1)
+                        .foregroundColor(palette.accent)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .assigneeEditorPointingHand()
+                .accessibilityIdentifier("assignee-connect")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rowContent(_ row: AssigneeRow, isOn: Bool) -> some View {
+        HStack(spacing: layout.itemSpacing) {
+            face(row, layout.avatarSize)
+                .grayscale(row.isAssignable ? 0 : 1)
+            names(row)
+            Spacer(minLength: layout.minMarkGap)
+            if isOn { mark }
+        }
+    }
+
+    private func rowCard<Content: View>(isOn: Bool, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: layout.itemSpacing) { content() }
             .padding(.horizontal, layout.rowHorizontalPadding)
             .padding(.vertical, layout.rowVerticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -141,20 +228,17 @@ struct AssigneeEditor<Face: View>: View {
             .overlay(RoundedRectangle(cornerRadius: layout.cornerRadius)
                 .stroke(layout.fill == .chosenOutlined && isOn ? palette.accent : Color.clear, lineWidth: 1))
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .assigneeEditorPointingHand()
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     @ViewBuilder
     private func names(_ row: AssigneeRow) -> some View {
+        let nameColor = row.isAssignable ? palette.textPrimary : palette.textMuted
         switch layout.subtitle {
         case .below:
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.displayName)
                     .assigneeEditorFont(layout.nameSize, style: .body)
-                    .foregroundColor(palette.textPrimary)
+                    .foregroundColor(nameColor)
                 if let key = row.subtitleKey {
                     Text(NSLocalizedString(key, comment: ""))
                         .assigneeEditorFont(layout.subtitleSize, style: .caption2)
@@ -164,9 +248,9 @@ struct AssigneeEditor<Face: View>: View {
         case .inlineYou:
             Text(row.displayName)
                 .assigneeEditorFont(layout.nameSize, style: .body)
-                .foregroundColor(palette.textPrimary)
-            if row.isCurrentUser {
-                Text(NSLocalizedString("mac.you", comment: "(you)"))
+                .foregroundColor(nameColor)
+            if row.isCurrentUser || !row.isAssignable {
+                Text(NSLocalizedString(row.isAssignable ? "mac.you" : AssigneeRow.notConnectedKey, comment: "(you)"))
                     .assigneeEditorFont(layout.subtitleSize, style: .caption2)
                     .foregroundColor(palette.textMuted)
             }
@@ -231,9 +315,10 @@ struct AssigneeRowFace: View {
 
 extension AssigneeEditor where Face == AssigneeRowFace {
     /// The iOS editor, with iOS's faces.
-    init(rows: [AssigneeRow], layout: Layout = .detail, isLoadingAgents: Bool = false,
+    init(rows: [AssigneeRow], layout: Layout = .detail, isLoadingAgents: Bool = false, tapRemoves: Bool = false,
          isSelected: @escaping (AssigneeRow) -> Bool, onPick: @escaping (AssigneeRow) -> Void) {
-        self.init(rows: rows, layout: layout, isLoadingAgents: isLoadingAgents, isSelected: isSelected,
+        self.init(rows: rows, layout: layout, isLoadingAgents: isLoadingAgents, tapRemoves: tapRemoves,
+                  isSelected: isSelected,
                   face: { AssigneeRowFace(row: $0, size: $1) }, onPick: onPick)
     }
 }

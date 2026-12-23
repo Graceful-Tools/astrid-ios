@@ -181,14 +181,10 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     /// Spreads a floating keyboard back out: the simulator remembers a floating one.
     @MainActor
     private func dockKeyboard() throws -> XCUIElement {
-        let keyboard = app.keyboards.firstMatch
-        let window = app.windows.firstMatch.frame
-        for _ in 0..<4 {
-            Thread.sleep(forTimeInterval: 1)
-            if keyboard.exists && keyboard.frame.width >= window.width - 1 { return keyboard }
-            keyboard.pinch(withScale: 3, velocity: 2)
+        guard UITestLaunch.dockKeyboard(app) else {
+            throw XCTSkip("The keyboard would not dock on this simulator.")
         }
-        throw XCTSkip("The keyboard would not dock on this simulator.")
+        return app.keyboards.firstMatch
     }
 
     @MainActor
@@ -244,37 +240,34 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertTrue(shown, "a left-to-right swipe on a row did not bring back the hidden picker pane")
     }
 
-    /// ADEV-1000, Jon's photo of the iPad: "Close message pane icon should stay in pane." With the
-    /// messages pane hidden to its rail, its show/hide button was drawn left of the rail, over the
-    /// list's header card. The button belongs to the pane: inside the rail when hidden, inside the
-    /// pane when shown.
+    /// ADEV-1130 (it replaces ADEV-1000's rail): hidden, the messages pane leaves nothing behind and
+    /// its button is the last one in the list's header. Shown, the button sits at the pane's leading
+    /// edge, level with the header's own controls.
     @MainActor
-    func test_ADEV1000_theMessagesPaneButtonStaysInThePane() throws {
+    func test_ADEV1130_theMessagesButtonSitsWithTheHeadersControls() throws {
         launchLocal(.landscapeLeft)
         let toggle = app.buttons["messages.togglePane"]
-        guard toggle.waitForExistence(timeout: 10) else {
-            attach("ADEV-1000 no messages pane")
-            throw XCTSkip("No messages pane beside the list on this simulator.")
-        }
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no messages button")
+        let title = app.descendants(matching: .any).matching(identifier: "taskList.title").firstMatch
         let window = app.windows.firstMatch.frame
-        // Hidden first: the state in Jon's photo. The hide is remembered on the device. UI tests
-        // run in English ("chat.show_messages").
+        // The hide is remembered on the device. UI tests run in English ("chat.show_messages").
         if toggle.label != "Show messages" { toggle.tap(); Thread.sleep(forTimeInterval: 1) }
+        attach("ADEV-1130 messages hidden")
         XCTAssertEqual(toggle.label, "Show messages", "the pane did not hide")
-        attach("ADEV-1000 pane hidden")
-        let rail: CGFloat = 48
-        XCTAssertGreaterThanOrEqual(toggle.frame.minX, window.maxX - rail - 1,
-                                    "the hidden pane's button is drawn left of its rail (\(toggle.frame) in \(window))")
-        XCTAssertLessThanOrEqual(toggle.frame.maxX, window.maxX + 1, "the button runs off the window")
+        XCTAssertEqual(app.buttons.matching(identifier: "messages.togglePane").count, 1, "two messages buttons")
+        XCTAssertEqual(toggle.frame.midY, title.frame.midY, accuracy: 1.5, "hidden: not level with the header")
+        let filter = app.buttons["myTasksFilterButton"]
+        XCTAssertTrue(filter.exists, "no filter button in the header")
+        XCTAssertGreaterThan(toggle.frame.minX, filter.frame.maxX, "the button is not right of the filter")
+        XCTAssertLessThan(window.maxX - field.frame.maxX, 100, "an empty strip is left beside the list")
 
         toggle.tap()
         Thread.sleep(forTimeInterval: 1)
-        attach("ADEV-1000 pane shown")
+        attach("ADEV-1130 messages shown")
         XCTAssertEqual(toggle.label, "Hide messages", "the pane did not show")
-        // Shown, the button rides the pane's leading edge, left of where the rail was, and stays
-        // on screen.
-        XCTAssertLessThan(toggle.frame.minX, window.maxX - rail - 1, "the button did not move with the pane")
-        XCTAssertLessThanOrEqual(toggle.frame.maxX, window.maxX + 1, "the button runs off the window")
+        XCTAssertEqual(app.buttons.matching(identifier: "messages.togglePane").count, 1, "two messages buttons")
+        XCTAssertEqual(toggle.frame.midY, title.frame.midY, accuracy: 1.5, "shown: not level with the header")
+        XCTAssertGreaterThan(toggle.frame.minX, filter.frame.maxX, "the button is not in the messages pane")
     }
 
     /// ADEV-1108: in portrait the gear opened Settings behind the drawer and left the drawer over

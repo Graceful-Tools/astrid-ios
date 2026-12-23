@@ -87,7 +87,7 @@ func mentionAutocompleteItems(for type: AutocompleteItem.AutocompleteType, searc
                        extraAgents: [User] = []) -> [AutocompleteItem] {
     let lists = ListService.shared.lists
     let members = listId.flatMap { ListMemberService.shared.membersByList[$0] } ?? []
-    let agents = (AIAgentCache.shared.load() ?? []) + extraAgents
+    let agents = AIAgentCache.known + extraAgents
     let kind: MentionCandidate.Kind
     switch type {
     case .mention: kind = .mention

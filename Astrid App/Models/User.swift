@@ -13,10 +13,14 @@ nonisolated struct User: Identifiable, Codable, Equatable, Hashable {
     var isPending: Bool?
     var isAIAgent: Bool?
     var aiAgentType: String?
+    /// Whether an agent has a connection, as the user search answers it (ADEV-1123). Nil for
+    /// people, and for records that do not say. Who can be picked is the core's answer
+    /// (`AssigneeAnswer.Option.isAssignable`), not a reading of this.
+    var isConnected: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, email, name, image, createdAt, defaultDueTime
-        case isPending, isAIAgent, aiAgentType
+        case isPending, isAIAgent, aiAgentType, isConnected
     }
 
     var displayName: String {

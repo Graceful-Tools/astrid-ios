@@ -397,7 +397,7 @@ struct QuickAddTaskView: View {
            let assignee = AssigneeResolver.resolve(id: assigneeId,
                                                    members: availableMembers,
                                                    taskAssignee: nil,
-                                                   agents: AIAgentCache.shared.load() ?? []) {
+                                                   agents: AIAgentCache.known) {
             if draftRepeats {
                 // The list's default repeat: the photo, full size, bordered by the repeat arrows —
                 // the same mark the task row draws (AITD-602, AITD-612).

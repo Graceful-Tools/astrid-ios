@@ -357,7 +357,7 @@ struct iPadTaskManagerView: View {
                         }
                         .frame(width: panes.list)
 
-                        if showsMessages, let listId = selectedListId {
+                        if showsMessages, !messagesPaneHidden, let listId = selectedListId {
                             messagesPane(listId: listId, width: panes.messages)
                         }
                     }
@@ -367,6 +367,7 @@ struct iPadTaskManagerView: View {
                 }
                 .frame(width: panes.list + panes.messages)
                 .environment(\.splitSidebarReveal, revealSwipeAction(columns: 3, isLandscape: true))
+                .environment(\.showMessagesPane, showMessagesPane(columns: 3))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
                 // Slide the detail overlay + board scroll room in/out on selection.
                 .animation(Self.panelAnimation, value: selectedTask?.id)
@@ -404,52 +405,42 @@ struct iPadTaskManagerView: View {
                                          selectionId: selectedListId)
     }
 
+    /// Shows the hidden messages pane, for the header's button; nil while the pane is on screen or
+    /// does not belong beside this selection (ADEV-1130).
+    private func showMessagesPane(columns: Int) -> (() -> Void)? {
+        guard messagesPaneHidden, showsMessagesPane(columns: columns) else { return nil }
+        return { toggleMessagesPane() }
+    }
+
+    private func toggleMessagesPane() {
+        withAnimation(Self.panelAnimation) { messagesPaneHidden.toggle() }
+    }
+
     /// List messages, styled to sit beside the list rather than float over it.
     ///
-    /// Its hide/show button sits at the pane's inner top corner — the mirror of the list
-    /// picker's control on the other side. Hidden, the pane is a rail holding only that button
-    /// (`iPadPaneLayout.messagesRailWidth`), so the way back is where the pane was (AITD-485).
+    /// Its hide button sits at the pane's leading edge, on the line of the list header's controls.
+    /// Hidden, the pane is gone, and the way back is the last control in that header (ADEV-1130;
+    /// it used to leave a rail beside the list, AITD-485).
     private func messagesPane(listId: String, width: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                messagesPaneToggle
+                MessagesPaneButton(isHidden: false, action: toggleMessagesPane)
                 Spacer(minLength: 0)
             }
-            if messagesPaneHidden {
-                Spacer(minLength: 0)
-            } else {
-                ChatPanelView(listId: listId)
-            }
+            .surfaceHeaderRow()
+            ChatPanelView(listId: listId)
         }
         // Not in a navigation stack, so the window root's ignore left it no keyboard room and its
         // input sat under the docked keyboard (ADEV-963, builds 1756/1757). It keeps the room the
         // app measures, as every stack's screens do.
         .ignoresFloatingKeyboard()
-        // Leading, and clipped: content wider than the pane (the chat panel still leaving while
-        // the pane shrinks to its rail) used to be centred on the pane, which pushed the button
-        // out of the rail and over the list (ADEV-1000). The button belongs to the pane, so it
-        // stays at the pane's own edge and nothing of the pane draws outside it.
+        // Leading, and clipped: content wider than the pane while its width animates used to be
+        // centred on the pane, which pushed the button over the list (ADEV-1000).
         .frame(width: width, alignment: .topLeading)
         .clipped()
         .background(themeBackground)
         .overlay(alignment: .leading) { Divider() }
-    }
-
-    private var messagesPaneToggle: some View {
-        let title = NSLocalizedString(messagesPaneHidden ? "chat.show_messages" : "chat.hide_messages",
-                                      comment: "")
-        return Button {
-            withAnimation(Self.panelAnimation) { messagesPaneHidden.toggle() }
-        } label: {
-            Image(systemName: "sidebar.right")
-                .font(.system(size: 18))
-                .foregroundColor(Theme.accent)
-                .frame(width: iPadPaneLayout.messagesRailWidth, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityIdentifier("messages.togglePane")
+        .transition(.move(edge: .trailing))
     }
 
     // MARK: - Portrait Layout (Sliding sidebar like iPhone)
@@ -525,7 +516,7 @@ struct iPadTaskManagerView: View {
                         )
                         .frame(width: panes.list)
 
-                        if showsMessages, let listId = selectedListId {
+                        if showsMessages, !messagesPaneHidden, let listId = selectedListId {
                             messagesPane(listId: listId, width: panes.messages)
                         }
                     }
@@ -540,6 +531,7 @@ struct iPadTaskManagerView: View {
             }
             .frame(width: width)
             .environment(\.splitSidebarReveal, revealSwipeAction(columns: 2, isLandscape: isLandscape))
+            .environment(\.showMessagesPane, showMessagesPane(columns: 2))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
             // Slide the detail overlay (and the board's scroll room) in/out when
             // the selected task changes. The flat list opts out so its selected

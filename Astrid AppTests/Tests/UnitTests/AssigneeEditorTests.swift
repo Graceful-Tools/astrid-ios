@@ -15,6 +15,16 @@ final class AssigneeEditorTests: XCTestCase {
         return user
     }
 
+    /// The rows for a core answer offering `people`; `notConnected` are the agents it says cannot
+    /// be picked.
+    private func rows(people: [User], currentUserId: String?, notConnected: Set<String> = []) -> [AssigneeRow] {
+        let options = people.map {
+            AssigneeAnswer.Option(userId: $0.id, isCurrentUser: $0.id == currentUserId,
+                                  isAgent: $0.isAIAgent == true, isAssignable: !notConnected.contains($0.id), user: $0)
+        }
+        return AssigneeRow.rows(AssigneeAnswer(options: options), currentUserId: currentUserId)
+    }
+
     /// Task details: 32pt faces, 12pt apart, 12×8 padding, every row on a filled card.
     func testADEV959TheDetailLayoutKeepsTheTaskDetailRows() {
         let layout = AssigneeEditorLayout.detail
@@ -42,31 +52,64 @@ final class AssigneeEditorTests: XCTestCase {
     /// "No one" leads, then the core's people in the core's order, untouched; you are marked.
     func testADEV959TheRowsAreNoOneThenTheCoresPeopleInOrder() {
         let people = [user("claude", "Claude", agent: true), user("me", "Zoe"), user("u1", "Adam")]
-        let rows = AssigneeRow.rows(people: people, currentUserId: "me")
+        let rows = self.rows(people: people, currentUserId: "me")
         XCTAssertEqual(rows.map(\.userId), [nil, "claude", "me", "u1"])
         XCTAssertTrue(rows[0].isUnassigned)
         XCTAssertEqual(rows.filter(\.isCurrentUser).map(\.userId), ["me"])
-        XCTAssertEqual(AssigneeRow.rows(people: [], currentUserId: nil).map(\.userId), [nil])
+        XCTAssertEqual(AssigneeRow.rows(nil, currentUserId: nil).map(\.userId), [nil])
     }
 
     /// "No one" reads the translated word on every surface; task details drew the English literal.
     func testADEV959NoOneReadsTheSharedKey() {
-        let row = AssigneeRow.rows(people: [], currentUserId: nil)[0]
+        let row = rows(people: [], currentUserId: nil)[0]
         XCTAssertEqual(row.displayName, NSLocalizedString("assignee.unassigned", comment: ""))
     }
 
     /// The line under a name: you before agent, and one agent key on both iOS surfaces.
     func testADEV959TheSubtitleIsYouThenAgent() {
-        let rows = AssigneeRow.rows(people: [user("me", "Me", agent: true), user("claude", "Claude", agent: true),
-                                             user("u1", "Adam")], currentUserId: "me")
+        let rows = self.rows(people: [user("me", "Me", agent: true), user("claude", "Claude", agent: true),
+                                      user("u1", "Adam")], currentUserId: "me")
         XCTAssertEqual(rows.map(\.subtitleKey), [nil, "assignee.you", "picker.ai_agent", nil])
+    }
+
+    /// An agent with no connection says so and cannot be picked; everyone else, and "no one", can.
+    func testADEV1123ANotConnectedAgentCannotBePicked() {
+        let rows = self.rows(people: [user("claude", "Claude", agent: true), user("neo", "neo", agent: true),
+                                      user("u1", "Adam")], currentUserId: nil, notConnected: ["claude"])
+        let editor = AssigneeEditor(rows: rows, isSelected: { _ in false }, onPick: { _ in })
+        XCTAssertEqual(rows.map(editor.canPick), [true, false, true, true])
+        XCTAssertEqual(rows.map(\.subtitleKey), [nil, "agents.status.not_connected", "picker.ai_agent", nil])
+    }
+
+    /// The task's own agent keeps its row and its check after its connection is gone. It is not
+    /// picked again, but on a board that allows several people a tap can still take it off.
+    func testADEV1123AChosenAgentThatIsNotConnectedStaysAndCanOnlyBeRemoved() {
+        let claude = rows(people: [user("claude", "Claude", agent: true)], currentUserId: nil,
+                          notConnected: ["claude"])[1]
+        for tapRemoves in [false, true] {
+            let editor = AssigneeEditor(rows: [claude], tapRemoves: tapRemoves,
+                                        isSelected: { $0.userId == "claude" }, onPick: { _ in })
+            XCTAssertTrue(editor.isSelected(claude))
+            XCTAssertEqual(editor.canPick(claude), tapRemoves)
+        }
+    }
+
+    /// The not-connected row lays out in both iOS layouts.
+    func testADEV1123TheNotConnectedRowLaysOut() {
+        let rows = self.rows(people: [user("claude", "Claude", agent: true)], currentUserId: nil,
+                             notConnected: ["claude"])
+        for layout in [AssigneeEditorLayout.detail, .quickAdd] {
+            let editor = AssigneeEditor(rows: rows, layout: layout, isSelected: { _ in false }, onPick: { _ in })
+            let size = UIHostingController(rootView: editor).sizeThatFits(in: CGSize(width: 360, height: 800))
+            XCTAssertGreaterThan(size.height, layout.avatarSize * 2)
+        }
     }
 
     /// The editor draws in both iOS layouts, with people, while agents load, and with no one else.
     func testADEV959TheEditorLaysOutInBothLayouts() {
         for layout in [AssigneeEditorLayout.detail, .quickAdd] {
             for people in [[user("u1", "Adam")], []] {
-                let editor = AssigneeEditor(rows: AssigneeRow.rows(people: people, currentUserId: "u1"),
+                let editor = AssigneeEditor(rows: rows(people: people, currentUserId: "u1"),
                                             layout: layout, isLoadingAgents: people.isEmpty,
                                             isSelected: { $0.userId == "u1" }, onPick: { _ in })
                 let size = UIHostingController(rootView: editor).sizeThatFits(in: CGSize(width: 360, height: 800))

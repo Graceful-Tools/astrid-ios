@@ -237,9 +237,8 @@ struct ChatPanelView: View {
                     await MainActor.run { self.availableAgents = agentUsers }
                 } catch {
                     // Use cached agents if API fails
-                    if let cached = AIAgentCache.shared.load() {
-                        await MainActor.run { self.availableAgents = cached }
-                    }
+                    let cached = AIAgentCache.known
+                    if !cached.isEmpty { self.availableAgents = cached }
                 }
             }
         } catch {

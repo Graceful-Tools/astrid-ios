@@ -275,6 +275,7 @@
 "assignee.unassigned" = "Não atribuído";
 "assignee.you" = "Você";
 "assignee.clear" = "Remover atribuição";
+"assignee.agent_connect_to_use" = "Conecte para usar";
 
 /* Reminders */
 "reminders.counting_on_you" = "Estas pessoas estão contando com você!";

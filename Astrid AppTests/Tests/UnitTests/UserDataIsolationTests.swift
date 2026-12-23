@@ -297,6 +297,7 @@ final class UserDataIsolationTests: XCTestCase {
         UserImageCache.shared.clearCache()
         ProfileCache.shared.clearAllCache()
         AIAgentCache.shared.clear()
+        AssignableAgents.shared.reset()
 
         // Then: All user data should be cleared
 

@@ -31,6 +31,8 @@ struct MacAssigneePicker: View {
     /// Who the task can go to — astrid-core's answer, iOS's rule (AITD-461), asked as the
     /// trigger appears and kept app-wide.
     @ObservedObject private var picks = AssigneePicks.shared
+    /// The agents on offer, asked of the server as the trigger appears and as the popover opens.
+    @ObservedObject private var assignableAgents = AssignableAgents.shared
 
     /// Currently assigned id; nil for unassigned.
     private var selectedId: String? {
@@ -165,9 +167,10 @@ struct MacAssigneePicker: View {
         .onChange(of: AssigneeResolver.assigneeIds(of: task)) { pickedIds = nil }
         .onChange(of: task.id) { pickedIds = nil }
         .task(id: question) { await AssigneePicks.ask(question) }
+        .task(id: showingPicker) { await assignableAgents.refresh() }
         .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
             // The shared Who editor, in the popover's layout (ADEV-959).
-            AssigneeEditor(rows: options, layout: .mac, isSelected: isSelected,
+            AssigneeEditor(rows: options, layout: .mac, tapRemoves: allowsMultiple, isSelected: isSelected,
                            face: { option, size in face(for: option, size: size) }) { option in
                 if allowsMultiple {
                     toggle(option)

@@ -52,6 +52,8 @@ struct SurfaceHeader<Title: View, Actions: View>: View {
     let onMenuTap: (() -> Void)?
     private let title: Title
     private let actions: Actions
+    /// The iPad's hidden messages pane, shown from here (ADEV-1130).
+    @Environment(\.showMessagesPane) private var showMessagesPane
 
     init(showsMenu: Bool = true, onMenuTap: (() -> Void)?,
          @ViewBuilder title: () -> Title, @ViewBuilder actions: () -> Actions) {
@@ -76,6 +78,10 @@ struct SurfaceHeader<Title: View, Actions: View>: View {
             // Core's comfortable header gap (ADEV-997), iOS's 16.
             HStack(spacing: AstridTokens.Layout.Comfortable.headerControlGap) {
                 actions
+                // Last, right of the gear: beside where the pane it opens will be.
+                if let showMessagesPane {
+                    MessagesPaneButton(isHidden: true, action: showMessagesPane)
+                }
             }
         }
         .padding(.trailing, Theme.spacing16)
@@ -89,6 +95,37 @@ extension SurfaceHeader where Actions == EmptyView {
     /// A header with no actions, as search's.
     init(showsMenu: Bool = true, onMenuTap: (() -> Void)?, @ViewBuilder title: () -> Title) {
         self.init(showsMenu: showsMenu, onMenuTap: onMenuTap, title: title, actions: { EmptyView() })
+    }
+}
+
+extension View {
+    /// A row of controls on the same line as a `SurfaceHeader`'s beside it: the header's insets and
+    /// the height its hamburger gives it (ADEV-1130).
+    func surfaceHeaderRow() -> some View {
+        frame(height: HamburgerMenuIcon.size)
+            .padding(.vertical, Theme.spacing12)
+            .padding(.horizontal, Theme.spacing16)
+            .padding(.top, Theme.spacing8)
+    }
+}
+
+/// The iPad's messages button (ADEV-1130): in the list's header while the pane is hidden, at the
+/// pane's leading edge while it shows. Drawn like the header's other controls.
+struct MessagesPaneButton: View {
+    let isHidden: Bool
+    let action: () -> Void
+    @ThemedPalette private var palette
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: MessagesPaneIcon.systemName)
+                .font(Theme.Typography.headline())
+                .foregroundColor(palette.textPrimary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(NSLocalizedString(isHidden ? "chat.show_messages" : "chat.hide_messages",
+                                                   comment: "")))
+        .accessibilityIdentifier("messages.togglePane")
     }
 }
 

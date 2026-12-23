@@ -275,6 +275,7 @@
 "assignee.unassigned" = "Niet toegewezen";
 "assignee.you" = "Jij";
 "assignee.clear" = "Toewijzing opheffen";
+"assignee.agent_connect_to_use" = "Verbind om te gebruiken";
 
 /* Reminders */
 "reminders.counting_on_you" = "Deze mensen rekenen op je!";

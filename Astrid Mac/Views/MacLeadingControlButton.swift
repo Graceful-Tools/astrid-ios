@@ -95,7 +95,7 @@ struct MacLeadingControlButton: View {
             if let user = AssigneeResolver.resolve(id: userId,
                                                    members: members.compactMap(\.user),
                                                    taskAssignee: task.assignee,
-                                                   agents: AIAgentCache.shared.load() ?? []) {
+                                                   agents: AIAgentCache.known) {
                 MacAssigneeAvatar(user: user, priority: priority,
                                   size: MacTaskVisuals.detailCheckboxSize,
                                   repeating: MacCheckboxAsset.isRepeating(task.repeating ?? .never))

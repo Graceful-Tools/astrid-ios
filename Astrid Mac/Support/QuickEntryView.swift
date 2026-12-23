@@ -56,7 +56,8 @@ struct QuickEntryView: View {
     /// The Due row's pick (ADEV-962), over the picked list's default date.
     @State private var duePick: ListQuickAddDefaults.DuePick = .listDefault
     @State private var showingOptions = false
-    @State private var agents: [User] = AIAgentCache.shared.load() ?? []
+    /// The agents every picker offers; the options popover asks for them as it opens (ADEV-1123).
+    @ObservedObject private var assignableAgents = AssignableAgents.shared
     @ObservedObject private var listService = ListService.shared
     @ObservedObject private var auth = AuthManager.shared
     @ObservedObject private var memberService = ListMemberService.shared
@@ -96,9 +97,9 @@ struct QuickEntryView: View {
     }
 
     /// What the Who row asks the core: the picked list (read again when the pick changes, as the
-    /// composer's `followsPickedList` says), the agents the app keeps and who is signed in.
+    /// composer's `followsPickedList` says), the agents on offer and who is signed in.
     private var assigneeQuestion: AssigneeQuestion {
-        AssigneeQuestion(listIds: chosenList.map { [$0.id] } ?? [], agents: agents,
+        AssigneeQuestion(listIds: chosenList.map { [$0.id] } ?? [], agents: assignableAgents.agents,
                          currentUser: auth.currentUser)
     }
 
@@ -107,12 +108,8 @@ struct QuickEntryView: View {
         guard let chosenList else {
             return MacDraftDefaults.assigneeChoices(members: [], currentUserId: auth.userId, hasList: false)
         }
-        if let people = AssigneePicks.answer(assigneeQuestion)?.people {
-            return people.map { MacAssigneeChoice(id: $0.id, label: $0.displayName) }
-        }
-        return (memberService.membersByList[chosenList.id] ?? []).map {
-            MacAssigneeChoice(id: $0.userId, label: $0.user?.displayName ?? $0.userId)
-        }
+        return MacAssigneeOptions.choices(AssigneePicks.answer(assigneeQuestion),
+                                          members: memberService.membersByList[chosenList.id] ?? [])
     }
 
     var body: some View {

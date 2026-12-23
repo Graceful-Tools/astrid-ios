@@ -49,14 +49,14 @@ final class iPadPaneLayoutTests: XCTestCase {
         XCTAssertEqual(board.sidebar + board.list + board.messages, 1366, accuracy: 0.001)
     }
 
-    /// Hidden, the pane is a rail holding the show button and the list or board takes the rest.
-    func testAITD485_hiddenMessagesCollapseToARail() {
+    /// ADEV-1130: hidden, the pane takes no room at all; its button is in the header.
+    func testADEV_1130HiddenMessagesTakeNoRoom() {
         for columns in [2, 3] {
             for besideBoard in [false, true] {
                 let panes = iPadPaneLayout.widths(total: 1024, columns: columns, showsMessages: true,
                                                   boardFullScreen: false, messagesHidden: true,
                                                   besideBoard: besideBoard)
-                XCTAssertEqual(panes.messages, iPadPaneLayout.messagesRailWidth)
+                XCTAssertEqual(panes.messages, 0)
                 XCTAssertEqual(panes.sidebar + panes.list + panes.messages, 1024, accuracy: 0.001)
             }
         }
@@ -72,8 +72,8 @@ final class iPadPaneLayoutTests: XCTestCase {
                                              boardFullScreen: true, messagesHidden: true).messages, 0)
     }
 
-    /// A task must never open into the rail, or into the narrow column beside a board.
-    func testAITD485_detailKeepsAUsableWidthOverARailOrABoard() {
+    /// A task must never open into a hidden pane, or into the narrow column beside a board.
+    func testAITD485_detailKeepsAUsableWidthOverAHiddenPaneOrABoard() {
         for columns in [2, 3] {
             let plain = iPadPaneLayout.detailWidth(total: 1024, columns: columns, showsMessages: false)
             XCTAssertEqual(iPadPaneLayout.detailWidth(total: 1024, columns: columns, showsMessages: true,
@@ -270,8 +270,7 @@ final class iPadPaneLayoutTests: XCTestCase {
     /// ADEV-447 / AITD-292: while the keyboard moves or a window resizes, GeometryReader can hand
     /// the layout a zero, negative or non-finite width for a frame. None of that may reach a
     /// `.frame(width:)` — SwiftUI logs "Invalid frame dimension (negative or non-finite)" and
-    /// lays the pane out with garbage. Includes a tiny window, where the hidden-messages rail
-    /// alone is wider than what is left for the list.
+    /// lays the pane out with garbage. Includes a tiny window.
     func testADEV_447PaneDimensionsStayFiniteAndNonNegative() {
         let totals: [CGFloat] = [0, -1, -800, 10, .nan, .infinity, -.infinity]
         for total in totals {

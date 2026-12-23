@@ -275,6 +275,7 @@
 "assignee.unassigned" = "未割り当て";
 "assignee.you" = "あなた";
 "assignee.clear" = "割り当てを解除";
+"assignee.agent_connect_to_use" = "接続して使う";
 
 /* Reminders */
 "reminders.counting_on_you" = "みんながあなたを頼りにしています！";

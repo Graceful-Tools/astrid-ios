@@ -385,6 +385,7 @@
 "assignee.unassigned" = "Nicht zugewiesen";
 "assignee.you" = "Du";
 "assignee.clear" = "Zuweisung aufheben";
+"assignee.agent_connect_to_use" = "Zum Verwenden verbinden";
 
 /* Reminders */
 "reminders.counting_on_you" = "Diese Leute zählen auf dich!";
