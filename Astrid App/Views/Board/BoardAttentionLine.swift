@@ -5,17 +5,19 @@
 
 import SwiftUI
 
+/// A light grey pill with dark amber text, the same in every theme (Jon, ADEV-1117: "Maybe on white
+/// or light grey pill?"). It was Light's amber on whatever card it sat on, unreadable on a dark one.
 struct BoardAttentionLine: View {
+    static let style = AstridPill.Style.solid(fill: AstridTokens.light.pillBg, text: AstridTokens.light.warningInk)
+
     let task: Task
     /// Its type; nil takes the surrounding one (the Mac card's row, ADEV-955).
     var font: Font? = Theme.Typography.caption1()
 
     var body: some View {
         if let line = TaskAttention.line(for: task) {
-            Label(line, systemImage: "exclamationmark.circle")
+            AstridPill(text: line, style: Self.style)
                 .typed(font)
-                .foregroundStyle(Theme.warningInk)
-                .lineLimit(2)
                 .accessibilityLabel(Text(NSLocalizedString("board.card.attention_label", comment: "") + ": " + line))
                 .accessibilityIdentifier("board-attention-line")
         }

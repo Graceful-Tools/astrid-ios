@@ -322,7 +322,7 @@
 "board.card.completed_on" = "Completed %@";
 "board.card.completed_pill" = "✓ on %@";
 "board.card.attention_label" = "Needs you";
-"board.card.attention_agent_stalled" = "Agent stopped without finishing · %@";
+"board.card.attention_agent_stalled" = "Agent left task unfinished · %@";
 "board.card.attention_agent_wake_capped" = "Agents kept waking each other · %@";
 "board.card.working_in_progress" = "In progress · %@";
 "board.card.working_waiting_to_land" = "Waiting to land · %@";

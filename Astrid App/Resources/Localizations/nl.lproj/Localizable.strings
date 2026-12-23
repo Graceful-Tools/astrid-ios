@@ -198,7 +198,7 @@
 "board.card.completed_on" = "Voltooid op %@";
 "board.card.completed_pill" = "✓ op %@";
 "board.card.attention_label" = "Heeft je nodig";
-"board.card.attention_agent_stalled" = "Agent stopte zonder af te ronden · %@";
+"board.card.attention_agent_stalled" = "Agent liet taak onaf · %@";
 "board.card.attention_agent_wake_capped" = "Agents bleven elkaar wekken · %@";
 "board.card.working_in_progress" = "Bezig · %@";
 "board.card.working_waiting_to_land" = "Wacht op samenvoegen · %@";

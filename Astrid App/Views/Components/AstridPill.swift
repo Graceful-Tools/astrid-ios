@@ -1,53 +1,27 @@
 //  AstridPill.swift
-//  The one pill (ADEV-166), on iOS and the Mac: tinted text in a capsule with a 15% wash of the
-//  tint and a 40% hairline of it. The board-status pill on a list row and the completed-on pill on
-//  a Done card both draw through this, so the capsule is stated once. When core's pill tokens land,
-//  the numbers below read from `AstridTokens`.
+//  The one pill (ADEV-166), on iOS and the Mac: text on a solid capsule. Every status pill on a row
+//  or a card draws through this, so the capsule is stated once. It used to be tinted text on a 15%
+//  wash of the same colour, which nobody could read on a dark card (ADEV-753, ADEV-1117).
 
 import SwiftUI
 
 struct AstridPill: View {
-    /// Jon, 2026-11-20: a pill's wash is iOS's 15%.
-    static let fillOpacity: Double = 0.15
-    static let strokeOpacity: Double = 0.4
-    static let strokeWidth: CGFloat = 1
-
     /// The font comes from the caller (`.font` on iOS, `.macFont` on Mac), so the pill matches the
     /// metadata beside it.
     let text: String
     let style: Style
 
-    /// How the capsule is painted. `.tinted` is the usual pill; `.solid` is for the one thing on a
-    /// card that has to stand out (the "New question" badge, ADEV-550).
-    enum Style: Equatable {
-        case tinted(Color)
-        case solid(fill: Color, text: Color)
-    }
+    /// The capsule's fill and its text. `ReadablePillTests` holds each pair to 4.5:1.
+    struct Style: Equatable {
+        let fill: Color
+        let text: Color
 
-    init(text: String, tint: Color) {
-        self.init(text: text, style: .tinted(tint))
-    }
-
-    init(text: String, style: Style) {
-        self.text = text
-        self.style = style
+        static func solid(fill: Color, text: Color) -> Style { Style(fill: fill, text: text) }
     }
 
     var body: some View {
-        switch style {
-        case .tinted(let tint):
-            label(tint)
-                .background(Capsule().fill(tint.opacity(Self.fillOpacity)))
-                .overlay(Capsule().stroke(tint.opacity(Self.strokeOpacity), lineWidth: Self.strokeWidth))
-        case .solid(let fill, let ink):
-            label(ink)
-                .background(Capsule().fill(fill))
-        }
-    }
-
-    private func label(_ ink: Color) -> some View {
         Text(verbatim: text)
-            .foregroundColor(ink)
+            .foregroundColor(style.text)
             // One line, truncated with "…" when the row is too narrow for it (ADEV-690). It used
             // to be `fixedSize()`, which squeezed whatever sat beside it instead: the card's date
             // wrapped one letter per line. A row of pills wraps through `FlowLayout`.
@@ -55,6 +29,7 @@ struct AstridPill: View {
             .truncationMode(.tail)
             .padding(.horizontal, Theme.spacing8)
             .padding(.vertical, Theme.spacing2)
+            .background(Capsule().fill(style.fill))
     }
 }
 
