@@ -24,8 +24,8 @@ check() {
   fi
 }
 
-check "dry run plans the iPhone" 0 "iphone: platform=iOS Simulator,name=iPhone 17" --dry-run
-check "dry run plans the iPad" 0 "ipad: platform=iOS Simulator,name=iPad Air 11-inch \(M4\)" --dry-run
+check "dry run plans the iPhone" 0 "iphone: platform=iOS Simulator,name=Astrid Parity iPhone 17" --dry-run
+check "dry run plans the iPad" 0 "ipad: platform=iOS Simulator,name=Astrid Parity iPad Air 11-inch \(M4\)" --dry-run
 check "dry run defaults to production" 0 "Server: https://www.astrid.cc" --dry-run
 check "--url is the server" 0 "Server: https://preview.example.test$" --dry-run --url https://preview.example.test/
 check "an id= destination passes through" 0 "ipad: platform=iOS Simulator,id=ABC-123" --dry-run --only ipad --ipad id=ABC-123
@@ -35,7 +35,7 @@ check "a URL that is not http(s) is refused" 2 "RESULT: FAILED — --url must be
 check "--only takes iphone, ipad or mac" 2 "RESULT: FAILED — --only takes" --dry-run --only watch
 check "an unknown option is refused" 2 "RESULT: FAILED — unknown option" --frobnicate
 # ADEV-1018 second slice: the dark theme on both, landscape on the iPad.
-check "the iPhone runs ocean and dark" 0 "iphone: .*name=iPhone 17 \(ocean, dark\)$" --dry-run
+check "the iPhone runs ocean and dark" 0 "iphone: .*name=Astrid Parity iPhone 17 \(ocean, dark\)$" --dry-run
 check "the iPad adds landscape" 0 "ipad: .*\(M4\) \(ocean, dark, ocean-landscape\)$" --dry-run
 check "--variants overrides both" 0 "ipad: .* \(dark-landscape\)$" --dry-run --variants dark-landscape
 check "--variants takes a list" 0 "iphone: .* \(light, dark-landscape\)$" --dry-run --variants light,dark-landscape
@@ -92,6 +92,42 @@ grep -q 'node "$SCRIPT_DIR/parity-exceptions.mjs" "$OUT_DIR"' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not label the agreed exceptions"; fail=1; }
 node --test scripts/test-parity-exceptions.mjs >/dev/null \
   || { echo "✗ parity-exceptions: run node --test scripts/test-parity-exceptions.mjs"; fail=1; }
+
+# ADEV-1018 ninth slice: CI's unit tests run on this Mac's "iPhone 17" and ended two captures with
+# SIGTERM, so the check makes simulators of its own; and it waits for CI to be off the screen
+# before the Mac app takes it. Fakes: an xcrun that logs, and a pgrep that says CI is busy once.
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/astrid-parity-check.XXXXXXXX") || exit 1
+trap 'rm -rf "$TMP"' EXIT
+cat > "$TMP/xcrun" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$CALLS"
+[ "$*" != "simctl list devices available" ] || echo "    ${STUB_DEVICE:-iPhone 17} (AAAA-1) (Booted)"
+STUB
+cat > "$TMP/pgrep" <<'STUB'
+#!/bin/bash
+echo "pgrep $*" >> "$CALLS"
+[ "$(grep -c '^pgrep' "$CALLS")" -le "${STUB_BUSY:-0}" ]
+STUB
+chmod +x "$TMP/xcrun" "$TMP/pgrep"
+export CALLS="$TMP/calls"
+lib() { : > "$CALLS"; XCRUN="$TMP/xcrun" PGREP="$TMP/pgrep" CI_POLL_SECONDS=0 bash -c "source scripts/lib/parity-machine.sh; $1" 2>&1; }
+
+lib 'ensure_parity_simulator "Astrid Parity iPhone 17"' >/dev/null
+grep -qx 'simctl create Astrid Parity iPhone 17 iPhone 17' "$CALLS" \
+  || { echo "✗ a missing parity simulator is not created from its device type"; sed 's/^/    /' "$CALLS"; fail=1; }
+STUB_DEVICE="Astrid Parity iPhone 17" lib 'ensure_parity_simulator "Astrid Parity iPhone 17"' >/dev/null
+if grep -q 'simctl create' "$CALLS"; then echo "✗ an existing parity simulator is created again"; fail=1; fi
+lib 'ensure_parity_simulator "iPhone 17"; ensure_parity_simulator "id=ABC-123"' >/dev/null
+if grep -q 'simctl create' "$CALLS"; then echo "✗ a simulator the caller named is created"; fail=1; fi
+STUB_BUSY=2 lib 'wait_for_ci_idle 5' >/dev/null || { echo "✗ waiting for CI fails though CI finished"; fail=1; }
+[ "$(grep -c '^pgrep' "$CALLS")" -eq 3 ] || { echo "✗ the wait does not end when CI does"; fail=1; }
+if STUB_BUSY=999 lib 'wait_for_ci_idle 0' >/dev/null; then echo "✗ a CI job that never ends reads as idle"; fail=1; fi
+for call in ensure_parity_simulator wait_for_ci_idle; do
+  grep -qE "^ *(if ! )?$call " "$SCRIPT" || { echo "✗ parity-check.sh never calls $call"; fail=1; }
+done
+# The web's menu button has been named since web ADEV-1111; looking for a nameless one found none.
+grep -q 'buttons\["Open menu"\]' "Astrid AppUITests/WebParityCaptureUITests.swift" \
+  || { echo "✗ the sidebar capture does not find the web's menu button by its name"; fail=1; }
 
 grep -q '"parity:check": "./scripts/parity-check.sh"' package.json \
   || { echo "✗ package.json has no parity:check script"; fail=1; }

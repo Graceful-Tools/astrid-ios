@@ -422,14 +422,11 @@ final class WebParityCaptureUITests: XCTestCase {
         return left > 200
     }
 
-    /// The web's menu button has no accessible name (found by this check), so it is known by its
-    /// place: the unnamed button at the header's left edge.
+    /// The web's menu button, by its name (en.json `navigation.openMenu`).
     @MainActor
     private func webMenuButton(_ app: XCUIApplication) -> XCUIElement? {
-        app.webViews.buttons.allElementsBoundByIndex.first {
-            $0.label.isEmpty && $0.frame.minX >= 0 && $0.frame.minX < 40
-                && $0.frame.minY >= 0 && $0.frame.maxY < 160 && $0.isHittable
-        }
+        let menu = app.webViews.buttons["Open menu"].firstMatch
+        return waitUntilHittable(menu) ? menu : nil
     }
 
     /// The task list fills the screen, its menu button at the left edge (the sidebar is hidden).

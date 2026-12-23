@@ -1,0 +1,157 @@
+// ADEV-1018 ninth slice: the nightly parity check, without a simulator, a board or a clock.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { compare, isDue, message, nightly, readScores, runBounded, taskFor } from './parity-nightly.mjs';
+
+const summaryOf = scores => ['| Device | Screen | Pixels that match | Picture |', '|---|---|---|---|',
+  ...Object.entries(scores).map(([key, score]) => {
+    const [family, ...screen] = key.split(' ');
+    return score === null
+      ? `| ${family} | ${screen.join(' ')} | one side only | |`
+      : `| ${family} | ${screen.join(' ')} | ${score}% | \`${family}-${screen.join(' ')}.png\` |`;
+  })].join('\n');
+
+const at = (day, hour) => new Date(2026, 11, day, hour, 10);
+
+/** A nightly run over a canned capture; `board` records what would have been written. */
+function fixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-nightly-'));
+  const statePath = path.join(dir, 'state.json');
+  const board = { filed: [], posted: [] };
+  const night = async (day, scores, { ok = true, fileFails = false, args = [] } = {}) => {
+    const out = path.join(dir, `parity-${day}`);
+    if (scores) {
+      fs.mkdirSync(out, { recursive: true });
+      fs.writeFileSync(path.join(out, 'summary.md'), summaryOf(scores));
+    }
+    return nightly({
+      args, statePath, now: at(day, 3),
+      capture: async () => ({ out: scores ? out : null, result: ok ? 'RESULT: OK — captured' : 'RESULT: FAILED — mac (screen locked)', ok }),
+      file: async task => {
+        if (fileFails) throw new Error('offline');
+        board.filed.push(task);
+        return `id-${board.filed.length}`;
+      },
+      post: async text => { board.posted.push(text); },
+    });
+  };
+  return { dir, board, night, state: () => JSON.parse(fs.readFileSync(statePath, 'utf8')) };
+}
+
+test('ADEV-1018: due once a night, between 02:00 and 06:00', () => {
+  assert.equal(isDue({}, at(22, 1)), false);
+  assert.equal(isDue({}, at(22, 2)), true);
+  assert.equal(isDue({}, at(22, 5)), true);
+  assert.equal(isDue({}, at(22, 6)), false);
+  assert.equal(isDue({ lastNight: '2026-12-22' }, at(22, 4)), false);
+  assert.equal(isDue({ lastNight: '2026-12-21' }, at(22, 4)), true);
+});
+
+test('ADEV-1018: reads every scored pair, and only those', () => {
+  assert.deepEqual(readScores(summaryOf({ 'iphone list': 63.7, 'ipad list-dark': 88.6, 'mac board': null })),
+    { 'iphone list': 63.7, 'ipad list-dark': 88.6 });
+});
+
+test('ADEV-1018: a drop is a finding once it reaches the threshold; jitter is not', () => {
+  const { drops, accepted } = compare({ a: 80, b: 80, c: 80 }, { a: 77.1, b: 77, c: 80.1 });
+  assert.deepEqual(drops, [{ key: 'b', from: 80, to: 77 }]);
+  // Jitter does not lower the bar, so a slow slide still adds up to a finding; a rise lifts it.
+  assert.deepEqual(accepted, { a: 80, b: 77, c: 80.1 });
+});
+
+test('ADEV-1018: a screen that was not captured keeps its accepted score', () => {
+  const { drops, accepted, missing } = compare({ a: 80, b: 70 }, { a: 80 });
+  assert.deepEqual(drops, []);
+  assert.deepEqual(accepted, { a: 80, b: 70 });
+  assert.deepEqual(missing, ['b']);
+});
+
+test('ADEV-1018: one task per screen, with every device and theme it moved on', () => {
+  const task = taskFor('list', [
+    { key: 'iphone list', from: 80, to: 60 }, { key: 'ipad list-dark', from: 90, to: 70 },
+  ], '/out');
+  assert.match(task.title, /list/);
+  assert.match(task.description, /iphone list.*80%.*60%/);
+  assert.match(task.description, /ipad list-dark.*90%.*70%/);
+  assert.match(task.description, /ADEV-1018/);
+  assert.deepEqual(task.pictures, ['/out/iphone-list.png', '/out/ipad-list-dark.png']);
+});
+
+test('ADEV-1018: the first night records scores and files nothing', async () => {
+  const f = fixture();
+  assert.match(await f.night(20, { 'iphone list': 63.7 }), /^RESULT: OK/);
+  assert.equal(f.board.filed.length, 0);
+  assert.equal(f.board.posted.length, 1);
+  assert.deepEqual(f.state().accepted, { 'iphone list': 63.7 });
+});
+
+test('ADEV-1018: a drop is filed once; quiet nights say nothing', async () => {
+  const f = fixture();
+  await f.night(20, { 'iphone list': 80, 'ipad list': 80, 'mac board': 50 });
+  await f.night(21, { 'iphone list': 60, 'ipad list': 61, 'mac board': 40 });
+  assert.equal(f.board.filed.length, 2);
+  assert.match(f.board.posted[1], /id-1/);
+  await f.night(22, { 'iphone list': 60, 'ipad list': 61, 'mac board': 40 });
+  assert.equal(f.board.filed.length, 2);
+  assert.equal(f.board.posted.length, 2);
+});
+
+test('ADEV-1018: a finding that could not be filed is tried again the next night', async () => {
+  const f = fixture();
+  await f.night(20, { 'iphone list': 80 });
+  assert.match(await f.night(21, { 'iphone list': 60 }, { fileFails: true }), /^RESULT: FAILED/);
+  assert.equal(f.state().accepted['iphone list'], 80);
+  await f.night(22, { 'iphone list': 60 });
+  assert.equal(f.board.filed.length, 1);
+});
+
+test('ADEV-1018: a capture that fails the same way every night is posted once', async () => {
+  const f = fixture();
+  await f.night(20, { 'iphone list': 80 });
+  assert.match(await f.night(21, { 'iphone list': 80 }, { ok: false }), /^RESULT: FAILED/);
+  await f.night(22, null, { ok: false });
+  assert.equal(f.board.posted.length, 2);
+  assert.match(f.board.posted[1], /screen locked/);
+  assert.equal(f.state().accepted['iphone list'], 80);
+  await f.night(23, { 'iphone list': 80 });
+  await f.night(24, { 'iphone list': 80 }, { ok: false });
+  assert.equal(f.board.posted.length, 3);
+});
+
+test('ADEV-1018: --if-due is silent when it already ran, and a crash counts as having run', async () => {
+  const f = fixture();
+  await f.night(20, { 'iphone list': 80 }, { args: ['--if-due'] });
+  assert.equal(await f.night(20, { 'iphone list': 10 }, { args: ['--if-due'] }), null);
+  await assert.rejects(nightly({
+    args: ['--if-due'], statePath: path.join(f.dir, 'state.json'), now: at(21, 3),
+    capture: async () => { throw new Error('boom'); }, file: async () => '', post: async () => {},
+  }));
+  assert.equal(f.state().lastNight, '2026-12-21');
+});
+
+test('ADEV-1018: keeps the last seven nights of pictures and removes only its own', async () => {
+  const f = fixture();
+  const mine = path.join(f.dir, 'parity-by-hand');
+  fs.mkdirSync(mine);
+  for (let day = 1; day <= 9; day++) await f.night(day, { 'iphone list': 80 });
+  const left = fs.readdirSync(f.dir).filter(name => /^parity-\d+$/.test(name)).sort();
+  assert.deepEqual(left, [3, 4, 5, 6, 7, 8, 9].map(day => `parity-${day}`));
+  assert.ok(fs.existsSync(mine));
+});
+
+test('ADEV-1018: a wedged capture is stopped, children included', async () => {
+  const started = Date.now();
+  const { output, timedOut } = await runBounded('/bin/bash', ['-c', 'echo begun; sleep 30 & wait'], { timeoutMs: 300, graceMs: 200 });
+  assert.equal(timedOut, true);
+  assert.match(output, /begun/);
+  assert.ok(Date.now() - started < 10_000);
+});
+
+test('ADEV-1018: the message names what to open', () => {
+  const text = message({ first: false, filed: [{ screen: 'list', id: 'abc' }], unfiled: [], failure: null, count: 3, out: '/out' });
+  assert.match(text, /!\[list\]\(abc\)/);
+  assert.doesNotMatch(text, /(^|\s)@/);
+});
