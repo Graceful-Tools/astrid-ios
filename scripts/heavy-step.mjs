@@ -24,11 +24,15 @@
 // A turn also notes which simulators were booted when it began. When it ends, the ones booted
 // since are shut down; for a holder that died, the next one to take a turn does it.
 //
+// A CI job also stops what an earlier step left running in its checkout, when it takes its turn and
+// when it gives it back. On 2026-12-23 a UI step hit its time limit, and its run-tests.sh went on
+// to start another suite beside the next job: the runner had not stopped it.
+//
 // Env: ASTRID_HEAVY_STEP=off runs without taking turns (self-tests). ASTRID_HEAVY_STEP_DIR,
 // ASTRID_HEAVY_STEP_POLL_SECONDS and XCRUN are seams for scripts/test-heavy-step.mjs.
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -184,6 +188,42 @@ function giveBack(ticket) {
   drop(ticket)
 }
 
+/**
+ * In CI, stop every process working in this job's checkout, except the job itself. One runner has
+ * one checkout and runs one job at a time, so whatever else is in there was left behind.
+ */
+async function stopLeftovers() {
+  if (!process.env.GITHUB_ACTIONS || !process.env.GITHUB_WORKSPACE) return
+  const workspace = realpathSync(process.env.GITHUB_WORKSPACE)
+  const find = () => {
+    const table = processes()
+    const mine = ancestors(table)
+    let out = ''
+    try {
+      out = execFileSync('lsof', ['-a', '-w', '-u', String(process.getuid()), '-d', 'cwd', '-Fpn'],
+        { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+    } catch (error) { out = error.stdout || '' }   // lsof exits 1 when any process could not be read
+    const pids = []
+    let pid = 0
+    for (const line of out.split('\n')) {
+      if (line[0] === 'p') pid = Number(line.slice(1))
+      const folder = line[0] === 'n' ? line.slice(1) : ''
+      if ((folder === workspace || folder.startsWith(`${workspace}/`)) && table.has(pid)
+        && !mine.includes(pid) && table.get(pid).ppid !== process.pid) pids.push(pid)
+    }
+    return pids.map(id => ({ id, command: table.get(id).command }))
+  }
+  const signal = (list, name) => {
+    for (const { id } of list) try { process.kill(id, name) } catch (error) { if (error.code !== 'ESRCH') throw error }
+  }
+  let left = find()
+  if (left.length === 0) return
+  for (const { id, command } of left) say(`stopping what an earlier step left running: ${id} ${command.slice(0, 80)}`)
+  signal(left, 'SIGTERM')
+  for (let i = 0; i < 20 && left.length > 0; i++) { await sleep(500); left = find() }
+  signal(left, 'SIGKILL')
+}
+
 function spawnCommand(command) {
   const child = spawn(command[0], command.slice(1), { stdio: 'inherit' })
   // Passed on, not acted on: the turn ends when the command has, not before.
@@ -213,10 +253,12 @@ async function main([action, ...rest]) {
     const table = processes()
     const pid = ancestors(table).find(p => /Runner\.Worker/.test(table.get(p).command))
     if (!pid) throw new Error('job: no Runner.Worker above this process; outside CI use `run`')
+    await stopLeftovers()
     await takeTurn({ pid, started: table.get(pid).started }, rest[0])
     return 0
   }
   if (action === 'release') {
+    await stopLeftovers()
     const turn = enclosingTurn()
     if (turn) giveBack(turn)
     return 0

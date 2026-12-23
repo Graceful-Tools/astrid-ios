@@ -2,7 +2,7 @@
 // ticket folder and a fake xcrun; nothing here builds or boots anything.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -26,6 +26,7 @@ printf ']}}'
   chmodSync(xcrun, 0o755)
   const env = { ...process.env, ASTRID_HEAVY_STEP_DIR: join(root, 'turns'), ASTRID_HEAVY_STEP_POLL_SECONDS: '0.05', XCRUN: xcrun }
   delete env.ASTRID_HEAVY_STEP
+  delete env.GITHUB_ACTIONS   // in real CI these tests must not touch that job's own processes
   const start = (label, script, more = {}) => {
     const child = spawn('node', [STEP, 'run', label, '--', 'bash', '-c', script], { env: { ...env, ...more }, stdio: ['ignore', 'pipe', 'pipe'] })
     child.err = ''
@@ -114,6 +115,29 @@ if node "${STEP}" held; then exit 7; fi
   assert.equal(await agent.done, 0)
 })
 
+test('ADEV-1142: a CI job stops what a timed-out step left in its checkout, and nothing else', async t => {
+  const f = fixture(t)
+  const workspace = join(f.root, 'checkout')
+  mkdirSync(join(workspace, 'inner'), { recursive: true })
+  const stray = cwd => {
+    const child = spawn('bash', ['-c', 'trap "" TERM; while :; do sleep 0.2; done'], { cwd, stdio: 'ignore' })
+    child.gone = new Promise(done => child.on('close', (code, signal) => done(signal)))
+    t.after(() => child.kill('SIGKILL'))
+    return child
+  }
+  const left = stray(join(workspace, 'inner'))
+  const other = stray(f.root)
+  await sleep(300)
+  const release = env => spawn('node', [STEP, 'release'], { cwd: workspace, env, stdio: 'ignore' })
+  const ended = child => new Promise(done => child.on('close', done))
+  const outside = { ...f.env, GITHUB_WORKSPACE: workspace }
+  assert.equal(await ended(release(outside)), 0)
+  assert.equal(left.signalCode, null, 'outside CI nothing is stopped')
+  assert.equal(await ended(release({ ...outside, GITHUB_ACTIONS: 'true' })), 0)
+  assert.equal(await left.gone, 'SIGKILL', 'even one that ignores SIGTERM')
+  assert.equal(other.signalCode, null, 'a process outside the checkout is left alone')
+})
+
 test('ADEV-1142: every script that builds or tests takes a turn', () => {
   for (const name of ['predeploy', 'run-tests', 'run-mac-tests', 'build-ios', 'parity-check', 'keyboard-check',
     'brand-variant-smoke', 'monkey-test', 'appstore-release', 'test-core', 'core/worktree', 'core/build-xcframework']) {
@@ -139,6 +163,7 @@ test('ADEV-1142: every CI job that builds here holds a turn from before its firs
       assert.ok(take >= 0 && take < work, `${file} ${name} works before its turn`)
       assert.ok(give > runs.findLastIndex(run => run.includes('npm ')), `${file} ${name} keeps its turn`)
       assert.equal(job.steps[give].if, 'always()')
+      assert.equal(job.steps[take]['timeout-minutes'], undefined, 'waiting in line must not use up a step\'s time')
     }
   }
 })
