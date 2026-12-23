@@ -223,7 +223,7 @@ if [[ "$QUICK_MODE" != "true" ]]; then
     gate "brand variant smoke check tests passed" "brand variant smoke check tests failed" \
         "$SCRIPT_DIR/test-brand-variant-smoke.sh"
     gate "Apple signing script tests passed" "Apple signing script tests failed" \
-        node --test "$SCRIPT_DIR/test-developer-id.mjs" "$SCRIPT_DIR/test-appstore-release.mjs"
+        node --test "$SCRIPT_DIR/test-developer-id.mjs" "$SCRIPT_DIR/test-appstore-release.mjs" "$SCRIPT_DIR/test-appstore-submit.mjs"
     gate "Gate safety and workflow tests passed" "Gate safety or workflow tests failed" \
         node --test "$SCRIPT_DIR/test-brand-audit-snapshot.mjs" "$SCRIPT_DIR/test-brand-audit-needed.mjs" "$SCRIPT_DIR/test-test-runner-safety.mjs" \
         "$SCRIPT_DIR/test-predeploy-workflow.mjs"
