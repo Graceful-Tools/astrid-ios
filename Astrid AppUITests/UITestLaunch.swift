@@ -357,16 +357,49 @@ enum UITestLaunch {
     @MainActor
     static func tapKeys(_ text: String, in app: XCUIApplication) -> Bool {
         Thread.sleep(forTimeInterval: 1.0)  // keys tapped while the keyboard lands are dropped
+        dismissKeyboardTip(app)
         for character in text {
             // The keys read upper case while shift is on, which the field decides.
             let names = character == " " ? ["space"]
                 : [String(character), character.lowercased(), character.uppercased()]
-            guard let key = names.map({ app.keyboards.keys[$0].firstMatch }).first(where: { $0.exists }) else {
-                return false
-            }
+            // A key is missing for a moment while the keyboard redraws in the other case (ADEV-1122).
+            var key: XCUIElement?
+            let deadline = Date().addingTimeInterval(3)
+            repeat {
+                key = names.map({ app.keyboards.keys[$0].firstMatch }).first(where: { $0.exists })
+                if key == nil { dismissKeyboardTip(app) }
+            } while key == nil && Date() < deadline
+            guard let key else { return false }
             key.tap()
         }
         return true
+    }
+
+    /// A simulator's first keyboard shows a tip over its keys ("Speed up your typing by sliding your
+    /// finger…"), once, and nothing can be typed until it is closed (ADEV-1122).
+    @MainActor
+    static func dismissKeyboardTip(_ app: XCUIApplication) {
+        let tip = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Speed up your typing")).firstMatch
+        let close = app.buttons["Continue"].firstMatch
+        guard tip.exists, close.exists else { return }
+        close.tap()
+        Thread.sleep(forTimeInterval: 1.0)
+    }
+
+    /// The full-width keyboard, spread back out of an iPad's small floating one, which a simulator
+    /// can start with and remembers. False when it would not dock.
+    @MainActor
+    static func dockKeyboard(_ app: XCUIApplication) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<4 {
+            Thread.sleep(forTimeInterval: 1)
+            if keyboard.exists && keyboard.frame.width >= window.width - 1 { return true }
+            dismissKeyboardTip(app)
+            keyboard.pinch(withScale: 3, velocity: 2)
+        }
+        Thread.sleep(forTimeInterval: 1)
+        return keyboard.exists && keyboard.frame.width >= window.width - 1
     }
 
     /// Put the keyboard away the way a person can: Return in an empty quick add drops its focus

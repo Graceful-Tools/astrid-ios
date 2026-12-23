@@ -6,6 +6,7 @@
 //  pinned here is the part that decides whether that view appears at all and what it may load:
 //  only under the UI-test flag, only with a cookie it was handed, only on the server in use.
 
+import JavaScriptCore
 import SwiftUI
 import XCTest
 @testable import Astrid_App
@@ -265,6 +266,63 @@ final class WebKeyboardCheckTests: XCTestCase {
         // The same refusals.
         XCTAssertNil(configuration(["-uiTesting", WebKeyboardCheck.urlArgument + "="]))
         XCTAssertNil(configuration(["-uiTesting", WebKeyboardCheck.urlArgument + "=//evil.example.com/x"]))
+    }
+
+    // MARK: - The page script, once the keyboard has scrolled the page (ADEV-1122)
+
+    /// What the script posts for a focused field and a watched text at these client rects, with
+    /// the scroll offsets WebKit reported.
+    private func report(fieldTop: Double, fieldBottom: Double, watchTop: Double, watchBottom: Double,
+                        scrollY: Double, pageTop: Double, offsetTop: Double, height: Double) throws -> [String: Any] {
+        let context = try XCTUnwrap(JSContext())
+        context.exceptionHandler = { _, error in XCTFail("page script: \(error?.toString() ?? "nil")") }
+        context.evaluateScript("""
+            var posted = null;
+            function box(top, bottom, parent) {
+              return { parentElement: parent, value: 'Kbcheck',
+                       getBoundingClientRect: function () {
+                         return { left: 20, right: 300, top: top, bottom: bottom, width: 280, height: bottom - top }; } };
+            }
+            var window = { scrollX: 0, scrollY: \(scrollY),
+              visualViewport: { offsetLeft: 0, offsetTop: \(offsetTop), pageLeft: 0, pageTop: \(pageTop),
+                                width: 402, height: \(height), addEventListener: function () {} },
+              webkit: { messageHandlers: { keyboardCheck: { postMessage: function (m) { posted = m; } } } } };
+            var nodes = [{ nodeValue: 'Watched', parentElement: box(\(watchTop), \(watchBottom), null) }];
+            var document = { body: {}, documentElement: {}, activeElement: box(\(fieldTop), \(fieldBottom), null),
+              addEventListener: function () {},
+              createTreeWalker: function () { var i = 0; return { nextNode: function () { return nodes[i++] || null; } }; } };
+            var NodeFilter = { SHOW_TEXT: 4 };
+            function setTimeout(f) {}
+            function setInterval(f) { f(); }
+            """)
+        context.evaluateScript(WebKeyboardCheck.viewportScript(watch: "Watched"))
+        return try XCTUnwrap(context.objectForKeyedSubscript("posted")?.toDictionary() as? [String: Any])
+    }
+
+    /// Measured on an iPhone 17 simulator, iOS 27.2: with the comment composer shown just above
+    /// the keyboard, WebKit gave the 362 px the keyboard scrolled the page as `scrollY` AND as
+    /// `offsetTop`. Client rects already leave out `scrollY`, so taking `offsetTop` off as well
+    /// counted it twice and called every field on the phone hidden.
+    func testADEV1122_aFieldAboveTheKeysIsVisibleAfterTheKeyboardScrolledThePage() throws {
+        let body = try report(fieldTop: 249, fieldBottom: 285, watchTop: 120, watchBottom: 150,
+                              scrollY: 362, pageTop: 362, offsetTop: 362, height: 312)
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(body), "visible: field 249–285, viewport 0–312 text \"Kbcheck\"")
+        XCTAssertEqual(WebKeyboardCheck.watchVerdict(body), "watch visible: x 20–300, y 120–150, field in its column")
+    }
+
+    func testADEV1122_aFieldUnderTheKeysIsStillHiddenAfterThePageScrolled() throws {
+        let body = try report(fieldTop: 600, fieldBottom: 640, watchTop: 500, watchBottom: 530,
+                              scrollY: 362, pageTop: 362, offsetTop: 362, height: 312)
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(body), "hidden: field 600–640, viewport 0–312 text \"Kbcheck\"")
+        XCTAssertTrue(WebKeyboardCheck.watchVerdict(body).hasPrefix("watch hidden: x 20–300, y 500–530"))
+    }
+
+    /// A visual viewport moved inside an unscrolled page (a pinch zoom) still counts.
+    func testADEV1122_anOffsetViewportOnAnUnscrolledPageCountsOnce() throws {
+        let body = try report(fieldTop: 249, fieldBottom: 285, watchTop: 120, watchBottom: 150,
+                              scrollY: 0, pageTop: 200, offsetTop: 200, height: 312)
+        XCTAssertEqual(WebKeyboardCheck.viewportVerdict(body), "visible: field 249–285, viewport 200–512 text \"Kbcheck\"")
+        XCTAssertTrue(WebKeyboardCheck.watchVerdict(body).hasPrefix("watch hidden: x 20–300, y -80–-50"))
     }
 
     func testADEV984_noFocusedFieldSaysSo() {

@@ -103,7 +103,10 @@ final class WebKeyboardCheckUITests: XCTestCase {
                 .withOffset(CGVector(dx: cardFrame.midX, dy: barY)).tap()
         }) {
             let after = self.watched(app)
-            XCTAssertTrue(after.visible,
+            // Sideways only: the keyboard lifts the board to its add bar, which can put the card off
+            // the top (y -178 on an iPhone 17, ADEV-1122). Another column is a sideways move.
+            let window = app.windows.firstMatch.frame
+            XCTAssertTrue(after.frame.map { $0.midX > window.minX && $0.midX < window.maxX } ?? false,
                           "The Doing column left the screen after tapping its add bar: focus moved to another column (\(after.line))")
             XCTAssertTrue(after.line.hasSuffix("field in its column"),
                           "The focused field is not in the Doing column (\(after.line))")
@@ -227,17 +230,21 @@ final class WebKeyboardCheckUITests: XCTestCase {
             attach(app, "\(name) - no keyboard")
             throw UITestFailure("No software keyboard after tapping \(name) — a remembered hardware keyboard? (ADEV-214)")
         }
+        // An iPad's floating keyboard covers no edge of the page, so every field passes (ADEV-1122).
+        guard UITestLaunch.dockKeyboard(app) else {
+            attach(app, "\(name) - keyboard not docked")
+            throw UITestFailure("\(name): the keyboard would not dock, so nothing would be checked against it")
+        }
         Thread.sleep(forTimeInterval: 1.0)  // WebKit scrolls the field into view after the keyboard lands
         attach(app, "\(name) - keyboard up")
 
-        // A key at a time at a person's pace: one `typeText` call sends them all at once, and on
-        // the iPad the comment composer and the title kept only "Kb" of them (fourth live run).
-        for key in typed {
-            app.typeText(String(key))
-            Thread.sleep(forTimeInterval: 0.15)
-        }
+        // On the on-screen keys, as a finger types. `typeText` counts as a hardware keyboard: iOS
+        // put the on-screen one away, and the check passed with nothing covering the page (ADEV-1122).
+        XCTAssertTrue(UITestLaunch.tapKeys(typed, in: app), "\(name): a key was missing from the on-screen keyboard")
         Thread.sleep(forTimeInterval: 0.5)
         attach(app, "\(name) - typed")
+        XCTAssertTrue(keyboard.exists && keyboard.frame.minY < app.windows.firstMatch.frame.maxY - 100,
+                      "\(name): the on-screen keyboard went away while typing, so nothing was checked against it")
 
         // From the page itself: whether the focused field is inside the visual viewport (WebKit's
         // AX frames do not follow the page when the keyboard scrolls it; the second live run read
