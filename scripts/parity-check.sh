@@ -9,7 +9,8 @@
 # bleed, so both fill the same screen or window. The
 # captures are exported and `scripts/parity-compose.swift` writes app | web | difference per
 # screen, with the share of pixels that match, into test-results/parity-<stamp>/ (summary.md
-# holds the table). A low score is a finding to look at, not a failure.
+# holds the table). A low score is a finding to look at, not a failure. Under the table,
+# `parity-exceptions.mjs` lists the differences core's exceptions register already agrees to.
 #
 # Screens so far: `list`, task `details`, the project `board`, and on the iPhone and iPad only,
 # `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up) and
@@ -57,7 +58,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -285,6 +286,12 @@ for entry in "${DEVICES[@]}"; do
     swift "$SCRIPT_DIR/parity-compose.swift" "$shots" "$OUT_DIR" "$kind" | sed 's/^/  /'
     [[ ${PIPESTATUS[0]} -eq 0 ]] || FAILED_DEVICES+=("$kind (a screen has no pair)")
 done
+
+# Which of the differences are already agreed, from core's exceptions register.
+if [[ -s "$OUT_DIR/summary.md" ]]; then
+    node "$SCRIPT_DIR/parity-exceptions.mjs" "$OUT_DIR" | sed 's/^/  /'
+    [[ ${PIPESTATUS[0]} -eq 0 ]] || FAILED_DEVICES+=("agreed exceptions (scripts/parity-exceptions.json does not match core's register)")
+fi
 
 echo "Side by side: $OUT_DIR (summary.md)"
 
