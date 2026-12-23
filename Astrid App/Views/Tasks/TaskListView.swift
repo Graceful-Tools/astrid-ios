@@ -448,15 +448,15 @@ struct TaskListView: View {
             .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
         case .listSettings:
             if let list = selectedList {
-                // "Filters are on" (ADEV-702): the same state as a list and as a board,
-                // which follows the list's filters since core ADEV-695.
+                // "Filters are on" (ADEV-702) is for VoiceOver only. The gear looks the same in every
+                // view: a tint came and went with the view, as the board ignores one filter (ADEV-1165).
                 let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
                 Button {
                     showingListSettings = true
                 } label: {
-                    Image(systemName: ListViewFilters.settingsSymbol)  // Always the gear (ADEV-1165)
+                    Image(systemName: ListViewFilters.settingsSymbol)
                         .font(Theme.Typography.headline())
-                        .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+                        .foregroundColor(palette.textPrimary)
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("listSettingsButton")
                 .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))

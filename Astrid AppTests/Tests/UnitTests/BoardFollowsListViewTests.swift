@@ -122,7 +122,8 @@ final class BoardFollowsListViewTests: XCTestCase {
     }
 
     /// That difference is why the settings button may not swap its glyph with the filters: it
-    /// changed as the view did. One gear for every view and platform, tinted while filters are on.
+    /// changed as the view did. One gear for every view and platform; `check:contracts`
+    /// (`settings-gear-one-colour`) holds its colour.
     func testADEV1165_theSettingsButtonIsTheGearInEveryView() {
         XCTAssertEqual(ListViewFilters.settingsSymbol, "gearshape")
     }
