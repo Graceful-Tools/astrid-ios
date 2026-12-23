@@ -87,6 +87,12 @@ grep -q '^ *ensure_software_keyboard ' "$SCRIPT" \
 grep -q 'mac-uitest-identity.sh' "$SCRIPT" \
   || { echo "✗ parity-check.sh runs the Mac app under the shipping identity"; fail=1; }
 
+# ADEV-1018 eighth slice: the summary says which differences core's register already agrees to.
+grep -q 'node "$SCRIPT_DIR/parity-exceptions.mjs" "$OUT_DIR"' "$SCRIPT" \
+  || { echo "✗ parity-check.sh does not label the agreed exceptions"; fail=1; }
+node --test scripts/test-parity-exceptions.mjs >/dev/null \
+  || { echo "✗ parity-exceptions: run node --test scripts/test-parity-exceptions.mjs"; fail=1; }
+
 grep -q '"parity:check": "./scripts/parity-check.sh"' package.json \
   || { echo "✗ package.json has no parity:check script"; fail=1; }
 
