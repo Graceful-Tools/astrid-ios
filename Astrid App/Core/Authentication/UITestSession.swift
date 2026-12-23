@@ -205,8 +205,10 @@ enum UITestSession {
 
     static var opensProjectBoard: Bool { opensProjectBoard(arguments: ProcessInfo.processInfo.arguments) }
 
+    #if DEBUG
     /// The launch argument that fills the sidebar with stand-in lists, more than fit on a phone, so
-    /// it scrolls as a real account's does (ADEV-1161). Offline there are none to show.
+    /// it scrolls as a real account's does (ADEV-1161). Offline there are none to show. Debug only:
+    /// a shipped app has no stand-in lists to show.
     static let longSidebarArgument = "-uiTestLongSidebar"
 
     /// Only under the UI-test flag.
@@ -217,6 +219,7 @@ enum UITestSession {
     /// The stand-in lists, empty in every other run.
     static let standInSidebarLists: [TaskList] = fillsSidebar(arguments: ProcessInfo.processInfo.arguments)
         ? (1...40).map { TaskList(id: "ui-test-list-\($0)", name: "List \($0)") } : []
+    #endif
 
     /// The launch argument that stands in for the Share Extension (AITD-542). A test cannot drive
     /// the system share sheet, so the app queues a share titled with this value in the App Group

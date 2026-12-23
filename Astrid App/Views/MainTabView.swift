@@ -328,6 +328,9 @@ struct MainTabView: View {
     private func closeSidebar() {
         shouldScrollSidebarToTop = true
         SidebarDrawer.close(onSettled: { shouldScrollSidebarToTop = false }) { showSidebar = false }
+        #if DEBUG
+        SidebarMotionTrace.didClose(reopen: openSidebar)
+        #endif
     }
 
     // MARK: - iPad Layout

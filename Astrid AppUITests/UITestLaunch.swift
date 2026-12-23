@@ -67,6 +67,8 @@ enum UITestLaunch {
     /// Records the sidebar's opening, frame by frame (ADEV-1161). Must match `SidebarMotionTrace`.
     static let sidebarTraceArgument = "-uiTestSidebarTrace"
     static let sidebarTraceIdentifier = "uitest.sidebarTrace"
+    /// Reopens the sidebar while it is still closing. Must match `SidebarMotionTrace.reopenArgument`.
+    static let sidebarReopenArgument = "-uiTestSidebarReopen"
     /// Fills the sidebar past one screen. Must match `UITestSession.longSidebarArgument`.
     static let longSidebarArgument = "-uiTestLongSidebar"
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.

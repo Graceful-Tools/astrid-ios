@@ -22,6 +22,9 @@ struct ListSidebarView: View {
     @State private var publicLists: [TaskList] = []
     @State private var hasLoadedInitialData = false  // Prevent infinite .task loop
 
+    /// Takes the list back to its real top edge when it closes or a list is picked (ADEV-1168).
+    @State private var topScroller = SidebarTopScroller()
+
     // The badges, recomputed only when tasks, lists or the user change (AITD-455).
     @State private var badgesMemo = Memo<BadgesMemoKey, Badges>()
     /// What each saved filter keeps, answered by astrid-core (AITD-460); asked again whenever
@@ -57,93 +60,85 @@ struct ListSidebarView: View {
 
     /// The sidebar as the core draws it; the Mac draws the same answer (ADEV-1047).
     private var sections: SidebarSections {
-        let inputs = SidebarSections.Inputs(lists: listService.lists + UITestSession.standInSidebarLists, publicLists: publicLists,
+        #if DEBUG
+        let lists = listService.lists + UITestSession.standInSidebarLists
+        #else
+        let lists = listService.lists
+        #endif
+        let inputs = SidebarSections.Inputs(lists: lists, publicLists: publicLists,
                                             publicListsEnabled: featureFlags.isEnabled(.publicLists),
                                             viewerId: authManager.userId, myTasksBadge: myTasksCount)
         return sectionsMemo.value(for: inputs) { SidebarSections.make(inputs) }
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                brandHeaderSection
-                    .id("top")
-                // Top to bottom in the core's order; an empty section draws nothing.
-                ForEach(sections.order, id: \.self) { section($0) }
+        List {
+            brandHeaderSection
+            // Top to bottom in the core's order; an empty section draws nothing.
+            ForEach(sections.order, id: \.self) { section($0) }
+        }
+        .listStyle(.sidebar)
+        .sidebarRowHeights()  // Shorter rows, more lists on screen (ADEV-870)
+        .scrollContentBackground(.hidden)
+        .background(themeBackgroundColor)  // Apply theme background color directly
+        .listRowBackground(Color.clear)  // Make rows transparent to show themed background
+        // Fixed under the lists, as mobile web's sidebar has it (AITD-497).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            accountFooter
+        }
+        .navigationBarHidden(true)
+        .toolbar {
+            toolbarContent
+        }
+        .sheet(isPresented: $showingAddList) {
+            NavigationStack {
+                ListEditView()
             }
-            .listStyle(.sidebar)
-            .sidebarRowHeights()  // Shorter rows, more lists on screen (ADEV-870)
-            .scrollContentBackground(.hidden)
-            .background(themeBackgroundColor)  // Apply theme background color directly
-            .listRowBackground(Color.clear)  // Make rows transparent to show themed background
-            // Fixed under the lists, as mobile web's sidebar has it (AITD-497).
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                accountFooter
+        }
+        // The saved filters' badges come from the core, off the main thread (AITD-460).
+        .task(id: badgesKey) {
+            let counts = await ListTaskCount.virtualCounts(
+                lists: badgesKey.publicLists + badgesKey.lists, currentUserId: badgesKey.userId,
+                session: AppCore.shared.session)
+            if counts != virtualCounts { virtualCounts = counts }
+        }
+        // My Tasks' badge is the core's count by its own filters, as on the Mac (ADEV-1036).
+        .task(id: myTasksBadgeKey) {
+            let key = myTasksBadgeKey
+            if let mine = await ListTaskCount.myTasksCount(myTasks: key.preferences, userId: key.userId,
+                                                           session: AppCore.shared.session),
+               mine != myTasksCount {
+                myTasksCount = mine
             }
-            .navigationBarHidden(true)
-            .toolbar {
-                toolbarContent
-            }
-            .sheet(isPresented: $showingAddList) {
-                NavigationStack {
-                    ListEditView()
-                }
-            }
-            // The saved filters' badges come from the core, off the main thread (AITD-460).
-            .task(id: badgesKey) {
-                let counts = await ListTaskCount.virtualCounts(
-                    lists: badgesKey.publicLists + badgesKey.lists, currentUserId: badgesKey.userId,
-                    session: AppCore.shared.session)
-                if counts != virtualCounts { virtualCounts = counts }
-            }
-            // My Tasks' badge is the core's count by its own filters, as on the Mac (ADEV-1036).
-            .task(id: myTasksBadgeKey) {
-                let key = myTasksBadgeKey
-                if let mine = await ListTaskCount.myTasksCount(myTasks: key.preferences, userId: key.userId,
-                                                               session: AppCore.shared.session),
-                   mine != myTasksCount {
-                    myTasksCount = mine
-                }
-            }
-            // A public list badges the server's open count, so ask again when an open task on
-            // one of them is completed or added (ADEV-888). Not on the first value: loadData has it.
-            .onChange(of: ListTaskCount.publicRefreshSignature(taskService.tasks, listed: publicLists)) { _, _ in
-                _Concurrency.Task { await fetchPublicLists() }
-            }
-            .task {
-                // Only load data once on initial appearance to prevent infinite loop
-                guard !hasLoadedInitialData else { return }
-                hasLoadedInitialData = true
-                await loadData()
+        }
+        // A public list badges the server's open count, so ask again when an open task on
+        // one of them is completed or added (ADEV-888). Not on the first value: loadData has it.
+        .onChange(of: ListTaskCount.publicRefreshSignature(taskService.tasks, listed: publicLists)) { _, _ in
+            _Concurrency.Task { await fetchPublicLists() }
+        }
+        .task {
+            // Only load data once on initial appearance to prevent infinite loop
+            guard !hasLoadedInitialData else { return }
+            hasLoadedInitialData = true
+            await loadData()
 
-                // Prefetch current user's profile in background for instant loading
-                if let userId = authManager.currentUser?.id {
-                    await profileCache.prefetchProfile(userId: userId)
-                }
+            // Prefetch current user's profile in background for instant loading
+            if let userId = authManager.currentUser?.id {
+                await profileCache.prefetchProfile(userId: userId)
             }
-            .onChange(of: featureFlags.isEnabled(.publicLists)) { _, enabled in
-                // The flag can flip while the sidebar is up (ADEV-890).
-                if enabled {
-                    _Concurrency.Task { await fetchPublicLists() }
-                } else {
-                    publicLists = []
-                }
+        }
+        .onChange(of: featureFlags.isEnabled(.publicLists)) { _, enabled in
+            // The flag can flip while the sidebar is up (ADEV-890).
+            if enabled {
+                _Concurrency.Task { await fetchPublicLists() }
+            } else {
+                publicLists = []
             }
-            .onChange(of: selectedListId) { _, _ in
-                // Scroll to top when list selection changes
-                withAnimation {
-                    proxy.scrollTo("top", anchor: .top)
-                }
-            }
-            .onChange(of: shouldScrollToTop) { _, shouldScroll in
-                // Scroll to top when triggered (e.g., sidebar closing)
-                // Quick animation (0.2s) so it's visible but completes before close animation
-                if shouldScroll {
-                    withAnimation(.easeOut(duration: AstridTokens.Motion.mediumDuration)) {
-                        proxy.scrollTo("top", anchor: .top)
-                    }
-                }
-            }
+        }
+        // Back to the top when the selection changes, and as the drawer closes (ADEV-1168).
+        .onChange(of: selectedListId) { _, _ in topScroller.scrollToTop() }
+        .onChange(of: shouldScrollToTop) { _, shouldScroll in
+            if shouldScroll { topScroller.scrollToTop() }
         }
     }
 
@@ -160,6 +155,7 @@ struct ListSidebarView: View {
             ) {
                 openSearch(.headerIcon)
             }
+            .background(SidebarTopScrollerProbe(scroller: topScroller))
         }
     }
 

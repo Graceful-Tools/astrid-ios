@@ -35,6 +35,22 @@ final class SidebarMotionTrace: NSObject {
         trace.run()
     }
 
+    /// Reopens the drawer this many seconds after each close, one value per close. XCUITest waits
+    /// for the app to settle before it taps, so it cannot reopen a drawer that is still closing.
+    /// Must match `UITestLaunch.sidebarReopenArgument`.
+    static let reopenArgument = "-uiTestSidebarReopen"
+    private static var reopenDelays: [TimeInterval] = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: reopenArgument), index + 1 < arguments.count else { return [] }
+        return arguments[index + 1].split(separator: ",").compactMap { TimeInterval($0) }
+    }()
+
+    static func didClose(reopen: @escaping @MainActor () -> Void) {
+        guard isOn, !reopenDelays.isEmpty else { return }
+        let delay = reopenDelays.removeFirst()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { reopen() }
+    }
+
     private func run() {
         start = CACurrentMediaTime()
         let link = CADisplayLink(target: self, selector: #selector(tick))
