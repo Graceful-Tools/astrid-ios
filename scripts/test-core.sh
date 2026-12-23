@@ -12,6 +12,9 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$ROOT/scripts/lib/heavy-step.sh"
+heavy_step "core tests" "$ROOT/scripts/test-core.sh" "$@"
 LOG="$(mktemp -t test-core)"
 trap 'rm -f "$LOG"' EXIT
 status=0

@@ -18,8 +18,8 @@ struct DecisionComposerView: View {
     @State private var draft = DecisionDraft()
     @State private var destination: Destination = .comment
 
-    /// The Form's own text colour (ADEV-228), for the preview and the rating rows. Its rows follow
-    /// the system appearance, so the app theme's colours vanished whenever the two disagreed.
+    /// The Form's own text colour (ADEV-228), for the preview and the rating rows, so they read as
+    /// its fields do. `SheetForm` keeps it in step with the rows (ADEV-1151).
     static let previewTextColor: Color = .primary
 
     /// The Mac sheet's least size (ADEV-243): room for the question, two options, a criterion and
@@ -28,7 +28,7 @@ struct DecisionComposerView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SheetForm {
                 Section(NSLocalizedString("decision_composer.question", comment: "Section: the question")) {
                     TextField(NSLocalizedString("decision_composer.question_placeholder", comment: ""),
                               text: $draft.question, axis: .vertical)
@@ -82,6 +82,9 @@ struct DecisionComposerView: View {
                 }
             }
         }
+        #if os(iOS)
+        .pickerSheetGround()
+        #endif
     }
 
     // MARK: - Options

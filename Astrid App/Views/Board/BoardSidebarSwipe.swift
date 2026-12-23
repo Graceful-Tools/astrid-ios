@@ -4,24 +4,29 @@ import SwiftUI
 /// any further, so it opens the sidebar, while the board keeps every other sideways pan. The board's
 /// horizontal scroll takes the pan before the container's swipe sees it, so a paged board needs
 /// this itself. A list's board and a project's board both use it (ADEV-872: a project's board had
-/// none). A nil action is inert: iPad landscape has the sidebar as a permanent pane.
+/// none). A nil action is inert: on an iPad whose lists pane is showing there is nothing to open.
 private struct BoardSidebarSwipe: ViewModifier {
     let atFirstColumn: Bool
     let onOpenSidebar: (() -> Void)?
 
+    @Environment(\.usesSplitLayout) private var usesSplitLayout
+    @Environment(\.splitSidebarReveal) private var splitSidebarReveal
+
     func body(content: Content) -> some View {
+        let action = sidebarSwipeAction(isSplitLayout: usesSplitLayout, splitReveal: splitSidebarReveal,
+                                        onOpenSidebar: onOpenSidebar)
         content.simultaneousGesture(
             DragGesture(minimumDistance: 20)
                 .onEnded { value in
                     let decision = BoardSidebarSwipeState(
-                        isMobile: onOpenSidebar != nil,
+                        isMobile: action != nil,
                         isAtLeftmostColumn: atFirstColumn,
                         translationWidth: value.translation.width,
                         translationHeight: value.translation.height,
                         predictedEndTranslationWidth: value.predictedEndTranslation.width
                     )
                     if shouldBoardSwipeOpenSidebar(decision) {
-                        onOpenSidebar?()
+                        action?()
                     }
                 }
         )

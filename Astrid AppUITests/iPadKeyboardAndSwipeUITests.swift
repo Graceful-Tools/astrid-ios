@@ -46,11 +46,21 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         add(shot)
     }
 
+    /// A simulator already on its hardware keyboard parks the software one below the window, where
+    /// its keys cannot be tapped (ADEV-1145: seen on a new iPad Air 11" simulator, iOS 27.2). There
+    /// is no software keyboard to minimise then, so `typeText` is safe.
+    @MainActor
+    private var keyboardIsOffScreen: Bool {
+        let key = app.keyboards.keys.firstMatch
+        return key.exists && key.frame.minY >= app.windows.firstMatch.frame.maxY
+    }
+
     /// Types by tapping the on-screen keys. `typeText` switches the simulator to its hardware
     /// keyboard, and on iOS 27.2 UIKit crashes minimising the software keyboard for it
     /// (`hardwareKeyboardAvailabilityChanged`, then an unrecognised selector in the input views).
     @MainActor
     private func tapKeys(_ text: String) {
+        if keyboardIsOffScreen { return app.typeText(text) }
         for character in text {
             // The iPad keyboard labels its letter keys in capitals.
             let key = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", String(character))).firstMatch
@@ -61,6 +71,7 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
 
     @MainActor
     private func tapReturn() {
+        if keyboardIsOffScreen { return app.typeText("\n") }
         let key = app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'return'")).firstMatch
         XCTAssertTrue(key.waitForExistence(timeout: 3), "no return key")
         key.tap()
@@ -190,21 +201,11 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     @MainActor
     func test_ADEV967_aSwipeAcrossTheRowsRevealsThePicker() throws {
         launchLocal()
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
-        field.tap()
-        try waitForKeyboard()
-        for title in ["one", "two", "six"] {
-            tapKeys(title)
-            tapReturn()
-        }
+        try addThreeTasks()
         guard let row = UITestLaunch.waitForFirstVisibleRow(app) else {
             attach("ADEV-967 no rows")
             throw UITestFailure("the tasks were not added")
         }
-        // Put the keyboard away with its own key, so the swipe meets the list as Jon does.
-        let hide = app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch
-        if hide.waitForExistence(timeout: 2) { hide.tap() }
-        UITestLaunch.waitForDisappearance(app.keyboards.firstMatch, timeout: 3)
         let drawerDismiss = app.descendants(matching: .any).matching(identifier: "sidebar.drawerDismiss").firstMatch
         XCTAssertFalse(drawerDismiss.exists, "the drawer was open before the swipe")
 
@@ -306,6 +307,195 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertTrue(closed, "the \(name) left the drawer open over its page")
     }
 
+    // MARK: - ADEV-1145: the left panel opens and closes with a swipe, in list and board view
+
+    /// The header's hamburger. It rides on the content, so where it sits is where a person sees the
+    /// content: at the window's edge with the panel closed, pushed right with it open.
+    @MainActor
+    private var menu: XCUIElement { app.buttons["taskList.menu"].firstMatch }
+
+    @MainActor
+    private var addList: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "sidebar.addList").firstMatch
+    }
+
+    @MainActor
+    private var drawerDismiss: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "sidebar.drawerDismiss").firstMatch
+    }
+
+    /// The board's column titles, left to right.
+    @MainActor
+    private func columnTitles() -> [XCUIElement] {
+        app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'board.column.'"))
+            .allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+    }
+
+    /// The app on an empty project's board, no account (`UITestSession.projectBoardArgument`).
+    @MainActor
+    private func launchBoard(_ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        app = UITestLaunch.makeApp(offline: true)
+        app.launchArguments += [UITestLaunch.projectBoardArgument]
+        app.launch()
+        let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
+        if local.waitForExistence(timeout: 10) { local.tap() }
+        XCTAssertTrue(menu.waitForExistence(timeout: 20), "no hamburger")
+        let column = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'board.column.'")).firstMatch
+        XCTAssertTrue(column.waitForExistence(timeout: 10), "the board never drew its columns")
+    }
+
+    /// A sideways swipe at `height` of the window, from x to x (points in the window).
+    @MainActor
+    private func swipe(from startX: CGFloat, to endX: CGFloat, height: CGFloat = 0.5) {
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: height))
+        origin.withOffset(CGVector(dx: startX, dy: 0))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: endX, dy: 0)))
+        Thread.sleep(forTimeInterval: 1)  // the spring, and the board's snap
+    }
+
+    @MainActor
+    private func assertDrawer(open: Bool, _ message: String, restingAt resting: CGFloat) {
+        let half = app.windows.firstMatch.frame.width / 2
+        XCTAssertEqual(menu.frame.minX, resting + (open ? half : 0), accuracy: 12, message)
+        XCTAssertEqual(drawerDismiss.exists, open, message)
+    }
+
+    /// 3-column's pane, showing: its hide is remembered on the device, whatever a run left.
+    @MainActor
+    private func showPane() {
+        if !addList.waitForExistence(timeout: 3) { menu.tap() }
+        XCTAssertTrue(addList.waitForExistence(timeout: 5), "the picker pane was not showing in landscape")
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    @MainActor
+    func test_ADEV1145_portraitListSwipesOpenAndCloseTheDrawer() throws {
+        launchLocal()
+        let width = app.windows.firstMatch.frame.width
+        let resting = menu.frame.minX
+        swipe(from: width * 0.3, to: width * 0.7)
+        attach("ADEV-1145 portrait list opened")
+        assertDrawer(open: true, "a swipe right on the list did not open the drawer", restingAt: resting)
+        swipe(from: width * 0.9, to: width * 0.55)
+        attach("ADEV-1145 portrait list closed")
+        assertDrawer(open: false, "a swipe left did not close the drawer", restingAt: resting)
+    }
+
+    /// At the first column a swipe right opens the drawer; past it the swipe turns the board back
+    /// one column and leaves the drawer shut.
+    @MainActor
+    func test_ADEV1145_portraitBoardSwipesOpenAndCloseTheDrawer() throws {
+        launchBoard(.portrait)
+        let width = app.windows.firstMatch.frame.width
+        let resting = menu.frame.minX
+        // One column beside the messages: Waiting is the first, Inbox the next.
+        let inbox = app.staticTexts["Ideas/Inbox"].firstMatch
+        let waiting = app.staticTexts["Waiting"].firstMatch
+        attach("ADEV-1145 portrait board")
+        let columnX = waiting.frame.minX
+
+        swipe(from: width * 0.5, to: width * 0.1)
+        attach("ADEV-1145 portrait board turned")
+        XCTAssertEqual(inbox.frame.minX, columnX, accuracy: 12, "a swipe left did not turn the board")
+        swipe(from: width * 0.15, to: width * 0.5)
+        attach("ADEV-1145 portrait board turned back")
+        XCTAssertEqual(waiting.frame.minX, columnX, accuracy: 12, "a swipe right did not turn the board back")
+        assertDrawer(open: false, "a swipe that turned the board also opened the drawer", restingAt: resting)
+
+        swipe(from: width * 0.15, to: width * 0.5)
+        attach("ADEV-1145 portrait board opened")
+        assertDrawer(open: true, "a swipe right at the first column did not open the drawer", restingAt: resting)
+        swipe(from: width * 0.9, to: width * 0.55)
+        attach("ADEV-1145 portrait board closed")
+        assertDrawer(open: false, "a swipe left did not close the drawer", restingAt: resting)
+        XCTAssertTrue(waiting.exists, "the swipes left the board")
+    }
+
+    @MainActor
+    func test_ADEV1145_landscapeListSwipesHideAndShowThePane() throws {
+        launchLocal(.landscapeLeft)
+        showPane()
+        let width = app.windows.firstMatch.frame.width
+        let shownX = menu.frame.minX
+        // Up and down still scrolls the lists.
+        let pane = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.7))
+        pane.press(forDuration: 0.05, thenDragTo: pane.withOffset(CGVector(dx: -40, dy: -300)))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(addList.exists, "scrolling the lists hid the pane")
+
+        swipe(from: width * 0.27, to: width * 0.05)
+        attach("ADEV-1145 landscape list hidden")
+        XCTAssertFalse(addList.exists, "a swipe left on the pane did not hide it")
+        XCTAssertLessThan(menu.frame.minX, shownX - 200, "the list did not take the pane's room")
+
+        swipe(from: width * 0.2, to: width * 0.5)
+        attach("ADEV-1145 landscape list shown")
+        XCTAssertTrue(addList.exists, "a swipe right on the list did not bring the pane back")
+        XCTAssertEqual(menu.frame.minX, shownX, accuracy: 12, "the pane did not come back to its place")
+    }
+
+    @MainActor
+    func test_ADEV1145_landscapeBoardSwipesHideAndShowThePane() throws {
+        launchBoard(.landscapeLeft)
+        showPane()
+        let width = app.windows.firstMatch.frame.width
+        let shownX = menu.frame.minX
+
+        swipe(from: width * 0.4, to: width * 0.65)
+        attach("ADEV-1145 landscape board, pane already showing")
+        XCTAssertTrue(addList.exists, "a swipe right on the board hid the pane that was showing")
+
+        // Starting on the My Tasks row: the swipe hides the pane and must not open the row.
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.myTasks").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "no My Tasks row in the pane")
+        let window = app.windows.firstMatch.frame
+        swipe(from: width * 0.27, to: width * 0.05, height: row.frame.midY / window.height)
+        attach("ADEV-1145 landscape board hidden")
+        XCTAssertFalse(addList.exists, "a swipe left on the pane did not hide it")
+        XCTAssertLessThan(menu.frame.minX, shownX - 200, "the board did not take the pane's room")
+        XCTAssertFalse(columnTitles().isEmpty, "the swipe on the My Tasks row opened My Tasks")
+
+        swipe(from: width * 0.2, to: width * 0.5)
+        attach("ADEV-1145 landscape board shown")
+        XCTAssertTrue(addList.exists, "a swipe right at the first column did not bring the pane back")
+        XCTAssertEqual(menu.frame.minX, shownX, accuracy: 12, "the pane did not come back to its place")
+    }
+
+    /// Settings has no hamburger in landscape, so a pane swiped away there needs the swipe back.
+    @MainActor
+    func test_ADEV1145_landscapeSettingsSwipesHideAndShowThePane() throws {
+        launchLocal(.landscapeLeft)
+        showPane()
+        UITestLaunch.tapCenter(app.buttons["sidebar.settings"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Settings"].firstMatch.waitForExistence(timeout: 5), "Settings did not open")
+        let width = app.windows.firstMatch.frame.width
+        swipe(from: width * 0.27, to: width * 0.05)
+        XCTAssertFalse(addList.exists, "a swipe left on the pane did not hide it")
+        swipe(from: width * 0.3, to: width * 0.6)
+        attach("ADEV-1145 landscape settings shown")
+        XCTAssertTrue(addList.exists, "a swipe right on Settings did not bring the pane back")
+    }
+
+    /// The iPhone-style single column a portrait iPad can be set to: the phone's shell and swipes.
+    @MainActor
+    func test_ADEV1145_singleColumnPortraitSwipesOpenAndCloseTheSidebar() throws {
+        XCUIDevice.shared.orientation = .portrait
+        app = UITestLaunch.makeApp(offline: true)
+        app.launchArguments += ["-iPadPortraitMode", "iPhone"]
+        app.launch()
+        let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
+        if local.waitForExistence(timeout: 10) { local.tap() }
+        XCTAssertTrue(menu.waitForExistence(timeout: 20), "no hamburger")
+        let width = app.windows.firstMatch.frame.width
+        let resting = menu.frame.minX
+        swipe(from: width * 0.3, to: width * 0.7)
+        attach("ADEV-1145 single column opened")
+        XCTAssertGreaterThan(menu.frame.minX, width * 0.8, "a swipe right on the list did not open the sidebar")
+        swipe(from: width * 0.95, to: width * 0.5)
+        XCTAssertEqual(menu.frame.minX, resting, accuracy: 12, "a swipe left did not close the sidebar")
+    }
+
     @MainActor
     private func addThreeTasks() throws {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no quick-add field")
@@ -315,8 +505,9 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
             tapKeys(title)
             tapReturn()
         }
+        // Put the keyboard away with its own key, so the swipe meets the list as Jon does.
         let hide = app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch
-        if hide.waitForExistence(timeout: 2) { hide.tap() }
+        if !keyboardIsOffScreen, hide.waitForExistence(timeout: 2) { hide.tap() }
         UITestLaunch.waitForDisappearance(app.keyboards.firstMatch, timeout: 3)
     }
 }

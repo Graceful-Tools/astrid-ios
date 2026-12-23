@@ -7,6 +7,7 @@
 # the loop already has; nothing is claimed, closed, posted or marked seen.
 #
 #   Tree      who holds the working tree, the branch, uncommitted files, what is not pushed
+#   Heavy     the build or test that has this Mac's turn, and what waits (ADEV-1142)
 #   Queue     what the scheduled run would find (Ready, questions answered, Inbox ideas)
 #   Doing     each task waiting on a build, and whether a VALID build carries it yet
 #   Builds    the latest Xcode Cloud runs and what they were built from
@@ -44,6 +45,9 @@ for b in main iosdev macdev; do
   [ "$ahead" = 0 ] && print -r -- "  origin/$b: has everything on main" \
     || print -r -- "  origin/$b: $ahead commit(s) on main not pushed there"
 done
+
+section "Heavy steps (one at a time, CI included)"
+node "$REPO/scripts/heavy-step.mjs" status 2>&1 | indent
 
 section "Queue"
 if [ -x "$TSX" ]; then

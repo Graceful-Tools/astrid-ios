@@ -23,7 +23,8 @@ struct InlineAssigneePicker: View {
     /// or a detail pane has its own height and must NOT be clamped.
     var boundsListHeight: Bool = false
 
-    @State private var isEditing = false
+    /// Not private, so a test can draw the row with its editor open (ADEV-1149).
+    @State var isEditing = false
     // "Someone else": assign to a person who is not on the list yet (42013da7).
     @State private var someoneElseQuery = ""
     @State private var contactSuggestions: [ContactSearchResult] = []
@@ -165,18 +166,8 @@ struct InlineAssigneePicker: View {
         // the date picker's has always had (42013da7).
         .sheet(isPresented: Binding(get: { compact && isEditing },
                                     set: { isEditing = $0 })) {
-            NavigationStack {
-                ScrollView { editor.padding(Theme.spacing16).frame(maxWidth: .infinity) }
-                    .navigationTitle(label)
-                    .navigationBarTitleDisplayMode(.inline)
-                    // Same close affordance as every other picker sheet (42013da7).
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(NSLocalizedString("actions.close", comment: "Close")) {
-                                isEditing = false
-                            }
-                        }
-                    }
+            PickerSheet(title: label, onClose: { isEditing = false }) {
+                editor.padding(Theme.spacing16)
             }
             .presentationDetents([.medium, .large])
         }
@@ -320,6 +311,10 @@ struct InlineAssigneePicker: View {
         .background(compact ? Color.clear
                             : (palette.bgTertiary))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMedium))
+        // Open in a detail row, the row's icon stays beside the first choice (ADEV-1149).
+        .alignmentGuide(.rowMark) {
+            $0[.top] + (compact ? 0 : Theme.spacing12) + AssigneeEditorLayout.detail.firstRowMidY
+        }
     }
 
     /// Who the × would clear: everyone on a board, the one person otherwise. The single case

@@ -62,38 +62,23 @@ struct InlineRepeatPicker: View {
                     showingCustomEditor = false
                 }
             })) {
-            NavigationStack {
-                ScrollView {
-                    Group {
-                        // The custom editor is the one that was squeezed into a chip's column,
-                        // wrapping "Repeat from comple-tion date" mid-word.
-                        if RepeatEditorPresentation.showsCustomEditor(isEditing: isEditing,
-                                                                      showingCustom: showingCustomEditor) {
-                            customEditor
-                        } else {
-                            editor
-                        }
-                    }
-                    .padding(Theme.spacing16)
-                    // Without this the ScrollView hands the content its IDEAL width, which
-                    // for a VStack of text rows is the widest word — the sheet was full
-                    // width, the rows inside it were not (42013da7).
-                    .frame(maxWidth: .infinity)
-                }
-                .navigationTitle(label)
-                .navigationBarTitleDisplayMode(.inline)
-                // Every picker sheet closes the same way (42013da7) — one word, same place.
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(NSLocalizedString("actions.close", comment: "Close")) {
-                            // BOTH flags — the sheet shows the custom editor too, and clearing
-                            // only `isEditing` would leave it up.
-                            isEditing = false
-                            showingCustomEditor = false
-                        }
-                        .accessibilityIdentifier("sheet.close")
+            PickerSheet(title: label, onClose: {
+                // BOTH flags — the sheet shows the custom editor too, and clearing
+                // only `isEditing` would leave it up.
+                isEditing = false
+                showingCustomEditor = false
+            }) {
+                Group {
+                    // The custom editor is the one that was squeezed into a chip's column,
+                    // wrapping "Repeat from comple-tion date" mid-word.
+                    if RepeatEditorPresentation.showsCustomEditor(isEditing: isEditing,
+                                                                  showingCustom: showingCustomEditor) {
+                        customEditor
+                    } else {
+                        editor
                     }
                 }
+                .padding(Theme.spacing16)
             }
             .presentationDetents([.large])
         }

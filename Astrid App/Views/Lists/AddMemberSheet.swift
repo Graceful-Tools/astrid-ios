@@ -53,7 +53,7 @@ struct AddMemberSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SheetForm {
                 if let error = errorMessage {
                     Section {
                         Text(error)
@@ -196,6 +196,7 @@ struct AddMemberSheet: View {
                 await loadRecommendedCollaborators()
             }
         }
+        .pickerSheetGround()
     }
 
     // MARK: - Row Views

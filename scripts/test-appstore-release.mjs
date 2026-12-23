@@ -22,6 +22,7 @@ test('AITD-447: App Store releases keep credentials and temporary keys outside t
   mkdirSync(bin);
   copyFileSync(fileURLToPath(new URL('./appstore-release.sh', import.meta.url)), join(scripts, 'appstore-release.sh'));
   copyFileSync(fileURLToPath(new URL('./lib/asc-key.sh', import.meta.url)), join(lib, 'asc-key.sh'));
+  copyFileSync(fileURLToPath(new URL('./lib/heavy-step.sh', import.meta.url)), join(lib, 'heavy-step.sh'));
 
   const credentials = join(external, 'asc.env');
   const fixture = [
@@ -118,6 +119,7 @@ exit 0
       MOCK_ASC_ENV: join(external, `${name}-asc-env`),
       MOCK_CHECK_ENV: join(external, `${name}-check-env`),
       MOCK_XCODE_ARGS: join(external, `${name}-xcode-args`),
+      ASTRID_HEAVY_STEP: 'off',
       ...overrides,
     };
     const run = spawnSync('/bin/bash', [join(scripts, 'appstore-release.sh'), target, ...extra], {

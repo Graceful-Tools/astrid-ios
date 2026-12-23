@@ -129,6 +129,44 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
                                                     isBoardMode: false))
     }
 
+    // MARK: - ADEV-1145
+
+    private func hides(_ width: CGFloat, height: CGFloat = 10, predicted: CGFloat? = nil) -> Bool {
+        shouldSwipeHideSidebarPane(translationWidth: width, translationHeight: height,
+                                   predictedEndTranslationWidth: predicted ?? width)
+    }
+
+    func test_ADEV1145_aLeftwardSwipeHidesThePane() {
+        XCTAssertTrue(hides(-120))
+        XCTAssertTrue(hides(-40, predicted: -260), "a flick")
+    }
+
+    func test_ADEV1145_scrollingNudgingOrSwipingRightKeepsThePane() {
+        XCTAssertFalse(hides(-120, height: 300), "scrolling the lists")
+        XCTAssertFalse(hides(-120, height: -300), "scrolling the lists back")
+        XCTAssertFalse(hides(-10, height: 80, predicted: -260), "a vertical flick that drifts left")
+        XCTAssertFalse(hides(-40), "a nudge")
+        XCTAssertFalse(hides(150))
+    }
+
+    /// The board called the hamburger's action, which hides a pane that is showing.
+    func test_ADEV1145_theSplitLayoutSwipesWhatTheShellRevealsNeverTheHamburger() {
+        var called: [String] = []
+        let reveal = { called.append("reveal") }
+        let hamburger = { called.append("hamburger") }
+        sidebarSwipeAction(isSplitLayout: true, splitReveal: reveal, onOpenSidebar: hamburger)?()
+        sidebarSwipeAction(isSplitLayout: false, splitReveal: reveal, onOpenSidebar: hamburger)?()
+        XCTAssertEqual(called, ["reveal", "hamburger"])
+        XCTAssertNil(sidebarSwipeAction(isSplitLayout: true, splitReveal: nil, onOpenSidebar: hamburger),
+                     "nothing out of sight, nothing to do")
+    }
+
+    func test_ADEV1145_theStandInBoardNeedsTheUITestFlag() {
+        XCTAssertTrue(UITestSession.opensProjectBoard(arguments: ["-uiTesting", "-uiTestProjectBoard"]))
+        XCTAssertFalse(UITestSession.opensProjectBoard(arguments: ["-uiTestProjectBoard"]))
+        XCTAssertFalse(UITestSession.opensProjectBoard(arguments: ["-uiTesting"]))
+    }
+
     func test_ADEV967_withNothingToRevealTheSplitLayoutStaysInert() {
         XCTAssertFalse(shouldListSwipeOpenSidebar(isSplitLayout: true, splitRevealAvailable: false,
                                                   isBoardMode: false, translationWidth: 120,

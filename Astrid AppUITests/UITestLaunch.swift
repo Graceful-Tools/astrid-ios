@@ -62,6 +62,8 @@ enum UITestLaunch {
     static let offlineArgument = "-uiTestOffline"
     /// Reopens one scratch cache across launches. Must match `UITestSession.cacheNameArgument`.
     static let cacheNameArgument = "-uiTestCacheName"
+    /// Opens the app on an empty project's board. Must match `UITestSession.projectBoardArgument`.
+    static let projectBoardArgument = "-uiTestProjectBoard"
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.
     static let sharePayloadArgument = "-uiTestSharePayload"
 

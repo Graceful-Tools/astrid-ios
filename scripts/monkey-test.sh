@@ -125,6 +125,10 @@ if [ "${1:-}" = "--capture-level" ]; then
   exit 0
 fi
 
+# One heavy step at a time on this Mac, CI included (ADEV-1142). A wrong first argument is refused below.
+source "$ROOT/scripts/lib/heavy-step.sh"
+case "${1:-}" in ios|mac) heavy_step "monkey $1" "$ROOT/scripts/monkey-test.sh" "$@" ;; esac
+
 TARGET="${1:-}"; shift || true
 ACTIONS=150; SEED=""; HANG=10
 while [ $# -gt 0 ]; do

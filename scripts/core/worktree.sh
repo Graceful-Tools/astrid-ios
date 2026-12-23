@@ -62,6 +62,9 @@ case "$ACTION" in
     ;;
   gate)
     need_tree
+    # One heavy step at a time on this Mac, CI included (ADEV-1142).
+    source "$ROOT/scripts/lib/heavy-step.sh"
+    heavy_step "core gate $SLUG" "$ROOT/scripts/core/worktree.sh" gate "$SLUG"
     cd "$TREE" || fail "could not enter $TREE"
     # astrid-core CLAUDE.md §Quality gate, in its order. Stops at the first red step and names it.
     step() {

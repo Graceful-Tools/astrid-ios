@@ -24,6 +24,7 @@ source "$SCRIPT_DIR/lib/ios-destination.sh"
 DESTINATION="$ASTRID_IOS_DESTINATION"
 
 # Parse arguments
+ORIGINAL_ARGS=("$@")
 while [[ $# -gt 0 ]]; do
     case $1 in
         --ui)
@@ -67,6 +68,10 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$SCRIPT_DIR/lib/heavy-step.sh"
+heavy_step "iOS tests${ORIGINAL_ARGS[*]+ ${ORIGINAL_ARGS[*]}}" "$SCRIPT_DIR/run-tests.sh" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
 
 cd "$PROJECT_DIR"
 

@@ -17,7 +17,9 @@ struct MainTabView: View {
     @AppStorage("themeMode") private var themeMode: ThemeMode = .ocean
     @StateObject private var authManager = AuthManager.shared
     @StateObject private var listPresenter = ListPresenter.shared
-    @State private var selectedListId: String? = "my-tasks"  // Default to My Tasks
+    // Default to My Tasks; a UI test may open on a board (ADEV-1145)
+    @State private var selectedListId: String? = UITestSession.opensProjectBoard
+        ? ProjectViewRule.selectionId(for: UITestSession.projectBoardId) : "my-tasks"
     @State private var isViewingFromFeatured: Bool = false  // Track if viewing a public list from featured
     @State private var featuredList: TaskList? = nil  // Store the featured list data
     @State private var searchText = ""  // Search text shared between sidebar and task list
@@ -249,6 +251,7 @@ struct MainTabView: View {
                     )
                 }
             }
+            .environment(\.splitSidebarReveal, sidebarReveal)
             .frame(width: UIScreen.main.bounds.width)
             .offset(x: showSidebar ? UIScreen.main.bounds.width * 0.85 + dragOffset : dragOffset)
             // Disabled look when sidebar is visible - muted, faded, inert once nearly open
@@ -312,6 +315,13 @@ struct MainTabView: View {
     /// (ADEV-931: the project's had lost its haptic when each screen copied this).
     private func openSidebar() {
         SidebarDrawer.open { showSidebar = true }
+    }
+
+    /// On an iPad set to this single column the list's and the board's swipes ask the shell what to
+    /// reveal, and this shell has the sidebar (ADEV-1145). A phone never reads it.
+    private var sidebarReveal: (() -> Void)? {
+        if showSidebar { return nil }
+        return { openSidebar() }
     }
 
     /// Close it, scrolling it back to the top on the way out so it reopens where it started.
