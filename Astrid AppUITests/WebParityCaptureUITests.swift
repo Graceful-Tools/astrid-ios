@@ -7,8 +7,8 @@
 //  the screen the way the app does). Each capture is attached as `parity-<screen>-app` or
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
 //  puts each pair side by side with a difference image and a score. Screens: list, task details,
-//  project board, settings, the open sidebar, quick add with the keyboard up, and the sheet behind
-//  quick add's checkbox (`--screens` picks some).
+//  project board, settings, the open sidebar, quick add with the keyboard up, the sheet behind
+//  quick add's checkbox, and the details' assignee and due pickers (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -112,27 +112,95 @@ final class WebParityCaptureUITests: XCTestCase {
 
         eachVariant { variant in
             let screen = variant.screen("details")
-            let native = try openNative(list: fixtures.lists.main.id)
-            guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
+            let native = try openNativeDetails(of: task, screen)
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWebDetails(of: task, screen)
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// Who can take the task, opened from its details. Nobody is picked, so nothing is saved.
+    @MainActor
+    func testADEV1018_assigneePicker() throws {
+        let task = try openTask()
+
+        eachVariant { variant in
+            let screen = variant.screen("assignee")
+            let native = try openNativeDetails(of: task, screen)
+            // The row shows the assignee's name, which changes with the run; its × has a name of its own.
+            let clear = native.buttons["assignee-clear"].firstMatch
+            guard waitUntilHittable(clear) else {
                 capture(native, "\(screen)-app-unreached")
-                throw UITestFailure("The app's list never showed \"\(task.title)\"")
+                throw UITestFailure("The app's task details show no assignee")
             }
-            UITestLaunch.tapCenter(row)
-            guard UITestLaunch.waitForTaskDetail(native, timeout: 20) else {
+            tapLeft(of: clear, in: native)
+            // Only the open picker says it (`assignee.someone_else`).
+            guard native.staticTexts["Someone else"].firstMatch.waitForExistence(timeout: 10) else {
                 capture(native, "\(screen)-app-unreached")
-                throw UITestFailure("The app's task details for \"\(task.title)\" never opened")
+                throw UITestFailure("The app's assignee picker never opened")
+            }
+            // It opens on cached agents, then asks the server who can be assigned (as in quick add).
+            Thread.sleep(forTimeInterval: 4)
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWebDetails(of: task, screen)
+            // en.json `assignee.clear`.
+            let webClear = web.webViews.buttons["Unassign"].firstMatch
+            guard waitUntilHittable(webClear) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's task details show no assignee")
+            }
+            tapLeft(of: webClear, in: web)
+            // Its first choice (en.json `tasks.unassigned`); the task has someone, so nothing else says it.
+            let unassigned = web.webViews.staticTexts["Unassigned"].firstMatch
+            guard unassigned.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's assignee picker never opened")
+            }
+            Thread.sleep(forTimeInterval: 4)
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The due date's quick picks and calendar, opened from the task's details. No date is picked.
+    @MainActor
+    func testADEV1018_duePicker() throws {
+        let task = try openTask()
+
+        eachVariant { variant in
+            let screen = variant.screen("due")
+            let native = try openNativeDetails(of: task, screen)
+            let trigger = native.buttons["datePicker.trigger"].firstMatch
+            // On the iPhone it never reads as hittable, though it is in plain sight and a tap opens it.
+            guard trigger.waitForExistence(timeout: 10) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's task details show no due date")
+            }
+            UITestLaunch.tapCenter(trigger)
+            guard waitUntilHittable(native.buttons["sheet.close"].firstMatch) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's due date picker never opened")
             }
             capture(native, "\(screen)-app")
             native.terminate()
 
-            let web = try openWeb("/lists/\(fixtures.lists.main.id)?task=\(task.id)", waitingFor: task.title)
-            if !commentComposer(web).waitForExistence(timeout: 6) {
-                // The phone highlights the row rather than opening it from the URL; tap it as a finger would.
-                UITestLaunch.tapCenter(web.webViews.staticTexts[task.title].firstMatch)
-                guard commentComposer(web).waitForExistence(timeout: 10) else {
-                    capture(web, "\(screen)-web-unreached")
-                    throw UITestFailure("The web's task details for \"\(task.title)\" never opened")
-                }
+            let web = try openWebDetails(of: task, screen)
+            // en.json `time.noDate`: the seeded task has none.
+            let noDate = web.webViews.staticTexts["No date"].firstMatch
+            guard waitUntilHittable(noDate) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's task details show no due date")
+            }
+            UITestLaunch.tapCenter(noDate)
+            // The picker's second quick pick (en.json `time.tomorrow`).
+            guard web.webViews.buttons["Tomorrow"].firstMatch.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's due date picker never opened")
             }
             capture(web, "\(screen)-web")
             web.terminate()
@@ -312,6 +380,45 @@ final class WebParityCaptureUITests: XCTestCase {
     }
 
     // MARK: - Steps
+
+    /// The native app with `task`'s details open, reached from the run's list.
+    @MainActor
+    private func openNativeDetails(of task: UITestFixtures.TaskRef, _ screen: String) throws -> XCUIApplication {
+        let app = try openNative(list: fixtures.lists.main.id)
+        guard let row = UITestLaunch.waitForCreatedTask(app, titled: task.title, timeout: 20) else {
+            capture(app, "\(screen)-app-unreached")
+            throw UITestFailure("The app's list never showed \"\(task.title)\"")
+        }
+        UITestLaunch.tapCenter(row)
+        guard UITestLaunch.waitForTaskDetail(app, timeout: 20) else {
+            capture(app, "\(screen)-app-unreached")
+            throw UITestFailure("The app's task details for \"\(task.title)\" never opened")
+        }
+        return app
+    }
+
+    /// The web with `task`'s details open.
+    @MainActor
+    private func openWebDetails(of task: UITestFixtures.TaskRef, _ screen: String) throws -> XCUIApplication {
+        let app = try openWeb("/lists/\(fixtures.lists.main.id)?task=\(task.id)", waitingFor: task.title)
+        if !commentComposer(app).waitForExistence(timeout: 6) {
+            // The phone highlights the row rather than opening it from the URL; tap it as a finger would.
+            UITestLaunch.tapCenter(app.webViews.staticTexts[task.title].firstMatch)
+            guard commentComposer(app).waitForExistence(timeout: 10) else {
+                capture(app, "\(screen)-web-unreached")
+                throw UITestFailure("The web's task details for \"\(task.title)\" never opened")
+            }
+        }
+        return app
+    }
+
+    /// Tap the field a × clears: the assignee's name, just left of its button on both sides.
+    @MainActor
+    private func tapLeft(of clear: XCUIElement, in app: XCUIApplication) {
+        let frame = clear.frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.minX - 60, dy: frame.midY)).tap()
+    }
 
     /// Letters and spaces only: `#`, `@` and `!` open pickers.
     private let quickAddDraft = "Buy oat milk"
