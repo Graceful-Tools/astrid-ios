@@ -8,8 +8,11 @@
 # Every keyboard test after that is testing a keyboard nobody can see: CommentUITests' drag
 # failed in CI that way while passing on a freshly used simulator.
 #
-# Clearing the flag only takes effect once the simulator restarts, so a set flag costs one
-# reboot; a clear one costs a single `defaults read`.
+# A device can also have `AutomaticMinimizationEnabled` itself stored as true. It then hides the
+# keyboard with no `HardwareKeyboardLastSeen` to find (ADEV-1170), so both are cleared.
+#
+# Clearing a setting only takes effect once the simulator restarts, so either one, or both, costs
+# one reboot; a device with neither costs two `defaults read`s.
 #
 # Sourced by prepare-ios-simulator.sh and run-tests.sh. `XCRUN` is overridable for the
 # self-test (scripts/test-sim-keyboard.sh).
@@ -53,16 +56,18 @@ process.stdout.write(d ? d.state : "")')"
         "$XCRUN" simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
     fi
 
-    local seen
-    seen="$("$XCRUN" simctl spawn "$udid" defaults read com.apple.keyboard.preferences \
-        HardwareKeyboardLastSeen 2>/dev/null || true)"
-    if [[ "$seen" != "1" ]]; then
-        return 0
-    fi
+    local setting value cleared=""
+    for setting in HardwareKeyboardLastSeen AutomaticMinimizationEnabled; do
+        value="$("$XCRUN" simctl spawn "$udid" defaults read com.apple.keyboard.preferences \
+            "$setting" 2>/dev/null || true)"
+        [[ "$value" == "1" ]] || continue
+        "$XCRUN" simctl spawn "$udid" defaults write com.apple.keyboard.preferences \
+            "$setting" -bool false
+        cleared="${cleared:+$cleared, }$setting"
+    done
+    [[ -n "$cleared" ]] || return 0
 
-    echo "Simulator $udid remembers a hardware keyboard; restoring the on-screen keyboard (ADEV-214)."
-    "$XCRUN" simctl spawn "$udid" defaults write com.apple.keyboard.preferences \
-        HardwareKeyboardLastSeen -bool false
+    echo "Simulator $udid hides its on-screen keyboard ($cleared); restoring it with a restart (ADEV-214, ADEV-1170)."
     "$XCRUN" simctl shutdown "$udid" >/dev/null 2>&1 || true
     "$XCRUN" simctl boot "$udid"
     "$XCRUN" simctl bootstatus "$udid" -b >/dev/null

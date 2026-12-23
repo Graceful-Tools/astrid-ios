@@ -289,8 +289,9 @@ TEST_ACTION=(test)
 if [ "$TARGET" = "mac" ]; then
   step "Building"
   MAC_DD=/tmp/astrid-mac-monkey-dd
+  source "$ROOT/scripts/lib/mac-adhoc-signing.sh"
   xcodebuild build-for-testing -scheme "$SCHEME" -destination "$DESTINATION" \
-    -derivedDataPath "$MAC_DD" -quiet
+    -derivedDataPath "$MAC_DD" -quiet "${MAC_ADHOC_SIGNING[@]}"
   "$ROOT/scripts/lib/mac-uitest-identity.sh" "$MAC_DD/Build/Products/Debug/Astrid.app"
   TEST_ACTION=(test-without-building -derivedDataPath "$MAC_DD")
 fi
