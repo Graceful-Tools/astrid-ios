@@ -38,7 +38,7 @@ struct EditProjectSheet: View {
     #if os(iOS)
     var body: some View {
         NavigationStack {
-            Form {
+            SheetForm {
                 TextField(NSLocalizedString("projects.project_name", comment: ""), text: $name)
                     .focused($nameFocused)
                     .onSubmit(save)
@@ -77,6 +77,7 @@ struct EditProjectSheet: View {
             .task(id: project.id) { await loadGoals() }
         }
         .presentationDetents([.medium, .large])
+        .pickerSheetGround()
     }
     #else
     /// The Mac: the shared settings page (ADEV-395), web's settings design: a header, labeled

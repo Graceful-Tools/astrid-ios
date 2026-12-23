@@ -88,7 +88,7 @@ struct NewListInProjectSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SheetForm {
                 TextField(NSLocalizedString("lists.list_name", comment: ""), text: $name)
                     .focused($focused)
                     .submitLabel(.done)
@@ -111,6 +111,7 @@ struct NewListInProjectSheet: View {
             .onAppear { focused = true }
         }
         .presentationDetents([.medium])
+        .pickerSheetGround()
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
