@@ -201,6 +201,7 @@ SESSION_PLIST="$PROJECT_DIR/Astrid AppUITests/UITestSession.plist"
 MAC_SESSION_PLIST="$PROJECT_DIR/Astrid MacUITests/UITestSession.plist"
 source "$SCRIPT_DIR/lib/uitest-session.sh"
 source "$SCRIPT_DIR/lib/mac-ui-ready.sh"
+source "$SCRIPT_DIR/lib/mac-adhoc-signing.sh"
 source "$SCRIPT_DIR/lib/sim-keyboard.sh"
 source "$SCRIPT_DIR/lib/parity-machine.sh"
 
@@ -272,7 +273,8 @@ for entry in "${DEVICES[@]}"; do
         flags=(-derivedDataPath "$MAC_DERIVED_DATA" "${MAC_ONLY_TESTING[@]}")
         # The same account for every family; the plist is copied into the Mac UI test bundle.
         cp "$SESSION_PLIST" "$MAC_SESSION_PLIST"
-        if ! build "$scheme" /tmp/parity_check_build_mac.log -destination "$destination" -derivedDataPath "$MAC_DERIVED_DATA"; then
+        if ! build "$scheme" /tmp/parity_check_build_mac.log -destination "$destination" \
+                -derivedDataPath "$MAC_DERIVED_DATA" "${MAC_ADHOC_SIGNING[@]}"; then
             FAILED_DEVICES+=("mac (build-for-testing failed, /tmp/parity_check_build_mac.log)")
             continue
         fi

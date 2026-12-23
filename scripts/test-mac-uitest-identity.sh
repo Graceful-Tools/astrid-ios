@@ -46,4 +46,30 @@ expect "no Sign in with Apple, passkey domain or keychain group" "no" \
 "$HELPER" "$TMP/missing.app" >/dev/null 2>&1; rc=$?
 expect "a missing app fails rather than passing silently" "yes" "$([ "$rc" -ne 0 ] && echo yes || echo no)"
 
+# ADEV-1173: the CI runner's session cannot use the Apple Development key, so a Mac UI build that
+# asks for the project's own signing fails with errSecInternalComponent before any test runs. The
+# app is re-signed ad hoc right after the build, so no such build may ask for a real identity.
+source scripts/lib/mac-adhoc-signing.sh 2>/dev/null
+ADHOC=" ${MAC_ADHOC_SIGNING[*]:-} "
+expect "ADEV-1173: the shared build settings sign ad hoc" "yes" \
+  "$([[ "$ADHOC" == *" CODE_SIGN_IDENTITY=- "* ]] && echo yes || echo no)"
+expect "ADEV-1173: and ask for no entitlement that needs a profile" "yes" \
+  "$([[ "$ADHOC" == *" CODE_SIGN_ENTITLEMENTS= "* ]] && echo yes || echo no)"
+
+# Count the Mac test builds in a script, and those that pass the shared settings. A command
+# continued over several lines is read as one.
+expect_adhoc_builds() { # $1 = script, $2 = pattern of the line that builds
+  local builds signed
+  builds="$(sed -e ':a' -e '/\\$/{N;s/\\\n//;ba' -e '}' "$1" | grep -v '^ *#' | grep -E "$2")"
+  signed="$(grep -cF '"${MAC_ADHOC_SIGNING[@]}"' <<< "$builds")"
+  expect "ADEV-1173: every Mac test build in $1 signs ad hoc" "yes" \
+    "$([ -n "$builds" ] && [ "$signed" -eq "$(grep -c . <<< "$builds")" ] && echo yes || echo "no: $builds")"
+}
+expect_adhoc_builds scripts/run-mac-tests.sh 'xcodebuild build-for-testing'
+expect_adhoc_builds scripts/monkey-test.sh 'xcodebuild build-for-testing'
+expect_adhoc_builds scripts/parity-check.sh ' build "\$scheme"'
+expect "ADEV-1173: no other script makes a Mac UI-test app" \
+  "scripts/monkey-test.sh scripts/parity-check.sh scripts/run-mac-tests.sh" \
+  "$(grep -lE '^[^#]*/mac-uitest-identity\.sh"' scripts/*.sh | grep -v '/test-' | sort | xargs)"
+
 exit $fail

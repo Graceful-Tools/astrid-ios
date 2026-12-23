@@ -17,19 +17,13 @@ COMMON_ARGS=(
 # `xccov` then fails with "Failed to load coverage archive". So the app is built unsandboxed and
 # ad-hoc signed, locally as in CI, which also lets the source-contract tests read the checkout.
 # The one assertion that needs the sandboxed signature is skipped here and stays covered by the
-# Xcode Cloud Mac lane.
-SIGNING_ARGS=(
-    CODE_SIGN_IDENTITY=-
-    CODE_SIGNING_ALLOWED=YES
-    CODE_SIGN_ENTITLEMENTS=
-    ENABLE_APP_SANDBOX=NO
-    ENABLE_HARDENED_RUNTIME=NO
-)
+# Xcode Cloud Mac lane. The settings are lib/mac-adhoc-signing.sh, shared with every Mac UI build.
 TEST_ARGS=(
     -skip-testing:"Astrid MacTests/MacSignInOptionsTests/testItCanReadThisBuildsSignature"
 )
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib/mac-adhoc-signing.sh"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 # One heavy step at a time on this Mac, CI included (ADEV-1142).
 source "$SCRIPT_DIR/lib/heavy-step.sh"
@@ -66,7 +60,7 @@ if [[ "${1:-}" == "--ui" ]]; then
         -derivedDataPath /tmp/astrid-mac-ui-dd
         -quiet
     )
-    xcodebuild build-for-testing "${UI_ARGS[@]}"
+    xcodebuild build-for-testing "${UI_ARGS[@]}" "${MAC_ADHOC_SIGNING[@]}"
     "$SCRIPT_DIR/lib/mac-uitest-identity.sh" /tmp/astrid-mac-ui-dd/Build/Products/Debug/Astrid.app
     set +e
     xcodebuild test-without-building "${UI_ARGS[@]}" \
@@ -83,14 +77,14 @@ fi
 
 RESULT="$PROJECT_DIR/test-results/mac-unit-${GITHUB_RUN_ID:-local}-$(date +%s).xcresult"
 
-xcodebuild build-for-testing "${COMMON_ARGS[@]}" "${SIGNING_ARGS[@]}"
+xcodebuild build-for-testing "${COMMON_ARGS[@]}" "${MAC_ADHOC_SIGNING[@]}"
 xcodebuild test-without-building \
     "${COMMON_ARGS[@]}" \
     -only-testing:"Astrid MacTests" \
     -parallel-testing-enabled NO \
     -resultBundlePath "$RESULT" \
     ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} \
-    "${SIGNING_ARGS[@]}"
+    "${MAC_ADHOC_SIGNING[@]}"
 
 echo "Mac unit tests: $("$SCRIPT_DIR/xcresult-summary.sh" counts "$RESULT")"
 node "$SCRIPT_DIR/coverage-report.mjs" mac "$RESULT" --floor "$SCRIPT_DIR/coverage-floor.json"
