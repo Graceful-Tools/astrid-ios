@@ -181,14 +181,10 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     /// Spreads a floating keyboard back out: the simulator remembers a floating one.
     @MainActor
     private func dockKeyboard() throws -> XCUIElement {
-        let keyboard = app.keyboards.firstMatch
-        let window = app.windows.firstMatch.frame
-        for _ in 0..<4 {
-            Thread.sleep(forTimeInterval: 1)
-            if keyboard.exists && keyboard.frame.width >= window.width - 1 { return keyboard }
-            keyboard.pinch(withScale: 3, velocity: 2)
+        guard UITestLaunch.dockKeyboard(app) else {
+            throw XCTSkip("The keyboard would not dock on this simulator.")
         }
-        throw XCTSkip("The keyboard would not dock on this simulator.")
+        return app.keyboards.firstMatch
     }
 
     @MainActor

@@ -136,6 +136,9 @@ enum WebKeyboardCheck {
     /// The accessibility identifier of the line saying where the watched text really is.
     static let watchIdentifier = "keyboardCheck.watch"
 
+    /// The room the status lines take above the page, whatever they say (ADEV-1122).
+    static let statusLinesHeight: CGFloat = 96
+
     /// Must match `WebKeyboardCheckUITests.watchArgument`.
     static let watchArgument = "-keyboardCheckWatch"
 
@@ -153,6 +156,10 @@ enum WebKeyboardCheck {
     (function () {
       var WATCH = \(jsonLiteral(watch));
       var last = '';
+      // The visual viewport's corner in client-rect coordinates. Not `offsetTop`: once the keyboard
+      // has scrolled the page, WebKit gives that scroll as `scrollY` AND `offsetTop`, and client
+      // rects already leave `scrollY` out (ADEV-1122: every iPhone field read as hidden).
+      function corner(vv) { return { x: vv.pageLeft - window.scrollX, y: vv.pageTop - window.scrollY }; }
       // The part of an element its scrolling ancestors leave showing: an iPad board's pane clips
       // the Doing card, and the card's full rect ran on under the messages panel beside it.
       function unclipped(el) {
@@ -172,8 +179,8 @@ enum WebKeyboardCheck {
           var whole = n.parentElement.getBoundingClientRect();
           if (whole.width === 0 && whole.height === 0) continue;
           var r = unclipped(n.parentElement);
-          var x = { left: r.left - vv.offsetLeft, right: r.right - vv.offsetLeft,
-                    top: r.top - vv.offsetTop, bottom: r.bottom - vv.offsetTop };
+          var o = corner(vv);
+          var x = { left: r.left - o.x, right: r.right - o.x, top: r.top - o.y, bottom: r.bottom - o.y };
           var cx = (x.left + x.right) / 2, cy = (x.top + x.bottom) / 2;
           // Clipped away entirely leaves a zero-width rect, whose centre can still fall on screen.
           x.visible = x.right - x.left > 1 && x.bottom - x.top > 1 &&
@@ -189,10 +196,10 @@ enum WebKeyboardCheck {
         if (!el || el === document.body || el === document.documentElement) {
           msg = { focused: false };
         } else {
-          var r = el.getBoundingClientRect();
+          var r = el.getBoundingClientRect(), o = corner(vv);
           var text = typeof el.value === 'string' ? el.value : (el.innerText || '');
-          msg = { focused: true, top: r.top, bottom: r.bottom, viewTop: vv.offsetTop, viewHeight: vv.height,
-                  left: r.left - vv.offsetLeft, right: r.right - vv.offsetLeft, text: text.slice(0, 60) };
+          msg = { focused: true, top: r.top, bottom: r.bottom, viewTop: o.y, viewHeight: vv.height,
+                  left: r.left - o.x, right: r.right - o.x, text: text.slice(0, 60) };
         }
         msg.watch = watched(vv);
         var s = JSON.stringify(msg);
@@ -329,7 +336,11 @@ struct WebKeyboardCheckView: View {
             .ignoresSafeArea(.keyboard)
         } else {
             VStack {
+                // One height whatever the lines say: they grew from two lines to three as text
+                // arrived, which shrank the web view under the field being typed in (ADEV-1122).
                 statusLines
+                    .frame(height: WebKeyboardCheck.statusLinesHeight, alignment: .top)
+                    .clipped()
                 WebKeyboardCheckWebView(configuration: configuration, page: page)
             }
             .ignoresSafeArea(.keyboard)
