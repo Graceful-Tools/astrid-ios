@@ -1281,6 +1281,7 @@ struct CommentRowViewEnhanced: View {
                     VStack(spacing: 0) {
                         TextEditor(text: $editedCommentText)
                             .font(Theme.Typography.body())
+                            .scrollContentBackground(.hidden)
                             .padding(Theme.spacing12)
                         Spacer(minLength: 0)
                     }
@@ -1306,6 +1307,7 @@ struct CommentRowViewEnhanced: View {
                         }
                     }
                 }
+                .pickerSheetGround()
                 .presentationDetents([.medium])
             }
         }

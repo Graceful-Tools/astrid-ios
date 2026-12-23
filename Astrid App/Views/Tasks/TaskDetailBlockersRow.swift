@@ -174,6 +174,7 @@ private struct TaskBlockerPickerSheet: View {
                             .strikethrough(hit.completed == true)
                     }
                 }
+                .listRowBackground(palette.bgSecondary)
             }
             .searchable(text: $query,
                         placement: .navigationBarDrawer(displayMode: .always),
@@ -186,7 +187,9 @@ private struct TaskBlockerPickerSheet: View {
                 }
             }
             .task(id: query) { await search() }
+            .scrollContentBackground(.hidden)
         }
+        .pickerSheetGround()
     }
 
     private func search() async {
