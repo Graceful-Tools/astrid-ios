@@ -44,6 +44,11 @@ enum ListViewFilters {
             || isOn(prefs.filterCompletion, off: "default")
     }
 
+    /// The list settings button's glyph, on iOS and the Mac: always the gear, as a list, a board
+    /// and messages (ADEV-1165). Filters that hide tasks tint it and never swap it: "hide
+    /// completed" counts only on the list, so a swapped glyph changed with the view.
+    static let settingsSymbol = "gearshape"
+
     /// The header button's accessibility value: "Filtered" (core key `filter.button.active`, as
     /// Windows ADEV-704 and Android ADEV-739 say it) while filters are on, nothing otherwise.
     static func accessibilityValue(filtered: Bool) -> String {

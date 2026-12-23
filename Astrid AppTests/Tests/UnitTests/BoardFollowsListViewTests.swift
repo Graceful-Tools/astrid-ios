@@ -121,6 +121,12 @@ final class BoardFollowsListViewTests: XCTestCase {
         XCTAssertFalse(ListViewFilters.hidesTasks(list, onBoard: true))
     }
 
+    /// That difference is why the settings button may not swap its glyph with the filters: it
+    /// changed as the view did. One gear for every view and platform, tinted while filters are on.
+    func testADEV1165_theSettingsButtonIsTheGearInEveryView() {
+        XCTAssertEqual(ListViewFilters.settingsSymbol, "gearshape")
+    }
+
     // MARK: - ADEV-740: the header marks a filtered view, on My Tasks too
 
     func testADEV740_myTasksIsFilteredWhenAnyPreferenceHidesTasks() {

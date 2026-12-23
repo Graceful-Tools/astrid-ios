@@ -99,27 +99,22 @@ struct MacListSettingsButton: View {
 
     /// A gear, the Mac's settings glyph (AITD-522). It was `slider.horizontal.3`, which beside
     /// the filter button read as a second filter.
-    static let symbol = "gearshape"
-    /// The same button while the list's filters hide tasks, as a list or a board (ADEV-702):
-    /// the filled funnel My Tasks' filter button shows.
-    static let filteringSymbol = "line.3.horizontal.decrease.circle.fill"
-
-    /// The glyph for `list` as it stands.
-    static func symbol(for list: TaskList, onBoard: Bool) -> String {
-        ListViewFilters.hidesTasks(list, onBoard: onBoard) ? filteringSymbol : symbol
-    }
+    /// Filters that hide tasks (ADEV-702) tint it, as on iOS; the glyph stays the gear (ADEV-1165).
+    static let symbol = ListViewFilters.settingsSymbol
 
     /// A plain button, not a `Menu` (AITD-553).
     static let isMenu = false
 
     var body: some View {
         let current = listService.lists.first { $0.id == list.id } ?? list
+        let filtered = ListViewFilters.hidesTasks(current, onBoard: onBoard)
         Button { isPresented.toggle() } label: {
-            Label(NSLocalizedString("lists.list_settings", comment: ""),
-                  systemImage: Self.symbol(for: current, onBoard: onBoard))
+            Label(NSLocalizedString("lists.list_settings", comment: ""), systemImage: Self.symbol)
+                .foregroundStyle(filtered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.primary))
         }
         .help(NSLocalizedString("lists.list_settings", comment: ""))
         .accessibilityIdentifier("board.listSettings")
+        .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
         // A popover, so a click outside closes it (AITD-553) — the sheet it was needed Done.
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             MacListSettingsWindow(list: list, initialTab: initialTab, onDelete: onDelete)
