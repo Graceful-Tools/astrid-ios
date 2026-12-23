@@ -22,13 +22,17 @@ case "$*" in
 JSON
     ;;
   *"defaults read com.apple.keyboard.preferences HardwareKeyboardLastSeen") echo "$FAKE_SEEN" ;;
+  # Unset is the usual state, and `defaults read` then fails.
+  *"defaults read com.apple.keyboard.preferences AutomaticMinimizationEnabled")
+    [ -n "$FAKE_MINIMIZED" ] || exit 1
+    echo "$FAKE_MINIMIZED" ;;
 esac
 FAKE
 chmod +x "$dir/xcrun"
 
-run() { # $1 = flag value the fake reports; prints the simctl calls made
+run() { # $1 = HardwareKeyboardLastSeen, $2 = AutomaticMinimizationEnabled; prints the simctl calls made
   : > "$dir/log"
-  FAKE_LOG="$dir/log" FAKE_SEEN="$1" XCRUN="$dir/xcrun" bash -c \
+  FAKE_LOG="$dir/log" FAKE_SEEN="$1" FAKE_MINIMIZED="${2:-}" XCRUN="$dir/xcrun" bash -c \
     '. scripts/lib/sim-keyboard.sh; ensure_software_keyboard NEW' >/dev/null
   cat "$dir/log"
 }
@@ -49,4 +53,18 @@ calls="$(run 0)"
 grep -qE "defaults write|simctl shutdown" <<<"$calls" \
   && fail "a simulator already on its software keyboard was rebooted anyway"
 
-echo "✓ sim-keyboard: a remembered hardware keyboard is cleared with one reboot, and only then"
+# ADEV-1170: `AutomaticMinimizationEnabled` stored as true hides the on-screen keyboard by itself,
+# with no hardware keyboard remembered.
+calls="$(run "" 1)"
+grep -q "defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false" <<<"$calls" \
+  || fail "ADEV-1170: a stored minimised keyboard was not cleared"
+grep -q "simctl shutdown NEW" <<<"$calls" && grep -q "simctl boot NEW" <<<"$calls" \
+  || fail "ADEV-1170: the minimised setting was cleared without a reboot"
+calls="$(run 1 1)"
+[ "$(grep -c "defaults write" <<<"$calls")" = 2 ] || fail "ADEV-1170: with both settings on, both must be cleared"
+[ "$(grep -c "simctl shutdown NEW" <<<"$calls")" = 1 ] || fail "ADEV-1170: clearing both settings took more than one reboot"
+calls="$(run 0 0)"
+grep -qE "defaults write|simctl shutdown" <<<"$calls" \
+  && fail "ADEV-1170: a simulator with both settings off was rebooted anyway"
+
+echo "✓ sim-keyboard: a setting that hides the on-screen keyboard is cleared with one reboot, and only then"
