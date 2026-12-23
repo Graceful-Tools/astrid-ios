@@ -44,6 +44,10 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd -P)"
 source "$ROOT/scripts/lib/asc-key.sh"
 
+# One heavy step at a time on this Mac, CI included (ADEV-1142). A wrong first argument is refused below.
+source "$ROOT/scripts/lib/heavy-step.sh"
+case "${1:-}" in ios|mac) heavy_step "release build $1" "$ROOT/scripts/appstore-release.sh" "$@" ;; esac
+
 TARGET="${1:-}"; shift || true
 UPLOAD=0; WAIT=1; SKIP_GATE=0; SKIP_AASA=0; BUILD_NUM=""; ARCH=""; BRAND=""
 while [ $# -gt 0 ]; do
@@ -438,6 +442,8 @@ if [ "$WAIT" = "0" ]; then
 fi
 
 [ -z "$BRAND" ] || brand_checklist
+# Nothing heavy is left: let the next step start while Apple works.
+node "$ROOT/scripts/heavy-step.mjs" release || true
 step "Waiting for App Store Connect to process the build (usually 5-15 minutes)"
 node scripts/asc-appstore.mjs wait "$TARGET" "$BUILD_NUM" --timeout-min 45 \
   || fail "$SCHEME build $BUILD_NUM was uploaded but did not become VALID. Apple emails the reason; App Store Connect > TestFlight shows it too."

@@ -149,7 +149,7 @@ STUB
 chmod +x "$TMP/bin/xcrun"
 echo "last week's findings" > "$TMP/out/findings-ios.txt"
 got=$(env -u ASTRID_MONKEY_SIMULATOR_NAME -u ASTRID_MONKEY_SIMULATOR_UDID PATH="$TMP/bin:$PATH" \
-  ASTRID_MONKEY_OUT="$TMP/out" ./scripts/monkey-test.sh ios --actions 1 2>&1)
+  ASTRID_HEAVY_STEP=off ASTRID_MONKEY_OUT="$TMP/out" ./scripts/monkey-test.sh ios --actions 1 2>&1)
 rc=$?
 if [ "$rc" -eq 3 ] && [[ "$(printf "%s\n" "$got" | tail -1)" == "RESULT: HARNESS — no iPhone simulator"* ]]; then
   echo "  ✓ ADEV-1054: no iPhone simulator is HARNESS, not FAILED"

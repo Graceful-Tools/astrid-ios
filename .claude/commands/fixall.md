@@ -721,6 +721,8 @@ chain starts the next run at once while Ready still holds work.
     - If the next gate has not started, do not start it. Commit the work on its branch, say on
       the task where it stopped, and end the run. The next run gets a full window and picks it
       up from the branch.
+  - A gate may first wait its turn behind CI or another session (ADEV-1142), and that wait counts
+    against the watchdog. `npm run heavy:status` shows the line before you start one.
   - Never start a gate that will not fit before the watchdog: a full `predeploy` can take over
     an hour.
 

@@ -66,6 +66,7 @@ npm run predeploy             # Run standard checks before pushing
 | `npm run check:version` | Refuse a `MARKETING_VERSION` the App Store has already released, iOS and Mac (skips offline) |
 | `npm run test:scripts` | Self-tests for the shell scripts (`check-version.sh`, `check-app-version-table.sh`, `fixall-loop.sh`, `core/worktree.sh`, `update-web-tooling.sh`, `land-main.sh`, `make-brand-variant.sh` and the brand-variant smoke's checks, `monkey-test.sh`'s verdict, the source-contract rules) |
 | `npm run land` | Land local `main` through a PR (main takes no direct push), wait for the required checks, merge, push `iosdev`/`macdev`; `-- --no-build` for main only |
+| `npm run heavy -- "<label>" <command…>` | Runs any other heavy command in turn (a raw `xcodebuild`, a web build). See **One heavy step at a time** below; `npm run heavy:status` says who has the turn and who waits |
 | `npm run fixall:status` | Read-only answer to "status?": the tree lock and unpushed commits, the iOS queue, each Doing task and whether a VALID build carries it, the latest Xcode Cloud runs, how stale the astrid-web tooling checkout is, the loop's last results |
 | `npm run test` | Unit tests |
 | `npm run test:ui` | UI tests only |
@@ -82,6 +83,14 @@ npm run predeploy             # Run standard checks before pushing
 | `npm run smoke:brand-variant` | Build a client's brand variant (own identity, non-astrid.cc host) for the simulator in a temporary worktree, check the built app, and launch it (ADEV-109; `--no-launch` to skip the simulator). CI runs it on every push to `main` |
 | `npm run build` | Build app (quiet) |
 | `npm run build:verbose` | Build app (verbose — for debugging build failures) |
+
+**One heavy step at a time (ADEV-1142).** This Mac runs CI and every agent. Predeploy, the test
+suites, builds, the parity and keyboard checks, the core gate and each self-hosted CI job queue for
+one turn, first come first served, across every checkout (`scripts/heavy-step.mjs`). A step that has
+to wait prints who it is waiting for: that is a queue, not a hang, so leave it running. A turn ends
+with its process, even a killed one. The simulators booted during a turn are shut down when it ends,
+so one you open by hand meanwhile closes too. A new script that builds or tests calls `heavy_step`
+from `scripts/lib/heavy-step.sh`; `scripts/test-heavy-step.mjs` lists them.
 
 For an isolated worktree, set `ASTRID_WEB_DIR` to the paired web checkout for the partner-brand,
 keyboard-parity and released-version checks. The audit restores its plist and entitlement changes

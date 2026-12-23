@@ -23,6 +23,10 @@ PACKAGE_DIR="$ROOT/Packages/AstridCore"
 OUT_DIR="$ROOT/build/core"
 export PATH="$HOME/.cargo/bin:$PATH"
 
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$ROOT/scripts/lib/heavy-step.sh"
+heavy_step "core framework build" "$ROOT/scripts/core/build-xcframework.sh" "$@"
+
 LOCAL_CORE=""
 ZIP=0
 while [ $# -gt 0 ]; do

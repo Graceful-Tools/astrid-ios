@@ -8,6 +8,7 @@
 set -u
 cd "$(dirname "$0")/.."
 SCRIPT="$PWD/scripts/core/worktree.sh"
+export ASTRID_HEAVY_STEP=off   # a fake gate needs no turn on this Mac (ADEV-1142)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/astrid-core-worktree-test.XXXXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT
 PASS=0; FAIL=0

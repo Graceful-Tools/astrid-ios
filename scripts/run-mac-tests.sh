@@ -31,6 +31,9 @@ TEST_ARGS=(
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+# One heavy step at a time on this Mac, CI included (ADEV-1142).
+source "$SCRIPT_DIR/lib/heavy-step.sh"
+heavy_step "Mac tests${*:+ $*}" "$SCRIPT_DIR/run-mac-tests.sh" "$@"
 mkdir -p "$PROJECT_DIR/test-results"
 
 # --ui: the Mac UI suite, signed in with a per-run account (AITD-529). Until this existed the 12
