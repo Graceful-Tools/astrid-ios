@@ -51,7 +51,9 @@ uitest_account() {
     [[ -f "$ASTRID_WEB_DIR/.env.local" ]] && env_flag=(--env-file=.env.local)
     # `${a[@]+"${a[@]}"}`, not "${a[@]}": bash 3.2 calls an empty array unbound under `set -u`,
     # and that killed every CI Mac UI run before a test (ADEV-117; scripts/test-uitest-session.sh).
-    (cd "$ASTRID_WEB_DIR" && npx tsx ${env_flag[@]+"${env_flag[@]}"} scripts/uitest-account.ts "$@")
+    # LOG_TO_STDERR: the caller parses stdout as one JSON document, and astrid-web's logger
+    # writes there by default (ADEV-1140).
+    (cd "$ASTRID_WEB_DIR" && LOG_TO_STDERR=1 npx tsx ${env_flag[@]+"${env_flag[@]}"} scripts/uitest-account.ts "$@")
 }
 
 write_uitest_session() {
@@ -68,7 +70,9 @@ write_uitest_session() {
             cookie="$(printf '%s' "$minted" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).cookie||"")}catch{}})')"
             fixtures="$(printf '%s' "$minted" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.stringify(JSON.parse(s).fixtures||null))}catch{}})')"
         else
-            tail -5 /tmp/uitest_mint.log >&2 || true
+            # From the top: Prisma's error name, code and message come first, and `tail -5` showed
+            # only closing braces for two weeks of red CI (ADEV-1140). Never a connection string.
+            head -60 /tmp/uitest_mint.log | sed -E 's#postgres(ql)?://[^[:space:]"]+#postgres://<redacted>#g' >&2 || true
         fi
     fi
 

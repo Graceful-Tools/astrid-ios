@@ -135,7 +135,7 @@ jobs:
           repository: Graceful-Tools/astrid-web
           # A tag astrid-web moves when the UI-test seeder's shape changes (AITD-527), not a
           # bare sha that silently drifts from what run-tests.sh expects.
-          ref: uitest-run-accounts-v2
+          ref: uitest-run-accounts-v3
           path: astrid-web
           persist-credentials: false
 
@@ -178,7 +178,9 @@ jobs:
           # cookie, and deletes the account when it exits (AITD-527). The shared account it
           # replaces was wiped by every other runner's mint.
           ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:ui -- --destination "${DESTINATION}"
-        timeout-minutes: 30
+        # The suite, then the monkey, which doesn't gate it. At 30 the job was cut off mid-suite
+        # with no failed test and no count (run 51264984177, ADEV-1140).
+        timeout-minutes: 45
 
       - name: Upload UI test results
         uses: actions/upload-artifact@v4
@@ -300,7 +302,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Graceful-Tools/astrid-web
-          ref: uitest-run-accounts-v2
+          ref: uitest-run-accounts-v3
           path: astrid-web
           persist-credentials: false
 
