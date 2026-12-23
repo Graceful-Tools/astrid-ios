@@ -22,7 +22,7 @@ final class iPadDetailFullScreenTests: XCTestCase {
         let expanded = iPadPaneLayout.detailWidth(total: width, columns: 3,
                                                   showsMessages: true, isFullScreen: true)
         let sidebar = iPadPaneLayout.widths(total: width, columns: 3,
-                                            showsMessages: true, boardFullScreen: false).sidebar
+                                            showsMessages: true).sidebar
         XCTAssertEqual(expanded, width - sidebar, accuracy: 0.5,
                        "Full screen fills the detail column, like the Mac's pop-out")
     }

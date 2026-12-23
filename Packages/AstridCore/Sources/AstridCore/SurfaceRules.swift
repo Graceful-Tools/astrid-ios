@@ -110,9 +110,9 @@ public struct SurfaceHeaderRequest: Encodable, Equatable, Sendable {
 /// as `.unknown`, so the caller can skip it instead of failing the whole header.
 public struct HeaderControl: Decodable, Equatable, Sendable {
     public enum ID: String, Decodable, Sendable {
-        /// `share` and `chatToggle` left the header in ADEV-997 (a core that still sends them
-        /// decodes them as `.unknown`).
-        case sidebarToggle, title, copy, viewSwitch, fullScreen, funnel, gear, unknown
+        /// `share` and `chatToggle` left the header in ADEV-997, a board's `fullScreen` in
+        /// ADEV-1159 (a core that still sends them decodes them as `.unknown`).
+        case sidebarToggle, title, copy, viewSwitch, funnel, gear, unknown
 
         public init(from decoder: Decoder) throws {
             self = ID(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
@@ -120,7 +120,7 @@ public struct HeaderControl: Decodable, Equatable, Sendable {
     }
 
     public let id: ID
-    /// What it opens: `sidebar`, `copyList`, `view`, `fullScreen`, `sortAndFilters`,
+    /// What it opens: `sidebar`, `copyList`, `view`, `sortAndFilters`,
     /// `listSettings`, `projectSettings`. Absent for the title.
     public let opens: String?
 

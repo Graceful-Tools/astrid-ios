@@ -388,20 +388,59 @@ enum UITestLaunch {
         Thread.sleep(forTimeInterval: 1.0)
     }
 
+    /// Launch arguments for a test that needs the software keyboard drawn. A simulator can have
+    /// `AutomaticMinimizationEnabled` stored as true in its com.apple.keyboard.preferences, and then
+    /// draws none, with no `HardwareKeyboardLastSeen` for scripts/lib/sim-keyboard.sh to find
+    /// (ADEV-1163, iPad Air 11", iOS 27.2). The arguments override it for this launch only.
+    static let onScreenKeyboardArguments = ["-AutomaticMinimizationEnabled", "NO"]
+
+    /// Where the on-screen keyboard is, or nil when none is drawn.
+    ///
+    /// A Keyboard element is not proof of one: minimised for a hardware keyboard, it is full width
+    /// with no height at the window's bottom edge, which reads as docked by its width, and pinching
+    /// it throws "point.x != INFINITY" (ADEV-1163).
+    @MainActor
+    static func onScreenKeyboardFrame(_ app: XCUIApplication) -> CGRect? {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return nil }
+        let frame = keyboard.frame
+        guard !frame.isNull, !frame.isInfinite, frame.width > 1, frame.height > 1,
+              frame.minY < app.windows.firstMatch.frame.maxY - 1 else { return nil }
+        return frame
+    }
+
     /// The full-width keyboard, spread back out of an iPad's small floating one, which a simulator
-    /// can start with and remembers. False when it would not dock.
+    /// can start with and remembers. False when it would not dock, or none is on screen.
     @MainActor
     static func dockKeyboard(_ app: XCUIApplication) -> Bool {
-        let keyboard = app.keyboards.firstMatch
-        let window = app.windows.firstMatch.frame
+        pinchKeyboard(app, floating: false)
+    }
+
+    /// An iPad's small floating keyboard, pinched in from the docked one as on a real iPad. False
+    /// when it would not float, or none is on screen.
+    @MainActor
+    static func floatKeyboard(_ app: XCUIApplication) -> Bool {
+        pinchKeyboard(app, floating: true)
+    }
+
+    /// The simulator misses a pinch now and then (measured: one run in two), so a few tries. Only a
+    /// keyboard that is on screen is pinched.
+    @MainActor
+    private static func pinchKeyboard(_ app: XCUIApplication, floating: Bool) -> Bool {
+        let width = app.windows.firstMatch.frame.width
+        func isThere() -> Bool {
+            guard let frame = onScreenKeyboardFrame(app) else { return false }
+            return (frame.width < width - 1) == floating
+        }
         for _ in 0..<4 {
             Thread.sleep(forTimeInterval: 1)
-            if keyboard.exists && keyboard.frame.width >= window.width - 1 { return true }
+            if isThere() { return true }
             dismissKeyboardTip(app)
-            keyboard.pinch(withScale: 3, velocity: 2)
+            guard onScreenKeyboardFrame(app) != nil else { continue }
+            app.keyboards.firstMatch.pinch(withScale: floating ? 0.3 : 3, velocity: floating ? -2 : 2)
         }
         Thread.sleep(forTimeInterval: 1)
-        return keyboard.exists && keyboard.frame.width >= window.width - 1
+        return isThere()
     }
 
     /// Put the keyboard away the way a person can: Return in an empty quick add drops its focus
