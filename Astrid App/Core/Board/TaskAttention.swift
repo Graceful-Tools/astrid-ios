@@ -76,7 +76,7 @@ nonisolated enum TaskAttention {
         return String(format: copy, formatter.localizedString(for: min(since, now), relativeTo: now))
     }
 
-    /// The card's line, e.g. "Agent stopped without finishing · 3 hr. ago"; nil when the card
+    /// The card's line, e.g. "Agent left task unfinished · 3 hr. ago"; nil when the card
     /// carries no attention or carries a question (that is the badge).
     static func line(for task: Task, now: Date = Date()) -> String? {
         guard let key = reason(of: task)?.copyKey else { return nil }

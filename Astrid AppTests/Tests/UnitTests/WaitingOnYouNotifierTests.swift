@@ -69,7 +69,7 @@ final class WaitingOnYouNotifierTests: XCTestCase {
         XCTAssertEqual(content.userInfo["type"] as? String, WaitingOnYouNotifier.notificationType)
 
         let stalled = WaitingOnYouNotifier.waiting(in: [task("s", reason: "agent_stalled")], viewerId: "me")[0]
-        XCTAssertEqual(WaitingOnYouNotifier.content(for: stalled).subtitle, "Agent stopped without finishing")
+        XCTAssertEqual(WaitingOnYouNotifier.content(for: stalled).subtitle, "Agent left task unfinished")
     }
 
     func testADEV793_aWaitingOnYouTapOpensTheTaskRatherThanTheReminder() {
