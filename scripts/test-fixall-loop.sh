@@ -131,6 +131,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT="${TEST_CLOSE_BUILT:-}" \
+  FIXALL_PARITY_NIGHTLY="${TEST_PARITY_NIGHTLY:-}" \
   FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE="${TEST_WEB_UPDATE:-}" \
   FIXALL_HOUSEKEEPING_STATE="$TMP/housekeeping.state" \
@@ -383,6 +384,7 @@ run_sandbox() {  # run_sandbox [claude-bin]  → $OUT, $STATUS, $CALLS
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
   FIXALL_CLOSE_BUILT= \
+  FIXALL_PARITY_NIGHTLY="${TEST_PARITY_NIGHTLY:-}" \
   FIXALL_WAKE_UNBLOCKED= \
   FIXALL_WEB_UPDATE= \
   FIXALL_HOUSEKEEPING_STATE="$TMP/sandbox-housekeeping.state" \
@@ -597,6 +599,31 @@ TEST_CLOSE_BUILT="$TMP/bin/closer" run 0 0
 if grep -q "closer ran" "$CALLS"; then ok
 else bad "housekeeping runs again once 25 minutes have passed" "$(cat "$CALLS")"; fi
 rm -f "$TMP/housekeeping.state"
+
+# --- The nightly parity check runs inside the tick (ADEV-1018) ---------------------------
+# It needs the machine lock (it drives the simulators and the screen) and a clean, current tree,
+# and must run on a night when nothing is queued. Its own script decides whether it is due.
+cat > "$TMP/bin/parity" <<'STUB'
+#!/bin/bash
+echo "parity ran $*" >> "$CALLS"
+exit 1
+STUB
+chmod +x "$TMP/bin/parity"
+TEST_PARITY_NIGHTLY="$TMP/bin/parity --if-due" run_sandbox
+LOCKED=$(grep -n "acquire --machine" "$CALLS" | head -1 | cut -d: -f1)
+RAN=$(grep -n "^parity ran --if-due" "$CALLS" | head -1 | cut -d: -f1)
+ASKED=$(grep -n "agent-queue-status.ts" "$CALLS" | head -1 | cut -d: -f1)
+if [ -n "$RAN" ] && [ "${LOCKED:-999}" -lt "$RAN" ] && [ "$RAN" -lt "${ASKED:-0}" ]; then ok
+else bad "ADEV-1018: the nightly parity check runs under the machine lock, before the queue is read" "$(cat "$CALLS")"; fi
+if echo "$OUT" | tail -1 | grep -q '^RESULT: OK' && grep -q "^claude " "$CALLS"; then ok
+else bad "ADEV-1018: a failed parity check does not stop the run" "$OUT"; fi
+dirty_sandbox
+TEST_PARITY_NIGHTLY="$TMP/bin/parity --if-due" run_sandbox
+not_called "^parity ran" "ADEV-1018: no parity check in a tree with someone's work in it"
+clean_sandbox
+STUB_YIELD_EXIT=2 TEST_PARITY_NIGHTLY="$TMP/bin/parity --if-due" run_sandbox
+not_called "^parity ran" "ADEV-1018: no parity check while someone is working this Mac"
+rm -f "$STALL_STATE"
 
 # A batch per scheduled run (2026-12-20): the cap reaches the session, three by default.
 cat > "$TMP/bin/claude-env" <<'STUB'
