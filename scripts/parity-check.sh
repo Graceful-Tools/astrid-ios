@@ -14,8 +14,9 @@
 #
 # Screens so far: `list`, task `details`, the project `board`, an `empty` list, and on the iPhone
 # and iPad only, `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
-# quick add's `options` sheet, and task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers. Every variant:
-# the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
+# quick add's `options` sheet, task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers,
+# and `mytasks`. `collapsed`, the list with its sidebar hidden, is the iPad on its side only: a
+# phone and an upright iPad keep the sidebar in a drawer, closed in `list`. Every variant: the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
 # since neither follows the system appearance. The Mac has no landscape, so those are left out
 # there. It takes over the screen while it runs, and needs developer mode and an unlocked screen.
@@ -41,7 +42,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty"
+SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -98,7 +99,7 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty"
+SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed"
 if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
     result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
@@ -107,8 +108,10 @@ fi
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
 # The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page),
 # `sidebar` (open in every other Mac capture), `quickadd` and `options` (no on-screen keyboard
-# or sheet there), and the pickers of task details (popovers there).
+# or sheet there), the pickers of task details (popovers there), and `mytasks` and `collapsed`
+# (not written for it yet).
 ONLY_TESTING=()
+COLLAPSED_TESTING=()
 MAC_ONLY_TESTING=()
 MAC_LEFT_OUT=""
 IFS=',' read -r -a SCREEN_LIST <<<"$SCREENS"
@@ -127,10 +130,13 @@ for screen in "${SCREEN_LIST[@]}"; do
         repeat) test_name="testADEV1018_repeatPicker" ;;
         lists) test_name="testADEV1018_listsPicker" ;;
         empty) test_name="testADEV1018_emptyList" ;;
+        mytasks) test_name="testADEV1018_myTasks" ;;
+        collapsed) test_name="testADEV1018_collapsedSidebar" ;;
     esac
-    ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
+    selector="-only-testing:Astrid AppUITests/WebParityCaptureUITests/$test_name"
+    if [[ "$screen" == collapsed ]]; then COLLAPSED_TESTING=("$selector"); else ONLY_TESTING+=("$selector"); fi
     case "$screen" in
-        settings|sidebar|quickadd|options|assignee|due|time|repeat|lists) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
@@ -141,6 +147,16 @@ variants_for() {
         mac) echo "$MAC_VARIANTS" ;;
         *) echo "$IPHONE_VARIANTS" ;;
     esac
+}
+
+# Only an iPad on its side has a sidebar to collapse.
+captures_collapsed() {
+    [[ ${#COLLAPSED_TESTING[@]} -gt 0 && "$1" == ipad && "$IPAD_VARIANTS" == *-landscape* ]]
+}
+
+# Whether this simulator captures any of the screens asked for.
+has_screens() {
+    [[ ${#ONLY_TESTING[@]} -gt 0 ]] || captures_collapsed "$1"
 }
 
 destination_for() {
@@ -156,11 +172,12 @@ destination_for() {
 DEVICES=()
 case "$ONLY" in
     "")
-        DEVICES=("iphone:$IPHONE" "ipad:$IPAD")
+        ! has_screens iphone || DEVICES+=("iphone:$IPHONE")
+        ! has_screens ipad || DEVICES+=("ipad:$IPAD")
         [[ -z "$MAC_VARIANTS" || ${#MAC_ONLY_TESTING[@]} -eq 0 ]] || DEVICES+=("mac:$MAC_DESTINATION")
         ;;
-    ipad) DEVICES=("ipad:$IPAD") ;;
-    iphone) DEVICES=("iphone:$IPHONE") ;;
+    ipad) ! has_screens ipad || DEVICES=("ipad:$IPAD") ;;
+    iphone) ! has_screens iphone || DEVICES=("iphone:$IPHONE") ;;
     mac)
         if [[ -z "$MAC_VARIANTS" ]]; then
             result "FAILED — the Mac has no landscape; --variants named nothing else: $VARIANTS"
@@ -174,6 +191,10 @@ case "$ONLY" in
         ;;
     *) result "FAILED — --only takes iphone, ipad or mac, got: $ONLY"; exit 2 ;;
 esac
+if [[ ${#DEVICES[@]} -eq 0 ]]; then
+    result "FAILED — no device captures --screens $SCREENS (collapsed is the iPad's, in a -landscape variant)"
+    exit 2
+fi
 
 echo "Parity check (ADEV-1018)"
 echo "  Server: ${BASE_URL:-https://www.astrid.cc (production)}"
@@ -181,7 +202,11 @@ echo "  Screens: ${SCREENS//,/, }"
 for entry in "${DEVICES[@]}"; do
     variants="$(variants_for "${entry%%:*}")"
     left_out=""
-    [[ "$entry" != mac:* || -z "$MAC_LEFT_OUT" ]] || left_out=" without $MAC_LEFT_OUT"
+    if [[ "$entry" == mac:* ]]; then
+        [[ -z "$MAC_LEFT_OUT" ]] || left_out=" without $MAC_LEFT_OUT"
+    elif [[ ${#COLLAPSED_TESTING[@]} -gt 0 ]] && ! captures_collapsed "${entry%%:*}"; then
+        left_out=" without collapsed"
+    fi
     echo "  ${entry%%:*}: $(destination_for "${entry#*:}") (${variants//,/, })$left_out"
 done
 
@@ -265,7 +290,8 @@ for entry in "${DEVICES[@]}"; do
     destination="$(destination_for "${entry#*:}")"
     bundle="$OUT_DIR/$kind.xcresult"
     scheme="Astrid App"
-    flags=(${DD_FLAGS[@]+"${DD_FLAGS[@]}"} "${ONLY_TESTING[@]}")
+    flags=(${DD_FLAGS[@]+"${DD_FLAGS[@]}"} ${ONLY_TESTING[@]+"${ONLY_TESTING[@]}"})
+    ! captures_collapsed "$kind" || flags+=("${COLLAPSED_TESTING[@]}")
 
     if [[ "$kind" == "mac" ]]; then
         # The simulators' captures stand even when the Mac cannot run its own.
