@@ -14,7 +14,7 @@
 #
 # Screens so far: `list`, task `details`, the project `board`, an `empty` list, and on the iPhone
 # and iPad only, `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
-# quick add's `options` sheet, and task details' `assignee` and `due` pickers. Every variant:
+# quick add's `options` sheet, and task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers. Every variant:
 # the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
 # since neither follows the system appearance. The Mac has no landscape, so those are left out
@@ -41,7 +41,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,empty"
+SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -98,7 +98,7 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|empty"
+SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty"
 if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
     result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
@@ -107,7 +107,7 @@ fi
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
 # The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page),
 # `sidebar` (open in every other Mac capture), `quickadd` and `options` (no on-screen keyboard
-# or sheet there), and `assignee` and `due` (popovers there).
+# or sheet there), and the pickers of task details (popovers there).
 ONLY_TESTING=()
 MAC_ONLY_TESTING=()
 MAC_LEFT_OUT=""
@@ -123,11 +123,14 @@ for screen in "${SCREEN_LIST[@]}"; do
         options) test_name="testADEV1018_quickAddOptions" ;;
         assignee) test_name="testADEV1018_assigneePicker" ;;
         due) test_name="testADEV1018_duePicker" ;;
+        time) test_name="testADEV1018_timePicker" ;;
+        repeat) test_name="testADEV1018_repeatPicker" ;;
+        lists) test_name="testADEV1018_listsPicker" ;;
         empty) test_name="testADEV1018_emptyList" ;;
     esac
     ONLY_TESTING+=(-only-testing:"Astrid AppUITests/WebParityCaptureUITests/$test_name")
     case "$screen" in
-        settings|sidebar|quickadd|options|assignee|due) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|sidebar|quickadd|options|assignee|due|time|repeat|lists) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
