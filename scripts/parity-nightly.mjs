@@ -17,7 +17,7 @@
 // first night: those differences are found by looking at the pictures.
 //
 // A screen that had a score and is missing tonight, though its device ran, gets a task too, once until
-// it is captured again. A device that captured nothing (a locked Mac) is a failed run instead.
+// it is captured again. So does a lost interaction, which has times for each side and no score. A device that captured nothing (a locked Mac) is a failed run instead.
 //
 // The board hears about the first night, a night that filed something, and a failure that is new.
 // Ends with one RESULT: line, or prints nothing at all when --if-due and not due.
@@ -50,6 +50,12 @@ export function readScores(summary) {
   return Object.fromEntries(summary.split('\n')
     .map(line => line.match(/^\| (iphone|ipad|mac) \| (\S+) \| ([\d.]+)% \|/))
     .filter(Boolean).map(m => [`${m[1]} ${m[2]}`, Number(m[3])]));
+}
+
+/** `<family> <screen>` of every interaction captured on both sides. They are timed, not scored. */
+export function readInteractions(summary) {
+  return summary.split('\n').map(line => line.match(/^\| (iphone|ipad|mac) \| (\S+) \| app \d+ ms, web \d+ ms \|/))
+    .filter(Boolean).map(m => `${m[1]} ${m[2]}`);
 }
 
 export function compare(before, scores) {
@@ -180,11 +186,15 @@ export async function nightly({ args, statePath, now, capture, file, post }) {
 
   const { out, result, ok, output = '' } = await capture();
   const summaryPath = out && path.join(out, 'summary.md');
-  const scores = summaryPath && fs.existsSync(summaryPath) ? readScores(fs.readFileSync(summaryPath, 'utf8')) : {};
+  const summary = summaryPath && fs.existsSync(summaryPath) ? fs.readFileSync(summaryPath, 'utf8') : '';
+  const scores = readScores(summary);
   const count = Object.keys(scores).length;
   const before = state.accepted ?? {};
   const first = Object.keys(before).length === 0 && count > 0;
   const { drops, accepted, missing } = compare(before, scores);
+  const interactions = readInteractions(summary);
+  missing.push(...(state.interactions ?? []).filter(key => !interactions.includes(key)));
+  state.interactions = [...new Set([...(state.interactions ?? []), ...interactions])];
 
   const filed = [];
   const unfiled = [];

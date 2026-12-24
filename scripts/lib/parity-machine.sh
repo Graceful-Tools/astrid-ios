@@ -9,6 +9,9 @@
 #   ensure_parity_simulator <name>   makes "Astrid Parity <device type>" when it is missing; a
 #                                    simulator the caller named themselves is left to them
 #
+#   start_recording <udid> <file>    films the simulator's screen until stop_recording, and leaves the
+#                                    time of the first frame (epoch seconds) in RECORDING_STARTED
+#
 # Seam for scripts/test-parity-check.sh: XCRUN.
 
 PARITY_SIMULATOR_PREFIX="Astrid Parity "
@@ -21,4 +24,33 @@ ensure_parity_simulator() {
     fi
     echo "Making the simulator \"$name\"..."
     "${XCRUN:-xcrun}" simctl create "$name" "${name#"$PARITY_SIMULATOR_PREFIX"}" >/dev/null
+}
+
+RECORDING_PID=""
+RECORDING_STARTED=""
+
+start_recording() {
+    local udid="$1" file="$2" log="$2.log" try
+    RECORDING_STARTED=""
+    # A script's background job ignores SIGINT, the one signal that finishes the file, so undo that.
+    perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV or die' \
+        "${XCRUN:-xcrun}" simctl io "$udid" recordVideo --codec=h264 --force "$file" >"$log" 2>&1 &
+    RECORDING_PID=$!
+    for try in $(seq 400); do
+        if grep -q "Recording started" "$log" 2>/dev/null; then
+            RECORDING_STARTED="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"
+            return 0
+        fi
+        kill -0 "$RECORDING_PID" 2>/dev/null || break
+        sleep 0.05
+    done
+    stop_recording
+    return 1
+}
+
+stop_recording() {
+    [[ -n "$RECORDING_PID" ]] || return 0
+    kill -INT "$RECORDING_PID" 2>/dev/null || true
+    wait "$RECORDING_PID" 2>/dev/null || true
+    RECORDING_PID=""
 }
