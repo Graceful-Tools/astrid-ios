@@ -35,16 +35,16 @@ check "a URL that is not http(s) is refused" 2 "RESULT: FAILED — --url must be
 check "--only takes iphone, ipad or mac" 2 "RESULT: FAILED — --only takes" --dry-run --only watch
 check "an unknown option is refused" 2 "RESULT: FAILED — unknown option" --frobnicate
 # ADEV-1018 second slice: the dark theme on both, landscape on the iPad.
-check "the iPhone runs ocean and dark" 0 "iphone: .*name=Astrid Parity iPhone 17 \(ocean, dark\)$" --dry-run
+check "the iPhone runs ocean and dark" 0 "iphone: .*name=Astrid Parity iPhone 17 \(ocean, dark\)( without collapsed)?$" --dry-run
 check "the iPad adds landscape" 0 "ipad: .*\(M4\) \(ocean, dark, ocean-landscape\)$" --dry-run
 check "--variants overrides both" 0 "ipad: .* \(dark-landscape\)$" --dry-run --variants dark-landscape
-check "--variants takes a list" 0 "iphone: .* \(light, dark-landscape\)$" --dry-run --variants light,dark-landscape
+check "--variants takes a list" 0 "iphone: .* \(light, dark-landscape\)( without collapsed)?$" --dry-run --variants light,dark-landscape
 check "an unknown variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants sepia-landscape
 check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants light,,dark
 grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
 # ADEV-1018 fourth slice: the project board, and --screens to run only some.
-check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options, assignee, due, time, repeat, lists, empty$" --dry-run
+check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options, assignee, due, time, repeat, lists, empty, mytasks, collapsed$" --dry-run
 check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
 check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,settingz
 check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
@@ -66,7 +66,7 @@ done
 # ADEV-1018 sixth slice: Settings and the open sidebar, on the iPhone and iPad only (the Mac's
 # Settings is a window of its own size, and its sidebar is open in every other capture).
 check "settings and sidebar can be picked" 0 "Screens: settings, sidebar$" --dry-run --screens settings,sidebar
-check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar, quickadd, options, assignee, due, time, repeat, lists$" --dry-run
+check "the Mac says which screens it leaves out" 0 "mac: .* without settings, sidebar, quickadd, options, assignee, due, time, repeat, lists, mytasks, collapsed$" --dry-run
 out="$("$SCRIPT" --dry-run --screens settings,sidebar 2>&1)"
 if grep -q "mac:" <<<"$out"; then echo "✗ a run of only iPhone and iPad screens still planned the Mac"; fail=1; fi
 check "--only mac with none of its screens is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens settings
@@ -105,6 +105,20 @@ for file in "Astrid AppUITests/WebParityCaptureUITests.swift" "Astrid MacUITests
 done
 grep -q 'let empty: ListRef?' UITestSupport/UITestFixtures.swift \
   || { echo "✗ UITestFixtures does not read the seeded empty list"; fail=1; }
+# ADEV-1018 fifteenth slice: My Tasks on the iPhone and iPad, and the iPad on its side with its
+# sidebar hidden. No other family has that state: a drawer's closed state is `list`.
+check "My Tasks and the collapsed sidebar can be picked" 0 "Screens: mytasks, collapsed$" --dry-run --screens mytasks,collapsed
+check "the iPhone leaves the collapsed sidebar out" 0 "iphone: .* \(ocean, dark\) without collapsed$" --dry-run
+check "the iPad captures the collapsed sidebar" 0 "ipad: .* \(ocean, dark, ocean-landscape\)$" --dry-run --screens collapsed
+out="$("$SCRIPT" --dry-run --screens collapsed 2>&1)"
+if grep -qE "iphone:|mac:" <<<"$out"; then echo "✗ a run of only the collapsed sidebar planned more than the iPad"; fail=1; fi
+check "an upright iPad leaves the collapsed sidebar out" 0 "ipad: .* \(dark\) without collapsed$" --dry-run --only ipad --screens list,collapsed --variants dark
+check "a run that captures nothing is refused" 2 "RESULT: FAILED — no device captures" --dry-run --screens collapsed --variants dark
+check "--only iphone with only the collapsed sidebar is refused" 2 "RESULT: FAILED — no device captures" --dry-run --only iphone --screens collapsed
+for screen in myTasks collapsedSidebar; do
+  grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
+    || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
+done
 # The first nightly lost two open screens: a settings row is one button, not a text (web ADEV-1134),
 # and a landscape iPad has no menu button to fall back on while the page has not reported yet.
 grep -q 'buttons.matching(NSPredicate(format: "label CONTAINS %@", text))' "Astrid AppUITests/WebParityCaptureUITests.swift" \
