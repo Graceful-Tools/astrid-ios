@@ -25,35 +25,36 @@ final class MacQuickAddDefaultsTests: XCTestCase {
     // MARK: - ADEV-962: the popover's Due row
 
     /// The Due row's pick beats the list's default and loses to a typed date, as on iOS; and the
-    /// bar's date chip names what the task will get.
+    /// bar's date chip names what the task will get. The pick is years off so that it is never the
+    /// real "tomorrow": as Christmas 2026 it failed on Christmas Eve.
     func testADEV962_theDueRowsPickReachesTheTask() throws {
-        let christmas = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-25T00:00:00Z"))
+        let pickedDay = try XCTUnwrap(ISO8601DateFormatter().date(from: "2040-03-15T00:00:00Z"))
         let lists = [list(defaultDueDate: "tomorrow")]
         let cleared = MacQuickAdd.makeArgs(rawText: "Buy milk", selectedListId: "list-1", lists: lists,
                                            duePick: .none)
         XCTAssertNil(cleared?.whenDate, "No due date beats the list's default")
 
         let picked = MacQuickAdd.makeArgs(rawText: "Buy milk", selectedListId: "list-1", lists: lists,
-                                          duePick: .on(christmas, isAllDay: true))
-        XCTAssertEqual(picked?.whenDate, christmas)
+                                          duePick: .on(pickedDay, isAllDay: true))
+        XCTAssertEqual(picked?.whenDate, pickedDay)
         XCTAssertNil(picked?.whenTime)
 
-        let ninePM = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-25T21:00:00Z"))
+        let ninePM = try XCTUnwrap(ISO8601DateFormatter().date(from: "2040-03-15T21:00:00Z"))
         let inMyTasks = MacQuickAdd.makeArgs(rawText: "Buy milk", selectedListId: "my-tasks", lists: [],
                                              selectionIsVirtual: true,
                                              duePick: .on(ninePM, isAllDay: false))
         XCTAssertEqual(inMyTasks?.whenTime, ninePM, "a timed pick in My Tasks stays timed")
 
         let global = MacQuickAdd.makeGlobalArgs(rawText: "Buy milk", lists: lists,
-                                                duePick: .on(christmas, isAllDay: true))
-        XCTAssertEqual(global?.whenDate, christmas, "the ⌥Space window's Due row reaches the task")
+                                                duePick: .on(pickedDay, isAllDay: true))
+        XCTAssertEqual(global?.whenDate, pickedDay, "the ⌥Space window's Due row reaches the task")
 
         let typed = MacQuickAdd.makeArgs(rawText: "Buy milk tomorrow", selectedListId: "list-1",
-                                         lists: lists, duePick: .on(christmas, isAllDay: true))
-        XCTAssertNotEqual(typed?.whenDate, christmas, "a typed date beats the pick")
+                                         lists: lists, duePick: .on(pickedDay, isAllDay: true))
+        XCTAssertNotEqual(typed?.whenDate, pickedDay, "a typed date beats the pick")
 
         XCTAssertNil(MacQuickAddPreview.dueDateLabel(for: lists[0], pick: .none))
-        XCTAssertNotNil(MacQuickAddPreview.dueDateLabel(for: nil, pick: .on(christmas, isAllDay: true)))
+        XCTAssertNotNil(MacQuickAddPreview.dueDateLabel(for: nil, pick: .on(pickedDay, isAllDay: true)))
     }
 
     // MARK: - Defaults are applied
