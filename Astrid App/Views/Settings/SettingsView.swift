@@ -86,6 +86,7 @@ struct SettingsView: View {
                     NavigationLink(destination: LazyView { AgentHubView() }) {
                         Label(AgentConnectionsCopy.title, systemImage: "cpu")
                     }
+                    .accessibilityIdentifier("settings.agents")
 
                     NavigationLink(destination: LazyView { AppleRemindersSettingsView() }) {
                         Label {

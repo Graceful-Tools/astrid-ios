@@ -1298,7 +1298,6 @@
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
-"settings.agents.description" = "Choose who runs each agent. %@ can run it in the cloud, your own harness can poll the queue, or your webhook server can receive work.";
 "settings.agents.loading" = "Loading agent settings…";
 "settings.agents.load_failed" = "Could not load agent settings: %@";
 "settings.agents.save_failed" = "Could not save agent mode: %@";
@@ -1307,33 +1306,28 @@
 "settings.agents.mode.polling" = "My harness polls";
 "settings.agents.mode.webhook" = "Webhook server";
 "settings.agents.mode.off" = "Don't use";
-"settings.agents.api_description" = "%@ runs this agent in the cloud, so it works without a computer running at home.";
+"settings.agents.api_description" = "%@이(가) 클라우드에서 작업합니다.";
 "settings.agents.manage_key" = "Manage provider API key";
 "settings.agents.test_key" = "Test";
 "settings.agents.copilot_connected" = "Connected. Your Copilot subscription can run this agent.";
 "settings.agents.copilot_disconnected" = "Authorize GitHub so your Copilot subscription can run this agent.";
 "settings.agents.copilot_connect" = "Connect GitHub Copilot";
 "settings.agents.copilot_disconnect" = "Disconnect GitHub Copilot";
-"settings.agents.polling_description" = "Your own %@ setup does the work. Connect it once, assign this agent a task, and mark the task Ready.";
+"settings.agents.polling_description" = "내 %1$@ 앱이 %2$@(으)로 표시한 작업을 처리합니다.";
 "settings.agents.copied" = "Copied";
-"settings.agents.webhook_description" = "A server you host receives this agent's work as soon as it appears. Webhook secrets are session-protected, so configure the server on the web.";
+"settings.agents.webhook_description" = "이 에이전트는 직접 호스팅하는 웹훅 서버에서 작업을 받습니다.";
 "settings.agents.webhook_configure" = "Configure webhook on the web";
-"settings.agents.off_description" = "This agent is hidden from assignee pickers and %@ never runs it. Saved settings and keys are kept.";
+"settings.agents.off_description" = "내 목록에서 제거되며 작업을 지정할 때 표시되지 않습니다.";
 "settings.agents.preferences" = "AI Preferences";
 "settings.agents.default_model" = "Default model";
 
 /* Agent Hub — ownership-first agent settings (AITD-297) */
-"settings.agents.your_agents" = "Your agents";
 "settings.agents.ownership.astrid" = "%@ runs it";
 "settings.agents.ownership.user" = "I run it";
 "settings.agents.ownership.off" = "Off";
-"settings.agents.transport" = "Transport";
-"settings.agents.transport.polling" = "Native coding harness";
 "settings.agents.transport.webhook" = "Webhook server";
-"settings.agents.transport.sse" = "Custom Agent (SSE)";
-"settings.agents.guide_link" = "Connect my coding agent guide";
-"settings.agents.download_skill" = "Download the workflow skill";
-"settings.agents.polling_guide_hint" = "Connect, install, schedule and test recipes for every harness live in the guide; the workflow skill is generated to match.";
+"settings.agents.guide_link" = "내 코딩 에이전트 연결 가이드";
+"settings.agents.download_skill" = "워크플로 스킬 다운로드";
 "settings.agents.get_key" = "Get a key";
 "settings.agents.key_footer" = "Encrypted at rest, used only server-side.";
 "settings.agents.key_replace_placeholder" = "Key saved — paste to replace";
@@ -1372,15 +1366,13 @@
 "settings.agents.session_required" = "This change needs a signed-in web session. Open the web settings to do it there.";
 "settings.agents.open_web" = "Open web settings";
 "settings.agents.github.title" = "GitHub connection";
-"settings.agents.github.description" = "Only needed when %@ runs it: server-run agents create branches and pull requests through this connection. A harness or webhook server you run uses its own GitHub access. Pick the repository per list in List Settings → Admin.";
-"settings.agents.github.connected" = "Connected";
-"settings.agents.github.not_connected" = "Not connected";
+"settings.agents.github.description" = "%@이(가) 브랜치와 풀 리퀘스트를 만들 수 있게 합니다.";
 "settings.agents.github.repositories" = "%d repositories";
 "settings.agents.github.manage" = "Manage on the web";
 "settings.agents.custom.title" = "Custom Agents";
-"settings.agents.custom.subtitle" = "Agents you operate over OAuth + REST + SSE";
+"settings.agents.custom.subtitle" = "직접 만들고 실행하는 에이전트.";
 "settings.agents.model.title" = "%@'s model";
-"settings.agents.model.description" = "Only models %@ can run server-side are listed: providers with a key, and Custom Agents.";
+"settings.agents.model.description" = "내 작업과 비공개 목록에서 %@을(를) 구동할 모델을 선택하세요.";
 "settings.agents.model.empty" = "Add a provider key under \"%@ runs it\" or register a Custom Agent to power %@.";
 "settings.agents.model.footer" = "Choose the model that powers %@ for My Tasks and your private lists. Mention @%@ in any chat or comment to get help.";
 "mac.change_photo" = "Change photo…";
@@ -2027,6 +2019,9 @@
 
 /* Agents & Connections, one screen (ADEV-442). The status words are astrid-core's (core ADEV-441). */
 "settings.agents_connections.title" = "에이전트 및 연결";
+"settings.agents_connections.agents" = "에이전트";
+"settings.agents_connections.api" = "API";
+"settings.agents_connections.api_description" = "직접 만든 스크립트와 앱용.";
 "settings.agents_connections.can_access_app" = "%@에 액세스 가능";
 "settings.agents_connections.app_can_access" = "%@이(가) 액세스 가능";
 "agents.status.connected" = "연결됨";
@@ -2040,12 +2035,7 @@
 "settings.agents_connections.done" = "완료";
 "settings.agents_connections.paste_this" = "이것을 붙여넣기";
 "settings.agents_connections.connect_title" = "%@ 연결";
-"settings.agents_connections.connect_description" = "%1$@은(는) %2$@(으)로 작동합니다. 누가 실행하나요?";
-"settings.agents_connections.self_description" = "내 %1$@ 도구가 작업을 하고 %2$@에 접근합니다.";
-"settings.agents_connections.app_description" = "%@이(가) 제공한 키로 작업합니다.";
 "settings.agents_connections.no_steps" = "여기에는 %@의 설정 단계가 없습니다.";
-"settings.agents_connections.key_in_use" = "%1$@의 키가 이미 “%2$@이(가) 액세스 가능”에 있습니다. %2$@이(가) 그것을 사용합니다.";
-"settings.agents_connections.key_needed" = "%1$@에는 %2$@의 키가 필요합니다. 키를 붙여넣어 연결하세요.";
 "settings.agents_connections.add_title_inbound" = "%@에 액세스할 수 있는 도구 추가";
 "settings.agents_connections.add_title_outbound" = "%@이(가) 액세스할 수 있는 서비스 추가";
 "settings.agents_connections.search" = "도구 검색";

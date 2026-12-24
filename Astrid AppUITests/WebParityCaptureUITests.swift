@@ -399,6 +399,39 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// Agents & Connections, from its row in Settings; the web's at its own address (ADEV-1222).
+    @MainActor
+    func testADEV1222_agents() throws {
+        eachVariant { variant in
+            let screen = variant.screen("agents")
+            let native = try openNativeSidebar()
+            let gear = native.buttons["sidebar.settings"].firstMatch
+            guard waitUntilHittable(gear) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's sidebar never showed its Settings button")
+            }
+            UITestLaunch.tapCenter(gear)
+            let entry = native.descendants(matching: .any).matching(identifier: "settings.agents").firstMatch
+            guard waitUntilHittable(entry) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's Settings never showed Agents & Connections")
+            }
+            UITestLaunch.tapCenter(entry)
+            let choice = native.descendants(matching: .any).matching(identifier: "agentRow.claude.ownership").firstMatch
+            guard waitUntilHittable(choice) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's Agents & Connections never showed Claude's choice")
+            }
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            // The first row's address: the web's choices are radio buttons, which `openWeb` can't see.
+            let web = try openWeb("/settings/agents-connections", waitingFor: "claude@astrid.cc")
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
     /// The sidebar open beside or over the run's list: opened with the menu button where a device
     /// hides it, already showing where it does not.
     @MainActor

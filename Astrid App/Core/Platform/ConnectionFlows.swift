@@ -65,101 +65,67 @@ struct ConnectionFlowSheet: View {
 
 // MARK: - Connect an agent
 
-/// One question, who runs it, then that choice's steps.
+/// Connect and Manage on an agent row. Who runs it is chosen on the row (ADEV-1222), so this is
+/// only that choice's part: the setup steps and the guide, or the key Astrid runs it with. The
+/// connections that work as the agent are here too, because the row's button is how they are reached.
 struct ConnectAgentView: View {
     let row: AgentRuntimeRow
     @ObservedObject var hub: AgentHubModel
     @ObservedObject var connections: ConnectionsModel
     @StateObject private var capabilities = ServerCapabilityService.shared
-    @State private var chosen: AgentOwnership?
 
     var body: some View {
+        let attached = connections.layout.attached(to: row.id)
         Form {
-            Section {
-                Text(ConnectionFlowCopy.format("connect_description", row.label,
-                                               ConnectionFlowCopy.address(row.identityMailbox(for: hub.mode(for: row)))))
-                    .font(Theme.Typography.caption1())
-                    .foregroundStyle(.secondary)
-                choice(.user, description: ConnectionFlowCopy.format("self_description", row.label, Brand.appName))
-                if row.availableOwnerships.contains(.astrid) {
-                    choice(.astrid, description: ConnectionFlowCopy.format("app_description", Brand.appName))
+            if let message = hub.actionErrorMessage ?? hub.setupErrorMessage {
+                Section {
+                    Text(message).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
                 }
             }
-            if let chosen {
-                steps(for: chosen)
+            switch hub.mode(for: row) {
+            case .polling:
+                setupSteps
+            case .webhook:
+                webhookServer
+            case .api:
+                Section { AgentCredentialEditor(row: row, model: hub) }
+            case .off:
+                EmptyView()
             }
-            Section {
-                NavigationLink {
-                    AddConnectionView(inbound: true, somethingElse: true, hub: hub, connections: connections)
-                } label: {
-                    FlowChoiceLabel(title: ConnectionFlowCopy.text("something_else"),
-                                    description: ConnectionFlowCopy.text("something_else_description"))
-                }
+            if !attached.isEmpty {
+                Section { ConnectionRows(connections: attached, model: connections) }
             }
         }
         .agentHubScreenChrome(ConnectionFlowCopy.format("connect_title", row.label))
-        .onAppear {
-            // Manage starts on how it connects now; Connect asks.
-            if chosen == nil, hub.mode(for: row) != .off, hub.isConfigured(row) {
-                chosen = hub.ownership(for: row) == .off ? nil : hub.ownership(for: row)
+        .connectionActions(connections)
+    }
+
+    @ViewBuilder private var setupSteps: some View {
+        if let entry = ConnectionCatalogRules.harnessEntry(forMailbox: row.pollMailbox,
+                                                           in: ConnectionCatalogRules.catalog(),
+                                                           integrations: capabilities.capabilities.integrations) {
+            ConnectionStepsView(entry: entry, mailbox: row.pollMailbox, agentRow: row,
+                                hub: hub, connections: connections)
+        } else {
+            Section { Text(ConnectionFlowCopy.format("no_steps", row.label)).foregroundStyle(.secondary) }
+        }
+        if capabilities.capabilities.integrations.mcp {
+            Section {
+                if row.usesOAuth {
+                    // Copilot on GitHub.com is one of Copilot's harnesses, with a token and a
+                    // repository setup of its own.
+                    NavigationLink(CopilotCloudAgentScreen.title) { CopilotCloudAgentScreen() }
+                }
+                AgentGuideLinks()
             }
         }
     }
 
-    private func choice(_ ownership: AgentOwnership, description: String) -> some View {
-        Button {
-            chosen = ownership
-            // Choosing writes the mode, as the row's own picker does.
-            if hub.ownership(for: row) != ownership {
-                _Concurrency.Task { await hub.select(ownership, for: row) }
-            }
-        } label: {
-            HStack {
-                FlowChoiceLabel(title: ownership.localizedLabel, description: description)
-                Spacer(minLength: 0)
-                if chosen == ownership {
-                    Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(hub.savingRowID != nil)
-    }
-
-    @ViewBuilder private func steps(for ownership: AgentOwnership) -> some View {
-        let catalog = ConnectionCatalogRules.catalog()
-        switch ownership {
-        case .user:
-            if let entry = ConnectionCatalogRules.harnessEntry(forMailbox: row.pollMailbox, in: catalog,
-                                                                integrations: capabilities.capabilities.integrations) {
-                ConnectionStepsView(entry: entry, mailbox: row.pollMailbox, agentRow: row,
-                                    hub: hub, connections: connections)
-            } else {
-                Section { Text(ConnectionFlowCopy.format("no_steps", row.label)).foregroundStyle(.secondary) }
-            }
-        case .astrid:
-            if row.usesOAuth {
-                // Copilot: Astrid runs it on the GitHub sign-in, which the row itself offers.
-                Section {
-                    Text(hub.copilotConnected
-                         ? ConnectionFlowCopy.format("key_in_use", row.label, Brand.appName)
-                         : ConnectionFlowCopy.format("key_needed", Brand.appName, row.label))
-                        .font(Theme.Typography.caption1())
-                    AgentTestRow(row: row, hub: hub, connections: connections)
-                }
-            } else if let entry = ConnectionCatalogRules.providerEntry(forService: row.service, in: catalog) {
-                if hub.keyStatuses[row.service]?.hasKey == true {
-                    Section {
-                        Text(ConnectionFlowCopy.format("key_in_use", row.label, Brand.appName))
-                            .font(Theme.Typography.caption1())
-                    }
-                }
-                ConnectionStepsView(entry: entry, mailbox: nil, agentRow: row, hub: hub, connections: connections)
-            } else {
-                Section { Text(ConnectionFlowCopy.format("no_steps", row.label)).foregroundStyle(.secondary) }
-            }
-        case .off:
-            EmptyView()
+    /// An agent already on a webhook server keeps it, and its settings are here.
+    private var webhookServer: some View {
+        Section {
+            NavigationLink(NSLocalizedString("settings.agents.webhook.configure", comment: "")) { WebhookSettingsScreen() }
+            AgentTestRow(row: row, hub: hub, connections: connections)
         }
     }
 }
