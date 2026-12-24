@@ -12,6 +12,9 @@ struct AstridApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        TapTiming.start()
+        #endif
         FeatureFlagService.recordAppLaunch()
         AppLog.debug("🚀 [AstridApp] App launching...")
         AppLog.debug("📍 [AstridApp] Init started - about to configure app...")

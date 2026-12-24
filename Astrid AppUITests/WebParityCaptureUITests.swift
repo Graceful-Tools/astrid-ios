@@ -626,6 +626,66 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// ADEV-1216, measuring only: each side opened three times, and on web a second open on the same
+    /// page, filmed, with the app's log of every step (`TapTiming`).
+    @MainActor
+    func testADEV1216_tapTiming() throws {
+        let open = fixtures.tasks.classic.filter { $0.completed != true }
+        guard open.count > 1 else { throw UITestFailure("The run seeded fewer than two open tasks") }
+        let list = fixtures.lists.main
+
+        for run in 1...3 {
+            tapLog = "/tmp/astrid-tap-\(UUID().uuidString).jsonl"
+            let native = try openNative(list: list.id)
+            guard let row = UITestLaunch.waitForCreatedTask(native, titled: open[0].title, timeout: 20) else {
+                throw UITestFailure("The app's list never showed \"\(open[0].title)\"")
+            }
+            settleSidebar(native)
+            try film("tap\(run)first-app", native, { UITestLaunch.tapCenter(row) }, reached: {
+                UITestLaunch.waitForTaskDetail(native, timeout: 10)
+            })
+            native.terminate()
+            attachTapLog("taplog-\(run)-app")
+
+            tapLog = "/tmp/astrid-tap-\(UUID().uuidString).jsonl"
+            let web = try openWeb("/lists/\(list.id)", waitingFor: open[0].title)
+            let first = web.webViews.staticTexts[open[0].title].firstMatch
+            let firstFrame = first.frame
+            try film("tap\(run)first-web", web, { UITestLaunch.tapCenter(first) }, reached: {
+                self.commentComposer(web).waitForExistence(timeout: 10)
+            })
+            // The phone goes back; the iPad closes its pane when the open row is tapped again.
+            let back = web.webViews.buttons["Back to list"].firstMatch
+            if back.exists, back.isHittable {
+                UITestLaunch.tapCenter(back)
+            } else {
+                web.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: firstFrame.midX, dy: firstFrame.midY)).tap()
+            }
+            Thread.sleep(forTimeInterval: 7)  // past the marker's own clearing
+            let second = web.webViews.staticTexts[open[1].title].firstMatch
+            try film("tap\(run)second-web", web, { UITestLaunch.tapCenter(second) }, reached: {
+                self.commentComposer(web).waitForExistence(timeout: 10)
+            })
+            web.terminate()
+            attachTapLog("taplog-\(run)-web")
+        }
+    }
+
+    private var tapLog: String?
+
+    @MainActor
+    private func attachTapLog(_ name: String) {
+        guard let tapLog, let text = try? String(contentsOfFile: tapLog, encoding: .utf8) else {
+            return XCTFail("\(name): the app wrote no tap log")
+        }
+        let log = XCTAttachment(string: text)
+        log.name = name
+        log.lifetime = .keepAlways
+        add(log)
+        try? FileManager.default.removeItem(atPath: tapLog)
+    }
+
     /// Tap the menu button: the sidebar slides in over the list.
     @MainActor
     func testADEV1018_openSidebarMotion() throws {
@@ -873,6 +933,7 @@ final class WebParityCaptureUITests: XCTestCase {
         let app = UITestLaunch.makeApp()
         // `-key value` lands in UserDefaults' argument domain, which `@AppStorage("themeMode")` reads.
         app.launchArguments += [Self.nativeThemeArgument, variant.theme]
+        if let tapLog { app.launchEnvironment["ASTRID_TAP_LOG"] = tapLog }
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
         guard UITestLaunch.waitForTaskList(app, timeout: 20) else {
@@ -960,6 +1021,7 @@ final class WebParityCaptureUITests: XCTestCase {
         let app = UITestLaunch.makeApp()
         app.launchArguments += [Self.urlArgument, path, Self.fullBleedArgument, Self.themeArgument, variant.theme,
                                 Self.watchArgument, text]
+        if let tapLog { app.launchEnvironment["ASTRID_TAP_LOG"] = tapLog }
         app.launch()
         guard app.webViews.firstMatch.waitForExistence(timeout: 20) else {
             capture(app, "web-no-web-view")

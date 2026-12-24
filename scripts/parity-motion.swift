@@ -208,7 +208,29 @@ func compose(recording: URL, began: Double, attachments: URL, out: URL, family: 
         print("\(family): no motion-* marks in \(attachments.path)")
         failed = true
     }
+    // ADEV-1216, measuring only: each side against the finger, from the square the app draws at the
+    // left edge (magenta while the finger is down, green once it lifts).
     for screen in marks.keys.sorted() {
+        for (side, mark) in marks[screen]!.sorted(by: { $0.key < $1.key }) {
+            guard let found = try? frames(of: recording, from: mark.from - lead, to: mark.to + tail), !found.isEmpty else { continue }
+            func dot(_ image: CGImage) -> (r: Int, g: Int, b: Int) {
+                let all = pixels(image), at = ((image.height * 45 / 100 + 2) * image.width + 1) * 4
+                return (Int(all[at]), Int(all[at + 1]), Int(all[at + 2]))
+            }
+            let dots = found.map { (time: $0.time, dot: dot($0.image)) }
+            let down = dots.first { $0.dot.r > 170 && $0.dot.b > 170 && $0.dot.g < 110 }?.time
+            let up = dots.first { $0.dot.g > 170 && $0.dot.r < 110 && $0.dot.b < 110 }?.time
+            let motion = findMotion(found.map { Moment(time: $0.time, small: pixels(scaled($0.image, width: compareWidth))) })
+            func ms(_ a: Double?, _ b: Double?) -> String {
+                guard let a, let b else { return "?" }
+                return "\(Int(((b - a) * 1000).rounded()))"
+            }
+            print("TIMING \(family) \(screen) \(side): down→up \(ms(down, up)), down→first change \(ms(down, motion?.start)), "
+                + "up→first change \(ms(up, motion?.start)), up→rest \(ms(up, motion?.rest)), first change→rest \(ms(motion?.start, motion?.rest)), "
+                + "down seen at epoch \(down.map { String(format: "%.3f", began + $0) } ?? "?")")
+        }
+    }
+    for screen in marks.keys.sorted() where !screen.hasPrefix("tap") {
         guard let app = marks[screen]?["app"], let web = marks[screen]?["web"] else {
             fail(screen, "one side only")
             continue

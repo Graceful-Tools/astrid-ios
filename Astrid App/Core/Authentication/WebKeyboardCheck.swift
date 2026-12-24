@@ -449,6 +449,12 @@ private struct WebKeyboardCheckWebView {
             webConfiguration.userContentController.addUserScript(
                 WKUserScript(source: themeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
+        #if os(iOS)
+        if TapTiming.path != nil {
+            webConfiguration.userContentController.addUserScript(
+                WKUserScript(source: TapTiming.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #endif
         webConfiguration.userContentController.add(coordinator, name: WebKeyboardCheck.viewportHandler)
         let webView = WKWebView(frame: .zero, configuration: webConfiguration)
         webView.isInspectable = true
@@ -534,6 +540,9 @@ private struct WebKeyboardCheckWebView {
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
+            #if os(iOS)
+            if let step = (message.body as? [String: Any])?["tapTiming"] as? [String: Any] { return TapTiming.write(step) }
+            #endif
             if let error = WebKeyboardCheck.pageError(message.body) {
                 DispatchQueue.main.async { self.page.errors = WebKeyboardCheck.appending(error, to: self.page.errors) }
                 return
@@ -563,5 +572,133 @@ private struct WebKeyboardCheckWebView {
             return "load failed: \(error.domain) \(error.code) \(error.localizedDescription)"
         }
     }
+}
+#endif
+
+// ADEV-1216, measuring only, not for main: when a finger lands and lifts, on one clock for the
+// web view and the native app, and each step the page takes after it.
+#if DEBUG && os(iOS)
+import UIKit
+
+@MainActor
+enum TapTiming {
+    static let path = ProcessInfo.processInfo.environment["ASTRID_TAP_LOG"]
+    private static var observer: NSObjectProtocol?
+    private static weak var marker: UIView?
+    private static var clearing: DispatchWorkItem?
+
+    static func start() {
+        guard path != nil, observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(
+            forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { note in
+            MainActor.assumeIsolated {
+                guard let window = note.object as? UIWindow, marker == nil else { return }
+                window.addGestureRecognizer(TapTimingRecognizer(target: nil, action: nil))
+                // Seen in the film, so its frames can be placed against the finger.
+                let square = UIView(frame: CGRect(x: 0, y: window.bounds.height * 0.45, width: 10, height: 10))
+                square.isUserInteractionEnabled = false
+                square.layer.zPosition = 10_000
+                window.addSubview(square)
+                marker = square
+            }
+        }
+    }
+
+    /// `epoch` is the event's own timestamp as wall time; `late` how long after it this ran.
+    static func touch(_ name: String, uptime: TimeInterval, colour: UIColor) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let epoch = Date().timeIntervalSince1970 - (now - uptime)
+        write(["n": "native." + name, "epoch": epoch * 1000, "late": (now - uptime) * 1000])
+        marker?.backgroundColor = colour
+        clearing?.cancel()
+        let clear = DispatchWorkItem { marker?.backgroundColor = .clear }
+        clearing = clear
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: clear)
+    }
+
+    static func write(_ entry: [String: Any]) {
+        guard let path, let data = try? JSONSerialization.data(withJSONObject: entry, options: .sortedKeys) else { return }
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        guard let file = FileHandle(forWritingAtPath: path) else { return }
+        file.seekToEndOfFile()
+        file.write(data + Data("\n".utf8))
+        file.closeFile()
+    }
+
+    /// `n` the step, `now` performance.now() when it was seen, `stamp` the event's own timeStamp.
+    static let script = """
+    (function () {
+      function log(n, stamp, more) {
+        var now = performance.now();
+        var m = { n: n, now: now, epoch: performance.timeOrigin + now };
+        if (typeof stamp === 'number') m.stamp = stamp;
+        if (more) m.more = more;
+        window.webkit.messageHandlers.keyboardCheck.postMessage({ tapTiming: m });
+      }
+      ['pointerdown', 'touchstart', 'pointerup', 'touchend', 'touchcancel', 'mousedown', 'click'].forEach(function (n) {
+        document.addEventListener(n, function (e) {
+          log(n, e.timeStamp);
+          if (n === 'click') {
+            requestAnimationFrame(function () { log('frame1.afterClick'); requestAnimationFrame(function () { log('frame2.afterClick'); }); });
+          }
+        }, { capture: true, passive: true });
+      });
+      var PANEL = '.task-panel-mobile[data-task-pane], .task-panel-desktop', last = null;
+      function look() {
+        var p = document.querySelector(PANEL), c = p ? p.className : null;
+        if (c === last) return;
+        log(last === null ? 'panel.added' : c === null ? 'panel.removed' : 'panel.class', undefined, String(c).slice(0, 160));
+        last = c;
+      }
+      new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel', 'animationstart', 'animationend'].forEach(function (n) {
+        document.addEventListener(n, function (e) {
+          if (e.target && e.target.matches && e.target.matches(PANEL)) log('panel.' + n, e.timeStamp, e.propertyName || e.animationName);
+        }, true);
+      });
+      // Main-thread stalls: a gap between two frames of more than three.
+      var before = performance.now();
+      requestAnimationFrame(function tick() {
+        var t = performance.now();
+        if (t - before > 50) log('stall', undefined, Math.round(t - before) + ' ms');
+        before = t;
+        requestAnimationFrame(tick);
+      });
+      try {
+        new PerformanceObserver(function (list) {
+          list.getEntries().forEach(function (e) {
+            log('resource', e.startTime, Math.round(e.duration) + ' ms ' + e.name.split('?')[0].slice(-90));
+          });
+        }).observe({ type: 'resource', buffered: false });
+      } catch (e) { log('no resource timing'); }
+      window.addEventListener('load', function () {
+        log('load');
+        fetch('/api/health').then(function (r) { return r.json(); }).then(function (j) { log('commit', undefined, j.commitSha); });
+      });
+    })();
+    """
+}
+
+private final class TapTimingRecognizer: UIGestureRecognizer {
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { TapTiming.touch("down", uptime: touch.timestamp, colour: .magenta) }
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { TapTiming.touch("up", uptime: touch.timestamp, colour: .green) }
+        state = .failed
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { TapTiming.touch("cancelled", uptime: touch.timestamp, colour: .green) }
+        state = .failed
+    }
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
 #endif

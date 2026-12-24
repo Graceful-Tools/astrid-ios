@@ -147,7 +147,8 @@ for screen in "${SCREEN_LIST[@]}"; do
     selector="-only-testing:Astrid AppUITests/WebParityCaptureUITests/$test_name"
     case "$screen" in
         collapsed) COLLAPSED_TESTING=("$selector") ;;
-        opendetails|opensidebar|swiperow) MOTION_TESTING+=("$selector") ;;
+        opendetails) MOTION_TESTING+=("$selector" "-only-testing:Astrid AppUITests/WebParityCaptureUITests/testADEV1216_tapTiming") ;;
+        opensidebar|swiperow) MOTION_TESTING+=("$selector") ;;
         *) ONLY_TESTING+=("$selector") ;;
     esac
     case "$screen" in
