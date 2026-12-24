@@ -8,8 +8,8 @@
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
 //  puts each pair side by side with a difference image and a score. Screens: list, task details,
 //  project board, settings, the open sidebar, quick add with the keyboard up, the sheet behind
-//  quick add's checkbox, the details' assignee, due, time, repeat and list pickers, and a list with
-//  no tasks (`--screens` picks some).
+//  quick add's checkbox, the details' assignee, due, time, repeat and list pickers, a list with
+//  no tasks, My Tasks, and an iPad on its side with its sidebar hidden (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -434,6 +434,84 @@ final class WebParityCaptureUITests: XCTestCase {
                 capture(web, "\(screen)-web-unreached")
                 throw UITestFailure("The web's sidebar never opened")
             }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// My Tasks: what is assigned to the run's person, whatever list it is on.
+    @MainActor
+    func testADEV1018_myTasks() throws {
+        let task = try openTask()
+
+        eachVariant { variant in
+            let screen = variant.screen("mytasks")
+            let native = try openNativeSidebar()
+            let row = native.descendants(matching: .any).matching(identifier: "sidebar.myTasks").firstMatch
+            guard waitUntilHittable(row) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's sidebar never showed My Tasks")
+            }
+            row.tap()
+            settleSidebar(native)
+            // The page's own title, so a list left open from another screen cannot pass for it.
+            let title = native.descendants(matching: .any)
+                .matching(identifier: UITestLaunch.taskListTitleIdentifier).firstMatch
+            guard native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 20),
+                  title.exists, title.label.contains("My Tasks") else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's My Tasks never showed \"\(task.title)\" (title: \(title.exists ? title.label : "none"))")
+            }
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/", waitingFor: task.title)
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The run's list with the sidebar beside it hidden. Only an iPad on its side keeps one beside
+    /// the list; anywhere else it is a drawer, closed in `list`. Both sides are put back after.
+    @MainActor
+    func testADEV1018_collapsedSidebar() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            guard variant.landscape else { return }
+            let screen = variant.screen("collapsed")
+            // Its sidebar is open: `openNative` opens it to choose the list.
+            let native = try openNative(list: list.id)
+            guard native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list never showed \"\(task.title)\"")
+            }
+            let menu = native.buttons["taskList.menu"].firstMatch
+            UITestLaunch.tapCenter(menu)
+            settleSidebar(native)
+            guard contentIsShowing(native) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's sidebar never closed")
+            }
+            capture(native, "\(screen)-app")
+            // The app remembers a hidden sidebar (`iPadSidebarHidden`); leave it as it was.
+            showSidebar(native)
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            // en.json `navigation.hideSidebar`, `navigation.showSidebar`.
+            let hide = web.webViews.buttons["Hide sidebar"].firstMatch
+            guard waitUntilHittable(hide, timeout: 15) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's sidebar has no button to hide it (\(watchLine(web)))")
+            }
+            UITestLaunch.tapCenter(hide)
+            guard waitUntilHittable(web.webViews.buttons["Show sidebar"].firstMatch), !webSidebarIsShowing(web) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's sidebar never closed (\(watchLine(web)))")
+            }
+            // Its page data is gone with the web view, so nothing to put back.
             capture(web, "\(screen)-web")
             web.terminate()
         }
