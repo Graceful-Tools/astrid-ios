@@ -242,12 +242,6 @@ enum BuiltInModel: String, CaseIterable {
             isHarnessOnly ? [.user, .off] : AgentOwnership.allCases
         }
 
-        /// The transports offered under "I run it". A harness-only agent has exactly one, so the
-        /// picker is not a choice and the view does not draw it.
-        var availableTransports: [AgentSelfTransport] {
-            isHarnessOnly ? [.polling] : AgentSelfTransport.allCases
-        }
-
         static let all: [AgentRuntimeRow] = [
             AgentRuntimeRow(
                 id: "claude",

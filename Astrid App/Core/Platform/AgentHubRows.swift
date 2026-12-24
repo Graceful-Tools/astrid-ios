@@ -159,7 +159,7 @@ struct GitHubConnectionSection: View {
         if let status {
             VStack(alignment: .leading, spacing: 2) {
                 Text(NSLocalizedString(
-                    status.isGitHubConnected ? "settings.agents.github.connected" : "settings.agents.github.not_connected",
+                    status.isGitHubConnected ? "agents.status.connected" : "agents.status.not_connected",
                     comment: ""
                 ))
                 if status.isGitHubConnected {
@@ -169,7 +169,7 @@ struct GitHubConnectionSection: View {
                 }
             }
         } else if failed {
-            Text(NSLocalizedString("settings.agents.github.not_connected", comment: ""))
+            Text(NSLocalizedString("agents.status.not_connected", comment: ""))
         } else {
             ProgressView().controlSize(.small)
         }

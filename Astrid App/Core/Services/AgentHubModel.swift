@@ -76,10 +76,6 @@ final class AgentHubModel: ObservableObject {
         mode(for: row).ownership
     }
 
-    func transport(for row: AgentRuntimeRow) -> AgentSelfTransport? {
-        AgentSelfTransport(mode: mode(for: row))
-    }
-
     /// "Needs setup" — only "Astrid runs it" needs a credential: a key for key providers, the
     /// GitHub OAuth grant for Copilot. The user's own runtime never needs one here.
     func isConfigured(_ row: AgentRuntimeRow) -> Bool {
@@ -150,7 +146,7 @@ final class AgentHubModel: ObservableObject {
         }
     }
 
-    // MARK: Ownership and transport
+    // MARK: Ownership
 
     /// Apply an ownership choice. Returns whether a write happened.
     @discardableResult
@@ -158,15 +154,6 @@ final class AgentHubModel: ObservableObject {
         guard let mode = AgentOwnership.modeToWrite(selecting: ownership, current: mode(for: row)) else {
             return false
         }
-        await setMode(mode, for: row)
-        return true
-    }
-
-    /// Apply a transport choice under "I run it". `sse` stores nothing — the view hands over to
-    /// the Custom Agents section. Returns whether a write happened.
-    @discardableResult
-    func select(_ transport: AgentSelfTransport, for row: AgentRuntimeRow) async -> Bool {
-        guard let mode = transport.mode, mode != self.mode(for: row) else { return false }
         await setMode(mode, for: row)
         return true
     }

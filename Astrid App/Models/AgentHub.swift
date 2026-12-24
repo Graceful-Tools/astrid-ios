@@ -2,7 +2,7 @@
 //  The ownership-first model behind the Agent Hub on iOS and Mac (AITD-297).
 //
 //  Mirrors astrid-web components/agent-hub.tsx. Per provider row the FIRST question is who owns
-//  the runtime — Astrid, the user, or nobody — and only under "I run it" does a transport appear.
+//  the runtime — Astrid, the user, or nobody.
 //  Storage stays the explicit four-state `AgentExecutionMode` (api | polling | webhook | off);
 //  ownership is DERIVED for display and is never written to the server. Pull and push fail
 //  differently, which is why the wire keeps polling and webhook distinct.
@@ -12,12 +12,13 @@ import Foundation
 
 // MARK: - Ownership
 
-/// Who operates the runtime. Presentation only — see the file header.
+/// Who operates the runtime. Presentation only — see the file header. The order is the one the
+/// choice is drawn in, on web too (ADEV-1221).
 enum AgentOwnership: String, CaseIterable, Identifiable {
-    /// Astrid runs it server-side with the provider's credential.
-    case astrid
     /// The user runs it: a polling harness or a webhook server they host.
     case user
+    /// Astrid runs it server-side with the provider's credential.
+    case astrid
     /// Out of every picker; saved keys and settings are kept.
     case off
 
@@ -54,7 +55,7 @@ enum AgentOwnership: String, CaseIterable, Identifiable {
     ///
     /// `nil` means nothing changes — in particular re-selecting "I run it" must not clobber a
     /// webhook transport the user already chose. Entering "I run it" from api/off writes
-    /// `polling`, the web's default transport; the transport picker then refines it.
+    /// `polling`, as web does. A webhook server is made from Add > Something else (ADEV-1222).
     static func modeToWrite(selecting ownership: AgentOwnership, current: AgentExecutionMode) -> AgentExecutionMode? {
         switch ownership {
         case .astrid:
@@ -74,44 +75,28 @@ extension AgentExecutionMode {
     static let unset: AgentExecutionMode = .polling
 }
 
-// MARK: - Transport under "I run it"
+// MARK: - The row's one button
 
-/// The transports offered once the user owns the runtime. `polling` and `webhook` are stored
-/// modes; `sse` is not a per-provider mode at all — a Custom Agent is its own identity, so that
-/// option hands over to the Custom Agents section.
-enum AgentSelfTransport: String, CaseIterable, Identifiable {
-    case polling
-    case webhook
-    case sse
+/// What an agent row's button does (ADEV-1222): Connect opens the setup steps, Manage what is
+/// already set up.
+enum AgentRowAction: Equatable {
+    case connect
+    case manage
 
-    var id: String { rawValue }
-
-    init?(mode: AgentExecutionMode) {
-        switch mode {
-        case .polling: self = .polling
-        case .webhook: self = .webhook
-        case .api, .off: return nil
-        }
-    }
-
-    /// The execution mode this transport stores, or nil for the Custom Agent hand-off.
-    var mode: AgentExecutionMode? {
-        switch self {
-        case .polling: return .polling
-        case .webhook: return .webhook
-        case .sse: return nil
+    /// The button to show, or nil for none: Off has nothing to set up, and when Astrid runs it
+    /// without a key the row asks for the key itself.
+    static func offered(ownership: AgentOwnership, connected: Bool) -> AgentRowAction? {
+        switch ownership {
+        case .off: return nil
+        case .astrid: return connected ? .manage : nil
+        case .user: return connected ? .manage : .connect
         }
     }
 
     var localizedLabel: String {
-        NSLocalizedString("settings.agents.transport.\(rawValue)", comment: "")
-    }
-
-    var systemImage: String {
         switch self {
-        case .polling: return "terminal"
-        case .webhook: return "point.3.connected.trianglepath.dotted"
-        case .sse: return "antenna.radiowaves.left.and.right"
+        case .connect: return NSLocalizedString("settings.agents_connections.connect", comment: "")
+        case .manage: return NSLocalizedString("settings.agents_connections.manage", comment: "")
         }
     }
 }
