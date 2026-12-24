@@ -22,4 +22,14 @@ final class SharedDesignViewsTests: XCTestCase {
         _ = BoardHeaderBadge { Text(verbatim: "3") }
         _ = AstridSpeechBubble(message: "Nothing here", density: .regular)
     }
+
+    func testADEV1182_emptyMessagesMatchTheListsAstridExceptInTheNarrowPaneBesideABoard() {
+        XCTAssertEqual(ChatPanelView.emptyDensity(width: nil), .regular)
+        XCTAssertEqual(ChatPanelView.emptyDensity(width: 402), .regular, "an iPhone")
+        // An iPad mini in portrait: the list and its messages take half each.
+        let besideList = iPadPaneLayout.widths(total: 744, columns: 2, showsMessages: true, besideBoard: false)
+        XCTAssertEqual(ChatPanelView.emptyDensity(width: besideList.messages), .regular)
+        let besideBoard = iPadPaneLayout.widths(total: 820, columns: 2, showsMessages: true, besideBoard: true)
+        XCTAssertEqual(ChatPanelView.emptyDensity(width: besideBoard.messages), .compact)
+    }
 }
