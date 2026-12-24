@@ -87,27 +87,29 @@ final class AssigneeOptionsTests: XCTestCase {
                        "a hydrated roster is the answer; the fallback is only for an empty one")
     }
 
-    // MARK: - ADEV-1190: list members and connected agents, nobody else
+    // MARK: - ADEV-1190: on a list, the agents added to it, nobody else
 
-    /// The pickers listed every agent on the account, "Connect to use" on the ones with no
-    /// connection. Such an agent is offered only where it is a member of the task's list. Quick add,
-    /// task details and the quick task update all ask this question.
-    func testADEV1190AnUnconnectedAgentIsOfferedOnlyWhereItIsAMember() {
+    /// The pickers offered every connected agent on the account: on a list with Claude and Muse, Jon
+    /// saw Codex and Custom Agent too. An agent is offered only where it is a member of the task's
+    /// list; a task on no list offers the connected ones. Quick add, task details and the quick task
+    /// update all ask this question.
+    func testADEV1190AnAgentIsOfferedOnlyWhereItIsAMember() {
         func agent(_ id: String, connected: Bool) -> User {
             var agent = user(id, id, agent: true)
             agent.isConnected = connected
             return agent
         }
         let me = user("me", "Jon")
-        let agents = [agent("claude", connected: false), agent("codex", connected: false),
-                      agent("neo", connected: true)]
-        let lists = [list("l", owner: me, members: [user("claude", "claude", agent: true)]),
+        let agents = [agent("claude", connected: true), agent("codex", connected: true),
+                      agent("muse", connected: false), agent("neo", connected: false)]
+        let lists = [list("l", owner: me, members: [user("claude", "claude", agent: true),
+                                                    user("muse", "muse", agent: true)]),
                      list("other", owner: me, members: [user("codex", "codex", agent: true)])]
 
         XCTAssertEqual(build(availableLists: lists, taskListIds: ["l"], aiAgents: agents, currentUser: me).map(\.id),
-                       ["claude", "neo", "me"])
+                       ["claude", "muse", "me"])
         XCTAssertEqual(build(availableLists: lists, taskListIds: [], aiAgents: agents, currentUser: me).map(\.id),
-                       ["neo", "me"], "a task on no list")
+                       ["claude", "codex", "me"], "a task on no list")
     }
 
     // MARK: - THE BUG
@@ -146,7 +148,7 @@ final class AssigneeOptionsTests: XCTestCase {
         let me = user("me", "Jon")
         let mate = user("dana", "Dana")
         let agent = user("agent-claude", "Claude", agent: true)
-        let l = list("project-list", owner: me, members: [mate])
+        let l = list("project-list", owner: me, members: [mate, agent])
 
         let options = build(availableLists: [l],
                                             taskListIds: ["project-list"],
@@ -162,10 +164,11 @@ final class AssigneeOptionsTests: XCTestCase {
     /// stating it here is what stops one surface sorting differently.
     func testAgentsComeFirstThenYouThenTheRestByName() {
         let me = user("me", "Jon")
+        let agents = [user("agent-b", "Beta", agent: true), user("agent-a", "Alpha", agent: true)]
         let options = build(
-            availableLists: [list("l", owner: me, members: [user("zoe", "Zoe"), user("amy", "Amy")])],
+            availableLists: [list("l", owner: me, members: [user("zoe", "Zoe"), user("amy", "Amy")] + agents)],
             taskListIds: ["l"],
-            aiAgents: [user("agent-b", "Beta", agent: true), user("agent-a", "Alpha", agent: true)],
+            aiAgents: agents,
             currentUser: me)
 
         XCTAssertEqual(options.map(\.id), ["agent-a", "agent-b", "me", "amy", "zoe"])
@@ -196,10 +199,11 @@ final class AssigneeOptionsTests: XCTestCase {
     /// This is the whole rule in one assertion, so a change here is a change to three platforms.
     func testAITD401_TheOrderIsAgentsThenYouThenEveryoneAlphabetically() {
         let me = user("me", "Zoe")
+        let agents = [user("agent-codex", "Codex", agent: true),
+                      user("agent-claude", "Claude", agent: true)]
         let options = build(
-            roster: [user("u-adam", "Adam"), me, user("u-bea", "Bea")],
-            aiAgents: [user("agent-codex", "Codex", agent: true),
-                       user("agent-claude", "Claude", agent: true)],
+            roster: [user("u-adam", "Adam"), me, user("u-bea", "Bea")] + agents,
+            aiAgents: agents,
             currentUser: me)
 
         XCTAssertEqual(options.map(\.id),

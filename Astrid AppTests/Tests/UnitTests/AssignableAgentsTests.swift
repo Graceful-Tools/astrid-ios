@@ -36,11 +36,13 @@ final class AssignableAgentsTests: DefaultsTestCase {
         AssignableAgents(cache: pickerCache, search: search)
     }
 
-    /// What the core offers a picker holding `agents`, on a list that has Claude as a member: each
-    /// id, and whether it can be picked. Gemini is neither connected nor a member (ADEV-1190).
+    /// What the core offers a picker holding `agents`, on a list that has Claude and Neo as members:
+    /// each id, and whether it can be picked. Gemini is not a member (ADEV-1190).
     private func offered(_ agents: [User]) throws -> [String] {
         var list = TaskList(id: "l", name: "List")
-        list.listMembers = [ListMember(id: "lm", listId: "l", userId: "claude", role: "MEMBER", user: nil)]
+        list.listMembers = ["claude", "neo"].map {
+            ListMember(id: "lm-\($0)", listId: "l", userId: $0, role: "MEMBER", user: nil)
+        }
         let session = try CoreBoardFixture.session(lists: [list], projects: [])
         let question = AssigneeQuestion(listIds: ["l"], agents: agents, currentUser: me)
         let answer = try CoreRowsFixture.wait(session, question.command, as: AssigneeAnswer.self)
