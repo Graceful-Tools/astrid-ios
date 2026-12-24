@@ -456,6 +456,45 @@ final class E2EJourneyUITests: XCTestCase {
         }
     }
 
+    // MARK: - 15. Settings rows, empty messages
+
+    /// The names in Settings' Exploratory Features all start at the same place (ADEV-1182).
+    @MainActor
+    func test15_ADEV1182_settingsRowNamesLineUp() throws {
+        try launchSignedIn()
+        try openSidebar()
+        try element("sidebar.settings").tap()
+        _ = try element("settings.profile")
+
+        // UI tests run in English. The last two rows depend on what the server offers.
+        let reference = app.staticTexts["Agents & Connections"].firstMatch
+        let reminders = app.staticTexts["Apple Reminders"].firstMatch
+        var swipes = 0
+        while !(reference.exists && reminders.exists) && swipes < 4 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(reference.exists && reminders.exists, "Settings shows its Exploratory Features")
+        attachScreenshot("ADEV-1182 settings")
+        for name in ["Apple Reminders", "GitHub Issues", "Google Tasks"] {
+            let row = app.staticTexts[name].firstMatch
+            guard row.exists else { continue }
+            XCTAssertEqual(row.frame.minX, reference.frame.minX, accuracy: 1, "\"\(name)\" is out of line")
+        }
+    }
+
+    /// A list with no messages shows Astrid and her speech bubble, as the Mac and web do (ADEV-1182).
+    @MainActor
+    func test16_ADEV1182_emptyMessagesShowAstrid() throws {
+        let board = try XCTUnwrap(fixtures.lists.board, "the run seeds a board")
+        try launchSignedIn()
+        try openList(board.id)
+        try switchView(to: "Messages")
+        let words = try element("emptyState.chatEmpty")
+        attachScreenshot("ADEV-1182 empty messages")
+        XCTAssertEqual(words.label, "No messages yet")
+    }
+
     // MARK: - Steps
 
     /// Show the open list as `view` ("List", "Board" or "Messages"), from the header's menu.

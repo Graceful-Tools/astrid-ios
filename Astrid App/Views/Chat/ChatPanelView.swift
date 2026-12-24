@@ -7,6 +7,7 @@ private let logger = Logger(subsystem: Brand.logSubsystem, category: "ChatPanel"
 /// Main chat panel for a list — resolves channel, displays messages, handles input
 struct ChatPanelView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ThemedPalette private var palette
     @AppStorage("themeMode") private var themeMode: String = "ocean"
     let listId: String
@@ -116,17 +117,13 @@ struct ChatPanelView: View {
                 // Messages
                 if messages.isEmpty && !chatService.isLoading {
                     Spacer()
-                    VStack(spacing: Theme.spacing8) {
-                        Image(systemName: "bubble.left.and.bubble.right")
-                            .font(.system(size: 40))
-                            .foregroundColor(palette.textMuted.opacity(0.5))
-                        Text(NSLocalizedString("chat.empty", comment: "No messages yet"))
-                            .font(Theme.Typography.body())
-                            .foregroundColor(palette.textMuted)
-                        Text(NSLocalizedString("chat.empty.hint", comment: "Start a conversation or @mention an AI agent"))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(palette.textMuted.opacity(0.7))
-                    }
+                    // Astrid says it, as on the Mac (`MacEmptyCopy.chatEmpty`) and the web (ADEV-1182).
+                    // The iPad's pane beside the list is narrow, so it takes the Mac's smaller art.
+                    AstridSpeechBubble(message: NSLocalizedString("chat.empty", comment: "No messages yet"),
+                                       detail: NSLocalizedString("chat.empty.hint", comment: "Start a conversation or @mention an AI agent"),
+                                       density: horizontalSizeClass == .regular ? .compact : .regular,
+                                       messageIdentifier: "emptyState.chatEmpty")
+                        .padding(.horizontal, Theme.spacing24)
                     Spacer()
                 } else {
                     ChatMessageListView(

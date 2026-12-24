@@ -315,6 +315,9 @@ const trips = {
     'Astrid Mac/App/MacRootView.swift': 'struct MacRootView {}\n',
     'Astrid Mac/Views/MacListMenu.swift': 'Label(title, systemImage: Self.symbol)\n    .foregroundStyle(filtered ? AnyShapeStyle(palette.accentInk) : AnyShapeStyle(.primary))\n',
   }),
+  'settings-rows-use-label': () => fixture({
+    'Astrid App/Views/Settings/SettingsView.swift': 'HStack {\n    // the icon\n    Image(systemName: "checklist")\n    Text("Apple Reminders")\n}\nLabel("Agents", systemImage: "cpu")\nHStack {\n    Label("Last sync", systemImage: "clock")\n    Image(systemName: "chevron.right")\n}\nHStack(spacing: 4) {\n    Image(systemName: "person.2.fill")\n}\n// HStack { Image(systemName: "x") }\n',
+  }),
   'title-chips-shared': () => fixture({
     'Astrid App/Views/Tasks/TaskRowView.swift': '// ClosedReason.chipLabelKey was drawn inline here\nTaskTitleChips(task: task, muted: m)\ntitleChip(ClosedReason.chipLabelKey, identifier: "x")\n',
     'Astrid App/Views/Components/TaskTitleChips.swift': 'if let label = task.remote?.chipLabel {}\nlet k = TaskSyncState.chipLabelKey(for: mark)\n',
@@ -419,6 +422,11 @@ test('ADEV-1165 settings-gear-one-colour flags a gear tinted by state on iOS and
   const found = violations(trips['settings-gear-one-colour'](), 'settings-gear-one-colour')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
     'Astrid App/Views/Tasks/TaskListView.swift:5', 'Astrid Mac/Views/MacListMenu.swift:2'])
+})
+
+test('ADEV-1182 settings-rows-use-label flags a row that lays out its own icon, never a Label, a trailing icon or a section header', () => {
+  const found = violations(trips['settings-rows-use-label'](), 'settings-rows-use-label')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Settings/SettingsView.swift:1'])
 })
 
 test('ADEV-955 board-card-meta-shared flags a card meta row built from the helpers, never BoardCardMeta, an item view or a comment', () => {

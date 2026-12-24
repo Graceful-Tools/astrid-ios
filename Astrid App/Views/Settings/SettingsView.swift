@@ -45,16 +45,16 @@ struct SettingsView: View {
                     if !authManager.isLocalOnlyMode, let user = authManager.currentUser {
                         Section {
                             NavigationLink(destination: LazyView { UserProfileView(userId: user.id) }) {
-                                HStack {
-                                    Image(systemName: "person.crop.circle")
-                                        .foregroundColor(Theme.accent)
-                                        .frame(width: 24)
+                                Label {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(user.displayName)
                                         Text(NSLocalizedString("profile.title", comment: "Profile"))
                                             .font(Theme.Typography.caption1())
                                             .foregroundColor(palette.textSecondary)
                                     }
+                                } icon: {
+                                    Image(systemName: "person.crop.circle")
+                                        .foregroundColor(Theme.accent)
                                 }
                             }
                             .accessibilityIdentifier("settings.profile")
@@ -88,10 +88,11 @@ struct SettingsView: View {
                     }
 
                     NavigationLink(destination: LazyView { AppleRemindersSettingsView() }) {
-                        HStack {
+                        Label {
+                            Text(NSLocalizedString("apple_reminders", comment: ""))
+                        } icon: {
                             Image(systemName: "checklist")
                                 .foregroundColor(Theme.accent)
-                            Text(NSLocalizedString("apple_reminders", comment: ""))
                         }
                     }
 
@@ -99,10 +100,11 @@ struct SettingsView: View {
                     // its routes 404 there. Task 97208a72.
                     if serverCapabilities.capabilities.sync.githubIssues {
                         NavigationLink(destination: LazyView { GitHubSyncSettingsView() }) {
-                            HStack {
+                            Label {
+                                Text("GitHub Issues")
+                            } icon: {
                                 Image(systemName: "chevron.left.forwardslash.chevron.right")
                                     .foregroundColor(palette.categoryPurpleInk)
-                                Text("GitHub Issues")
                             }
                         }
                     }
@@ -111,10 +113,11 @@ struct SettingsView: View {
                     // service the deployment does not ship.
                     if serverCapabilities.capabilities.sync.googleTasks && featureFlags.isEnabled(.googleTasks) {
                         NavigationLink(destination: LazyView { GoogleTasksSettingsView() }) {
-                            HStack {
+                            Label {
+                                Text("Google Tasks")
+                            } icon: {
                                 Image(systemName: "checkmark.circle.badge.questionmark")
                                     .foregroundColor(.green)
-                                Text("Google Tasks")
                             }
                         }
                     }
@@ -151,11 +154,14 @@ struct SettingsView: View {
                     // Health readout from the core's journal: a refused write is a dropped one.
                     if let s = outboxStats {
                         HStack {
-                            Image(systemName: s.isHealthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                                .foregroundColor(s.isHealthy ? .green : .orange)
-                            Text("\(s.completed) synced · \(s.pending + s.running) in-flight · \(s.failed) dropped")
-                                .font(Theme.Typography.caption2())
-                                .foregroundColor(palette.textSecondary)
+                            Label {
+                                Text("\(s.completed) synced · \(s.pending + s.running) in-flight · \(s.failed) dropped")
+                                    .font(Theme.Typography.caption2())
+                                    .foregroundColor(palette.textSecondary)
+                            } icon: {
+                                Image(systemName: s.isHealthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                                    .foregroundColor(s.isHealthy ? .green : .orange)
+                            }
                             Spacer()
                             Button("Refresh") { _Concurrency.Task { outboxStats = await JournalStats.load() } }
                                 .font(Theme.Typography.caption2())
@@ -235,10 +241,7 @@ struct SettingsView: View {
                     Button {
                         triggerLovePrompt()
                     } label: {
-                        HStack {
-                            Image(systemName: "heart.fill")
-                                .foregroundColor(.pink)
-                                .frame(width: 24)
+                        Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(Brand.localized("debug.test_love_prompt"))
                                     .font(Theme.Typography.body())
@@ -247,6 +250,9 @@ struct SettingsView: View {
                                     .font(Theme.Typography.caption2())
                                     .foregroundColor(palette.textSecondary)
                             }
+                        } icon: {
+                            Image(systemName: "heart.fill")
+                                .foregroundColor(.pink)
                         }
                     }
                     .buttonStyle(.plain)
@@ -254,10 +260,7 @@ struct SettingsView: View {
                     Button {
                         resetPromptTracking()
                     } label: {
-                        HStack {
-                            Image(systemName: "arrow.counterclockwise")
-                                .foregroundColor(Theme.accent)
-                                .frame(width: 24)
+                        Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(NSLocalizedString("debug.reset_prompt_tracking", comment: ""))
                                     .font(Theme.Typography.body())
@@ -266,6 +269,9 @@ struct SettingsView: View {
                                     .font(Theme.Typography.caption2())
                                     .foregroundColor(palette.textSecondary)
                             }
+                        } icon: {
+                            Image(systemName: "arrow.counterclockwise")
+                                .foregroundColor(Theme.accent)
                         }
                     }
                     .buttonStyle(.plain)
@@ -275,10 +281,7 @@ struct SettingsView: View {
                 // Account section
                 Section(NSLocalizedString("account", comment: "")) {
                     NavigationLink(destination: LazyView { AccountSettingsView() }) {
-                        HStack {
-                            Image(systemName: "person.circle")
-                                .foregroundColor(Theme.accent)
-                                .frame(width: 24)
+                        Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(NSLocalizedString("account_access", comment: ""))
                                     .font(Theme.Typography.body())
@@ -287,6 +290,9 @@ struct SettingsView: View {
                                     .font(Theme.Typography.caption2())
                                     .foregroundColor(palette.textSecondary)
                             }
+                        } icon: {
+                            Image(systemName: "person.circle")
+                                .foregroundColor(Theme.accent)
                         }
                     }
                     SettingsServerRows()
@@ -421,11 +427,13 @@ private struct SettingsServerRows: View {
     var body: some View {
         if switcher.isCustom {
             HStack {
-                Image(systemName: "server.rack")
-                    .foregroundColor(Theme.accent)
-                    .frame(width: 24)
-                Text(NSLocalizedString("server.settings_title", comment: ""))
-                    .foregroundColor(palette.textPrimary)
+                Label {
+                    Text(NSLocalizedString("server.settings_title", comment: ""))
+                        .foregroundColor(palette.textPrimary)
+                } icon: {
+                    Image(systemName: "server.rack")
+                        .foregroundColor(Theme.accent)
+                }
                 Spacer()
                 Text(switcher.currentHost)
                     .foregroundColor(palette.textSecondary)
@@ -612,16 +620,18 @@ private struct SettingsContactsSection: View {
             } else if contactsService.authorizationStatus == .denied {
                 Button { openContactsSettings() } label: {
                     HStack {
-                        Image(systemName: "person.crop.circle.badge.exclamationmark")
-                            .foregroundColor(.orange)
-                            .frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(NSLocalizedString("contacts.access_required", comment: ""))
-                                .font(Theme.Typography.body())
-                                .foregroundColor(palette.textPrimary)
-                            Text(NSLocalizedString("contacts.open_settings_prompt", comment: ""))
-                                .font(Theme.Typography.caption2())
-                                .foregroundColor(palette.textSecondary)
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(NSLocalizedString("contacts.access_required", comment: ""))
+                                    .font(Theme.Typography.body())
+                                    .foregroundColor(palette.textPrimary)
+                                Text(NSLocalizedString("contacts.open_settings_prompt", comment: ""))
+                                    .font(Theme.Typography.caption2())
+                                    .foregroundColor(palette.textSecondary)
+                            }
+                        } icon: {
+                            Image(systemName: "person.crop.circle.badge.exclamationmark")
+                                .foregroundColor(.orange)
                         }
                         Spacer()
                         Image(systemName: "arrow.up.forward.app")
@@ -633,16 +643,18 @@ private struct SettingsContactsSection: View {
             } else {
                 Button { requestContactsAccess() } label: {
                     HStack {
-                        Image(systemName: "person.crop.circle.badge.plus")
-                            .foregroundColor(Theme.accent)
-                            .frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(NSLocalizedString("contacts.add_collaborators", comment: ""))
-                                .font(Theme.Typography.body())
-                                .foregroundColor(palette.textPrimary)
-                            Text(NSLocalizedString("contacts.upload_for_collaboration", comment: ""))
-                                .font(Theme.Typography.caption2())
-                                .foregroundColor(palette.textSecondary)
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(NSLocalizedString("contacts.add_collaborators", comment: ""))
+                                    .font(Theme.Typography.body())
+                                    .foregroundColor(palette.textPrimary)
+                                Text(NSLocalizedString("contacts.upload_for_collaboration", comment: ""))
+                                    .font(Theme.Typography.caption2())
+                                    .foregroundColor(palette.textSecondary)
+                            }
+                        } icon: {
+                            Image(systemName: "person.crop.circle.badge.plus")
+                                .foregroundColor(Theme.accent)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
