@@ -21,7 +21,7 @@
 # Interactions, on the iPhone and iPad: `opendetails` (tap a task), `opensidebar` (tap the menu
 # button) and `swiperow` (drag a task row left and let go before it deletes). The simulator films
 # them, and `scripts/parity-motion.swift` writes the frames, app above web, with how long each side
-# took to come to rest. They have no match score, and run in ocean, upright, whatever the variants.
+# took to come to rest from the finger lifting (ADEV-1219). They have no match score, and run in ocean, upright, whatever the variants.
 #
 # Every variant: the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,

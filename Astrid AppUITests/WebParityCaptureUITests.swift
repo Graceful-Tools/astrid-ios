@@ -597,12 +597,37 @@ final class WebParityCaptureUITests: XCTestCase {
 
     // `scripts/parity-check.sh` films the simulator while these run, and `scripts/parity-motion.swift`
     // cuts the frames around each `motion-<screen>-<side>` mark. The script runs them in ocean, upright.
+    // Both sides launch with the app's finger marker, which the film is timed from (ADEV-1219).
+
+    /// Must match `UITestSession.fingerMarkerArgument`.
+    static let fingerMarkerArgument = "-uiTestFingerMarker"
+
+    /// Set by the filmed tests, so that `openNative` and `openWeb` launch with the marker.
+    private var filming = false
+
+    /// The web has been opened and used once in this run.
+    private static var webIsWarm = false
+
+    /// Open the web and tap a task, unfilmed, once a run. Its first tap after an install answered up
+    /// to 230 ms later than its next one (ADEV-1216), and the app is always launched before it is filmed.
+    @MainActor
+    private func warmUpWeb(_ task: UITestFixtures.TaskRef) throws {
+        guard !Self.webIsWarm else { return }
+        let web = try openWeb("/lists/\(fixtures.lists.main.id)", waitingFor: task.title)
+        Thread.sleep(forTimeInterval: settle)
+        UITestLaunch.tapCenter(web.webViews.staticTexts[task.title].firstMatch)
+        _ = commentComposer(web).waitForExistence(timeout: 10)
+        web.terminate()
+        Self.webIsWarm = true
+    }
 
     /// Tap a task: its details open.
     @MainActor
     func testADEV1018_openDetailsMotion() throws {
         let task = try openTask()
         let list = fixtures.lists.main
+        filming = true
+        try warmUpWeb(task)
 
         eachVariant { variant in
             let screen = variant.screen("opendetails")
@@ -631,6 +656,8 @@ final class WebParityCaptureUITests: XCTestCase {
     func testADEV1018_openSidebarMotion() throws {
         let task = try openTask()
         let list = fixtures.lists.main
+        filming = true
+        try warmUpWeb(task)
 
         eachVariant { variant in
             let screen = variant.screen("opensidebar")
@@ -664,6 +691,8 @@ final class WebParityCaptureUITests: XCTestCase {
     func testADEV1018_swipeRowMotion() throws {
         let task = try openTask()
         let list = fixtures.lists.main
+        filming = true
+        try warmUpWeb(task)
 
         eachVariant { variant in
             let screen = variant.screen("swiperow")
@@ -873,6 +902,7 @@ final class WebParityCaptureUITests: XCTestCase {
         let app = UITestLaunch.makeApp()
         // `-key value` lands in UserDefaults' argument domain, which `@AppStorage("themeMode")` reads.
         app.launchArguments += [Self.nativeThemeArgument, variant.theme]
+        if filming { app.launchArguments.append(Self.fingerMarkerArgument) }
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
         guard UITestLaunch.waitForTaskList(app, timeout: 20) else {
@@ -960,6 +990,7 @@ final class WebParityCaptureUITests: XCTestCase {
         let app = UITestLaunch.makeApp()
         app.launchArguments += [Self.urlArgument, path, Self.fullBleedArgument, Self.themeArgument, variant.theme,
                                 Self.watchArgument, text]
+        if filming { app.launchArguments.append(Self.fingerMarkerArgument) }
         app.launch()
         guard app.webViews.firstMatch.waitForExistence(timeout: 20) else {
             capture(app, "web-no-web-view")

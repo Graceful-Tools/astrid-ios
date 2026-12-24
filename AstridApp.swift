@@ -14,6 +14,9 @@ struct AstridApp: App {
     init() {
         FeatureFlagService.recordAppLaunch()
         AppLog.debug("🚀 [AstridApp] App launching...")
+        #if DEBUG
+        UITestFingerMarker.startIfAsked()
+        #endif
         AppLog.debug("📍 [AstridApp] Init started - about to configure app...")
 
         // Configure localization FIRST before any UI strings are loaded
