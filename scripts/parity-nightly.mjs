@@ -16,6 +16,9 @@
 // so a slow slide still adds up to a finding. A score cannot say what already differed on the
 // first night: those differences are found by looking at the pictures.
 //
+// A screen that had a score and is missing tonight, though its device ran, gets a task too, once until
+// it is captured again. A device that captured nothing (a locked Mac) is a failed run instead.
+//
 // The board hears about the first night, a night that filed something, and a failure that is new.
 // Ends with one RESULT: line, or prints nothing at all when --if-due and not due.
 import { execFile, spawn } from 'node:child_process';
@@ -87,10 +90,33 @@ export function taskFor(screen, drops, out) {
   };
 }
 
-export function message({ first, filed, unfiled, failure, count, out }) {
+/** The screens (as keys) with an accepted score that `scores` lacks, though their device ran. */
+export function lostScreens(missing, scores) {
+  const ran = new Set(Object.keys(scores).map(key => key.split(' ')[0]));
+  return missing.filter(key => ran.has(key.split(' ')[0]));
+}
+
+export function lostTaskFor(screen, keys, failures, out) {
+  return {
+    screen,
+    title: `The nightly parity check can't capture ${screen} any more`,
+    description: [
+      `The nightly parity check (ADEV-1018) used to capture \`${screen}\` in the native app and on web. Tonight the same devices ran, and these pictures were not taken: ${keys.join(', ')}. Until they are, nobody sees that screen drift.`,
+      '',
+      ...(failures.length > 0 ? ['What failed tonight, on any screen:', '', ...failures.map(line => `- ${line}`), ''] : []),
+      'Usually the words or the control the capture looks for changed: fix it in astrid-ios `Astrid AppUITests/WebParityCaptureUITests.swift` (the Mac: `Astrid MacUITests/MacParityCaptureUITests.swift`). If the screen itself is broken, fix the screen. The `…-unreached` picture in the result bundle shows where it stopped.',
+      '',
+      `Capture it again on the Mac, in astrid-ios: \`npm run parity:check -- --screens ${screen}\`. Tonight's results: \`${out}\`.`,
+    ].join('\n'),
+    pictures: [],
+  };
+}
+
+export function message({ first, filed, lost = [], unfiled, failure, count, out }) {
   const lines = ['## Nightly parity check'];
   if (first) lines.push(`First night: recorded the match score of ${count} pictures. From now on, a screen that falls ${DROP_POINTS} points or more gets a task on the web board.`);
   if (filed.length > 0) lines.push('Fewer pixels match than before between the app and web, so one of them changed. To check:', ...filed.map(f => `- ![${f.screen}](${f.id})`));
+  if (lost.length > 0) lines.push('No longer captured, so nobody would see these change:', ...lost.map(f => `- ![${f.screen}](${f.id})`));
   if (unfiled.length > 0) lines.push(`Could not file: ${unfiled.join(', ')}. It tries again tomorrow night.`);
   if (failure) lines.push(`Part of the check did not run: ${failure}. The board hears about this once, not every night.`);
   if (out) lines.push(`Pictures: \`${out}\``);
@@ -152,7 +178,7 @@ export async function nightly({ args, statePath, now, capture, file, post }) {
   state.lastNight = nightOf(now);
   save();
 
-  const { out, result, ok } = await capture();
+  const { out, result, ok, output = '' } = await capture();
   const summaryPath = out && path.join(out, 'summary.md');
   const scores = summaryPath && fs.existsSync(summaryPath) ? readScores(fs.readFileSync(summaryPath, 'utf8')) : {};
   const count = Object.keys(scores).length;
@@ -174,6 +200,24 @@ export async function nightly({ args, statePath, now, capture, file, post }) {
   }
   state.accepted = accepted;
 
+  // A lost screen is filed once: `state.lost` holds the ones already filed, until they come back.
+  // This cannot lean on the failure message below, which a locked Mac screen keeps quiet for weeks.
+  const known = (state.lost ?? []).filter(key => missing.includes(key));
+  const fresh = lostScreens(missing, scores).filter(key => !known.includes(key));
+  const failures = output.split('\n').filter(line => line.includes(' — failed')).map(line => line.trim());
+  const lost = [];
+  state.lost = known;
+  for (const screen of new Set(fresh.map(screenOf))) {
+    const keys = fresh.filter(key => screenOf(key) === screen);
+    try {
+      lost.push({ screen, id: await file(lostTaskFor(screen, keys, failures, out)) });
+      state.lost.push(...keys);
+    } catch (error) {
+      console.log(`  could not file ${screen}: ${error.message}`);
+      unfiled.push(screen);
+    }
+  }
+
   const failure = ok && count > 0 ? null : result.replace(/^RESULT: FAILED — /, '') || 'no scores';
   // Whether it failed, not the exact words: those carry dates and paths that change every night.
   const newFailure = failure && !state.failing;
@@ -187,10 +231,10 @@ export async function nightly({ args, statePath, now, capture, file, post }) {
   save();
 
   if (missing.length > 0) console.log(`  not captured this time: ${missing.join(', ')}`);
-  if (first || filed.length > 0 || unfiled.length > 0 || newFailure) {
-    await post(message({ first, filed, unfiled, failure: newFailure ? failure : null, count, out }));
+  if (first || filed.length > 0 || lost.length > 0 || unfiled.length > 0 || newFailure) {
+    await post(message({ first, filed, lost, unfiled, failure: newFailure ? failure : null, count, out }));
   }
-  const tally = `${count} pictures scored, ${filed.length} task(s) filed`;
+  const tally = `${count} pictures scored, ${filed.length + lost.length} task(s) filed`;
   if (failure) return `RESULT: FAILED — ${failure} (${tally})`;
   if (unfiled.length > 0) return `RESULT: FAILED — could not file ${unfiled.join(', ')} (${tally})`;
   return `RESULT: OK — ${tally}`;
@@ -208,7 +252,7 @@ async function captureNow() {
   const result = timedOut
     ? `RESULT: FAILED — stopped after ${TIMEOUT_MS / 60_000} minutes`
     : output.match(/^RESULT: .*$/gm)?.at(-1) ?? 'RESULT: FAILED — no RESULT line';
-  return { out, result, ok: result.startsWith('RESULT: OK') };
+  return { out, result, output, ok: result.startsWith('RESULT: OK') };
 }
 
 async function fileTask({ title, description, pictures }) {
@@ -216,7 +260,7 @@ async function fileTask({ title, description, pictures }) {
   if (!id) throw new Error('create-task.ts named no task id');
   // The task exists now. What follows makes it better, and must not file it a second time.
   for (const step of [
-    () => helper('upload-task-attachment.ts', id, ...pictures.filter(p => fs.existsSync(p)), '--caption', 'app | web | difference', '--agent', 'claude'),
+    ...(pictures.length > 0 ? [() => helper('upload-task-attachment.ts', id, ...pictures.filter(p => fs.existsSync(p)), '--caption', 'app | web | difference', '--agent', 'claude')] : []),
     () => helper('set-task-status.ts', id, 'Ready', '--agent', 'claude'),
   ]) {
     try { await step(); } catch (error) { console.log(`  ${id}: ${error.message}`); }

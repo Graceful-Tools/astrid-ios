@@ -129,6 +129,36 @@ enum WebKeyboardCheck {
         return "try { localStorage.setItem(\"astrid-theme\", \(jsonLiteral(theme))) } catch (e) {}"
     }
 
+    /// The accessibility identifier of the line with the page's own JavaScript errors.
+    static let errorsIdentifier = "keyboardCheck.errors"
+
+    /// Posts what the page throws, rejects or logs as an error, from before its own scripts run.
+    /// A crashed page only says it couldn't load (web ADEV-1187, where the first fix was a guess);
+    /// React logs the error it caught with `console.error`.
+    static let errorScript = """
+    (function () {
+      function text(v) {
+        if (v && v.message) return (v.name || 'Error') + ': ' + v.message + (v.stack ? ' @ ' + v.stack : '');
+        if (typeof v === 'string') return v;
+        try { return JSON.stringify(v) || String(v); } catch (e) { return String(v); }
+      }
+      function post(kind, values) {
+        var line = kind + ': ' + Array.prototype.map.call(values, text).join(' ');
+        window.webkit.messageHandlers.\(viewportHandler).postMessage({ pageError: line.slice(0, 1500) });
+      }
+      window.addEventListener('error', function (e) { if (e.error || e.message) post('error', [e.error || e.message]); });
+      window.addEventListener('unhandledrejection', function (e) { post('rejection', [e.reason]); });
+      var log = console.error;
+      console.error = function () { post('console.error', arguments); return log.apply(console, arguments); };
+    })();
+    """
+
+    /// The error in one page message, or nil when the message is a viewport report.
+    static func pageError(_ body: Any) -> String? { (body as? [String: Any])?["pageError"] as? String }
+
+    /// The last few errors, newest last: a crash is reported after whatever the page logged earlier.
+    static func appending(_ error: String, to errors: [String]) -> [String] { Array((errors + [error]).suffix(4)) }
+
     /// The accessibility identifier of the line saying whether the focused field is inside the
     /// page's visual viewport, the part the keyboard leaves showing.
     static let viewportIdentifier = "keyboardCheck.viewport"
@@ -359,6 +389,12 @@ struct WebKeyboardCheckView: View {
                 Text(verbatim: page.watch)
                     .accessibilityIdentifier(WebKeyboardCheck.watchIdentifier)
             }
+            // Only once there is one, and one line tall, so the other lines keep their place.
+            if !page.errors.isEmpty {
+                Text(verbatim: page.errors.joined(separator: " | "))
+                    .lineLimit(1)
+                    .accessibilityIdentifier(WebKeyboardCheck.errorsIdentifier)
+            }
         }
     }
 }
@@ -378,6 +414,8 @@ final class WebKeyboardCheckPage: ObservableObject {
     @Published var viewport = "no field focused"
     /// `WebKeyboardCheck.watchVerdict` of the page's latest report.
     @Published var watch = "watch not found"
+    /// The page's latest JavaScript errors (`WebKeyboardCheck.errorScript`).
+    @Published var errors: [String] = []
 }
 
 #if os(iOS)
@@ -403,6 +441,8 @@ private struct WebKeyboardCheckWebView {
         let webConfiguration = WKWebViewConfiguration()
         // Nothing the check signs in with outlives the run.
         webConfiguration.websiteDataStore = .nonPersistent()
+        webConfiguration.userContentController.addUserScript(
+            WKUserScript(source: WebKeyboardCheck.errorScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webConfiguration.userContentController.addUserScript(
             WKUserScript(source: WebKeyboardCheck.viewportScript(watch: configuration.watch), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         if let themeScript = WebKeyboardCheck.themeScript(configuration.theme) {
@@ -494,6 +534,10 @@ private struct WebKeyboardCheckWebView {
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
+            if let error = WebKeyboardCheck.pageError(message.body) {
+                DispatchQueue.main.async { self.page.errors = WebKeyboardCheck.appending(error, to: self.page.errors) }
+                return
+            }
             let verdict = WebKeyboardCheck.viewportVerdict(message.body)
             let watch = WebKeyboardCheck.watchVerdict(message.body)
             DispatchQueue.main.async {
