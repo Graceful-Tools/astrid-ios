@@ -101,6 +101,13 @@ final class UITestSessionTests: XCTestCase {
                                                   environment: [:]))
     }
 
+    /// ADEV-1219: the finger marker is drawn only in a UI-test run that asks for it.
+    func testADEV1219_theFingerMarkerNeedsTheUITestFlag() {
+        XCTAssertTrue(UITestSession.marksFinger(arguments: ["Astrid", "-uiTesting", "-uiTestFingerMarker"]))
+        XCTAssertFalse(UITestSession.marksFinger(arguments: ["Astrid", "-uiTesting"]))
+        XCTAssertFalse(UITestSession.marksFinger(arguments: ["Astrid", "-uiTestFingerMarker"]))
+    }
+
     /// The argument wins over the environment, so a single run can be overridden without
     /// unsetting anything.
     func testTheArgumentBeatsTheEnvironment() {
