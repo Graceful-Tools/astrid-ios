@@ -672,6 +672,24 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// Fresh web opens, the recorder off and on in turn: what the recorder itself does to the times.
+    @MainActor
+    func testADEV1216_control() throws {
+        let task = try openTask()
+        for run in 1...3 {
+            for recorded in [false, true] {
+                tapLog = recorded ? "/tmp/astrid-tap-\(UUID().uuidString).jsonl" : nil
+                let web = try openWeb("/lists/\(fixtures.lists.main.id)", waitingFor: task.title)
+                let row = web.webViews.staticTexts[task.title].firstMatch
+                try film("tap\(run)\(recorded ? "recorded" : "control")-web", web, { UITestLaunch.tapCenter(row) }, reached: {
+                    self.commentComposer(web).waitForExistence(timeout: 10)
+                })
+                web.terminate()
+                if recorded { attachTapLog("taplog-\(run)-recorded") }
+            }
+        }
+    }
+
     private var tapLog: String?
 
     @MainActor

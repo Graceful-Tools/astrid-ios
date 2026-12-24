@@ -636,7 +636,22 @@ enum TapTiming {
         if (more) m.more = more;
         window.webkit.messageHandlers.keyboardCheck.postMessage({ tapTiming: m });
       }
-      ['pointerdown', 'touchstart', 'pointerup', 'touchend', 'touchcancel', 'mousedown', 'click'].forEach(function (n) {
+      // Scripts blocked, as opposed to frames not drawn (`stall`): a 10 ms timer that ran late.
+      var beat = performance.now();
+      setInterval(function () {
+        var t = performance.now();
+        if (t - beat > 40) log('js.blocked', undefined, Math.round(t - beat) + ' ms');
+        beat = t;
+      }, 10);
+      try {
+        new PerformanceObserver(function (list) {
+          list.getEntries().forEach(function (e) {
+            log('event.' + e.name, e.startTime, 'handlers ran ' + Math.round(e.processingStart - e.startTime) + '-'
+              + Math.round(e.processingEnd - e.startTime) + ' ms after it, painted by ' + e.duration);
+          });
+        }).observe({ type: 'event', durationThreshold: 16 });
+      } catch (e) { log('no event timing'); }
+      ['pointerdown', 'touchstart', 'pointerup', 'touchend', 'touchcancel', 'mouseover', 'mousemove', 'mousedown', 'click'].forEach(function (n) {
         document.addEventListener(n, function (e) {
           log(n, e.timeStamp);
           if (n === 'click') {
