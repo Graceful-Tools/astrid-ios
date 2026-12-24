@@ -4,7 +4,7 @@
 //  (iOS wins a divergence), so the core decides which controls show and in what order:
 //  sidebarToggle, title, copy, viewSwitch, funnel, gear. Each platform draws the
 //  control it has for each id:
-//  - a list's gear is iOS's one settings button (it turns into a funnel while filters hide tasks);
+//  - a list's gear is iOS's one settings button, always the gear, whatever the filters (ADEV-1165);
 //  - a list's viewSwitch is the rotator list → messages → board;
 //  - the hamburger is the header's own (`SurfaceHeader`), so `sidebarToggle` is not drawn here.
 //  A core that cannot answer leaves the header to the platform's inputs (`fallback`).
