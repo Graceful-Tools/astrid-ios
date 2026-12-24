@@ -43,7 +43,7 @@ final class AgentRowTests: XCTestCase {
         XCTAssertEqual(AgentRowCopy.line(mode: .api, agent: "Claude"),
                        "\(Brand.appName) does the work in the cloud.")
         XCTAssertEqual(AgentRowCopy.line(mode: .off, agent: "Claude"),
-                       "Hidden when you assign tasks. Your settings are kept.")
+                       "Removed from your lists and hidden when you assign tasks.")
         XCTAssertEqual(AgentRowCopy.line(mode: .webhook, agent: "Claude"),
                        "This agent receives work at a webhook server you host.")
     }

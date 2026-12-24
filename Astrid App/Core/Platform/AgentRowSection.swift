@@ -5,6 +5,7 @@
 //  the name, mailbox and status, then who runs it (I run it / Astrid runs it / Off), one line for
 //  the selected choice, and at most one button. iOS and Mac each had their own copy of this row.
 
+import AstridCore
 import SwiftUI
 
 // MARK: - Words
@@ -40,6 +41,7 @@ struct AgentRowSection: View {
     @ObservedObject var connections: ConnectionsModel
     /// Connect or Manage.
     let onOpen: () -> Void
+    @ThemedPalette private var palette
 
     var body: some View {
         let mode = model.mode(for: row)
@@ -119,7 +121,7 @@ struct AgentRowSection: View {
         } else {
             Image(systemName: row.fallbackSystemImage)
                 .frame(width: 30, height: 30)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(palette.accent)
         }
         #endif
     }
@@ -132,6 +134,7 @@ struct AgentCredentialEditor: View {
     let row: AgentRuntimeRow
     @ObservedObject var model: AgentHubModel
     @Environment(\.openURL) private var openURL
+    @ThemedPalette private var palette
     @State private var key = ""
     @State private var isReplacing = false
 
@@ -177,7 +180,7 @@ struct AgentCredentialEditor: View {
             HStack {
                 let isBad = status?.isValid == false
                 Image(systemName: isBad ? "xmark.circle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(isBad ? Theme.errorInk : Theme.successInk)
+                    .foregroundStyle(isBad ? palette.errorInk : palette.successInk)
                 if let preview = status?.keyPreview {
                     Text(preview).font(.system(.caption, design: .monospaced))
                 }

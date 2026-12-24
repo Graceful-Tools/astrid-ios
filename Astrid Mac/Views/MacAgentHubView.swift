@@ -41,7 +41,12 @@ struct MacAgentHubView: View {
                 if let message = model.actionErrorMessage ?? model.setupErrorMessage {
                     Section { Text(message).macFont(.caption).foregroundStyle(Theme.errorInk) }
                 }
-                ForEach(model.rows) { row in agentSection(row, layout: layout) }
+                ForEach(model.rows) { row in
+                    AgentRowSection(row: row, layout: layout, showsTitle: row.id == model.rows.first?.id,
+                                    model: model, connections: connections) {
+                        flow = .connectAgent(rowID: row.id)
+                    }
+                }
 
                 if capabilities.capabilities.integrations.customAgents {
                     Section(NSLocalizedString("settings.agents.custom.title", comment: "")) {
@@ -82,7 +87,8 @@ struct MacAgentHubView: View {
             guard !model.isLoading else { return }
             _Concurrency.Task { await model.refreshCopilotStatus() }
         }
-    }}
+    }
+}
 
 // MARK: - The assistant's model (server-run only)
 

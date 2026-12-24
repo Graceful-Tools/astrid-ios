@@ -1296,7 +1296,6 @@
 
 /* AI agent runtimes (task 920155a6) */
 "settings.agents.title" = "AI Agents";
-"settings.agents.description" = "Choose who runs each agent. %@ can run it in the cloud, your own harness can poll the queue, or your webhook server can receive work.";
 "settings.agents.loading" = "Loading agent settings…";
 "settings.agents.load_failed" = "Could not load agent settings: %@";
 "settings.agents.save_failed" = "Could not save agent mode: %@";
@@ -1305,33 +1304,28 @@
 "settings.agents.mode.polling" = "My harness polls";
 "settings.agents.mode.webhook" = "Webhook server";
 "settings.agents.mode.off" = "Don't use";
-"settings.agents.api_description" = "%@ runs this agent in the cloud, so it works without a computer running at home.";
+"settings.agents.api_description" = "%@ erledigt die Arbeit in der Cloud.";
 "settings.agents.manage_key" = "Manage provider API key";
 "settings.agents.test_key" = "Test";
 "settings.agents.copilot_connected" = "Connected. Your Copilot subscription can run this agent.";
 "settings.agents.copilot_disconnected" = "Authorize GitHub so your Copilot subscription can run this agent.";
 "settings.agents.copilot_connect" = "Connect GitHub Copilot";
 "settings.agents.copilot_disconnect" = "Disconnect GitHub Copilot";
-"settings.agents.polling_description" = "Your own %@ setup does the work. Connect it once, assign this agent a task, and mark the task Ready.";
+"settings.agents.polling_description" = "Deine eigene %1$@-App übernimmt Aufgaben, die du als %2$@ markierst.";
 "settings.agents.copied" = "Copied";
-"settings.agents.webhook_description" = "A server you host receives this agent's work as soon as it appears. Webhook secrets are session-protected, so configure the server on the web.";
+"settings.agents.webhook_description" = "Dieser Agent erhält Arbeit über einen Webhook-Server, den du betreibst.";
 "settings.agents.webhook_configure" = "Configure webhook on the web";
-"settings.agents.off_description" = "This agent is hidden from assignee pickers and %@ never runs it. Saved settings and keys are kept.";
+"settings.agents.off_description" = "Wird aus deinen Listen entfernt und beim Zuweisen ausgeblendet.";
 "settings.agents.preferences" = "AI Preferences";
 "settings.agents.default_model" = "Default model";
 
 /* Agent Hub — ownership-first agent settings (AITD-297) */
-"settings.agents.your_agents" = "Your agents";
 "settings.agents.ownership.astrid" = "%@ runs it";
 "settings.agents.ownership.user" = "I run it";
 "settings.agents.ownership.off" = "Off";
-"settings.agents.transport" = "Transport";
-"settings.agents.transport.polling" = "Native coding harness";
 "settings.agents.transport.webhook" = "Webhook server";
-"settings.agents.transport.sse" = "Custom Agent (SSE)";
-"settings.agents.guide_link" = "Connect my coding agent guide";
-"settings.agents.download_skill" = "Download the workflow skill";
-"settings.agents.polling_guide_hint" = "Connect, install, schedule and test recipes for every harness live in the guide; the workflow skill is generated to match.";
+"settings.agents.guide_link" = "Anleitung: Meinen Coding-Agenten verbinden";
+"settings.agents.download_skill" = "Workflow-Skill herunterladen";
 "settings.agents.get_key" = "Get a key";
 "settings.agents.key_footer" = "Encrypted at rest, used only server-side.";
 "settings.agents.key_replace_placeholder" = "Key saved — paste to replace";
@@ -1370,15 +1364,13 @@
 "settings.agents.session_required" = "This change needs a signed-in web session. Open the web settings to do it there.";
 "settings.agents.open_web" = "Open web settings";
 "settings.agents.github.title" = "GitHub connection";
-"settings.agents.github.description" = "Only needed when %@ runs it: server-run agents create branches and pull requests through this connection. A harness or webhook server you run uses its own GitHub access. Pick the repository per list in List Settings → Admin.";
-"settings.agents.github.connected" = "Connected";
-"settings.agents.github.not_connected" = "Not connected";
+"settings.agents.github.description" = "Damit kann %@ Branches und Pull Requests erstellen.";
 "settings.agents.github.repositories" = "%d repositories";
 "settings.agents.github.manage" = "Manage on the web";
 "settings.agents.custom.title" = "Custom Agents";
-"settings.agents.custom.subtitle" = "Agents you operate over OAuth + REST + SSE";
+"settings.agents.custom.subtitle" = "Agenten, die du selbst erstellst und betreibst.";
 "settings.agents.model.title" = "%@'s model";
-"settings.agents.model.description" = "Only models %@ can run server-side are listed: providers with a key, and Custom Agents.";
+"settings.agents.model.description" = "Wähle das Modell, das %@ für Meine Aufgaben und deine privaten Listen antreibt.";
 "settings.agents.model.empty" = "Add a provider key under \"%@ runs it\" or register a Custom Agent to power %@.";
 "settings.agents.model.footer" = "Choose the model that powers %@ for My Tasks and your private lists. Mention @%@ in any chat or comment to get help.";
 "mac.change_photo" = "Change photo…";
@@ -2025,6 +2017,9 @@
 
 /* Agents & Connections, one screen (ADEV-442). The status words are astrid-core's (core ADEV-441). */
 "settings.agents_connections.title" = "Agenten & Verbindungen";
+"settings.agents_connections.agents" = "Agenten";
+"settings.agents_connections.api" = "API";
+"settings.agents_connections.api_description" = "Für deine eigenen Skripte und Apps.";
 "settings.agents_connections.can_access_app" = "Kann auf %@ zugreifen";
 "settings.agents_connections.app_can_access" = "%@ kann zugreifen auf";
 "agents.status.connected" = "Verbunden";
@@ -2038,12 +2033,7 @@
 "settings.agents_connections.done" = "Fertig";
 "settings.agents_connections.paste_this" = "Das hier einfügen";
 "settings.agents_connections.connect_title" = "%@ verbinden";
-"settings.agents_connections.connect_description" = "%1$@ arbeitet als %2$@. Wer führt es aus?";
-"settings.agents_connections.self_description" = "Dein eigenes %1$@-Tool erledigt die Arbeit und greift auf %2$@ zu.";
-"settings.agents_connections.app_description" = "%@ erledigt die Arbeit mit einem Schlüssel, den du angibst.";
 "settings.agents_connections.no_steps" = "Für %@ gibt es hier keine Einrichtungsschritte.";
-"settings.agents_connections.key_in_use" = "Ein Schlüssel für %1$@ steht bereits unter „%2$@ kann zugreifen“. %2$@ verwendet ihn.";
-"settings.agents_connections.key_needed" = "%1$@ braucht einen Schlüssel für %2$@. Füge einen ein, um es zu verbinden.";
 "settings.agents_connections.add_title_inbound" = "Ein Tool hinzufügen, das auf %@ zugreifen kann";
 "settings.agents_connections.add_title_outbound" = "Einen Dienst hinzufügen, auf den %@ zugreifen kann";
 "settings.agents_connections.search" = "Tools suchen";
