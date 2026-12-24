@@ -8,11 +8,15 @@
 //
 // The attachments dir is an `xcresulttool export attachments` folder. Each interaction left a text
 // there, `motion-<screen>-app` / `motion-<screen>-web`, holding the times just before and just after
-// the gesture. The finger lands somewhere between, by as much as XCUITest takes, so neither side is
-// timed from it: both strips start at the last still frame before anything moved, which on web is
-// often the row shrinking under the finger. For each pair it writes `<family>-<screen>.png` and a row
-// in `summary.md`. The row has no match score: a frame caught 10 ms later would change the number,
-// and the nightly check would report it.
+// the gesture. They only say where in the film to look: XCUITest takes a while to land the finger.
+//
+// Both sides are timed from the finger lifting (ADEV-1219), read from the film itself: the app draws
+// a small square at the left edge, magenta while a finger is down and green once it lifts
+// (UITestFingerMarker.swift). The first movement would not do as a start: the web's row shrinks under
+// the finger, and the app's shows nothing until its details move. For each pair it writes
+// `<family>-<screen>.png` and a row in `summary.md`, with when each side first moved, negative when
+// that was under the finger. The row has no match score: a frame caught 10 ms later would change the
+// number, and the nightly check would report it.
 //
 // Coming to rest is the first frame after which the screen keeps looking the way it ends up.
 
@@ -38,16 +42,58 @@ let changedShare = 0.002
 let columns = 8
 let frameWidth = 300, gap = 12, labelHeight = 34
 
+/// Where the finger marker's top is, as a share of the height: `UITestFingerMarker.height`.
+let markerTop = 0.45
+
 struct Moment {
     let time: Double
     let small: [UInt8]
+}
+
+enum Finger { case down, lifted }
+
+/// The marker's colour in one frame's bytes, or nil when it is not showing. Only a few pixels just
+/// inside its corner are read, so it holds at any screen scale. The film may be in the display's
+/// wider colours, where pure green is (117, 251, 76), so it is judged by which channels lead.
+func finger(bgra: UnsafePointer<UInt8>, bytesPerRow: Int, height: Int) -> Finger? {
+    let top = Int((Double(height) * markerTop).rounded(.up))
+    var sums = [0, 0, 0], count = 0
+    for y in (top + 2)..<(top + 8) where y < height {
+        for x in 2..<8 {
+            for c in 0..<3 { sums[c] += Int(bgra[y * bytesPerRow + x * 4 + c]) }
+            count += 1
+        }
+    }
+    guard count > 0 else { return nil }
+    let blue = sums[0] / count, green = sums[1] / count, red = sums[2] / count
+    if min(red, blue) > green + 100 { return .down }
+    if green > max(red, blue) + 100 { return .lifted }
+    return nil
+}
+
+/// When the finger lifted: the first green after the first magenta. A green before that is left over
+/// from the gesture before.
+func findLift(_ seen: [(time: Double, finger: Finger?)]) -> Double? {
+    guard let down = seen.firstIndex(where: { $0.finger == .down }) else { return nil }
+    return seen[down...].first { $0.finger == .lifted }?.time
+}
+
+/// The small frame with the marker's corner blacked out, so the marker is not the movement.
+func withoutMarker(_ small: [UInt8], width: Int) -> [UInt8] {
+    var result = small
+    let height = small.count / 4 / width, top = Int(Double(height) * markerTop)
+    for y in max(0, top - 2)..<min(height, top + 8) {
+        for x in 0..<min(7, width) {
+            for c in 0..<4 { result[(y * width + x) * 4 + c] = 0 }
+        }
+    }
+    return result
 }
 
 struct Motion: Equatable {
     /// The last still frame, and the last frame that changed, in the recording's own time.
     let start: Double
     let rest: Double
-    var duration: Double { rest - start }
 }
 
 func changed(_ a: [UInt8], _ b: [UInt8], share: Double = changedShare) -> Bool {
@@ -75,9 +121,10 @@ func findMotion(_ moments: [Moment]) -> Motion? {
     return Motion(start: max(moments[onset - 1].time, moments[onset].time - oneFrame), rest: moments[arrived].time)
 }
 
-/// When each column is, in seconds after the start: evenly spread over the slower side.
-func columnTimes(_ longest: Double) -> [Double] {
-    (0..<columns).map { Double($0) / Double(columns - 1) * longest }
+/// When each column is, in seconds after the lift: evenly spread from the first movement on either
+/// side, or the lift if that came first, to the slower side's rest.
+func columnTimes(from: Double, to: Double) -> [Double] {
+    (0..<columns).map { from + Double($0) / Double(columns - 1) * (to - from) }
 }
 
 /// `motion-swiperow-app_0_<uuid>.txt` → ("swiperow", "app"); anything else → nil.
@@ -114,7 +161,7 @@ func pixels(_ image: CGImage) -> [UInt8] {
 
 /// Every frame between `from` and `to`, scaled for the strip, with its time, after the one already
 /// on screen at `from`: a recording holds no new frame while nothing moves.
-func frames(of recording: URL, from: Double, to: Double) throws -> [(time: Double, image: CGImage)] {
+func frames(of recording: URL, from: Double, to: Double) throws -> [(time: Double, image: CGImage, finger: Finger?)] {
     let asset = AVURLAsset(url: recording)
     guard let track = asset.tracks(withMediaType: .video).first else {
         throw NSError(domain: "parity-motion", code: 1, userInfo: [NSLocalizedDescriptionKey: "no video in \(recording.path)"])
@@ -129,7 +176,7 @@ func frames(of recording: URL, from: Double, to: Double) throws -> [(time: Doubl
     output.alwaysCopiesSampleData = false
     reader.add(output)
     guard reader.startReading() else { throw reader.error ?? NSError(domain: "parity-motion", code: 2) }
-    var found: [(Double, CGImage)] = []
+    var found: [(time: Double, image: CGImage, finger: Finger?)] = []
     while let sample = output.copyNextSampleBuffer() {
         guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
@@ -143,7 +190,11 @@ func frames(of recording: URL, from: Double, to: Double) throws -> [(time: Doubl
         let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
         // Of the frames before `from`, the last: what a screen that stood still was showing.
         if found.count == 1, time <= from { found.removeAll() }
-        found.append((time, scaled(image, width: frameWidth)))
+        let seen = CVPixelBufferGetBaseAddress(buffer).flatMap {
+            finger(bgra: $0.assumingMemoryBound(to: UInt8.self), bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                   height: CVPixelBufferGetHeight(buffer))
+        }
+        found.append((time, scaled(image, width: frameWidth), seen))
     }
     if reader.status == .failed { throw reader.error ?? NSError(domain: "parity-motion", code: 3) }
     return found
@@ -213,27 +264,34 @@ func compose(recording: URL, began: Double, attachments: URL, out: URL, family: 
             fail(screen, "one side only")
             continue
         }
-        var sides: [(name: String, motion: Motion, frames: [(time: Double, image: CGImage)])] = []
+        // `moved` and `rested` are seconds after the finger lifted.
+        var sides: [(name: String, lift: Double, moved: Double, rested: Double, frames: [(time: Double, image: CGImage, finger: Finger?)])] = []
         do {
             for (name, mark) in [("app", app), ("web", web)] {
                 let found = try frames(of: recording, from: mark.from - lead, to: mark.to + tail)
-                let moments = found.map { Moment(time: $0.time, small: pixels(scaled($0.image, width: compareWidth))) }
+                guard let lift = findLift(found.map { ($0.time, $0.finger) }) else {
+                    fail(screen, "no finger seen on the \(name) side")
+                    break
+                }
+                let moments = found.map {
+                    Moment(time: $0.time, small: withoutMarker(pixels(scaled($0.image, width: compareWidth)), width: compareWidth))
+                }
                 guard let motion = findMotion(moments) else {
                     fail(screen, "nothing moved on the \(name) side")
                     break
                 }
-                sides.append((name, motion, found))
+                sides.append((name, lift, motion.start - lift, motion.rest - lift, found))
             }
         } catch {
             fail(screen, "could not read the recording (\(error.localizedDescription))")
             continue
         }
         guard sides.count == 2 else { continue }
-        let times = columnTimes(sides.map(\.motion.duration).max()!)
+        let times = columnTimes(from: min(0, sides.map(\.moved).min()!), to: sides.map(\.rested).max()!)
         let strips = sides.map { side in
             (name: side.name, images: times.map { time in
                 // The frame that was on screen then: the last one at or before it.
-                (side.frames.last { $0.time <= side.motion.start + time + 0.001 } ?? side.frames[0]).image
+                (side.frames.last { $0.time <= side.lift + time + 0.001 } ?? side.frames[0]).image
             })
         }
         let file = out.appendingPathComponent("\(family)-\(screen).png")
@@ -241,8 +299,8 @@ func compose(recording: URL, began: Double, attachments: URL, out: URL, family: 
             fail(screen, "could not write \(file.path)")
             continue
         }
-        let took = sides.map { "\($0.name) \(milliseconds($0.motion.duration))" }.joined(separator: ", ")
-        print("\(family) \(screen): at rest after \(took) -> \(file.path)")
+        let took = sides.map { "\($0.name) \(milliseconds($0.rested)) (first moved at \(milliseconds($0.moved)))" }.joined(separator: ", ")
+        print("\(family) \(screen): from the finger lifting, at rest after \(took) -> \(file.path)")
         rows.append("| \(family) | \(screen) | \(took) | `\(file.lastPathComponent)` (frames: app above, web below) |")
     }
     let summary = out.appendingPathComponent("summary.md")
@@ -257,8 +315,10 @@ func compose(recording: URL, began: Double, attachments: URL, out: URL, family: 
 
 // MARK: - Self-test
 
-/// A black square crossing a white screen on each side: still for a second, then moving.
-func writeMovie(to url: URL, moves: [(start: Double, end: Double)], length: Double) throws {
+/// A black square crossing a white screen on each side: still for a second, then moving, with the
+/// app's finger marker (UITestFingerMarker) at the left edge, green for a second after each lift.
+func writeMovie(to url: URL, moves: [(start: Double, end: Double)], fingers: [(down: Double, lift: Double)],
+                length: Double) throws {
     let width = 200, height = 400, rate = 30.0
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -285,6 +345,11 @@ func writeMovie(to url: URL, moves: [(start: Double, end: Double)], length: Doub
         canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
         canvas.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
         canvas.fill(CGRect(x: x, y: 150, width: 60, height: 60))
+        if let finger = fingers.first(where: { now >= $0.down && now < $0.lift + 1 }) {
+            let down = now < finger.lift
+            canvas.setFillColor(CGColor(red: down ? 1 : 0, green: down ? 0 : 1, blue: down ? 1 : 0, alpha: 1))
+            canvas.fill(CGRect(x: 0, y: Double(height) * 0.55 - 10, width: 10, height: 10))
+        }
         CVPixelBufferUnlockBaseAddress(buffer!, [])
         while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.002) }
         adaptor.append(buffer!, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: CMTimeScale(rate)))
@@ -303,7 +368,10 @@ func selfTest() -> Int32 {
 
     check(motionName("motion-swiperow-app_0_\(id).txt")! == ("swiperow", "app"), "mark name")
     check(motionName("parity-list-app_0_\(id).png") == nil, "a still is no mark")
-    check(columnTimes(0.7).first == 0 && abs(columnTimes(0.7).last! - 0.7) < 1e-9, "the columns span the slower side")
+    let spread = columnTimes(from: -0.2, to: 0.7)
+    check(spread.first == -0.2 && abs(spread.last! - 0.7) < 1e-9, "the columns span both sides")
+    check(findLift([(0, .lifted), (1, nil), (2, .down), (2.1, .lifted)]) == 2.1, "ADEV-1219: a green left over is no lift")
+    check(findLift([(0, .lifted), (1, nil)]) == nil, "ADEV-1219: no finger down, no lift")
 
     func shade(_ value: UInt8) -> [UInt8] { [UInt8](repeating: value, count: 4000) }
     let still = [Moment(time: 0, small: shade(0)), Moment(time: 1, small: shade(0))]
@@ -324,13 +392,16 @@ func selfTest() -> Int32 {
     let slow = [0, 20, 40, 60, 60].enumerated().map { Moment(time: Double($0.offset) / 10, small: shade(UInt8($0.element))) }
     check(about(findMotion(slow), 0.2, 0.2), "a slow start is still found, got \(String(describing: findMotion(slow)))")
 
-    // End to end: the app takes 0.5 s, the web 1 s, and each mark is 0.4 s before its movement.
+    // End to end, timed from the lift (ADEV-1219): the app starts 0.4 s after it and rests 0.9 s after
+    // it; the web starts under the finger, 0.2 s before it, and rests 0.8 s after it.
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parity-motion-\(UUID().uuidString)")
     let shots = dir.appendingPathComponent("shots"), out = dir.appendingPathComponent("out")
     for folder in [shots, out] { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
     let movie = dir.appendingPathComponent("film.mov")
-    do { try writeMovie(to: movie, moves: [(2, 2.5), (12, 13)], length: 15) } catch { check(false, "test movie: \(error)") }
-    try? "1001.6 1002.0".write(to: shots.appendingPathComponent("A.txt"), atomically: true, encoding: .utf8)
+    do {
+        try writeMovie(to: movie, moves: [(2, 2.5), (12, 13)], fingers: [(1.5, 1.6), (11.9, 12.2)], length: 15)
+    } catch { check(false, "test movie: \(error)") }
+    try? "1001.4 1002.0".write(to: shots.appendingPathComponent("A.txt"), atomically: true, encoding: .utf8)
     try? "1011.6 1012.0".write(to: shots.appendingPathComponent("B.txt"), atomically: true, encoding: .utf8)
     func manifest(_ files: [(String, String)]) {
         let entries = files.map { ["exportedFileName": $0.0, "suggestedHumanReadableName": $0.1] }
@@ -339,8 +410,11 @@ func selfTest() -> Int32 {
     manifest([("A.txt", "motion-swiperow-app_0_\(id).txt"), ("B.txt", "motion-swiperow-web_0_\(id).txt")])
     check(compose(recording: movie, began: 1000, attachments: shots, out: out, family: "iphone") == 0, "compose exits 0")
     let summary = (try? String(contentsOf: out.appendingPathComponent("summary.md"), encoding: .utf8)) ?? ""
-    let took = summary.split(separator: "\n").last.map(String.init)?.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) } ?? []
-    check(took.count == 2 && abs(took[0] - 500) <= 100 && abs(took[1] - 1000) <= 100, "times each side, got: \(summary)")
+    let took = summary.split(separator: "\n").last.map(String.init)?
+        .split(whereSeparator: { !$0.isNumber && $0 != "-" }).compactMap { Int($0) } ?? []
+    let expected = [900, 400, 800, -200]
+    check(took.count == 4 && zip(took, expected).allSatisfy { abs($0 - $1) <= 70 },
+          "ADEV-1219: each side at rest, and first moving, from the lift: want \(expected), got: \(summary)")
     check(!summary.contains("%"), "a strip has no match score, or the nightly check would compare it")
     if let source = CGImageSourceCreateWithURL(out.appendingPathComponent("iphone-swiperow.png") as CFURL, nil),
        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
@@ -348,6 +422,9 @@ func selfTest() -> Int32 {
     } else {
         check(false, "strip written")
     }
+    let bare = dir.appendingPathComponent("bare.mov")
+    do { try writeMovie(to: bare, moves: [(2, 2.5), (12, 13)], fingers: [], length: 15) } catch { check(false, "test movie: \(error)") }
+    check(compose(recording: bare, began: 1000, attachments: shots, out: out, family: "ipad") == 1, "ADEV-1219: no finger in the film fails")
     manifest([("A.txt", "motion-swiperow-app_0_\(id).txt")])
     check(compose(recording: movie, began: 1000, attachments: shots, out: out, family: "ipad") == 1, "one side only fails")
     if ProcessInfo.processInfo.environment["ASTRID_KEEP_TEST_FIXTURES"] != "1" { try? FileManager.default.removeItem(at: dir) }

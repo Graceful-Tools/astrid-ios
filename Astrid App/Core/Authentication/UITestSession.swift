@@ -216,6 +216,15 @@ enum UITestSession {
         isUITesting(arguments: arguments) && arguments.contains(longSidebarArgument)
     }
 
+    /// The launch argument that shows where the finger is, for a filmed run to be timed from
+    /// (ADEV-1219, `UITestFingerMarker`).
+    static let fingerMarkerArgument = "-uiTestFingerMarker"
+
+    /// Only under the UI-test flag.
+    nonisolated static func marksFinger(arguments: [String]) -> Bool {
+        isUITesting(arguments: arguments) && arguments.contains(fingerMarkerArgument)
+    }
+
     /// The stand-in lists, empty in every other run.
     static let standInSidebarLists: [TaskList] = fillsSidebar(arguments: ProcessInfo.processInfo.arguments)
         ? (1...40).map { TaskList(id: "ui-test-list-\($0)", name: "List \($0)") } : []
