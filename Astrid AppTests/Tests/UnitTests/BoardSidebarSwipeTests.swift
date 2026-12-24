@@ -45,6 +45,18 @@ final class BoardSidebarSwipeTests: XCTestCase {
                       "a fast flick (predicted end past 200) counts")
     }
 
+    /// The board scrolls under the finger, so it can be at its first column by the time a swipe
+    /// that turned it back ends. That swipe opened the sidebar too.
+    func test_ADEV1183_aSwipeThatTurnsTheBoardBackDoesNotCountAsStartingAtTheFirstColumn() {
+        var origin = BoardSwipeOrigin()
+        origin.note(start: CGPoint(x: 120, y: 500), atFirstColumn: false)
+        origin.note(start: CGPoint(x: 120, y: 500), atFirstColumn: true)
+        XCTAssertFalse(origin.atFirstColumn)
+        // The next swipe starts there, even if the last one was cancelled and never ended.
+        origin.note(start: CGPoint(x: 130, y: 510), atFirstColumn: true)
+        XCTAssertTrue(origin.atFirstColumn)
+    }
+
     func testNotOnIPad() {
         XCTAssertFalse(shouldBoardSwipeOpenSidebar(state(isMobile: false)),
                        "the phone shell sidebar gesture doesn't apply to iPad")

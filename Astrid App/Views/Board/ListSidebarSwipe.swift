@@ -82,9 +82,41 @@ private struct SidebarPaneHidePan: UIGestureRecognizerRepresentable {
     }
 }
 
+/// The messages pane's swipe away (ADEV-1183). A wide table or decision grid inside a message
+/// scrolls instead, as in the task panel.
+private struct MessagesPaneHideSwipe: ViewModifier {
+    let hide: () -> Void
+    @State private var sidewaysScrollRegions: [CGRect] = []
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(SidewaysScrollRegions.self) { sidewaysScrollRegions = $0 }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance, coordinateSpace: .global)
+                    .onEnded { value in
+                        if shouldSwipeCloseTrailingPane(
+                            start: value.startLocation,
+                            sidewaysScrollRegions: sidewaysScrollRegions,
+                            translationWidth: value.translation.width,
+                            translationHeight: value.translation.height,
+                            predictedEndTranslationWidth: value.predictedEndTranslation.width
+                        ) {
+                            hide()
+                        }
+                    }
+            )
+    }
+}
+
 extension View {
-    /// The iPad shell's other panes, the messages and the profile: a left-to-right swipe runs
-    /// `action`, what the shell can reveal; nil is inert (ADEV-1145).
+    /// Hides the iPad's messages pane on a left-to-right swipe that starts on it, toward the edge it
+    /// slides out by (ADEV-1183). It used to reveal the lists, which the list beside it still does.
+    func hidesMessagesPaneOnSwipe(_ hide: @escaping () -> Void) -> some View {
+        modifier(MessagesPaneHideSwipe(hide: hide))
+    }
+
+    /// The iPad's profile page: a left-to-right swipe runs `action`, what the shell can reveal;
+    /// nil is inert (ADEV-1145).
     func revealsSidebarOnSwipe(_ action: (() -> Void)?) -> some View {
         simultaneousGesture(
             DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance)

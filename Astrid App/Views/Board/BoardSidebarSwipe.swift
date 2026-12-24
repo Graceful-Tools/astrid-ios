@@ -11,16 +11,21 @@ private struct BoardSidebarSwipe: ViewModifier {
 
     @Environment(\.usesSplitLayout) private var usesSplitLayout
     @Environment(\.splitSidebarReveal) private var splitSidebarReveal
+    @State private var origin = BoardSwipeOrigin()
 
     func body(content: Content) -> some View {
         let action = sidebarSwipeAction(isSplitLayout: usesSplitLayout, splitReveal: splitSidebarReveal,
                                         onOpenSidebar: onOpenSidebar)
         content.simultaneousGesture(
             DragGesture(minimumDistance: 20)
+                .onChanged { origin.note(start: $0.startLocation, atFirstColumn: atFirstColumn) }
                 .onEnded { value in
+                    origin.note(start: value.startLocation, atFirstColumn: atFirstColumn)
+                    let beganAtFirstColumn = origin.atFirstColumn
+                    origin = BoardSwipeOrigin()
                     let decision = BoardSidebarSwipeState(
                         isMobile: action != nil,
-                        isAtLeftmostColumn: atFirstColumn,
+                        isAtLeftmostColumn: beganAtFirstColumn,
                         translationWidth: value.translation.width,
                         translationHeight: value.translation.height,
                         predictedEndTranslationWidth: value.predictedEndTranslation.width
@@ -37,6 +42,22 @@ extension View {
     /// Opens the sidebar on a left-to-right swipe at the board's first column (ADEV-872).
     func boardSidebarSwipe(atFirstColumn: Bool, onOpenSidebar: (() -> Void)?) -> some View {
         modifier(BoardSidebarSwipe(atFirstColumn: atFirstColumn, onOpenSidebar: onOpenSidebar))
+    }
+}
+
+/// Whether a swipe BEGAN at the board's first column (ADEV-1183). The board scrolls under the
+/// finger, so a swipe that turns it back to the first column could already be there when it ends:
+/// asked then, it opened the sidebar as well. Told apart by where they start, because a swipe the
+/// system cancels never ends.
+struct BoardSwipeOrigin: Equatable {
+    private var start: CGPoint?
+    private(set) var atFirstColumn = false
+
+    /// Called on every move; only a swipe's first call counts.
+    mutating func note(start: CGPoint, atFirstColumn: Bool) {
+        guard start != self.start else { return }
+        self.start = start
+        self.atFirstColumn = atFirstColumn
     }
 }
 

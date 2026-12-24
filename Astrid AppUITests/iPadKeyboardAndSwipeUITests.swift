@@ -494,6 +494,52 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertTrue(addList.exists, "a swipe right on Settings did not bring the pane back")
     }
 
+    // MARK: - ADEV-1183: a left-to-right swipe on the messages closes them
+
+    /// Showing the messages (their hide is remembered on the device), swipes right on them and
+    /// expects them gone, with their button back in the header.
+    @MainActor
+    private func swipeMessagesAway(_ name: String) {
+        let toggle = app.buttons["messages.togglePane"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no messages button")
+        if toggle.label == "Show messages" { toggle.tap(); Thread.sleep(forTimeInterval: 1) }
+        XCTAssertEqual(toggle.label, "Hide messages", "the messages pane did not show")
+        let width = app.windows.firstMatch.frame.width
+        let paneX = toggle.frame.minX
+
+        // Leftward leaves them alone.
+        swipe(from: width - 20, to: paneX + 20)
+        XCTAssertEqual(toggle.label, "Hide messages", "a swipe left closed the messages")
+
+        swipe(from: paneX + 30, to: width - 10)
+        attach("ADEV-1183 \(name) after the swipe")
+        XCTAssertEqual(toggle.label, "Show messages", "a swipe right on the messages did not close them")
+    }
+
+    @MainActor
+    func test_ADEV1183_portraitASwipeOnTheMessagesClosesThem() throws {
+        launchLocal()
+        let resting = menu.frame.minX
+        swipeMessagesAway("portrait list")
+        assertDrawer(open: false, "the swipe that closed the messages also opened the lists", restingAt: resting)
+    }
+
+    /// With the lists' pane hidden, the swipe used to bring that back instead.
+    @MainActor
+    func test_ADEV1183_landscapeASwipeOnTheMessagesClosesThem() throws {
+        launchLocal(.landscapeLeft, extraArguments: ["-iPadSidebarHidden", "YES"])
+        swipeMessagesAway("landscape list")
+        XCTAssertFalse(addList.exists, "the swipe that closed the messages also opened the lists")
+    }
+
+    @MainActor
+    func test_ADEV1183_aSwipeOnTheMessagesBesideABoardClosesThem() throws {
+        launchBoard(.portrait)
+        let resting = menu.frame.minX
+        swipeMessagesAway("portrait board")
+        assertDrawer(open: false, "the swipe that closed the messages also opened the lists", restingAt: resting)
+    }
+
     /// The iPhone-style single column a portrait iPad can be set to: the phone's shell and swipes.
     @MainActor
     func test_ADEV1145_singleColumnPortraitSwipesOpenAndCloseTheSidebar() throws {
