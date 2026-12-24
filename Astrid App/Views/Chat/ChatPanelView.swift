@@ -22,6 +22,15 @@ struct ChatPanelView: View {
     @State private var messages: [ChatMessage] = []
     @State private var replyingTo: ChatMessage?
     @State private var availableAgents: [User] = []  // AI agents for @mention
+    @State private var panelWidth: CGFloat?  // nil until laid out
+
+    /// How big Astrid is when there are no messages (ADEV-1182): the size an empty list draws her,
+    /// so the two match side by side, and smaller in the narrow pane beside a board, where the
+    /// full size leaves her words about 70 points.
+    static func emptyDensity(width: CGFloat?) -> EmptyStateDensity {
+        guard let width else { return .regular }
+        return width <= iPadPaneLayout.messagesWidthBesideBoard ? .compact : .regular
+    }
 
     /// The agent writing a reply here right now, from the core's live stream.
     private var agentTypingName: String? { channelId.flatMap { chatService.typingAgent[$0] } }
@@ -116,17 +125,12 @@ struct ChatPanelView: View {
                 // Messages
                 if messages.isEmpty && !chatService.isLoading {
                     Spacer()
-                    VStack(spacing: Theme.spacing8) {
-                        Image(systemName: "bubble.left.and.bubble.right")
-                            .font(.system(size: 40))
-                            .foregroundColor(palette.textMuted.opacity(0.5))
-                        Text(NSLocalizedString("chat.empty", comment: "No messages yet"))
-                            .font(Theme.Typography.body())
-                            .foregroundColor(palette.textMuted)
-                        Text(NSLocalizedString("chat.empty.hint", comment: "Start a conversation or @mention an AI agent"))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(palette.textMuted.opacity(0.7))
-                    }
+                    // Astrid says it, as on the Mac (`MacEmptyCopy.chatEmpty`) and the web (ADEV-1182).
+                    AstridSpeechBubble(message: NSLocalizedString("chat.empty", comment: "No messages yet"),
+                                       detail: NSLocalizedString("chat.empty.hint", comment: "Start a conversation or @mention an AI agent"),
+                                       density: Self.emptyDensity(width: panelWidth),
+                                       messageIdentifier: "emptyState.chatEmpty")
+                        .padding(.horizontal, Theme.spacing24)
                     Spacer()
                 } else {
                     ChatMessageListView(
@@ -165,6 +169,7 @@ struct ChatPanelView: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
         .sheet(isPresented: $showingSignInSheet, onDismiss: {
             // After sign-in sheet closes, check if user is now authenticated
             if isSignedInToServer {
