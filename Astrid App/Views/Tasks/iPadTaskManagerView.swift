@@ -346,7 +346,6 @@ struct iPadTaskManagerView: View {
 
                         if showsMessages, !messagesPaneHidden, let listId = selectedListId {
                             messagesPane(listId: listId, width: panes.messages)
-                                .revealsSidebarOnSwipe(revealSwipeAction(columns: 3, isLandscape: true))
                         }
                     }
                     .frame(width: panes.list + panes.messages)
@@ -411,6 +410,10 @@ struct iPadTaskManagerView: View {
         .clipped()
         .background(themeBackground)
         .overlay(alignment: .leading) { Divider() }
+        // Hides, never toggles: a swipe that starts on the button may also press it (ADEV-1183).
+        .hidesMessagesPaneOnSwipe {
+            withAnimation(Self.panelAnimation) { messagesPaneHidden = true }
+        }
         .transition(.move(edge: .trailing))
     }
 
@@ -477,7 +480,6 @@ struct iPadTaskManagerView: View {
 
                         if showsMessages, !messagesPaneHidden, let listId = selectedListId {
                             messagesPane(listId: listId, width: panes.messages)
-                                .revealsSidebarOnSwipe(revealSwipeAction(columns: 2, isLandscape: isLandscape))
                         }
                     }
                     .frame(width: width)
@@ -722,7 +724,7 @@ struct iPadTaskManagerView: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: SidebarDrawer.openSwipeMinDistance, coordinateSpace: .global)
                     .onEnded { value in
-                        if shouldSwipeCloseTaskPanel(
+                        if shouldSwipeCloseTrailingPane(
                             start: value.startLocation,
                             sidewaysScrollRegions: sidewaysScrollRegions,
                             translationWidth: value.translation.width,

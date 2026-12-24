@@ -68,9 +68,9 @@ final class TaskPanelSwipeCloseTests: XCTestCase {
     private let grid = CGRect(x: 20, y: 300, width: 500, height: 200)
 
     private func closes(from start: CGPoint) -> Bool {
-        shouldSwipeCloseTaskPanel(start: start, sidewaysScrollRegions: [grid],
-                                  translationWidth: 150, translationHeight: 5,
-                                  predictedEndTranslationWidth: 300)
+        shouldSwipeCloseTrailingPane(start: start, sidewaysScrollRegions: [grid],
+                                     translationWidth: 150, translationHeight: 5,
+                                     predictedEndTranslationWidth: 300)
     }
 
     func testAITD594_aSwipeOnTheDecisionMatrixKeepsTheTaskOpen() {
@@ -86,10 +86,10 @@ final class TaskPanelSwipeCloseTests: XCTestCase {
 
     func testAITD595_aSwipeFromTheScreensLeftEdgeClosesTheTaskEvenOverAGrid() {
         let flush = CGRect(x: 0, y: 300, width: 500, height: 200)
-        XCTAssertTrue(shouldSwipeCloseTaskPanel(start: CGPoint(x: 8, y: 400),
-                                                sidewaysScrollRegions: [flush],
-                                                translationWidth: 150, translationHeight: 5,
-                                                predictedEndTranslationWidth: 300),
+        XCTAssertTrue(shouldSwipeCloseTrailingPane(start: CGPoint(x: 8, y: 400),
+                                                   sidewaysScrollRegions: [flush],
+                                                   translationWidth: 150, translationHeight: 5,
+                                                   predictedEndTranslationWidth: 300),
                       "the edge swipe is back, wherever it starts")
     }
 }

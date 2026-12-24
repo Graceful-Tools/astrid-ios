@@ -84,11 +84,12 @@ func sidebarSwipeAction(isSplitLayout: Bool, splitReveal: (() -> Void)?,
 /// sideways-scrolling grid (AITD-595, as web's edge swipe).
 let taskPanelEdgeSwipeWidth = CGFloat(AstridTokens.Gesture.edgeZone)
 
-/// The iPad task panel's swipe-to-close (AITD-594). A swipe that starts on content
-/// that scrolls sideways, a decision matrix, scrolls it instead of closing the task —
+/// The swipe-to-close of the iPad's trailing panes, the open task (AITD-594) and the messages
+/// (ADEV-1183). A swipe that starts on content
+/// that scrolls sideways, a decision matrix, scrolls it instead of closing the pane —
 /// unless it starts at the screen's leading edge, which is always back (AITD-595).
 /// `regions` are those frames in the gesture's (global) coordinate space.
-func shouldSwipeCloseTaskPanel(
+func shouldSwipeCloseTrailingPane(
     start: CGPoint,
     sidewaysScrollRegions regions: [CGRect],
     translationWidth: CGFloat,
