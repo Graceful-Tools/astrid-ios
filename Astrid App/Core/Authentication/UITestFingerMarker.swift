@@ -51,6 +51,9 @@ enum UITestFingerMarker {
     static func show(_ colour: CGColor?) {
         clearing?.cancel()
         square?.layer.backgroundColor = colour
+        // On screen now, not at the end of this turn: the gesture's own work runs in it, and a page
+        // that takes 400 ms to build would hold the square back and hide exactly that wait.
+        CATransaction.flush()
         guard colour == lifted else { return }
         let clear = DispatchWorkItem { square?.layer.backgroundColor = nil }
         clearing = clear
