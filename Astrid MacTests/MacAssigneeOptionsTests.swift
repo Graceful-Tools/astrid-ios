@@ -108,7 +108,8 @@ final class MacAssigneeOptionsTests: XCTestCase {
         var claude = User(id: "agent-claude", email: "claude@astrid.cc", name: "Claude", image: nil)
         claude.isAIAgent = true
 
-        let rows = options(members: [member("u1", name: "Adam")], currentUserId: "u1", aiAgents: [claude])
+        let rows = options(members: [member("u1", name: "Adam"), member("agent-claude", name: nil)],
+                           currentUserId: "u1", aiAgents: [claude])
 
         XCTAssertTrue(rows.contains { $0.userId == "agent-claude" },
                       "AITD-401: an agent must be offerable on the Mac too")
@@ -120,7 +121,8 @@ final class MacAssigneeOptionsTests: XCTestCase {
         var claude = User(id: "agent-claude", email: "claude@astrid.cc", name: "Claude", image: nil)
         claude.isAIAgent = true
 
-        let rows = options(members: [member("u1", name: "Adam"), member("me", name: "Zoe")],
+        let rows = options(members: [member("u1", name: "Adam"), member("me", name: "Zoe"),
+                                     member("agent-claude", name: nil)],
                            currentUserId: "me", aiAgents: [claude])
 
         let people = rows.filter { !$0.isUnassigned }
@@ -139,17 +141,17 @@ final class MacAssigneeOptionsTests: XCTestCase {
         }
     }
 
-    /// ADEV-1190: an agent with no connection that is not on the task's list has no row at all, in
+    /// ADEV-1190: an agent that is not on the task's list has no row at all, connected or not, in
     /// task details or the composers' menu.
-    func testADEV1190ANotConnectedAgentOffTheListIsNotOffered() {
+    func testADEV1190AnAgentOffTheListIsNotOffered() {
         let rows = options(members: [member("me", name: "Zoe")], currentUserId: "me", aiAgents: agents())
-        XCTAssertEqual(rows.map(\.userId), [nil, "neo", "me"])
+        XCTAssertEqual(rows.map(\.userId), [nil, "me"])
         XCTAssertTrue(rows.allSatisfy(\.isAssignable))
     }
 
     /// Task details: a list's own agent is there, and is not one that can be picked.
     func testADEV1123ANotConnectedAgentIsOfferedButNotPickable() {
-        let rows = options(members: [member("me", name: "Zoe"), member("claude", name: nil)],
+        let rows = options(members: [member("me", name: "Zoe"), member("claude", name: nil), member("neo", name: nil)],
                            currentUserId: "me", aiAgents: agents())
         XCTAssertEqual(rows.map(\.userId), [nil, "claude", "neo", "me"])
         XCTAssertEqual(rows.map(\.isAssignable), [true, false, true, true])
@@ -159,7 +161,7 @@ final class MacAssigneeOptionsTests: XCTestCase {
     /// that is not connected leaves the menu where it was.
     func testADEV1123TheComposersMenuDoesNotPickANotConnectedAgent() {
         var list = TaskList(id: "list-1", name: "List")
-        list.listMembers = [member("me", name: "Zoe"), member("claude", name: nil)]
+        list.listMembers = [member("me", name: "Zoe"), member("claude", name: nil), member("neo", name: nil)]
         let session = try! CoreBoardFixture.session(lists: [list], projects: [])
         let question = AssigneeQuestion(listIds: ["list-1"], agents: agents(), currentUser: nil)
         let answer = try! CoreRowsFixture.wait(session, question.command, as: AssigneeAnswer.self)

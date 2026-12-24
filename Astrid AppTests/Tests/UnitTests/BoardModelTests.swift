@@ -165,23 +165,27 @@ final class BoardModelTests: XCTestCase {
     }
 
     /// D47: who the assignee picker offers, as iOS's `AssigneeOptions.build` decided it.
+    /// ADEV-1190: an agent is offered on a list only when it was added to that list.
     func testAITD461_theAssigneePickerOffersWhatIOSOffered() throws {
+        var claude = User(id: "agent", email: nil, name: "Claude", image: nil)
+        claude.isAIAgent = true
+        var codex = User(id: "offlist", email: nil, name: "Codex", image: nil)
+        codex.isAIAgent = true
         var list = TaskList(id: "l1", name: "List")
         list.listMembers = [
+            ListMember(id: "m3", listId: "l1", userId: "agent", role: "member", user: claude),
             ListMember(id: "m1", listId: "l1", userId: "zoe", role: "member",
                        user: User(id: "zoe", email: nil, name: "Zoe", image: nil)),
             ListMember(id: "m2", listId: "l1", userId: "ghost", role: "member", user: nil),
         ]
         let me = User(id: "me", email: nil, name: "Jon", image: nil)
-        var claude = User(id: "agent", email: nil, name: "Claude", image: nil)
-        claude.isAIAgent = true
         let session = try CoreBoardFixture.session(lists: [list, TaskList(id: "empty", name: "Empty")], projects: [])
         let asked = AssigneeQuestion(listIds: ["l1"], discovered: [User(id: "amy", email: nil, name: "amy", image: nil)],
-                                     agents: [claude], currentUser: me)
+                                     agents: [claude, codex], currentUser: me)
         let answer = try CoreRowsFixture.wait(session, asked.command, as: AssigneeAnswer.self)
         XCTAssertNil(answer.options.first?.userId, "no one, first")
         XCTAssertEqual(answer.people.map(\.id), ["agent", "zoe", "amy"],
-                       "agents, then names as written; you are not added to a list that has people; "
+                       "the list's agents, then names as written; an agent off the list is not offered; you are not added to a list that has people; "
                        + "a member with no record is left out")
         let nobody = AssigneeQuestion(listIds: ["empty"], currentUser: me)
         XCTAssertEqual(try CoreRowsFixture.wait(session, nobody.command, as: AssigneeAnswer.self).people.map(\.id),
