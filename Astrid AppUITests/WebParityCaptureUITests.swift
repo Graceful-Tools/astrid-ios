@@ -8,8 +8,8 @@
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
 //  puts each pair side by side with a difference image and a score. Screens: list, task details,
 //  project board, settings, the open sidebar, quick add with the keyboard up, the sheet behind
-//  quick add's checkbox, the details' assignee and due pickers, and a list with no tasks
-//  (`--screens` picks some).
+//  quick add's checkbox, the details' assignee, due, time, repeat and list pickers, and a list with
+//  no tasks (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -236,6 +236,112 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// The time picker of a task due at a time. No time is picked.
+    @MainActor
+    func testADEV1018_timePicker() throws {
+        let task = try namedTask("dueToday")
+        // The web's words for it, "9am" or "9:30am" (`formatConciseClockTime`), in this device's zone.
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let text = task.dueDateTime, let due = parser.date(from: text) else {
+            throw UITestFailure("The dueToday fixture has no readable time (\(task.dueDateTime ?? "none"))")
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = Calendar.current.component(.minute, from: due) == 0 ? "ha" : "h:mma"
+        let webTime = formatter.string(from: due).lowercased()
+
+        eachVariant { variant in
+            let screen = variant.screen("time")
+            try captureNativePicker(of: task, screen, trigger: "timePicker.trigger")
+
+            let web = try openWebDetails(of: task, screen)
+            let chip = web.webViews.staticTexts.matching(NSPredicate(format: "label == %@", webTime))
+            try tapInWebDetails(chip, in: web, screen, "time \"\(webTime)\"")
+            // The chip becomes a button that opens the picker (`TimePicker`); a finger taps twice.
+            // WebKit reports a button that opens a dialog as neither a button nor a text.
+            let button = web.webViews.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@ AND elementType != %d", webTime,
+                            XCUIElement.ElementType.staticText.rawValue))
+            guard button.firstMatch.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's time never became a button")
+            }
+            try tapInWebDetails(button, in: web, screen, "time button")
+            // en.json `time.setTime`.
+            guard web.webViews.buttons["Set Time"].firstMatch.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's time picker never opened")
+            }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The repeat choices of a task that repeats daily. None is picked.
+    @MainActor
+    func testADEV1018_repeatPicker() throws {
+        let task = try namedTask("dailyRepeating")
+
+        eachVariant { variant in
+            let screen = variant.screen("repeat")
+            try captureNativePicker(of: task, screen, trigger: "repeatPicker.trigger")
+
+            let web = try openWebDetails(of: task, screen)
+            // "Daily (from due date)" (en.json `repeating.daily`, `summary.labelFromDueDate`).
+            let chip = web.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Daily"))
+            try tapInWebDetails(chip, in: web, screen, "repeat")
+            // Only the open menu says it (en.json `repeating.yearly`).
+            let yearly = web.webViews.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", "Yearly")).firstMatch
+            guard yearly.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's repeat choices never opened")
+            }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// The lists a task is on, open for editing in its details. No list is added or removed.
+    @MainActor
+    func testADEV1018_listsPicker() throws {
+        let task = try openTask()
+        let name = fixtures.lists.main.name
+        // Both sides' search field says it (en.json `tasks.detail.searchLists`).
+        let search = NSPredicate(format: "placeholderValue == %@", "Search lists...")
+
+        eachVariant { variant in
+            let screen = variant.screen("lists")
+            let native = try openNativeDetails(of: task, screen)
+            // The row is one button named after its lists; the sidebar's row and the task rows have
+            // identifiers. On the iPhone it never reads as hittable, like the due date (`due`).
+            let row = native.buttons.matching(
+                NSPredicate(format: "label CONTAINS %@ AND identifier == ''", name))
+            guard row.firstMatch.waitForExistence(timeout: 10), let shown = row.allElementsBoundByIndex.last else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's task details show no lists")
+            }
+            UITestLaunch.tapCenter(shown)
+            guard native.textFields.matching(search).firstMatch.waitForExistence(timeout: 10) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list picker never opened")
+            }
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWebDetails(of: task, screen)
+            let chip = web.webViews.staticTexts.matching(NSPredicate(format: "label == %@", name))
+            try tapInWebDetails(chip, in: web, screen, "lists")
+            guard web.webViews.textFields.matching(search).firstMatch.waitForExistence(timeout: 10) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's list picker never opened")
+            }
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
     /// The run's seeded project board, opened on its Inbox column. A phone shows one column at a
     /// time and both clients open on Inbox, so the pair compares the same column.
     @MainActor
@@ -439,6 +545,43 @@ final class WebParityCaptureUITests: XCTestCase {
         return app
     }
 
+    /// Open the picker sheet behind a chip of the app's When row, and capture it.
+    @MainActor
+    private func captureNativePicker(of task: UITestFixtures.TaskRef, _ screen: String, trigger: String) throws {
+        let app = try openNativeDetails(of: task, screen)
+        // Existence, not hittability: on the iPhone the When row never reads as hittable (`due`).
+        let chip = app.buttons[trigger].firstMatch
+        guard chip.waitForExistence(timeout: 10) else {
+            capture(app, "\(screen)-app-unreached")
+            throw UITestFailure("The app's task details have no \(trigger)")
+        }
+        UITestLaunch.tapCenter(chip)
+        guard waitUntilHittable(app.buttons["sheet.close"].firstMatch) else {
+            capture(app, "\(screen)-app-unreached")
+            throw UITestFailure("The app's \(trigger) opened no picker")
+        }
+        capture(app, "\(screen)-app")
+        app.terminate()
+    }
+
+    /// The last match on screen. A page lists its sidebar, then its list, then the open details, so
+    /// a word all three say is the details' own when it comes last.
+    @MainActor
+    private func lastHittable(_ matches: XCUIElementQuery) -> XCUIElement? {
+        matches.allElementsBoundByIndex.last { $0.isHittable }
+    }
+
+    /// Tap the open details' own copy of `matches`.
+    @MainActor
+    private func tapInWebDetails(_ matches: XCUIElementQuery, in app: XCUIApplication,
+                                 _ screen: String, _ what: String) throws {
+        guard matches.firstMatch.waitForExistence(timeout: 10), let shown = lastHittable(matches) else {
+            capture(app, "\(screen)-web-unreached")
+            throw UITestFailure("The web's task details show no \(what)")
+        }
+        UITestLaunch.tapCenter(shown)
+    }
+
     /// Tap the field a × clears: the assignee's name, just left of its button on both sides.
     @MainActor
     private func tapLeft(of clear: XCUIElement, in app: XCUIApplication) {
@@ -623,6 +766,12 @@ final class WebParityCaptureUITests: XCTestCase {
         guard let task = fixtures.tasks.classic.first(where: { $0.completed != true }) else {
             throw UITestFailure("The run seeded no open task")
         }
+        return task
+    }
+
+    /// A task the run seeded under a name of its own (`UITestFixtures.Tasks`).
+    private func namedTask(_ name: String) throws -> UITestFixtures.TaskRef {
+        guard let task = fixtures.tasks[name] else { throw UITestFailure("The run seeded no \(name) task") }
         return task
     }
 

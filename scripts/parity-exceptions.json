@@ -1,6 +1,6 @@
 {
   "X1": { "shows": [], "why": "how a reorder drag starts" },
-  "X2": { "shows": ["iphone-quickadd*", "ipad-quickadd*", "iphone-assignee*", "ipad-assignee*"] },
+  "X2": { "shows": ["iphone-quickadd*", "ipad-quickadd*", "iphone-assignee*", "ipad-assignee*", "iphone-lists*", "ipad-lists*"] },
   "X3": { "shows": [], "why": "when web refreshes" },
   "X4": { "shows": [], "why": "install and push checks" },
   "X5": { "shows": ["iphone-board*", "ipad-board*", "mac-board*"] },
