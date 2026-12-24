@@ -36,10 +36,13 @@ final class AssignableAgentsTests: DefaultsTestCase {
         AssignableAgents(cache: pickerCache, search: search)
     }
 
-    /// What the core offers a picker holding `agents`: each id, and whether it can be picked.
+    /// What the core offers a picker holding `agents`, on a list that has Claude as a member: each
+    /// id, and whether it can be picked. Gemini is neither connected nor a member (ADEV-1190).
     private func offered(_ agents: [User]) throws -> [String] {
-        let session = try CoreBoardFixture.session(lists: [], projects: [])
-        let question = AssigneeQuestion(listIds: [], agents: agents, currentUser: me)
+        var list = TaskList(id: "l", name: "List")
+        list.listMembers = [ListMember(id: "lm", listId: "l", userId: "claude", role: "MEMBER", user: nil)]
+        let session = try CoreBoardFixture.session(lists: [list], projects: [])
+        let question = AssigneeQuestion(listIds: ["l"], agents: agents, currentUser: me)
         let answer = try CoreRowsFixture.wait(session, question.command, as: AssigneeAnswer.self)
         return AssigneeRow.rows(answer, currentUserId: "me").map { "\($0.id)\($0.isAssignable ? "" : " (off)")" }
     }
@@ -60,7 +63,7 @@ final class AssignableAgentsTests: DefaultsTestCase {
         await iPad.refresh()
 
         XCTAssertEqual(try offered(iPad.agents), onIPhone)
-        XCTAssertEqual(onIPhone, ["__unassigned__", "claude (off)", "gemini (off)", "neo", "me"])
+        XCTAssertEqual(onIPhone, ["__unassigned__", "claude (off)", "neo", "me"])
     }
 
     /// Chat loading after a picker has asked leaves the pickers' offline copy alone.
