@@ -162,13 +162,14 @@ enum DuePicks {
 
 /// Who a task can be assigned to (`assigneeOptions`; D47): no one first, then agents, then you,
 /// then everyone else by name — iOS's rule, from the task's lists, the people a search found and
-/// the account's agents. Each option carries the person's record, to draw a face from.
+/// the account's agents. An agent with no connection is offered only where a list has it as a member
+/// (ADEV-1190). Each option carries the person's record, to draw a face from.
 nonisolated struct AssigneeAnswer: Equatable, Decodable, Sendable {
     nonisolated struct Option: Equatable, Decodable, Sendable {
         let userId: String?
         let isCurrentUser: Bool
         let isAgent: Bool
-        /// False for an agent with no connection: drawn, never picked (ADEV-1123).
+        /// False for a list's agent with no connection: drawn, never picked (ADEV-1123).
         let isAssignable: Bool
         let user: User?
     }

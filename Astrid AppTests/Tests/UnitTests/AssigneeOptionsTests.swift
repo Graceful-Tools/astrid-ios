@@ -87,6 +87,29 @@ final class AssigneeOptionsTests: XCTestCase {
                        "a hydrated roster is the answer; the fallback is only for an empty one")
     }
 
+    // MARK: - ADEV-1190: list members and connected agents, nobody else
+
+    /// The pickers listed every agent on the account, "Connect to use" on the ones with no
+    /// connection. Such an agent is offered only where it is a member of the task's list. Quick add,
+    /// task details and the quick task update all ask this question.
+    func testADEV1190AnUnconnectedAgentIsOfferedOnlyWhereItIsAMember() {
+        func agent(_ id: String, connected: Bool) -> User {
+            var agent = user(id, id, agent: true)
+            agent.isConnected = connected
+            return agent
+        }
+        let me = user("me", "Jon")
+        let agents = [agent("claude", connected: false), agent("codex", connected: false),
+                      agent("neo", connected: true)]
+        let lists = [list("l", owner: me, members: [user("claude", "claude", agent: true)]),
+                     list("other", owner: me, members: [user("codex", "codex", agent: true)])]
+
+        XCTAssertEqual(build(availableLists: lists, taskListIds: ["l"], aiAgents: agents, currentUser: me).map(\.id),
+                       ["claude", "neo", "me"])
+        XCTAssertEqual(build(availableLists: lists, taskListIds: [], aiAgents: agents, currentUser: me).map(\.id),
+                       ["neo", "me"], "a task on no list")
+    }
+
     // MARK: - THE BUG
 
     /// Agents belong in the list even when the task's lists resolve to nothing — which is the
