@@ -9,8 +9,8 @@ import { compare, isDue, message, nightly, readScores, runBounded, taskFor } fro
 const summaryOf = scores => ['| Device | Screen | Pixels that match | Picture |', '|---|---|---|---|',
   ...Object.entries(scores).map(([key, score]) => {
     const [family, ...screen] = key.split(' ');
-    return score === null
-      ? `| ${family} | ${screen.join(' ')} | one side only | |`
+    return score === null || typeof score === 'string'
+      ? `| ${family} | ${screen.join(' ')} | ${score ?? 'one side only'} | |`
       : `| ${family} | ${screen.join(' ')} | ${score}% | \`${family}-${screen.join(' ')}.png\` |`;
   })].join('\n');
 
@@ -148,6 +148,20 @@ test('ADEV-1018: a screen its device can no longer capture is filed once, whatev
   await f.night(24, all);
   await f.night(25, lost, { ok: false });
   assert.equal(f.board.filed.length, 2);
+});
+
+// The interactions have no match score, so without this a lost one would never be missed.
+test('ADEV-1018: an interaction that is no longer captured is filed once too', async () => {
+  const f = fixture();
+  const film = 'app 350 ms, web 280 ms';
+  await f.night(20, { 'iphone list': 80, 'iphone swiperow': film, 'ipad list': 80, 'ipad swiperow': film });
+  assert.deepEqual(f.state().accepted, { 'iphone list': 80, 'ipad list': 80 });
+  await f.night(21, { 'iphone list': 80, 'iphone swiperow': 'app 900 ms, web 280 ms', 'ipad list': 80, 'ipad swiperow': film });
+  assert.equal(f.board.filed.length, 0, 'a different time is not a finding');
+  for (const day of [22, 23]) await f.night(day, { 'iphone list': 80, 'iphone swiperow': film, 'ipad list': 80 });
+  assert.equal(f.board.filed.length, 1);
+  assert.match(f.board.filed[0].title, /swiperow/);
+  assert.match(f.board.filed[0].description, /not taken: ipad swiperow\./);
 });
 
 test('ADEV-1018: a lost screen that could not be filed is tried again the next night', async () => {

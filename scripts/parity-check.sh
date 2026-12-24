@@ -16,7 +16,14 @@
 # and iPad only, `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
 # quick add's `options` sheet, task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers,
 # and `mytasks`. `collapsed`, the list with its sidebar hidden, is the iPad on its side only: a
-# phone and an upright iPad keep the sidebar in a drawer, closed in `list`. Every variant: the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
+# phone and an upright iPad keep the sidebar in a drawer, closed in `list`.
+#
+# Interactions, on the iPhone and iPad: `opendetails` (tap a task), `opensidebar` (tap the menu
+# button) and `swiperow` (drag a task row left and let go before it deletes). The simulator films
+# them, and `scripts/parity-motion.swift` writes the frames, app above web, with how long each side
+# took to come to rest. They have no match score, and run in ocean, upright, whatever the variants.
+#
+# Every variant: the ocean and dark themes on both, and ocean in landscape on the iPad too. A variant is a theme
 # (`ocean`, `light`, `dark`), with `-landscape` to turn the device. Each side is handed the theme,
 # since neither follows the system appearance. The Mac has no landscape, so those are left out
 # there. It takes over the screen while it runs, and needs developer mode and an unlocked screen.
@@ -42,7 +49,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed"
+SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed,opendetails,opensidebar,swiperow"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -60,7 +67,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 ORIGINAL_ARGS=("$@")
@@ -99,7 +106,7 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed"
+SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed|opendetails|opensidebar|swiperow"
 if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
     result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
@@ -108,10 +115,11 @@ fi
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
 # The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page),
 # `sidebar` (open in every other Mac capture), `quickadd` and `options` (no on-screen keyboard
-# or sheet there), the pickers of task details (popovers there), and `mytasks` and `collapsed`
-# (not written for it yet).
+# or sheet there), the pickers of task details (popovers there), `mytasks` and `collapsed`
+# (not written for it yet), and the interactions (filmed by the simulator).
 ONLY_TESTING=()
 COLLAPSED_TESTING=()
+MOTION_TESTING=()
 MAC_ONLY_TESTING=()
 MAC_LEFT_OUT=""
 IFS=',' read -r -a SCREEN_LIST <<<"$SCREENS"
@@ -132,11 +140,18 @@ for screen in "${SCREEN_LIST[@]}"; do
         empty) test_name="testADEV1018_emptyList" ;;
         mytasks) test_name="testADEV1018_myTasks" ;;
         collapsed) test_name="testADEV1018_collapsedSidebar" ;;
+        opendetails) test_name="testADEV1018_openDetailsMotion" ;;
+        opensidebar) test_name="testADEV1018_openSidebarMotion" ;;
+        swiperow) test_name="testADEV1018_swipeRowMotion" ;;
     esac
     selector="-only-testing:Astrid AppUITests/WebParityCaptureUITests/$test_name"
-    if [[ "$screen" == collapsed ]]; then COLLAPSED_TESTING=("$selector"); else ONLY_TESTING+=("$selector"); fi
     case "$screen" in
-        settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        collapsed) COLLAPSED_TESTING=("$selector") ;;
+        opendetails|opensidebar|swiperow) MOTION_TESTING+=("$selector") ;;
+        *) ONLY_TESTING+=("$selector") ;;
+    esac
+    case "$screen" in
+        settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed|opendetails|opensidebar|swiperow) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
@@ -154,9 +169,14 @@ captures_collapsed() {
     [[ ${#COLLAPSED_TESTING[@]} -gt 0 && "$1" == ipad && "$IPAD_VARIANTS" == *-landscape* ]]
 }
 
-# Whether this simulator captures any of the screens asked for.
-has_screens() {
+# Whether this simulator captures any still of the screens asked for.
+has_stills() {
     [[ ${#ONLY_TESTING[@]} -gt 0 ]] || captures_collapsed "$1"
+}
+
+# Whether it has anything to do at all.
+has_screens() {
+    [[ ${#MOTION_TESTING[@]} -gt 0 ]] || has_stills "$1"
 }
 
 destination_for() {
@@ -209,6 +229,7 @@ for entry in "${DEVICES[@]}"; do
     fi
     echo "  ${entry%%:*}: $(destination_for "${entry#*:}") (${variants//,/, })$left_out"
 done
+[[ ${#MOTION_TESTING[@]} -eq 0 ]] || echo "  interactions: ocean, upright"
 
 if [[ "$DRY_RUN" == "true" ]]; then
     result "OK — dry run, nothing minted or run"
@@ -235,6 +256,7 @@ source "$SCRIPT_DIR/lib/sim-keyboard.sh"
 source "$SCRIPT_DIR/lib/parity-machine.sh"
 
 finish() {
+    stop_recording
     rm -f "$MAC_SESSION_PLIST"
     cleanup_uitest_session
     [[ "$RESULT_PRINTED" == "true" ]] || echo "RESULT: FAILED — no test-account session (mint log: /tmp/uitest_mint.log)"
@@ -285,10 +307,53 @@ if [[ "${DEVICES[0]}" != mac:* ]]; then
 fi
 
 FAILED_DEVICES=()
+
+# Run tests on one device and export what they attached:
+# `capture <label> <destination> <scheme> <variants> <attachments dir> <xcodebuild flags…>`.
+# Fails only when there is nothing to compose from; a failed test is noted and the rest stands.
+capture() {
+    local label="$1" destination="$2" scheme="$3" variants="$4" shots="$5"; shift 5
+    local bundle="$OUT_DIR/$label.xcresult" status counts
+    echo "Capturing on $label ($destination)..."
+    # xcodebuild hands TEST_RUNNER_<name> to the UI test runner as <name>.
+    TEST_RUNNER_PARITY_VARIANTS="$variants" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "$scheme" \
+        -destination "$destination" "$@" -parallel-testing-enabled NO \
+        -collect-test-diagnostics never -resultBundlePath "$bundle" -quiet > "/tmp/parity_check_$label.log" 2>&1
+    status=$?
+    counts="$("$SCRIPT_DIR/xcresult-summary.sh" counts "$bundle" 2>/dev/null || true)"
+    echo "  $label: ${counts:-no result bundle}"
+    if [[ $status -ne 0 ]]; then
+        "$SCRIPT_DIR/xcresult-summary.sh" failures "$bundle" 2>/dev/null | sed 's/^/    /' || true
+        FAILED_DEVICES+=("$label")
+    elif [[ "$counts" != *" passed"* || "$counts" == "0 passed"* ]]; then
+        FAILED_DEVICES+=("$label (nothing ran: $counts)")
+    fi
+
+    mkdir -p "$shots"
+    if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$shots" >/dev/null 2>&1; then
+        FAILED_DEVICES+=("$label (no captures exported)")
+        return 1
+    fi
+}
+
+# The interactions, filmed by the simulator while the tests do them: `film <kind> <destination>`.
+film() {
+    local label="$1-motion" shots="$OUT_DIR/$1-motion-captures" movie="$OUT_DIR/$1-motion.mov" began exported=true
+    if ! start_recording "$(sim_udid_for_destination "$2")" "$movie"; then
+        FAILED_DEVICES+=("$label (the simulator would not record, $movie.log)")
+        return
+    fi
+    began="$RECORDING_STARTED"
+    capture "$label" "$2" "Astrid App" ocean "$shots" ${DD_FLAGS[@]+"${DD_FLAGS[@]}"} "${MOTION_TESTING[@]}" || exported=false
+    stop_recording
+    [[ "$exported" == true ]] || return
+    swift -suppress-warnings "$SCRIPT_DIR/parity-motion.swift" "$movie" "$began" "$shots" "$OUT_DIR" "$1" | sed 's/^/  /'
+    [[ ${PIPESTATUS[0]} -eq 0 ]] || FAILED_DEVICES+=("$label (an interaction has no pair)")
+}
+
 for entry in "${DEVICES[@]}"; do
     kind="${entry%%:*}"
     destination="$(destination_for "${entry#*:}")"
-    bundle="$OUT_DIR/$kind.xcresult"
     scheme="Astrid App"
     flags=(${DD_FLAGS[@]+"${DD_FLAGS[@]}"} ${ONLY_TESTING[@]+"${ONLY_TESTING[@]}"})
     ! captures_collapsed "$kind" || flags+=("${COLLAPSED_TESTING[@]}")
@@ -318,30 +383,15 @@ for entry in "${DEVICES[@]}"; do
         ensure_software_keyboard "$(sim_udid_for_destination "$destination")"
     fi
 
-    echo "Capturing on $kind ($destination)..."
-    # xcodebuild hands TEST_RUNNER_<name> to the UI test runner as <name>.
-    TEST_RUNNER_PARITY_VARIANTS="$(variants_for "$kind")" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "$scheme" \
-        -destination "$destination" "${flags[@]}" -parallel-testing-enabled NO \
-        -collect-test-diagnostics never -resultBundlePath "$bundle" -quiet > "/tmp/parity_check_$kind.log" 2>&1
-    status=$?
-    counts="$("$SCRIPT_DIR/xcresult-summary.sh" counts "$bundle" 2>/dev/null || true)"
-    echo "  $kind: ${counts:-no result bundle}"
-    if [[ $status -ne 0 ]]; then
-        "$SCRIPT_DIR/xcresult-summary.sh" failures "$bundle" 2>/dev/null | sed 's/^/    /' || true
-        FAILED_DEVICES+=("$kind")
-    elif [[ "$counts" != *" passed"* || "$counts" == "0 passed"* ]]; then
-        FAILED_DEVICES+=("$kind (nothing ran: $counts)")
-    fi
-
     shots="$OUT_DIR/$kind-captures"
-    mkdir -p "$shots"
-    if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$shots" >/dev/null 2>&1; then
-        FAILED_DEVICES+=("$kind (no captures exported)")
-        continue
+    if [[ "$kind" == mac ]] || has_stills "$kind"; then
+        if capture "$kind" "$destination" "$scheme" "$(variants_for "$kind")" "$shots" "${flags[@]}"; then
+            # Compose what was captured even when a screen failed: the pairs that exist are still worth a look.
+            swift "$SCRIPT_DIR/parity-compose.swift" "$shots" "$OUT_DIR" "$kind" | sed 's/^/  /'
+            [[ ${PIPESTATUS[0]} -eq 0 ]] || FAILED_DEVICES+=("$kind (a screen has no pair)")
+        fi
     fi
-    # Compose what was captured even when a screen failed: the pairs that exist are still worth a look.
-    swift "$SCRIPT_DIR/parity-compose.swift" "$shots" "$OUT_DIR" "$kind" | sed 's/^/  /'
-    [[ ${PIPESTATUS[0]} -eq 0 ]] || FAILED_DEVICES+=("$kind (a screen has no pair)")
+    [[ "$kind" == mac || ${#MOTION_TESTING[@]} -eq 0 ]] || film "$kind" "$destination"
 done
 
 # Which of the differences are already agreed, from core's exceptions register.

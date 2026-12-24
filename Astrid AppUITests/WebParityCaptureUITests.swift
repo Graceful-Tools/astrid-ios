@@ -10,6 +10,7 @@
 //  project board, settings, the open sidebar, quick add with the keyboard up, the sheet behind
 //  quick add's checkbox, the details' assignee, due, time, repeat and list pickers, a list with
 //  no tasks, My Tasks, and an iPad on its side with its sidebar hidden (`--screens` picks some).
+//  Three interactions are filmed instead: opening a task, opening the sidebar, swiping a row.
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -590,6 +591,133 @@ final class WebParityCaptureUITests: XCTestCase {
             capture(web, "\(screen)-web")
             web.terminate()
         }
+    }
+
+    // MARK: - Interactions
+
+    // `scripts/parity-check.sh` films the simulator while these run, and `scripts/parity-motion.swift`
+    // cuts the frames around each `motion-<screen>-<side>` mark. The script runs them in ocean, upright.
+
+    /// Tap a task: its details open.
+    @MainActor
+    func testADEV1018_openDetailsMotion() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            let screen = variant.screen("opendetails")
+            let native = try openNative(list: list.id)
+            guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list never showed \"\(task.title)\"")
+            }
+            settleSidebar(native)
+            try film("\(screen)-app", native, { UITestLaunch.tapCenter(row) }, reached: {
+                UITestLaunch.waitForTaskDetail(native, timeout: 10)
+            })
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            let title = web.webViews.staticTexts[task.title].firstMatch
+            try film("\(screen)-web", web, { UITestLaunch.tapCenter(title) }, reached: {
+                self.commentComposer(web).waitForExistence(timeout: 10)
+            })
+            web.terminate()
+        }
+    }
+
+    /// Tap the menu button: the sidebar slides in over the list.
+    @MainActor
+    func testADEV1018_openSidebarMotion() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            let screen = variant.screen("opensidebar")
+            let native = try openNative(list: list.id)
+            settleSidebar(native)
+            guard contentIsShowing(native) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's sidebar never closed, so there is none to open")
+            }
+            let menu = native.buttons.matching(identifier: "taskList.menu").firstMatch
+            try film("\(screen)-app", native, { UITestLaunch.tapCenter(menu) }, reached: {
+                self.waitUntilHittable(native.buttons["sidebar.settings"].firstMatch)
+            })
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            guard waitUntilHittable(webMenuButton(web), timeout: 15), !webSidebarIsShowing(web) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web shows no menu button to open its sidebar (\(watchLine(web)))")
+            }
+            let webMenu = webMenuButton(web)
+            try film("\(screen)-web", web, { UITestLaunch.tapCenter(webMenu) }, reached: { self.webSidebarIsShowing(web) })
+            web.terminate()
+        }
+    }
+
+    /// Drag a task row left and let go: it rests open on Delete, and the task stays. The web deletes
+    /// at 80 pt or 200 pt/s (core `gesture.swipe-commit-*`), so it gets a short drag. iOS springs one
+    /// that short shut, and deletes only past half the row, so the app gets a longer one.
+    @MainActor
+    func testADEV1018_swipeRowMotion() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+
+        eachVariant { variant in
+            let screen = variant.screen("swiperow")
+            let native = try openNative(list: list.id)
+            guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's list never showed \"\(task.title)\"")
+            }
+            settleSidebar(native)
+            let title = row.frame
+            try film("\(screen)-app", native, { self.dragLeft(native, from: title, by: 110) }, reached: {
+                native.buttons["Delete"].firstMatch.waitForExistence(timeout: 5)
+            })
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            let webTitle = web.webViews.staticTexts[task.title].firstMatch.frame
+            try film("\(screen)-web", web, { self.dragLeft(web, from: webTitle, by: 60) }, reached: {
+                // en.json `actions.delete`.
+                web.webViews.buttons["Delete"].firstMatch.waitForExistence(timeout: 5)
+            })
+            web.terminate()
+        }
+    }
+
+    /// How long a filmed screen is left alone after the gesture. Longer than `tail` in
+    /// `scripts/parity-motion.swift`, which looks that far.
+    private static let playOut: TimeInterval = 4
+
+    /// Do `gesture` on a screen at rest, leave it alone while it plays out, and mark its two ends.
+    @MainActor
+    private func film(_ name: String, _ app: XCUIApplication, _ gesture: () -> Void, reached: () -> Bool) throws {
+        Thread.sleep(forTimeInterval: settle)
+        let began = Date().timeIntervalSince1970
+        gesture()
+        let ended = Date().timeIntervalSince1970
+        // Asking the app what is on screen makes it stutter, so not until the movement is over.
+        Thread.sleep(forTimeInterval: Self.playOut)
+        guard reached() else {
+            capture(app, "\(name)-unreached")
+            throw UITestFailure("\(name): the gesture did not do what it should")
+        }
+        let mark = XCTAttachment(string: String(format: "%.3f %.3f", began, ended))
+        mark.name = "motion-\(name)"
+        mark.lifetime = .keepAlways
+        add(mark)
+    }
+
+    @MainActor
+    private func dragLeft(_ app: XCUIApplication, from title: CGRect, by distance: CGFloat) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: title.midX, dy: title.midY)).press(
+            forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: title.midX - distance, dy: title.midY)),
+            withVelocity: XCUIGestureVelocity(80), thenHoldForDuration: 0.1)
     }
 
     // MARK: - Steps
