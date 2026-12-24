@@ -219,8 +219,8 @@ final class WebParityCaptureUITests: XCTestCase {
             native.terminate()
 
             let web = try openWebDetails(of: task, screen)
-            // en.json `time.noDate`: the seeded task has none.
-            let noDate = web.webViews.staticTexts["No date"].firstMatch
+            // en.json `time.noDate`: the seeded task has none. "No date" until web ADEV-1181.
+            let noDate = web.webViews.staticTexts["No due date"].firstMatch
             guard waitUntilHittable(noDate) else {
                 capture(web, "\(screen)-web-unreached")
                 throw UITestFailure("The web's task details show no due date")

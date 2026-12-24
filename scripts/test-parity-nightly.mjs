@@ -21,7 +21,7 @@ function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-nightly-'));
   const statePath = path.join(dir, 'state.json');
   const board = { filed: [], posted: [] };
-  const night = async (day, scores, { ok = true, fileFails = false, args = [] } = {}) => {
+  const night = async (day, scores, { ok = true, fileFails = false, args = [], output = '' } = {}) => {
     const out = path.join(dir, `parity-${day}`);
     if (scores) {
       fs.mkdirSync(out, { recursive: true });
@@ -29,7 +29,7 @@ function fixture() {
     }
     return nightly({
       args, statePath, now: at(day, 3),
-      capture: async () => ({ out: scores ? out : null, result: ok ? 'RESULT: OK — captured' : 'RESULT: FAILED — mac (screen locked)', ok }),
+      capture: async () => ({ out: scores ? out : null, result: ok ? 'RESULT: OK — captured' : 'RESULT: FAILED — mac (screen locked)', ok, output }),
       file: async task => {
         if (fileFails) throw new Error('offline');
         board.filed.push(task);
@@ -119,6 +119,44 @@ test('ADEV-1018: a capture that fails the same way every night is posted once', 
   await f.night(23, { 'iphone list': 80 });
   await f.night(24, { 'iphone list': 80 }, { ok: false });
   assert.equal(f.board.posted.length, 3);
+});
+
+// 2026-12-24: web reworded the due date, no due picture was taken on either device, and nobody
+// heard, because the locked Mac had already failed the night before.
+test('ADEV-1018: a screen its device can no longer capture is filed once, whatever else fails', async () => {
+  const f = fixture();
+  const all = { 'iphone list': 80, 'iphone due': 88, 'iphone due-dark': 84, 'ipad list': 80, 'ipad due': 35, 'mac list': 20 };
+  const lost = { 'iphone list': 80, 'iphone due': null, 'iphone due-dark': null, 'ipad list': 80, 'ipad due': null };
+  await f.night(20, all);
+  await f.night(21, { 'iphone list': 80, 'iphone due': 88, 'iphone due-dark': 84, 'ipad list': 80, 'ipad due': 35 }, { ok: false });
+  assert.equal(f.board.filed.length, 0, 'a device that captured nothing is a failed run, not a lost screen');
+
+  await f.night(22, lost, { ok: false, output: '    WebParityCaptureUITests/testADEV1018_duePicker() — failed - no due date\n' });
+  assert.equal(f.board.filed.length, 1);
+  const [task] = f.board.filed;
+  assert.match(task.title, /due/);
+  assert.match(task.description, /iphone due, iphone due-dark, ipad due/);
+  assert.match(task.description, /testADEV1018_duePicker\(\) — failed - no due date/);
+  assert.doesNotMatch(task.description, /mac list/);
+  assert.match(f.board.posted.at(-1), /id-1/);
+
+  await f.night(23, lost, { ok: false });
+  assert.equal(f.board.filed.length, 1);
+  assert.equal(f.state().accepted['iphone due'], 88);
+
+  // Captured again, then lost again: that is a new finding.
+  await f.night(24, all);
+  await f.night(25, lost, { ok: false });
+  assert.equal(f.board.filed.length, 2);
+});
+
+test('ADEV-1018: a lost screen that could not be filed is tried again the next night', async () => {
+  const f = fixture();
+  await f.night(20, { 'iphone list': 80, 'iphone due': 88 });
+  await f.night(21, { 'iphone list': 80 }, { fileFails: true });
+  assert.match(f.board.posted.at(-1), /Could not file: due/);
+  await f.night(22, { 'iphone list': 80 });
+  assert.equal(f.board.filed.length, 1);
 });
 
 test('ADEV-1018: --if-due is silent when it already ran, and a crash counts as having run', async () => {
