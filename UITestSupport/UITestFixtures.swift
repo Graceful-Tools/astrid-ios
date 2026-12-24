@@ -30,6 +30,8 @@ struct UITestFixtures: Decodable {
         let main: ListRef
         let board: ListRef?
         let shared: ListRef?
+        /// Holds no tasks; absent from runs minted before web ADEV-1179.
+        let empty: ListRef?
     }
 
     /// `classic` is an array; every other key is one named task (`dueToday`,

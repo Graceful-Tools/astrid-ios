@@ -8,7 +8,8 @@
 //  `parity-<screen>-web`; `scripts/parity-check.sh` exports them and `scripts/parity-compose.swift`
 //  puts each pair side by side with a difference image and a score. Screens: list, task details,
 //  project board, settings, the open sidebar, quick add with the keyboard up, the sheet behind
-//  quick add's checkbox, and the details' assignee and due pickers (`--screens` picks some).
+//  quick add's checkbox, the details' assignee and due pickers, and a list with no tasks
+//  (`--screens` picks some).
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -38,6 +39,10 @@ final class WebParityCaptureUITests: XCTestCase {
     static let viewportIdentifier = "keyboardCheck.viewport"
     /// Must match `Brand.urlScheme` for the stock app.
     static let urlScheme = "astrid"
+
+    /// What both clients say on a private list with no tasks (`empty.personal`, en.json
+    /// `emptyState.personal`).
+    static let emptyListWords = "Ready to capture your thoughts? Tap add a task to create your first task!"
 
     /// Long enough for images, avatars and the web's fonts to land, so a capture is the screen at
     /// rest rather than mid-load.
@@ -101,6 +106,30 @@ final class WebParityCaptureUITests: XCTestCase {
             native.terminate()
 
             let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
+            capture(web, "\(screen)-web")
+            web.terminate()
+        }
+    }
+
+    /// A list with no tasks: Astrid and what she says about it.
+    @MainActor
+    func testADEV1018_emptyList() throws {
+        guard let list = fixtures.lists.empty else {
+            throw UITestFailure("The run seeded no empty list (lists.empty fixture)")
+        }
+
+        eachVariant { variant in
+            let screen = variant.screen("empty")
+            let native = try openNative(list: list.id)
+            guard native.staticTexts[Self.emptyListWords].firstMatch.waitForExistence(timeout: 20) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's empty list never said \"\(Self.emptyListWords)\"")
+            }
+            settleSidebar(native)
+            capture(native, "\(screen)-app")
+            native.terminate()
+
+            let web = try openWeb("/lists/\(list.id)", waitingFor: Self.emptyListWords)
             capture(web, "\(screen)-web")
             web.terminate()
         }
@@ -286,13 +315,11 @@ final class WebParityCaptureUITests: XCTestCase {
             native.terminate()
 
             let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
-            if !webSidebarIsShowing(web) {
-                guard let menu = webMenuButton(web) else {
-                    capture(web, "\(screen)-web-unreached")
-                    throw UITestFailure("The web shows neither its sidebar nor a menu button")
-                }
-                UITestLaunch.tapCenter(menu)
+            guard waitForWebSidebarOrMenu(web) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web shows neither its sidebar nor a menu button (\(watchLine(web)))")
             }
+            if !webSidebarIsShowing(web) { UITestLaunch.tapCenter(webMenuButton(web)) }
             let deadline = Date().addingTimeInterval(10)
             while Date() < deadline, !webSidebarIsShowing(web) { Thread.sleep(forTimeInterval: 0.25) }
             guard webSidebarIsShowing(web) else {
@@ -522,18 +549,36 @@ final class WebParityCaptureUITests: XCTestCase {
     /// "watch hidden: x 390–…").
     @MainActor
     private func webSidebarIsShowing(_ app: XCUIApplication) -> Bool {
-        let line = app.staticTexts[Self.watchIdentifier].firstMatch
-        guard line.exists, let start = line.label.range(of: ": x "),
-              let left = Int(line.label[start.upperBound...].prefix { $0.isNumber || $0 == "-" })
+        let line = watchLine(app)
+        guard let start = line.range(of: ": x "),
+              let left = Int(line[start.upperBound...].prefix { $0.isNumber || $0 == "-" })
         else { return false }
         return left > 200
     }
 
+    @MainActor
+    private func watchLine(_ app: XCUIApplication) -> String {
+        let line = app.staticTexts[Self.watchIdentifier].firstMatch
+        return line.exists ? line.label : "no watch line"
+    }
+
     /// The web's menu button, by its name (en.json `navigation.openMenu`).
     @MainActor
-    private func webMenuButton(_ app: XCUIApplication) -> XCUIElement? {
-        let menu = app.webViews.buttons["Open menu"].firstMatch
-        return waitUntilHittable(menu) ? menu : nil
+    private func webMenuButton(_ app: XCUIApplication) -> XCUIElement {
+        app.webViews.buttons["Open menu"].firstMatch
+    }
+
+    /// The page reports its layout a moment after its text appears, and an iPad in landscape has
+    /// no menu button, so asking once missed a sidebar in plain sight (the first nightly run).
+    @MainActor
+    private func waitForWebSidebarOrMenu(_ app: XCUIApplication) -> Bool {
+        let deadline = Date().addingTimeInterval(15)
+        repeat {
+            let menu = webMenuButton(app)
+            if webSidebarIsShowing(app) || (menu.exists && menu.isHittable) { return true }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        return false
     }
 
     /// The task list fills the screen, its menu button at the left edge (the sidebar is hidden).
@@ -561,7 +606,12 @@ final class WebParityCaptureUITests: XCTestCase {
             capture(app, "web-no-web-view")
             throw UITestFailure("The parity check's web view did not appear — is this a Debug build?")
         }
-        guard app.webViews.staticTexts[text].firstMatch.waitForExistence(timeout: 30) else {
+        // WebKit folds a button's lines into its label: a settings row is one button (web ADEV-1134).
+        let words = app.webViews.staticTexts[text].firstMatch
+        let button = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, !words.exists, !button.exists { Thread.sleep(forTimeInterval: 0.25) }
+        guard words.exists || button.exists else {
             capture(app, "web-page-did-not-load")
             let status = app.staticTexts[Self.urlIdentifier].firstMatch.label
             throw UITestFailure("\(path) never showed \"\(text)\" (page says: \"\(status)\")")
