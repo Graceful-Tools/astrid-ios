@@ -456,6 +456,20 @@ final class E2EJourneyUITests: XCTestCase {
         }
     }
 
+    // MARK: - 15. Empty messages
+
+    /// A list with no messages shows Astrid and her speech bubble, as the Mac and web do (ADEV-1182).
+    @MainActor
+    func test15_ADEV1182_emptyMessagesShowAstrid() throws {
+        let board = try XCTUnwrap(fixtures.lists.board, "the run seeds a board")
+        try launchSignedIn()
+        try openList(board.id)
+        try switchView(to: "Messages")
+        let words = try element("emptyState.chatEmpty")
+        attachScreenshot("ADEV-1182 empty messages")
+        XCTAssertEqual(words.label, "No messages yet")
+    }
+
     // MARK: - Steps
 
     /// Show the open list as `view` ("List", "Board" or "Messages"), from the header's menu.

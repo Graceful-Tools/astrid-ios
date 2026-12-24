@@ -270,6 +270,25 @@ export const rules = [
     },
   },
   {
+    id: 'settings-rows-use-label',
+    why: 'ADEV-1182: a list lines up the text of its `Label` rows, whatever the width of their icons. A Settings row built as `HStack { Image; Text }` starts its text wherever its own icon ends, so "Apple Reminders", "GitHub Issues" and "Google Tasks" each began at a different place.',
+    run(ctx) {
+      const file = 'Astrid App/Views/Settings/SettingsView.swift'
+      const text = ctx.tryRead(file)
+      if (text === null) return missingFile(ctx, file)
+      const lines = text.split('\n')
+      const violations = []
+      lines.forEach((line, i) => {
+        if (isComment(line) || !/\bHStack \{\s*$/.test(line)) return
+        const first = lines.slice(i + 1).find((l) => l.trim() && !isComment(l))
+        if (/^\s*Image\(/.test(first ?? '')) {
+          violations.push({ file, line: i + 1, message: 'lays out a row\'s icon and text by hand — use Label { … } icon: { … }, so the text lines up with the other rows' })
+        }
+      })
+      return violations
+    },
+  },
+  {
     id: 'ui-calls-a-service',
     why: 'ASTRID.md §0 rule 1: UI and utility code reach the backend through the service layer, on both targets (AITD-319). Widened from six audited views to every view.',
     run(ctx) {
