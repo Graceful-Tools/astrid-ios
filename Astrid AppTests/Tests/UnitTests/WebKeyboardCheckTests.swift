@@ -325,6 +325,36 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertTrue(WebKeyboardCheck.watchVerdict(body).hasPrefix("watch hidden: x 20–300, y -80–-50"))
     }
 
+    /// A crashed page only says it couldn't load, so the script posts the error behind it.
+    func testADEV1018_thePagesOwnErrorsArePosted() throws {
+        let context = try XCTUnwrap(JSContext())
+        context.evaluateScript("""
+        var posted = [], listeners = {}, logged = 0;
+        var window = { addEventListener: function (name, f) { listeners[name] = f; },
+                       webkit: { messageHandlers: { \(WebKeyboardCheck.viewportHandler): { postMessage: function (m) { posted.push(m); } } } } };
+        var console = { error: function () { logged += 1; } };
+        """)
+        context.evaluateScript(WebKeyboardCheck.errorScript)
+        context.evaluateScript("""
+        console.error('React caught', new TypeError('list is undefined'));
+        listeners.error({ error: new Error('thrown') });
+        listeners.unhandledrejection({ reason: 'refused' });
+        """)
+        let posted = try XCTUnwrap(context.objectForKeyedSubscript("posted")?.toArray())
+        let errors = posted.compactMap { WebKeyboardCheck.pageError($0) }
+        XCTAssertEqual(errors.count, 3)
+        XCTAssertTrue(errors[0].hasPrefix("console.error: React caught TypeError: list is undefined"), errors[0])
+        XCTAssertTrue(errors[1].hasPrefix("error: Error: thrown"), errors[1])
+        XCTAssertEqual(errors[2], "rejection: refused")
+        XCTAssertEqual(context.objectForKeyedSubscript("logged")?.toInt32(), 1, "the page's own console still gets it")
+        XCTAssertNil(WebKeyboardCheck.pageError(["focused": false]))
+    }
+
+    func testADEV1018_theNewestErrorsAreKept() {
+        let kept = (1...6).reduce(into: [String]()) { $0 = WebKeyboardCheck.appending("e\($1)", to: $0) }
+        XCTAssertEqual(kept, ["e3", "e4", "e5", "e6"])
+    }
+
     func testADEV984_noFocusedFieldSaysSo() {
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict(["focused": false]), "no field focused")
         XCTAssertEqual(WebKeyboardCheck.viewportVerdict("garbage"), "no field focused")

@@ -35,6 +35,8 @@ final class WebParityCaptureUITests: XCTestCase {
     static let watchArgument = "-keyboardCheckWatch"
     /// Must match `WebKeyboardCheck.watchIdentifier`.
     static let watchIdentifier = "keyboardCheck.watch"
+    /// Must match `WebKeyboardCheck.errorsIdentifier`.
+    static let errorsIdentifier = "keyboardCheck.errors"
     /// Must match `WebKeyboardCheck.viewportIdentifier`.
     static let viewportIdentifier = "keyboardCheck.viewport"
     /// Must match `Brand.urlScheme` for the stock app.
@@ -219,8 +221,8 @@ final class WebParityCaptureUITests: XCTestCase {
             native.terminate()
 
             let web = try openWebDetails(of: task, screen)
-            // en.json `time.noDate`: the seeded task has none.
-            let noDate = web.webViews.staticTexts["No date"].firstMatch
+            // en.json `time.noDate`: the seeded task has none. "No date" until web ADEV-1181.
+            let noDate = web.webViews.staticTexts["No due date"].firstMatch
             guard waitUntilHittable(noDate) else {
                 capture(web, "\(screen)-web-unreached")
                 throw UITestFailure("The web's task details show no due date")
@@ -564,21 +566,29 @@ final class WebParityCaptureUITests: XCTestCase {
         app.terminate()
     }
 
-    /// The last match on screen. A page lists its sidebar, then its list, then the open details, so
-    /// a word all three say is the details' own when it comes last.
+    /// The rightmost match on screen. The open details stand right of the sidebar and the list, or
+    /// cover them on a phone, so a word all three say is the details' own when it is furthest right.
+    /// Not the last in the page: an iPad on its side lists the details before the list's title, and
+    /// the tap opened the title for editing instead (web ADEV-1187).
     @MainActor
-    private func lastHittable(_ matches: XCUIElementQuery) -> XCUIElement? {
-        matches.allElementsBoundByIndex.last { $0.isHittable }
+    private func rightmostHittable(_ matches: XCUIElementQuery) -> XCUIElement? {
+        matches.allElementsBoundByIndex.filter { $0.isHittable }.max { $0.frame.minX < $1.frame.minX }
     }
 
     /// Tap the open details' own copy of `matches`.
     @MainActor
     private func tapInWebDetails(_ matches: XCUIElementQuery, in app: XCUIApplication,
                                  _ screen: String, _ what: String) throws {
-        guard matches.firstMatch.waitForExistence(timeout: 10), let shown = lastHittable(matches) else {
+        guard matches.firstMatch.waitForExistence(timeout: 10), let shown = rightmostHittable(matches) else {
             capture(app, "\(screen)-web-unreached")
             throw UITestFailure("The web's task details show no \(what)")
         }
+        // Where it tapped and what else matched, for when the tap opens something else.
+        let frames = matches.allElementsBoundByIndex.map { "\($0.frame)" }
+        let log = XCTAttachment(string: "tapped \(shown.frame) of \(frames.joined(separator: ", "))")
+        log.name = "\(screen) web tap on \(what)"
+        log.lifetime = .keepAlways
+        add(log)
         UITestLaunch.tapCenter(shown)
     }
 
@@ -790,6 +800,15 @@ final class WebParityCaptureUITests: XCTestCase {
     @MainActor
     private func capture(_ app: XCUIApplication, _ name: String) {
         Thread.sleep(forTimeInterval: settle)
+        // A page that crashed says only that it couldn't load; its own error is on this line.
+        let errors = app.staticTexts[Self.errorsIdentifier].firstMatch
+        if name.hasSuffix("-web-unreached"), errors.exists {
+            let log = XCTAttachment(string: errors.label)
+            log.name = "\(name) page errors"
+            log.lifetime = .keepAlways
+            add(log)
+            XCTFail("\(name): the page reported \(errors.label.prefix(300))")
+        }
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "parity-\(name)"
         shot.lifetime = .keepAlways
