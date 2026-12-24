@@ -54,6 +54,25 @@ final class MacParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// A list with no tasks: Astrid and what she says about it.
+    @MainActor
+    func testADEV1018_emptyList() throws {
+        guard let list = fixtures.lists.empty else {
+            throw UITestFailure("The run seeded no empty list (lists.empty fixture)")
+        }
+        // `empty.personal`, and en.json `emptyState.personal`.
+        let words = "Ready to capture your thoughts? Tap add a task to create your first task!"
+        eachVariant { variant in
+            let screen = variant.screen("empty")
+            let native = try openNative(variant)
+            try openList(native, named: list.name, showing: words)
+            finish(native, "\(screen)-app")
+
+            let web = try openWeb("/lists/\(list.id)", variant, waitingFor: words)
+            finish(web, "\(screen)-web")
+        }
+    }
+
     @MainActor
     func testADEV1018_taskDetails() throws {
         let task = try openTask()

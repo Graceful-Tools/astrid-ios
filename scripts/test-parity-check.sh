@@ -44,7 +44,7 @@ check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dr
 grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
 # ADEV-1018 fourth slice: the project board, and --screens to run only some.
-check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options, assignee, due$" --dry-run
+check "every screen runs by default" 0 "Screens: list, details, board, settings, sidebar, quickadd, options, assignee, due, empty$" --dry-run
 check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
 check "an unknown screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,settingz
 check "an empty screen is refused" 2 "RESULT: FAILED — --screens takes" --dry-run --screens list,,board
@@ -90,6 +90,20 @@ for screen in assigneePicker duePicker; do
   grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
     || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
 done
+# ADEV-1018 twelfth slice: an empty list, on every device, from the list web ADEV-1179 seeds.
+check "the empty list can be picked" 0 "Screens: empty$" --dry-run --screens empty
+check "the Mac captures the empty list" 0 "mac: .* \(ocean, dark\)$" --dry-run --only mac --screens empty
+for file in "Astrid AppUITests/WebParityCaptureUITests.swift" "Astrid MacUITests/MacParityCaptureUITests.swift"; do
+  grep -q "func testADEV1018_emptyList()" "$file" || { echo "✗ $file has no empty list screen"; fail=1; }
+done
+grep -q 'let empty: ListRef?' UITestSupport/UITestFixtures.swift \
+  || { echo "✗ UITestFixtures does not read the seeded empty list"; fail=1; }
+# The first nightly lost two open screens: a settings row is one button, not a text (web ADEV-1134),
+# and a landscape iPad has no menu button to fall back on while the page has not reported yet.
+grep -q 'buttons.matching(NSPredicate(format: "label CONTAINS %@", text))' "Astrid AppUITests/WebParityCaptureUITests.swift" \
+  || { echo "✗ a web page whose text is inside a button reads as not loaded"; fail=1; }
+grep -q 'waitForWebSidebarOrMenu' "Astrid AppUITests/WebParityCaptureUITests.swift" \
+  || { echo "✗ the sidebar capture looks for the web's open sidebar only once"; fail=1; }
 grep -q '^ *ensure_software_keyboard ' "$SCRIPT" \
   || { echo "✗ parity-check.sh does not restore the on-screen keyboard before a simulator run"; fail=1; }
 grep -q 'mac-uitest-identity.sh' "$SCRIPT" \
