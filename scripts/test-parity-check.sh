@@ -66,7 +66,7 @@ done
 # ADEV-1018 sixth slice: Settings and the open sidebar, on the iPhone and iPad only (the Mac's
 # Settings is a window of its own size, and its sidebar is open in every other capture).
 check "settings and sidebar can be picked" 0 "Screens: settings, sidebar$" --dry-run --screens settings,sidebar
-check "the Mac says which screens it leaves out" 0 "mac: .* without settings, agents, sidebar, quickadd, options, assignee, due, time, repeat, lists, mytasks, collapsed, opendetails, opensidebar, swiperow$" --dry-run
+check "the Mac says which screens it leaves out" 0 "mac: .* without settings, agents, sidebar, options, assignee, due, time, repeat, lists, collapsed, opendetails, opensidebar, swiperow$" --dry-run
 out="$("$SCRIPT" --dry-run --screens settings,sidebar 2>&1)"
 if grep -q "mac:" <<<"$out"; then echo "✗ a run of only iPhone and iPad screens still planned the Mac"; fail=1; fi
 check "--only mac with none of its screens is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens settings
@@ -75,9 +75,9 @@ for screen in settings sidebar; do
     || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
 done
 # ADEV-1018 seventh slice: quick add with the keyboard up, and the sheet behind its checkbox, on
-# the iPhone and iPad only (the Mac has neither an on-screen keyboard nor a sheet there).
+# the iPhone and iPad (the Mac has quick add, without an on-screen keyboard, but no sheet there).
 check "quickadd and options can be picked" 0 "Screens: quickadd, options$" --dry-run --screens quickadd,options
-check "--only mac with only quick add is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens quickadd,options
+check "--only mac with only the options sheet is refused" 2 "RESULT: FAILED — the Mac captures none of" --dry-run --only mac --screens options
 for screen in quickAdd quickAddOptions; do
   grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
     || { echo "✗ WebParityCaptureUITests has no $screen screen"; fail=1; }
@@ -130,6 +130,12 @@ fi
 for screen in openDetailsMotion openSidebarMotion swipeRowMotion; do
   grep -q "func testADEV1018_$screen()" "Astrid AppUITests/WebParityCaptureUITests.swift" \
     || { echo "✗ WebParityCaptureUITests has no $screen interaction"; fail=1; }
+done
+# ADEV-1018 seventeenth slice: My Tasks and quick add, typed into, in the Mac app.
+check "the Mac captures My Tasks and quick add" 0 "mac: .* \(ocean, dark\)$" --dry-run --only mac --screens mytasks,quickadd
+for screen in myTasks quickAdd; do
+  grep -q "func testADEV1018_$screen()" "Astrid MacUITests/MacParityCaptureUITests.swift" \
+    || { echo "✗ MacParityCaptureUITests has no $screen screen"; fail=1; }
 done
 # The first nightly lost two open screens: a settings row is one button, not a text (web ADEV-1134),
 # and a landscape iPad has no menu button to fall back on while the page has not reported yet.

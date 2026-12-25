@@ -12,10 +12,10 @@
 # holds the table). A low score is a finding to look at, not a failure. Under the table,
 # `parity-exceptions.mjs` lists the differences core's exceptions register already agrees to.
 #
-# Screens so far: `list`, task `details`, the project `board`, an `empty` list, and on the iPhone
-# and iPad only, 'settings', its 'agents' page, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
-# quick add's `options` sheet, task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers,
-# and `mytasks`. `collapsed`, the list with its sidebar hidden, is the iPad on its side only: a
+# Screens so far: `list`, task `details`, the project `board`, an `empty` list, `mytasks`,
+# `quickadd` (typed into, with the on-screen keyboard up where there is one), and on the iPhone
+# and iPad only, 'settings', its 'agents' page, the open `sidebar`, quick add's `options` sheet,
+# and task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers. `collapsed`, the list with its sidebar hidden, is the iPad on its side only: a
 # phone and an upright iPad keep the sidebar in a drawer, closed in `list`.
 #
 # Interactions, on the iPhone and iPad: `opendetails` (tap a task), `opensidebar` (tap the menu
@@ -114,9 +114,9 @@ fi
 
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
 # The Mac leaves out 'settings' and 'agents' (its own window, of its own size, so no pair with the web page),
-# `sidebar` (open in every other Mac capture), `quickadd` and `options` (no on-screen keyboard
-# or sheet there), the pickers of task details (popovers there), `mytasks` and `collapsed`
-# (not written for it yet), and the interactions (filmed by the simulator).
+# `sidebar` (open in every other Mac capture), `options` (no sheet there), the pickers of task
+# details (popovers there), `collapsed` (not written for it yet), and the interactions (filmed by
+# the simulator).
 ONLY_TESTING=()
 COLLAPSED_TESTING=()
 MOTION_TESTING=()
@@ -152,7 +152,7 @@ for screen in "${SCREEN_LIST[@]}"; do
         *) ONLY_TESTING+=("$selector") ;;
     esac
     case "$screen" in
-        settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed|opendetails|opensidebar|swiperow) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|agents|sidebar|options|assignee|due|time|repeat|lists|collapsed|opendetails|opensidebar|swiperow) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
@@ -205,7 +205,7 @@ case "$ONLY" in
             exit 2
         fi
         if [[ ${#MAC_ONLY_TESTING[@]} -eq 0 ]]; then
-            result "FAILED — the Mac captures none of --screens $SCREENS (it has list, details, board and empty)"
+            result "FAILED — the Mac captures none of --screens $SCREENS (it has list, details, board, quickadd, empty and mytasks)"
             exit 2
         fi
         DEVICES=("mac:$MAC_DESTINATION")

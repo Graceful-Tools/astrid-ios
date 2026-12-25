@@ -130,7 +130,72 @@ final class MacParityCaptureUITests: XCTestCase {
         }
     }
 
+    /// Everything due to this account, across lists: the page each client opens on.
+    @MainActor
+    func testADEV1018_myTasks() throws {
+        let task = try openTask()
+        eachVariant { variant in
+            let screen = variant.screen("mytasks")
+            let native = try openNative(variant)
+            element(native, "sidebar.myTasks").click()
+            // Only My Tasks has its filter button, so a list left open cannot pass for it.
+            guard element(native, "myTasks.filterButton").waitForExistence(timeout: 20),
+                  native.staticTexts[task.title].firstMatch.waitForExistence(timeout: 30) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's My Tasks never showed \"\(task.title)\"")
+            }
+            finish(native, "\(screen)-app")
+
+            let web = try openWeb("/", variant, waitingFor: task.title)
+            finish(web, "\(screen)-web")
+        }
+    }
+
+    /// Quick add holding a title that has not been added.
+    @MainActor
+    func testADEV1018_quickAdd() throws {
+        let task = try openTask()
+        let list = fixtures.lists.main
+        eachVariant { variant in
+            let screen = variant.screen("quickadd")
+            let native = try openNative(variant)
+            try openList(native, named: list.name, showing: task.title)
+            guard draft(in: element(native, "tasks.quickAdd")) else {
+                capture(native, "\(screen)-app-unreached")
+                throw UITestFailure("The app's quick add never held \"\(quickAddDraft)\"")
+            }
+            finish(native, "\(screen)-app")
+
+            let web = try openWeb("/lists/\(list.id)", variant, waitingFor: task.title)
+            // "Add a task to <list>", or "Add task" where the column is narrow.
+            let field = web.webViews.textViews
+                .matching(NSPredicate(format: "placeholderValue BEGINSWITH %@ AND placeholderValue CONTAINS %@",
+                                      "Add", "task")).firstMatch
+            guard draft(in: field) else {
+                capture(web, "\(screen)-web-unreached")
+                throw UITestFailure("The web's quick add never held \"\(quickAddDraft)\"")
+            }
+            finish(web, "\(screen)-web")
+        }
+    }
+
     // MARK: - Steps
+
+    /// The iPhone and iPad half types the same words.
+    private let quickAddDraft = "Buy oat milk"
+
+    /// Type the draft into quick add, without Return, and wait until the field holds it.
+    @MainActor
+    private func draft(in field: XCUIElement) -> Bool {
+        guard field.waitForExistence(timeout: 15), field.isHittable else { return false }
+        field.click()
+        field.typeText(quickAddDraft)
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, (field.value as? String) != quickAddDraft {
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return (field.value as? String) == quickAddDraft
+    }
 
     /// Run `body` once per theme. One that cannot reach its screen is recorded and the next runs.
     @MainActor
