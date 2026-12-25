@@ -259,18 +259,9 @@ final class WebParityCaptureUITests: XCTestCase {
             try captureNativePicker(of: task, screen, trigger: "timePicker.trigger")
 
             let web = try openWebDetails(of: task, screen)
-            let chip = web.webViews.staticTexts.matching(NSPredicate(format: "label == %@", webTime))
+            // The time is itself the button that opens the picker (web ADEV-1188), so one tap (ADEV-1237).
+            let chip = webElements(web, NSPredicate(format: "label == %@", webTime))
             try tapInWebDetails(chip, in: web, screen, "time \"\(webTime)\"")
-            // The chip becomes a button that opens the picker (`TimePicker`); a finger taps twice.
-            // WebKit reports a button that opens a dialog as neither a button nor a text.
-            let button = web.webViews.descendants(matching: .any).matching(
-                NSPredicate(format: "label == %@ AND elementType != %d", webTime,
-                            XCUIElement.ElementType.staticText.rawValue))
-            guard button.firstMatch.waitForExistence(timeout: 10) else {
-                capture(web, "\(screen)-web-unreached")
-                throw UITestFailure("The web's time never became a button")
-            }
-            try tapInWebDetails(button, in: web, screen, "time button")
             // en.json `time.setTime`.
             guard web.webViews.buttons["Set Time"].firstMatch.waitForExistence(timeout: 10) else {
                 capture(web, "\(screen)-web-unreached")
@@ -612,12 +603,23 @@ final class WebParityCaptureUITests: XCTestCase {
             native.terminate()
 
             let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
-            UITestLaunch.tapCenter(try webQuickAdd(web, screen).options)
+            let options = try webQuickAdd(web, screen).options
+            UITestLaunch.tapCenter(options)
             // Only this sheet says it on this page. The row lost its second line, "No one assigned",
             // on 2026-12-22 (web ADEV-1127).
-            let unassigned = web.webViews.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", "Unassigned")).firstMatch
-            guard unassigned.waitForExistence(timeout: 10) else {
+            let unassigned = webElements(web, NSPredicate(format: "label CONTAINS %@", "Unassigned")).firstMatch
+            var opened = unassigned.waitForExistence(timeout: 10)
+            if !opened {
+                // One nightly tap in two opened nothing on the iPhone (ADEV-1236). Try once more, and
+                // leave a note, so a tap the page keeps losing shows in the results.
+                let note = XCTAttachment(string: "The first tap on \(options.frame) opened nothing in 10 s")
+                note.name = "\(screen) web tap lost"
+                note.lifetime = .keepAlways
+                add(note)
+                UITestLaunch.tapCenter(options)
+                opened = unassigned.waitForExistence(timeout: 10)
+            }
+            guard opened else {
                 capture(web, "\(screen)-web-unreached")
                 throw UITestFailure("The web's quick add options never opened")
             }
@@ -1018,6 +1020,16 @@ final class WebParityCaptureUITests: XCTestCase {
         while Date() < deadline, !contentIsShowing(app) { Thread.sleep(forTimeInterval: 0.25) }
     }
 
+    /// What the page shows that matches, whatever its type. WebKit reports an element that opens a
+    /// dialog (`aria-haspopup="dialog"`: a board card, the time in task details) as neither a button
+    /// nor a text, so asking for those two missed a card in plain sight (ADEV-1235). Not the web view
+    /// itself, which is named after the page's title before the page has drawn anything.
+    @MainActor
+    private func webElements(_ app: XCUIApplication, _ predicate: NSPredicate) -> XCUIElementQuery {
+        app.webViews.descendants(matching: .any).matching(predicate).matching(
+            NSPredicate(format: "elementType != %d", XCUIElement.ElementType.webView.rawValue))
+    }
+
     @MainActor
     private func openWeb(_ path: String, waitingFor text: String) throws -> XCUIApplication {
         let app = UITestLaunch.makeApp()
@@ -1029,12 +1041,9 @@ final class WebParityCaptureUITests: XCTestCase {
             capture(app, "web-no-web-view")
             throw UITestFailure("The parity check's web view did not appear — is this a Debug build?")
         }
-        // WebKit folds a button's lines into its label: a settings row is one button (web ADEV-1134).
-        let words = app.webViews.staticTexts[text].firstMatch
-        let button = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        let deadline = Date().addingTimeInterval(30)
-        while Date() < deadline, !words.exists, !button.exists { Thread.sleep(forTimeInterval: 0.25) }
-        guard words.exists || button.exists else {
+        // CONTAINS: WebKit folds a button's lines into its label: a settings row is one button (web ADEV-1134).
+        let words = webElements(app, NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        guard words.waitForExistence(timeout: 30) else {
             capture(app, "web-page-did-not-load")
             let status = app.staticTexts[Self.urlIdentifier].firstMatch.label
             throw UITestFailure("\(path) never showed \"\(text)\" (page says: \"\(status)\")")
