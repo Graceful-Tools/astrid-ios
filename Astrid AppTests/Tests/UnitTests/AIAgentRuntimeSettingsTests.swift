@@ -57,7 +57,6 @@ final class AIAgentRuntimeSettingsTests: XCTestCase {
         let muse = try XCTUnwrap(AgentRuntimeRow.all.first { $0.id == "muse" })
         XCTAssertFalse(muse.isHarnessOnly, "the server can run muse@ on a Meta Model API key")
         XCTAssertEqual(muse.availableOwnerships, AgentOwnership.allCases)
-        XCTAssertEqual(muse.availableTransports, AgentSelfTransport.allCases)
         XCTAssertTrue(AgentRuntimeRow.all.filter { $0.isHarnessOnly }.isEmpty)
 
         let service = try XCTUnwrap(AIService(rawValue: "muse"), "Muse needs a key entry")

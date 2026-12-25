@@ -30,7 +30,7 @@ final class AgentHubTests: XCTestCase {
         XCTAssertEqual(AgentOwnership(mode: .off), .off)
         XCTAssertEqual(AgentOwnership(mode: .polling), .user)
         XCTAssertEqual(AgentOwnership(mode: .webhook), .user)
-        XCTAssertEqual(AgentOwnership.allCases, [.astrid, .user, .off], "web order: Astrid runs it / I run it / Off")
+        XCTAssertEqual(AgentOwnership.allCases, [.user, .astrid, .off], "web order: I run it / Astrid runs it / Off")
     }
 
     func testAITD297_TheWireCarriesOnlyAgentAndMode() throws {
@@ -44,7 +44,7 @@ final class AgentHubTests: XCTestCase {
     func testAITD297_SelectingAnOwnershipWritesTheModeTheWebWrites() {
         XCTAssertEqual(AgentOwnership.modeToWrite(selecting: .astrid, current: .polling), .api)
         XCTAssertEqual(AgentOwnership.modeToWrite(selecting: .off, current: .api), .off)
-        // Entering "I run it" from api/off defaults to polling; the transport picker refines it.
+        // Entering "I run it" from api/off is polling.
         XCTAssertEqual(AgentOwnership.modeToWrite(selecting: .user, current: .api), .polling)
         XCTAssertEqual(AgentOwnership.modeToWrite(selecting: .user, current: .off), .polling)
         // Already "I run it": re-selecting it must not clobber a chosen webhook transport.
@@ -52,17 +52,6 @@ final class AgentHubTests: XCTestCase {
         XCTAssertNil(AgentOwnership.modeToWrite(selecting: .user, current: .webhook))
         XCTAssertNil(AgentOwnership.modeToWrite(selecting: .astrid, current: .api))
         XCTAssertNil(AgentOwnership.modeToWrite(selecting: .off, current: .off))
-    }
-
-    func testAITD297_TransportsUnderIRunItMatchTheWeb() {
-        XCTAssertEqual(AgentSelfTransport.allCases, [.polling, .webhook, .sse])
-        XCTAssertEqual(AgentSelfTransport.polling.mode, .polling)
-        XCTAssertEqual(AgentSelfTransport.webhook.mode, .webhook)
-        XCTAssertNil(AgentSelfTransport.sse.mode, "a Custom Agent is its own identity, not a per-provider mode")
-        XCTAssertEqual(AgentSelfTransport(mode: .polling), .polling)
-        XCTAssertEqual(AgentSelfTransport(mode: .webhook), .webhook)
-        XCTAssertNil(AgentSelfTransport(mode: .api))
-        XCTAssertNil(AgentSelfTransport(mode: .off))
     }
 
     // MARK: - The shared model

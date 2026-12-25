@@ -134,8 +134,10 @@ struct AgentConnectionsSections: View {
                 Button {
                     openURL(web)
                 } label: {
-                    Label(NSLocalizedString("settings.connections.developer_web", comment: ""), systemImage: "safari")
+                    FlowChoiceLabel(title: ConnectionFlowCopy.text("api"),
+                                    description: ConnectionFlowCopy.text("api_description"))
                 }
+                .buttonStyle(.plain)
             }
         } header: {
             Text(AgentConnectionsCopy.canAccessAstrid)
@@ -161,17 +163,24 @@ struct AgentConnectionsSections: View {
 
 extension View {
     /// The new/edit sheet and the revoke confirmation, for every `ConnectionRows` on the screen.
-    func connectionActions(_ model: ConnectionsModel) -> some View {
-        modifier(ConnectionActions(model: model))
+    ///
+    /// `isActive` is false while a sheet with `ConnectionRows` of its own covers the screen: both
+    /// watch one model, and only the one on top can present.
+    func connectionActions(_ model: ConnectionsModel, isActive: Bool = true) -> some View {
+        modifier(ConnectionActions(model: model, isActive: isActive))
     }
 }
 
 private struct ConnectionActions: ViewModifier {
     @ObservedObject var model: ConnectionsModel
+    let isActive: Bool
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $model.editorMode) { mode in
+            .sheet(item: Binding(
+                get: { isActive ? model.editorMode : nil },
+                set: { model.editorMode = $0 }
+            )) { mode in
                 OAuthClientEditorScreen(mode: mode) {
                     model.editorMode = nil
                     _Concurrency.Task { await model.load() }
@@ -182,7 +191,7 @@ private struct ConnectionActions: ViewModifier {
             .confirmationDialog(
                 NSLocalizedString("settings.connections.revoke", comment: ""),
                 isPresented: Binding(
-                    get: { model.pendingRevoke != nil },
+                    get: { isActive && model.pendingRevoke != nil },
                     set: { if !$0 { model.pendingRevoke = nil } }
                 ),
                 titleVisibility: .visible,

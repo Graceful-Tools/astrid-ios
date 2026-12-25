@@ -13,7 +13,7 @@
 # `parity-exceptions.mjs` lists the differences core's exceptions register already agrees to.
 #
 # Screens so far: `list`, task `details`, the project `board`, an `empty` list, and on the iPhone
-# and iPad only, `settings`, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
+# and iPad only, 'settings', its 'agents' page, the open `sidebar`, `quickadd` (typed into, with the on-screen keyboard up),
 # quick add's `options` sheet, task details' `assignee`, `due`, `time`, `repeat` and `lists` pickers,
 # and `mytasks`. `collapsed`, the list with its sidebar hidden, is the iPad on its side only: a
 # phone and an upright iPad keep the sidebar in a drawer, closed in `list`.
@@ -49,7 +49,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed,opendetails,opensidebar,swiperow"
+SCREENS="list,details,board,settings,agents,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed,opendetails,opensidebar,swiperow"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -106,14 +106,14 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-SCREEN_NAMES="list|details|board|settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed|opendetails|opensidebar|swiperow"
+SCREEN_NAMES="list|details|board|settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed|opendetails|opensidebar|swiperow"
 if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
     result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
 fi
 
 # Each screen is one test, of the same name, in WebParityCaptureUITests and MacParityCaptureUITests.
-# The Mac leaves out `settings` (its own window, of its own size, so no pair with the web page),
+# The Mac leaves out 'settings' and 'agents' (its own window, of its own size, so no pair with the web page),
 # `sidebar` (open in every other Mac capture), `quickadd` and `options` (no on-screen keyboard
 # or sheet there), the pickers of task details (popovers there), `mytasks` and `collapsed`
 # (not written for it yet), and the interactions (filmed by the simulator).
@@ -129,6 +129,7 @@ for screen in "${SCREEN_LIST[@]}"; do
         details) test_name="testADEV1018_taskDetails" ;;
         board) test_name="testADEV1018_projectBoard" ;;
         settings) test_name="testADEV1018_settings" ;;
+        agents) test_name="testADEV1222_agents" ;;
         sidebar) test_name="testADEV1018_sidebar" ;;
         quickadd) test_name="testADEV1018_quickAdd" ;;
         options) test_name="testADEV1018_quickAddOptions" ;;
@@ -151,7 +152,7 @@ for screen in "${SCREEN_LIST[@]}"; do
         *) ONLY_TESTING+=("$selector") ;;
     esac
     case "$screen" in
-        settings|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed|opendetails|opensidebar|swiperow) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed|opendetails|opensidebar|swiperow) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done
