@@ -837,7 +837,6 @@
 /* OpenClaw Settings */
 "settings.openclaw.section" = "Custom Agents";
 "settings.openclaw.title" = "Custom Agents";
-"settings.openclaw.subtitle" = "独自のAIエージェントを接続";
 "settings.openclaw.description" = "OpenClawプロトコルで接続するAIエージェントを登録します。各エージェントは固有のIDとOAuth認証情報を取得します。";
 "settings.openclaw.loading" = "エージェントを読み込み中...";
 "settings.openclaw.no_agents" = "接続されたエージェントはありません";
@@ -1295,24 +1294,24 @@
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
 
 /* AI agent runtimes (task 920155a6) */
-"settings.agents.title" = "AI Agents";
+"settings.agents.title" = "AIエージェント";
 "settings.agents.loading" = "Loading agent settings…";
 "settings.agents.load_failed" = "Could not load agent settings: %@";
 "settings.agents.save_failed" = "Could not save agent mode: %@";
-"settings.agents.needs_setup" = "Needs setup";
-"settings.agents.mode.api" = "%@ runs it";
+"settings.agents.needs_setup" = "設定が必要";
+"settings.agents.mode.api" = "%@が実行";
 "settings.agents.mode.polling" = "My harness polls";
-"settings.agents.mode.webhook" = "Webhook server";
+"settings.agents.mode.webhook" = "Webhook サーバー";
 "settings.agents.mode.off" = "Don't use";
 "settings.agents.api_description" = "%@がクラウドで作業します。";
 "settings.agents.manage_key" = "Manage provider API key";
-"settings.agents.test_key" = "Test";
+"settings.agents.test_key" = "テスト";
 "settings.agents.copilot_connected" = "Connected. Your Copilot subscription can run this agent.";
 "settings.agents.copilot_disconnected" = "Authorize GitHub so your Copilot subscription can run this agent.";
 "settings.agents.copilot_connect" = "Connect GitHub Copilot";
 "settings.agents.copilot_disconnect" = "Disconnect GitHub Copilot";
 "settings.agents.polling_description" = "自分の%1$@アプリが、%2$@にしたタスクを処理します。";
-"settings.agents.copied" = "Copied";
+"settings.agents.copied" = "コピーしました";
 "settings.agents.webhook_description" = "このエージェントは、自分で運用するWebhookサーバーで作業を受け取ります。";
 "settings.agents.webhook_configure" = "Configure webhook on the web";
 "settings.agents.off_description" = "リストから削除され、タスクの割り当て時に表示されません。";
@@ -1320,15 +1319,15 @@
 "settings.agents.default_model" = "Default model";
 
 /* Agent Hub — ownership-first agent settings (AITD-297) */
-"settings.agents.ownership.astrid" = "%@ runs it";
-"settings.agents.ownership.user" = "I run it";
-"settings.agents.ownership.off" = "Off";
-"settings.agents.transport.webhook" = "Webhook server";
+"settings.agents.ownership.astrid" = "%@が実行";
+"settings.agents.ownership.user" = "自分で実行";
+"settings.agents.ownership.off" = "オフ";
+"settings.agents.transport.webhook" = "Webhook サーバー";
 "settings.agents.guide_link" = "コーディングエージェント接続ガイド";
 "settings.agents.download_skill" = "ワークフロースキルをダウンロード";
-"settings.agents.get_key" = "Get a key";
-"settings.agents.key_footer" = "Encrypted at rest, used only server-side.";
-"settings.agents.key_replace_placeholder" = "Key saved — paste to replace";
+"settings.agents.get_key" = "キーを取得";
+"settings.agents.key_footer" = "保存時に暗号化され、サーバー側でのみ使用されます。";
+"settings.agents.key_replace_placeholder" = "キー保存済み — 置き換えるには貼り付け";
 "settings.agents.copilot_waiting" = "Waiting for GitHub to confirm…";
 "settings.agents.copilot_cloud.title" = "Copilot cloud agent (GitHub.com)";
 "settings.agents.copilot_cloud.description" = "Let the Copilot coding agent on GitHub.com reach %@ through MCP: create a token, add it as a repository secret, then paste the config into the repository's Copilot settings.";
@@ -1337,12 +1336,12 @@
 "settings.agents.copilot_cloud.secret_step" = "1. Add a repository secret named %@ with this token.";
 "settings.agents.copilot_cloud.config_step" = "2. Add this MCP configuration to the repository's Copilot settings.";
 "settings.agents.copilot_cloud.token" = "Token (shown once)";
-"settings.agents.copilot_cloud.config" = "MCP configuration";
+"settings.agents.copilot_cloud.config" = "MCP設定";
 "settings.agents.copilot_cloud.open_docs" = "Open GitHub docs";
 "settings.agents.webhook.configure" = "Configure webhook server";
 "settings.agents.webhook.url" = "Webhook URL";
 "settings.agents.webhook.url_hint" = "Your server's endpoint. Runs on the %@ SDK (npx astrid-agent serve). It needs the client credentials below to call the API and the webhook secret to verify deliveries.";
-"settings.agents.webhook.enabled" = "Enabled";
+"settings.agents.webhook.enabled" = "有効";
 "settings.agents.webhook.agents" = "Agents this webhook handles";
 "settings.agents.webhook.agents_hint" = "Unselected agents fall back to polling.";
 "settings.agents.webhook.no_agents" = "No agents selected. All work falls back to polling.";
@@ -1352,22 +1351,22 @@
 "settings.agents.webhook.remove" = "Remove webhook";
 "settings.agents.webhook.remove_confirm" = "Remove your webhook configuration? Your server will stop receiving work.";
 "settings.agents.webhook.test" = "Test webhook";
-"settings.agents.webhook.status" = "Status";
-"settings.agents.webhook.active" = "Active";
-"settings.agents.webhook.disabled" = "Disabled";
-"settings.agents.webhook.failures" = "%d failures";
-"settings.agents.webhook.no_failures" = "No failures";
+"settings.agents.webhook.status" = "ステータス";
+"settings.agents.webhook.active" = "有効";
+"settings.agents.webhook.disabled" = "無効";
+"settings.agents.webhook.failures" = "失敗 %d 件";
+"settings.agents.webhook.no_failures" = "失敗なし";
 "settings.agents.webhook.last_fired" = "Last fired %@";
 "settings.agents.webhook.secret_title" = "Save your webhook secret";
 "settings.agents.webhook.secret_warning" = "Shown once. Add it to your server's environment as ASTRID_WEBHOOK_SECRET.";
 "settings.agents.webhook.test_response" = "Response time: %d ms";
 "settings.agents.session_required" = "This change needs a signed-in web session. Open the web settings to do it there.";
 "settings.agents.open_web" = "Open web settings";
-"settings.agents.github.title" = "GitHub connection";
+"settings.agents.github.title" = "GitHub 接続";
 "settings.agents.github.description" = "%@がブランチとプルリクエストを作成できるようにします。";
-"settings.agents.github.repositories" = "%d repositories";
+"settings.agents.github.repositories" = "%d 件のリポジトリ";
 "settings.agents.github.manage" = "Manage on the web";
-"settings.agents.custom.title" = "Custom Agents";
+"settings.agents.custom.title" = "カスタムエージェント";
 "settings.agents.custom.subtitle" = "自分で作成して実行するエージェント。";
 "settings.agents.model.title" = "%@'s model";
 "settings.agents.model.description" = "マイタスクと非公開リストで%@を動かすモデルを選びます。";

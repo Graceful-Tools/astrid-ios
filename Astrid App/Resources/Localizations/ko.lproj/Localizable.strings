@@ -839,7 +839,6 @@
 /* OpenClaw Settings */
 "settings.openclaw.section" = "Custom Agents";
 "settings.openclaw.title" = "Custom Agents";
-"settings.openclaw.subtitle" = "나만의 AI 에이전트 연결";
 "settings.openclaw.description" = "OpenClaw 프로토콜로 연결되는 AI 에이전트를 등록하세요. 각 에이전트는 고유한 ID와 OAuth 자격 증명을 받습니다.";
 "settings.openclaw.loading" = "에이전트 로딩 중...";
 "settings.openclaw.no_agents" = "연결된 에이전트 없음";
@@ -1297,24 +1296,24 @@
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
 
 /* AI agent runtimes (task 920155a6) */
-"settings.agents.title" = "AI Agents";
+"settings.agents.title" = "AI 에이전트";
 "settings.agents.loading" = "Loading agent settings…";
 "settings.agents.load_failed" = "Could not load agent settings: %@";
 "settings.agents.save_failed" = "Could not save agent mode: %@";
-"settings.agents.needs_setup" = "Needs setup";
-"settings.agents.mode.api" = "%@ runs it";
+"settings.agents.needs_setup" = "설정 필요";
+"settings.agents.mode.api" = "%@이(가) 실행";
 "settings.agents.mode.polling" = "My harness polls";
-"settings.agents.mode.webhook" = "Webhook server";
+"settings.agents.mode.webhook" = "웹훅 서버";
 "settings.agents.mode.off" = "Don't use";
 "settings.agents.api_description" = "%@이(가) 클라우드에서 작업합니다.";
 "settings.agents.manage_key" = "Manage provider API key";
-"settings.agents.test_key" = "Test";
+"settings.agents.test_key" = "테스트";
 "settings.agents.copilot_connected" = "Connected. Your Copilot subscription can run this agent.";
 "settings.agents.copilot_disconnected" = "Authorize GitHub so your Copilot subscription can run this agent.";
 "settings.agents.copilot_connect" = "Connect GitHub Copilot";
 "settings.agents.copilot_disconnect" = "Disconnect GitHub Copilot";
 "settings.agents.polling_description" = "내 %1$@ 앱이 %2$@(으)로 표시한 작업을 처리합니다.";
-"settings.agents.copied" = "Copied";
+"settings.agents.copied" = "복사됨";
 "settings.agents.webhook_description" = "이 에이전트는 직접 호스팅하는 웹훅 서버에서 작업을 받습니다.";
 "settings.agents.webhook_configure" = "Configure webhook on the web";
 "settings.agents.off_description" = "내 목록에서 제거되며 작업을 지정할 때 표시되지 않습니다.";
@@ -1322,15 +1321,15 @@
 "settings.agents.default_model" = "Default model";
 
 /* Agent Hub — ownership-first agent settings (AITD-297) */
-"settings.agents.ownership.astrid" = "%@ runs it";
-"settings.agents.ownership.user" = "I run it";
-"settings.agents.ownership.off" = "Off";
-"settings.agents.transport.webhook" = "Webhook server";
+"settings.agents.ownership.astrid" = "%@이(가) 실행";
+"settings.agents.ownership.user" = "직접 실행";
+"settings.agents.ownership.off" = "끄기";
+"settings.agents.transport.webhook" = "웹훅 서버";
 "settings.agents.guide_link" = "내 코딩 에이전트 연결 가이드";
 "settings.agents.download_skill" = "워크플로 스킬 다운로드";
-"settings.agents.get_key" = "Get a key";
-"settings.agents.key_footer" = "Encrypted at rest, used only server-side.";
-"settings.agents.key_replace_placeholder" = "Key saved — paste to replace";
+"settings.agents.get_key" = "키 받기";
+"settings.agents.key_footer" = "저장 시 암호화되며 서버 측에서만 사용됩니다.";
+"settings.agents.key_replace_placeholder" = "키 저장됨 — 바꾸려면 붙여넣기";
 "settings.agents.copilot_waiting" = "Waiting for GitHub to confirm…";
 "settings.agents.copilot_cloud.title" = "Copilot cloud agent (GitHub.com)";
 "settings.agents.copilot_cloud.description" = "Let the Copilot coding agent on GitHub.com reach %@ through MCP: create a token, add it as a repository secret, then paste the config into the repository's Copilot settings.";
@@ -1339,12 +1338,12 @@
 "settings.agents.copilot_cloud.secret_step" = "1. Add a repository secret named %@ with this token.";
 "settings.agents.copilot_cloud.config_step" = "2. Add this MCP configuration to the repository's Copilot settings.";
 "settings.agents.copilot_cloud.token" = "Token (shown once)";
-"settings.agents.copilot_cloud.config" = "MCP configuration";
+"settings.agents.copilot_cloud.config" = "MCP 설정";
 "settings.agents.copilot_cloud.open_docs" = "Open GitHub docs";
 "settings.agents.webhook.configure" = "Configure webhook server";
 "settings.agents.webhook.url" = "Webhook URL";
 "settings.agents.webhook.url_hint" = "Your server's endpoint. Runs on the %@ SDK (npx astrid-agent serve). It needs the client credentials below to call the API and the webhook secret to verify deliveries.";
-"settings.agents.webhook.enabled" = "Enabled";
+"settings.agents.webhook.enabled" = "활성화됨";
 "settings.agents.webhook.agents" = "Agents this webhook handles";
 "settings.agents.webhook.agents_hint" = "Unselected agents fall back to polling.";
 "settings.agents.webhook.no_agents" = "No agents selected. All work falls back to polling.";
@@ -1354,22 +1353,22 @@
 "settings.agents.webhook.remove" = "Remove webhook";
 "settings.agents.webhook.remove_confirm" = "Remove your webhook configuration? Your server will stop receiving work.";
 "settings.agents.webhook.test" = "Test webhook";
-"settings.agents.webhook.status" = "Status";
-"settings.agents.webhook.active" = "Active";
-"settings.agents.webhook.disabled" = "Disabled";
-"settings.agents.webhook.failures" = "%d failures";
-"settings.agents.webhook.no_failures" = "No failures";
+"settings.agents.webhook.status" = "상태";
+"settings.agents.webhook.active" = "활성";
+"settings.agents.webhook.disabled" = "비활성화됨";
+"settings.agents.webhook.failures" = "실패 %d회";
+"settings.agents.webhook.no_failures" = "실패 없음";
 "settings.agents.webhook.last_fired" = "Last fired %@";
 "settings.agents.webhook.secret_title" = "Save your webhook secret";
 "settings.agents.webhook.secret_warning" = "Shown once. Add it to your server's environment as ASTRID_WEBHOOK_SECRET.";
 "settings.agents.webhook.test_response" = "Response time: %d ms";
 "settings.agents.session_required" = "This change needs a signed-in web session. Open the web settings to do it there.";
 "settings.agents.open_web" = "Open web settings";
-"settings.agents.github.title" = "GitHub connection";
+"settings.agents.github.title" = "GitHub 연결";
 "settings.agents.github.description" = "%@이(가) 브랜치와 풀 리퀘스트를 만들 수 있게 합니다.";
-"settings.agents.github.repositories" = "%d repositories";
+"settings.agents.github.repositories" = "저장소 %d개";
 "settings.agents.github.manage" = "Manage on the web";
-"settings.agents.custom.title" = "Custom Agents";
+"settings.agents.custom.title" = "사용자 지정 에이전트";
 "settings.agents.custom.subtitle" = "직접 만들고 실행하는 에이전트.";
 "settings.agents.model.title" = "%@'s model";
 "settings.agents.model.description" = "내 작업과 비공개 목록에서 %@을(를) 구동할 모델을 선택하세요.";
@@ -2021,7 +2020,7 @@
 "settings.agents_connections.title" = "에이전트 및 연결";
 "settings.agents_connections.agents" = "에이전트";
 "settings.agents_connections.api" = "API";
-"settings.agents_connections.api_description" = "직접 만든 스크립트와 앱용.";
+"settings.agents_connections.api_description" = "내 스크립트와 앱용.";
 "settings.agents_connections.can_access_app" = "%@에 액세스 가능";
 "settings.agents_connections.app_can_access" = "%@이(가) 액세스 가능";
 "agents.status.connected" = "연결됨";
