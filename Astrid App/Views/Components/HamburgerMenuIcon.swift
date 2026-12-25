@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Custom hamburger menu icon with 2 horizontal lines at 80% width
+/// The header's sidebar button, still "the hamburger" in the code: the messages pane's icon mirrored,
+/// drawn as `MessagesPaneButton` draws it, so the two side panes' buttons are a pair (ADEV-1243).
+/// It was two horizontal lines.
 struct HamburgerMenuIcon: View {
     /// The glyph's square, matching a standard SF Symbol. `RowTextColumn` centres it.
     static let size: CGFloat = 24
@@ -8,18 +10,10 @@ struct HamburgerMenuIcon: View {
     @ThemedPalette private var palette
 
     var body: some View {
-        VStack(spacing: 5) {
-            // Top line
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(palette.textPrimary)
-                .frame(width: 19.2, height: 2) // 80% of 24pt (standard icon size)
-
-            // Bottom line
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(palette.textPrimary)
-                .frame(width: 19.2, height: 2)
-        }
-        .frame(width: Self.size, height: Self.size)
+        Image(systemName: SidebarPaneIcon.systemName)
+            .font(Theme.Typography.headline())
+            .foregroundColor(palette.textPrimary)
+            .frame(width: Self.size, height: Self.size)
     }
 }
 

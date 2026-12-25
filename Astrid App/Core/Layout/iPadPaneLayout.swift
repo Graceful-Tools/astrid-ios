@@ -223,3 +223,9 @@ enum iPadPaneLayout {
 enum MessagesPaneIcon {
     static let systemName = "rectangle.trailingthird.inset.filled"
 }
+
+/// The list picker's icon in every iOS header: the messages pane's, mirrored, so the two read as a
+/// pair (ADEV-1243).
+enum SidebarPaneIcon {
+    static let systemName = "rectangle.leadingthird.inset.filled"
+}
