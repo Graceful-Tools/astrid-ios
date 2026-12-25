@@ -878,7 +878,6 @@
 /* OpenClaw Settings */
 "settings.openclaw.section" = "Custom Agents";
 "settings.openclaw.title" = "Custom Agents";
-"settings.openclaw.subtitle" = "Agents you operate over OAuth + REST + SSE";
 "settings.openclaw.description" = "Register agents that connect over OAuth, REST and SSE. Each agent gets a unique identity and OAuth client credentials.";
 "settings.openclaw.loading" = "Loading agents...";
 "settings.openclaw.no_agents" = "No agents connected";

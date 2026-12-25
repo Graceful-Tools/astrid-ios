@@ -65,7 +65,7 @@ struct AIAssistantSettingsView: View {
                             Text(NSLocalizedString("settings.openclaw.title", comment: ""))
                                 .font(Theme.Typography.body())
                                 .foregroundColor(palette.textPrimary)
-                            Text(NSLocalizedString("settings.openclaw.subtitle", comment: ""))
+                            Text(NSLocalizedString("settings.agents.custom.subtitle", comment: ""))
                                 .font(Theme.Typography.caption2())
                                 .foregroundColor(palette.textSecondary)
                         }

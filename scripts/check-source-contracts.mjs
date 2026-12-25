@@ -94,6 +94,28 @@ export function parseStrings(text) {
   return map
 }
 
+/** Every argument numbered and untyped, so `%@` and `%d` compare equal to core's `%1$@`. */
+function numberedArguments(text) {
+  let next = 0
+  return text.replace(/%(?:(\d+)\$)?(?:@|l*d)/g, (_, index) => `%${index ?? ++next}$@`)
+}
+
+/** The app strings under `prefix` that differ from core's shared catalog, per language. */
+export function coreWordViolations({ sources, core, app, prefix }) {
+  const v = []
+  for (const [key, { ios }] of Object.entries(sources)) {
+    if (!key.startsWith(prefix)) continue
+    for (const lang of LANGUAGES) {
+      const want = core[lang].get(key)
+      const have = app[lang].get(ios)
+      if (have !== undefined && numberedArguments(have) === want) continue
+      v.push({ file: `${STRINGS_DIR}/${lang}.lproj/Localizable.strings`, line: 0,
+        message: `"${ios}" ${have === undefined ? 'is missing' : `says "${have}"`}; astrid-core says "${want}"` })
+    }
+  }
+  return v
+}
+
 const isComment = (line) => {
   const t = line.trim()
   return t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')
@@ -1489,6 +1511,26 @@ export const rules = [
         })
       }
       return [...missingDirs(ctx, [this.dir]), ...v]
+    },
+  },
+  {
+    id: 'agents-page-words-are-core',
+    why: 'ADEV-1222: the Agents & Connections page is the same on web, iPhone, iPad and Mac, and its words live in astrid-core\'s shared catalog (`strings/shared`, keys under `settings.agents`). Every one of them must say in `Localizable.strings` what the pinned core says, in all twelve languages. To change a word, change it in core (its `scripts/hoist-shared-strings.mjs --only settings.agents`) and bump the pin.',
+    prefix: 'settings.agents',
+    run(ctx) {
+      const rev = /astrid-core = \{[^}]*rev = "([0-9a-f]+)"/.exec(ctx.tryRead('core/Cargo.toml') ?? '')?.[1]
+      if (!rev) return [{ file: 'core/Cargo.toml', line: 0, message: 'names no astrid-core rev — cannot tell which words the app pins' }]
+      const show = (file) => execFileSync('git', ['-C', path.resolve(ctx.root, '..', 'astrid-core'), 'show', `${rev}:strings/${file}`],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 })
+      let sources, core
+      try {
+        sources = JSON.parse(show('shared/sources.json')).keys
+        core = Object.fromEntries(LANGUAGES.map((lang) =>
+          [lang, parseStrings(show(`generated/apple/${lang === 'pt' ? 'pt-PT' : lang}.lproj/Localizable.strings`))]))
+      } catch {
+        return { violations: [], notes: [`astrid-core at ${rev.slice(0, 7)} is not checked out next to this repo — shared words not compared`] }
+      }
+      return coreWordViolations({ sources, core, app: Object.fromEntries(LANGUAGES.map((lang) => [lang, ctx.strings(lang)])), prefix: this.prefix })
     },
   },
   {

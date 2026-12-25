@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules, twinViolations } from './check-source-contracts.mjs'
+import { coreWordViolations, LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules, twinViolations } from './check-source-contracts.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STRINGS = 'Astrid App/Resources/Localizations'
@@ -354,6 +354,9 @@ const trips = {
       l === 'de' ? '"share.save" = "Speichern";\n' : '"share.save" = "Save";\n"share.cancel" = "Cancel";\n'])),
     'Astrid/TaskQuickCreateView.swift': '// Text("share.gone") was here\nButton("share.save") {}\nButton("share.cancel") {}\n',
   }),
+  // ADEV-1222: without a pinned core there is nothing to hold the words to. The comparison itself
+  // is tested below, on tables, because a fixture tree has no astrid-core beside it.
+  'agents-page-words-are-core': () => fixture(strings({ 'settings.agents.off_description': 'Gone.' })),
   'twins-change-together': () => fixture({
     'scripts/twin-views.json': JSON.stringify({ budget: 1, twins: [
       { pattern: 'row', ios: ['Astrid App/Views/Row.swift'], mac: ['Astrid Mac/Views/MacRow.swift'], platform: [] },
@@ -373,6 +376,25 @@ for (const [id, build] of Object.entries(trips)) {
 }
 
 // ─── What each rule must NOT flag, where the line between them is the point ─────────────────────
+
+test('ADEV-1222 agents-page-words-are-core flags a word that differs or is missing in one language, never an argument spelled another way or a key off the page', () => {
+  const every = (entries) => Object.fromEntries(LANGUAGES.map((lang) => [lang, new Map(Object.entries(entries))]))
+  const sources = {
+    'settings.agents.off': { ios: 'settings.agents.off' },
+    'settings.agents.failures': { ios: 'settings.agents.failures' },
+    'settings.agents.line': { ios: 'settings.agents.line' },
+    'chat.empty': { ios: 'chat.empty' },
+  }
+  const core = every({ 'settings.agents.off': 'Off', 'settings.agents.failures': '%1$@ failures', 'settings.agents.line': '%1$@ picks up %2$@', 'chat.empty': 'Nothing' })
+  const app = every({ 'settings.agents.off': 'Off', 'settings.agents.failures': '%d failures', 'settings.agents.line': '%@ picks up %@', 'chat.empty': 'Else' })
+  const check = () => coreWordViolations({ sources, core, app, prefix: 'settings.agents' })
+  assert.deepEqual(check(), [])
+  app.ko.set('settings.agents.off', 'Disabled')
+  app.de.delete('settings.agents.line')
+  assert.deepEqual(check().map((v) => v.message).sort(), [
+    '"settings.agents.line" is missing; astrid-core says "%1$@ picks up %2$@"',
+    '"settings.agents.off" says "Disabled"; astrid-core says "Off"'])
+})
 
 test('ADEV-752 nothing-below-board-cards flags the stack and what is in it, never the card or a comment', () => {
   const found = violations(trips['nothing-below-board-cards'](), 'nothing-below-board-cards')
