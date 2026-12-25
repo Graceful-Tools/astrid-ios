@@ -839,7 +839,6 @@
 /* OpenClaw Settings */
 "settings.openclaw.section" = "Custom Agents";
 "settings.openclaw.title" = "Custom Agents";
-"settings.openclaw.subtitle" = "連接您自己的 AI 代理";
 "settings.openclaw.description" = "註冊透過 OpenClaw 協定連接的 AI 代理。每個代理獲得唯一身份和 OAuth 憑證。";
 "settings.openclaw.loading" = "正在載入代理...";
 "settings.openclaw.no_agents" = "尚無已連接的代理";
@@ -1297,24 +1296,24 @@
 /* Task-detail layout preference (task 96727335) — shown only when projects are enabled. */
 
 /* AI agent runtimes (task 920155a6) */
-"settings.agents.title" = "AI Agents";
+"settings.agents.title" = "AI 代理";
 "settings.agents.loading" = "Loading agent settings…";
 "settings.agents.load_failed" = "Could not load agent settings: %@";
 "settings.agents.save_failed" = "Could not save agent mode: %@";
-"settings.agents.needs_setup" = "Needs setup";
-"settings.agents.mode.api" = "%@ runs it";
+"settings.agents.needs_setup" = "需要設定";
+"settings.agents.mode.api" = "由 %@ 執行";
 "settings.agents.mode.polling" = "My harness polls";
-"settings.agents.mode.webhook" = "Webhook server";
+"settings.agents.mode.webhook" = "Webhook 伺服器";
 "settings.agents.mode.off" = "Don't use";
 "settings.agents.api_description" = "%@ 在雲端完成工作。";
 "settings.agents.manage_key" = "Manage provider API key";
-"settings.agents.test_key" = "Test";
+"settings.agents.test_key" = "測試";
 "settings.agents.copilot_connected" = "Connected. Your Copilot subscription can run this agent.";
 "settings.agents.copilot_disconnected" = "Authorize GitHub so your Copilot subscription can run this agent.";
 "settings.agents.copilot_connect" = "Connect GitHub Copilot";
 "settings.agents.copilot_disconnect" = "Disconnect GitHub Copilot";
 "settings.agents.polling_description" = "你自己的 %1$@ 應用程式會處理你標記為 %2$@ 的任務。";
-"settings.agents.copied" = "Copied";
+"settings.agents.copied" = "已複製";
 "settings.agents.webhook_description" = "此代理透過你託管的 webhook 伺服器接收工作。";
 "settings.agents.webhook_configure" = "Configure webhook on the web";
 "settings.agents.off_description" = "從你的清單中移除，並在指派任務時隱藏。";
@@ -1322,15 +1321,15 @@
 "settings.agents.default_model" = "Default model";
 
 /* Agent Hub — ownership-first agent settings (AITD-297) */
-"settings.agents.ownership.astrid" = "%@ runs it";
-"settings.agents.ownership.user" = "I run it";
-"settings.agents.ownership.off" = "Off";
-"settings.agents.transport.webhook" = "Webhook server";
+"settings.agents.ownership.astrid" = "由 %@ 執行";
+"settings.agents.ownership.user" = "由我執行";
+"settings.agents.ownership.off" = "關閉";
+"settings.agents.transport.webhook" = "Webhook 伺服器";
 "settings.agents.guide_link" = "連接我的程式代理指南";
 "settings.agents.download_skill" = "下載工作流程技能";
-"settings.agents.get_key" = "Get a key";
-"settings.agents.key_footer" = "Encrypted at rest, used only server-side.";
-"settings.agents.key_replace_placeholder" = "Key saved — paste to replace";
+"settings.agents.get_key" = "取得金鑰";
+"settings.agents.key_footer" = "靜態加密儲存，僅在伺服器端使用。";
+"settings.agents.key_replace_placeholder" = "金鑰已儲存——貼上即可取代";
 "settings.agents.copilot_waiting" = "Waiting for GitHub to confirm…";
 "settings.agents.copilot_cloud.title" = "Copilot cloud agent (GitHub.com)";
 "settings.agents.copilot_cloud.description" = "Let the Copilot coding agent on GitHub.com reach %@ through MCP: create a token, add it as a repository secret, then paste the config into the repository's Copilot settings.";
@@ -1339,12 +1338,12 @@
 "settings.agents.copilot_cloud.secret_step" = "1. Add a repository secret named %@ with this token.";
 "settings.agents.copilot_cloud.config_step" = "2. Add this MCP configuration to the repository's Copilot settings.";
 "settings.agents.copilot_cloud.token" = "Token (shown once)";
-"settings.agents.copilot_cloud.config" = "MCP configuration";
+"settings.agents.copilot_cloud.config" = "MCP 設定";
 "settings.agents.copilot_cloud.open_docs" = "Open GitHub docs";
 "settings.agents.webhook.configure" = "Configure webhook server";
 "settings.agents.webhook.url" = "Webhook URL";
 "settings.agents.webhook.url_hint" = "Your server's endpoint. Runs on the %@ SDK (npx astrid-agent serve). It needs the client credentials below to call the API and the webhook secret to verify deliveries.";
-"settings.agents.webhook.enabled" = "Enabled";
+"settings.agents.webhook.enabled" = "已啟用";
 "settings.agents.webhook.agents" = "Agents this webhook handles";
 "settings.agents.webhook.agents_hint" = "Unselected agents fall back to polling.";
 "settings.agents.webhook.no_agents" = "No agents selected. All work falls back to polling.";
@@ -1354,22 +1353,22 @@
 "settings.agents.webhook.remove" = "Remove webhook";
 "settings.agents.webhook.remove_confirm" = "Remove your webhook configuration? Your server will stop receiving work.";
 "settings.agents.webhook.test" = "Test webhook";
-"settings.agents.webhook.status" = "Status";
-"settings.agents.webhook.active" = "Active";
-"settings.agents.webhook.disabled" = "Disabled";
-"settings.agents.webhook.failures" = "%d failures";
-"settings.agents.webhook.no_failures" = "No failures";
+"settings.agents.webhook.status" = "狀態";
+"settings.agents.webhook.active" = "使用中";
+"settings.agents.webhook.disabled" = "已停用";
+"settings.agents.webhook.failures" = "%d 次失敗";
+"settings.agents.webhook.no_failures" = "無失敗";
 "settings.agents.webhook.last_fired" = "Last fired %@";
 "settings.agents.webhook.secret_title" = "Save your webhook secret";
 "settings.agents.webhook.secret_warning" = "Shown once. Add it to your server's environment as ASTRID_WEBHOOK_SECRET.";
 "settings.agents.webhook.test_response" = "Response time: %d ms";
 "settings.agents.session_required" = "This change needs a signed-in web session. Open the web settings to do it there.";
 "settings.agents.open_web" = "Open web settings";
-"settings.agents.github.title" = "GitHub connection";
+"settings.agents.github.title" = "GitHub 連線";
 "settings.agents.github.description" = "允許 %@ 建立分支和拉取請求。";
-"settings.agents.github.repositories" = "%d repositories";
+"settings.agents.github.repositories" = "%d 個存放庫";
 "settings.agents.github.manage" = "Manage on the web";
-"settings.agents.custom.title" = "Custom Agents";
+"settings.agents.custom.title" = "自訂代理";
 "settings.agents.custom.subtitle" = "你自己建立和執行的代理。";
 "settings.agents.model.title" = "%@'s model";
 "settings.agents.model.description" = "選擇在「我的任務」和你的私人列表中為 %@ 提供支援的模型。";
@@ -2021,7 +2020,7 @@
 "settings.agents_connections.title" = "代理與連接";
 "settings.agents_connections.agents" = "代理";
 "settings.agents_connections.api" = "API";
-"settings.agents_connections.api_description" = "用於你自己的腳本和應用程式。";
+"settings.agents_connections.api_description" = "用於你自己的指令碼和應用程式。";
 "settings.agents_connections.can_access_app" = "可存取 %@";
 "settings.agents_connections.app_can_access" = "%@ 可存取";
 "agents.status.connected" = "已連接";
