@@ -195,6 +195,56 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
                                  "the docked keyboard covers the list-messages input")
     }
 
+    /// ADEV-1271: the messages pane stays beside the list when another list is opened, and it loaded
+    /// only once, so it kept the first list's messages. It shows the open list's, both ways.
+    @MainActor
+    func test_ADEV1271_theMessagesPaneFollowsTheOpenList() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app = UITestLaunch.makeApp()
+        app.launchArguments += UITestLaunch.onScreenKeyboardArguments
+        app.launch()
+        try UITestLaunch.skipUnlessSignedIn(app)
+        XCTAssertTrue(UITestLaunch.waitForTaskList(app, timeout: 20), "the task list never appeared")
+        let lists = try XCTUnwrap(UITestLaunch.fixtures, "the run has no fixtures").lists
+        let board = try XCTUnwrap(lists.board, "the run seeds a board")
+
+        // Both panes' hides are remembered on the device: start from showing, whatever a run left.
+        if !addList.waitForExistence(timeout: 5) { menu.tap() }
+        let toggle = app.buttons["messages.togglePane"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no messages button")
+        if toggle.label == "Show messages" { toggle.tap() }
+
+        try openInPicker(lists.main.id)
+        let input = app.descendants(matching: .any).matching(identifier: UITestLaunch.commentFieldIdentifier).firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 15), "no list-messages input")
+        input.tap()
+        try waitForKeyboard()
+        tapKeys("zebra")
+        app.buttons["comment.send"].firstMatch.tap()
+        // The bubble, not the draft: the input is a text view, so it is not a static text.
+        let sent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'zebra'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 15), "the message did not appear in its own list")
+        attach("ADEV-1271 the first list's messages")
+
+        try openInPicker(board.id)
+        let empty = app.descendants(matching: .any).matching(identifier: "emptyState.chatEmpty").firstMatch
+        let followed = empty.waitForExistence(timeout: 15)
+        attach("ADEV-1271 the second list's messages")
+        XCTAssertTrue(followed, "the messages pane did not load the second list's (empty) messages")
+        XCTAssertFalse(sent.exists, "the first list's message is still showing beside the second list")
+
+        try openInPicker(lists.main.id)
+        XCTAssertTrue(sent.waitForExistence(timeout: 15), "going back did not bring the first list's messages back")
+    }
+
+    /// Opens a list from the picker's pane, which stays on screen in landscape.
+    @MainActor
+    private func openInPicker(_ listId: String) throws {
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.\(listId)").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for the list in the picker")
+        UITestLaunch.tapCenter(row)
+    }
+
     /// Spreads a floating keyboard back out: the simulator remembers a floating one.
     @MainActor
     private func dockKeyboard() throws -> XCUIElement {
