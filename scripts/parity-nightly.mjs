@@ -32,6 +32,8 @@ export const DROP_POINTS = 3;
 const FIRST_HOUR = 2;
 const END_HOUR = 6;
 const KEEP_NIGHTS = 7;
+/** Interactions the check no longer films, so a state file that remembers them files no lost screen. */
+const RETIRED = new Set(['swiperow']);  // ADEV-1262: a task row has no swipe
 const TIMEOUT_MS = 90 * 60_000;
 const IOS_LIST_ID = 'aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36';
 
@@ -193,6 +195,7 @@ export async function nightly({ args, statePath, now, capture, file, post }) {
   const first = Object.keys(before).length === 0 && count > 0;
   const { drops, accepted, missing } = compare(before, scores);
   const interactions = readInteractions(summary);
+  state.interactions = (state.interactions ?? []).filter(key => !RETIRED.has(screenOf(key)));
   missing.push(...(state.interactions ?? []).filter(key => !interactions.includes(key)));
   state.interactions = [...new Set([...(state.interactions ?? []), ...interactions])];
 

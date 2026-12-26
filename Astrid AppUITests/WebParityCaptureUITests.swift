@@ -10,7 +10,7 @@
 //  project board, settings, the open sidebar, quick add with the keyboard up, the sheet behind
 //  quick add's checkbox, the details' assignee, due, time, repeat and list pickers, a list with
 //  no tasks, My Tasks, and an iPad on its side with its sidebar hidden (`--screens` picks some).
-//  Three interactions are filmed instead: opening a task, opening the sidebar, swiping a row.
+//  Two interactions are filmed instead: opening a task and opening the sidebar.
 //
 //  Nothing here asserts that the two look alike: a difference is a finding to look at, not a test
 //  failure. A test fails only when it could not reach the screen it was asked to capture.
@@ -719,40 +719,6 @@ final class WebParityCaptureUITests: XCTestCase {
         }
     }
 
-    /// Drag a task row left and let go: it rests open on Delete, and the task stays. The web deletes
-    /// at 80 pt or 200 pt/s (core `gesture.swipe-commit-*`), so it gets a short drag. iOS springs one
-    /// that short shut, and deletes only past half the row, so the app gets a longer one.
-    @MainActor
-    func testADEV1018_swipeRowMotion() throws {
-        let task = try openTask()
-        let list = fixtures.lists.main
-        filming = true
-        try warmUpWeb(task)
-
-        eachVariant { variant in
-            let screen = variant.screen("swiperow")
-            let native = try openNative(list: list.id)
-            guard let row = UITestLaunch.waitForCreatedTask(native, titled: task.title, timeout: 20) else {
-                capture(native, "\(screen)-app-unreached")
-                throw UITestFailure("The app's list never showed \"\(task.title)\"")
-            }
-            settleSidebar(native)
-            let title = row.frame
-            try film("\(screen)-app", native, { self.dragLeft(native, from: title, by: 110) }, reached: {
-                native.buttons["Delete"].firstMatch.waitForExistence(timeout: 5)
-            })
-            native.terminate()
-
-            let web = try openWeb("/lists/\(list.id)", waitingFor: task.title)
-            let webTitle = web.webViews.staticTexts[task.title].firstMatch.frame
-            try film("\(screen)-web", web, { self.dragLeft(web, from: webTitle, by: 60) }, reached: {
-                // en.json `actions.delete`.
-                web.webViews.buttons["Delete"].firstMatch.waitForExistence(timeout: 5)
-            })
-            web.terminate()
-        }
-    }
-
     /// How long a filmed screen is left alone after the gesture. Longer than `tail` in
     /// `scripts/parity-motion.swift`, which looks that far.
     private static let playOut: TimeInterval = 4
@@ -774,14 +740,6 @@ final class WebParityCaptureUITests: XCTestCase {
         mark.name = "motion-\(name)"
         mark.lifetime = .keepAlways
         add(mark)
-    }
-
-    @MainActor
-    private func dragLeft(_ app: XCUIApplication, from title: CGRect, by distance: CGFloat) {
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: title.midX, dy: title.midY)).press(
-            forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: title.midX - distance, dy: title.midY)),
-            withVelocity: XCUIGestureVelocity(80), thenHoldForDuration: 0.1)
     }
 
     // MARK: - Steps

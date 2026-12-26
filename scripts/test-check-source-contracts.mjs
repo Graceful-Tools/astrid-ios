@@ -287,6 +287,13 @@ const trips = {
     'Astrid App/Views/Tasks/List.swift': 'List {\n    TaskRowView(task: task)\n        .taskListRowChrome(isFirst: true)\n}\n',
     'Astrid App/Views/Tasks/TaskRowView.swift': 'struct TaskRowView {}\n#Preview {\n    List { TaskRowView(task: t) }\n}\n',
   }),
+  'no-swipe-on-task-rows': () => fixture({
+    'Astrid App/Views/Lists/Project.swift': 'List {\n    ForEach(tasks) { TaskRowView(task: $0) }\n        .onDelete { delete($0) }\n}\n',
+    'Astrid App/Views/Tasks/List.swift': '// .onDelete was here\nTaskRowView(task: task)\n    .swipeActions(edge: .trailing) {}\n',
+    'Astrid App/Views/Tasks/Options.swift': 'ForEach(options) { Text($0) }\n    .onDelete { remove($0) }\n',
+    'Astrid Mac/App/MacRootView.swift': 'MacTaskRow(task: task)\n    .swipeActions {}\n',
+    'Astrid Mac/Views/MacList.swift': 'List {}\n',
+  }),
   'public-section-headers-match-projects': () => fixture({
     'Astrid App/Views/Lists/Sidebar.swift': 'Section {\n    // Header: hides the rows\n    SidebarSectionHeaderToggle(section: .publicLists, collapse: c)\n}\n'
       + 'Section {\n    rows\n} header: {\n    // the heading\n    SidebarSectionHeaderToggle(section: .publicSharedLists, collapse: c)\n}\n'
@@ -424,6 +431,12 @@ test('ADEV-874 one-paged-board flags a board paged outside PagedBoard, never Pag
 test('ADEV-900 task-rows-share-list-chrome flags a hand-styled task list, never the shared chrome or the row\'s own preview', () => {
   const found = violations(trips['task-rows-share-list-chrome'](), 'task-rows-share-list-chrome')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`), ['Astrid App/Views/Lists/Project.swift:2'])
+})
+
+test('ADEV-1262 no-swipe-on-task-rows flags a swipe on a view that lists task rows, never on other rows or in a comment', () => {
+  const found = violations(trips['no-swipe-on-task-rows'](), 'no-swipe-on-task-rows')
+  assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
+    'Astrid App/Views/Lists/Project.swift:3', 'Astrid App/Views/Tasks/List.swift:3', 'Astrid Mac/App/MacRootView.swift:2'])
 })
 
 test('ADEV-940 public-section-headers-match-projects flags a heading drawn as a row, a leading chevron, a tinted header button and a Favorites or Lists header that cannot collapse, never a header-slot heading or a comment', () => {

@@ -1237,7 +1237,7 @@ export const rules = [
   },
   {
     id: 'task-rows-share-list-chrome',
-    why: 'ADEV-900: a project\'s list view drew its task rows with List\'s default insets, its own background and no swipe to delete, so it looked and worked unlike a list\'s list view. A view that lists TaskRowViews in a List applies `.taskListRowChrome(`, the one place a list row\'s insets, background and separator are decided.',
+    why: 'ADEV-900: a project\'s list view drew its task rows with List\'s default insets and its own background, so it looked unlike a list\'s list view. A view that lists TaskRowViews in a List applies `.taskListRowChrome(`, the one place a list row\'s insets, background and separator are decided.',
     dirs: ['Astrid App/Views'],
     run(ctx) {
       const violations = []
@@ -1251,6 +1251,24 @@ export const rules = [
         if (code.some((l) => l.includes('.taskListRowChrome('))) continue
         violations.push({ file, line: row + 1,
           message: 'lists TaskRowViews without .taskListRowChrome( — use the list view\'s row insets, background and separator' })
+      }
+      return [...missingDirs(ctx, this.dirs), ...violations]
+    },
+  },
+  {
+    id: 'no-swipe-on-task-rows',
+    why: 'ADEV-1262 (core D80): swipe to delete on a task row was confused with the swipe that opens the sidebar, and tasks were deleted by accident. No swipe acts on a task row, on any platform: a view that lists TaskRowViews has no `.onDelete` and no `.swipeActions`. Delete from the task\'s details or a selection.',
+    dirs: ['Astrid App/Views', 'Astrid Mac/App', 'Astrid Mac/Views'],
+    run(ctx) {
+      const violations = []
+      for (const file of ctx.files(this.dirs)) {
+        const code = ctx.lines(file).map((l) => (isComment(l) ? '' : l.replace(/\/\/.*$/, '')))
+        if (!code.some((l) => /\b(Mac)?TaskRow(View)?\(/.test(l))) continue
+        code.forEach((l, i) => {
+          if (/\.(onDelete|swipeActions)\b/.test(l)) {
+            violations.push({ file, line: i + 1, message: 'gives a task row a swipe — no swipe may act on a task row' })
+          }
+        })
       }
       return [...missingDirs(ctx, this.dirs), ...violations]
     },
