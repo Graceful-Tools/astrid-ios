@@ -84,15 +84,33 @@ struct SidebarProjectCollapseToggle: View {
     @ObservedObject var collapse: SidebarProjectCollapse
     @ThemedPalette private var palette
 
+    /// A fingertip on iPhone and iPad, a pointer's on the Mac.
+    #if os(macOS)
+    private static let hitTarget = Theme.spacing24
+    #else
+    private static let hitTarget = AstridTokens.Size.Comfortable.hitTarget
+    #endif
+
     var body: some View {
-        let expanded = !collapse.isCollapsed(projectId)
+        // A miss opens the project, so the button is bigger than its chevron (ADEV-1267). It lies
+        // over a hidden one, which alone takes room, so the header's height and the chevron's place
+        // stay. A larger content shape is not enough: a button takes no tap outside its own frame.
+        chevron.hidden().overlay { button }
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .imageScale(.small)
+            .rotationEffect(.degrees(collapse.isCollapsed(projectId) ? 0 : 90))
+            .foregroundStyle(palette.textSecondary)
+    }
+
+    private var button: some View {
         Button {
             withAnimation { collapse.toggle(projectId) }
         } label: {
-            Image(systemName: "chevron.right")
-                .imageScale(.small)
-                .rotationEffect(.degrees(expanded ? 90 : 0))
-                .foregroundStyle(palette.textSecondary)
+            chevron
+                .frame(width: Self.hitTarget, height: Self.hitTarget)
                 .contentShape(Rectangle())
         }
         #if os(macOS)

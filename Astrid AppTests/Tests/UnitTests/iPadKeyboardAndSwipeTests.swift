@@ -163,6 +163,12 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
         XCTAssertFalse(UITestSession.opensProjectBoard(arguments: ["-uiTesting"]))
     }
 
+    func test_ADEV1267_theStandInProjectNeedsTheUITestFlag() {
+        XCTAssertTrue(UITestSession.showsSidebarProject(arguments: ["-uiTesting", "-uiTestSidebarProject"]))
+        XCTAssertFalse(UITestSession.showsSidebarProject(arguments: ["-uiTestSidebarProject"]))
+        XCTAssertNil(UITestSession.standInSidebarProject, "no other run shows it")
+    }
+
     func test_ADEV967_withNothingToRevealTheSplitLayoutStaysInert() {
         XCTAssertFalse(shouldListSwipeOpenSidebar(isSplitLayout: true, splitRevealAvailable: false,
                                                   isBoardMode: false, translationWidth: 120,
