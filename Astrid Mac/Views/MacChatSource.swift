@@ -12,7 +12,7 @@
 #if os(macOS)
 import Foundation
 
-enum MacChatSource: Equatable {
+enum MacChatSource: Hashable {
     case list(String)          // a real list's channel
     case virtual(String)       // a virtual list's channel, e.g. My Tasks
 
