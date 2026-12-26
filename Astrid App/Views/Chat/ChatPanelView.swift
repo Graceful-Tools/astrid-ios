@@ -4,13 +4,35 @@ import os.log
 
 private let logger = Logger(subsystem: Brand.logSubsystem, category: "ChatPanel")
 
-/// Main chat panel for a list — resolves channel, displays messages, handles input
+/// Main chat panel for a list — resolves channel, displays messages, handles input.
+///
+/// One panel per list (ADEV-1271): beside a list on iPad it stays on screen when another list is
+/// opened, and kept the first list's messages, draft and reply. The identity lives here, not in the
+/// hosts, so no host can forget it. The Mac's `MacChatPanelView` does the same.
 struct ChatPanelView: View {
+    let listId: String
+    var onSignedIn: (() -> Void)?  // Called after successful sign-in to redirect
+
+    var body: some View {
+        ListChatPanel(listId: listId, onSignedIn: onSignedIn).id(listId)
+    }
+
+    /// How big Astrid is when there are no messages (ADEV-1182): the size an empty list draws her,
+    /// so the two match side by side, and smaller in the narrow pane beside a board, where the
+    /// full size leaves her words about 70 points.
+    static func emptyDensity(width: CGFloat?) -> EmptyStateDensity {
+        guard let width else { return .regular }
+        return width <= iPadPaneLayout.messagesWidthBesideBoard ? .compact : .regular
+    }
+}
+
+/// The panel of one list, for that list's whole life on screen.
+private struct ListChatPanel: View {
     @Environment(\.colorScheme) var colorScheme
     @ThemedPalette private var palette
     @AppStorage("themeMode") private var themeMode: String = "ocean"
     let listId: String
-    var onSignedIn: (() -> Void)?  // Called after successful sign-in to redirect
+    var onSignedIn: (() -> Void)?
 
     @StateObject private var chatService = ChatService.shared
     @StateObject private var networkMonitor = NetworkMonitor.shared
@@ -23,14 +45,6 @@ struct ChatPanelView: View {
     @State private var replyingTo: ChatMessage?
     @State private var availableAgents: [User] = []  // AI agents for @mention
     @State private var panelWidth: CGFloat?  // nil until laid out
-
-    /// How big Astrid is when there are no messages (ADEV-1182): the size an empty list draws her,
-    /// so the two match side by side, and smaller in the narrow pane beside a board, where the
-    /// full size leaves her words about 70 points.
-    static func emptyDensity(width: CGFloat?) -> EmptyStateDensity {
-        guard let width else { return .regular }
-        return width <= iPadPaneLayout.messagesWidthBesideBoard ? .compact : .regular
-    }
 
     /// The agent writing a reply here right now, from the core's live stream.
     private var agentTypingName: String? { channelId.flatMap { chatService.typingAgent[$0] } }
@@ -128,7 +142,7 @@ struct ChatPanelView: View {
                     // Astrid says it, as on the Mac (`MacEmptyCopy.chatEmpty`) and the web (ADEV-1182).
                     AstridSpeechBubble(message: NSLocalizedString("chat.empty", comment: "No messages yet"),
                                        detail: NSLocalizedString("chat.empty.hint", comment: "Start a conversation or @mention an AI agent"),
-                                       density: Self.emptyDensity(width: panelWidth),
+                                       density: ChatPanelView.emptyDensity(width: panelWidth),
                                        messageIdentifier: "emptyState.chatEmpty")
                         .padding(.horizontal, Theme.spacing24)
                     Spacer()
@@ -186,7 +200,8 @@ struct ChatPanelView: View {
                 dismissSignInSheetIfSignedIn()
             }
         }
-        .task {
+        // Behind the list's own tasks, which matter more (ADEV-1271).
+        .task(priority: .utility) {
             await loadChannel()
         }
         .onDisappear {
@@ -230,6 +245,9 @@ struct ChatPanelView: View {
             // Fetch messages
             let fetchedMessages = try await chatService.fetchMessages(channelId: resolvedChannelId)
             messages = fetchedMessages
+
+            // Left for another list while this loaded: a poll started now would never be stopped.
+            guard !_Concurrency.Task.isCancelled else { return }
 
             // The core's live stream keeps `cachedMessages` current; the poll is a fallback and
             // only runs while the stream is down.

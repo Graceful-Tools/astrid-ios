@@ -8,7 +8,16 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+/// One panel per list, as on iOS (`ChatPanelView`, ADEV-1271): kept across a switch it held the last
+/// list's draft and reply, and a slow answer for that list could land on the new one.
 struct MacChatPanelView: View {
+    let source: MacChatSource
+
+    var body: some View { MacListChatPanel(source: source).id(source) }
+}
+
+/// The panel of one source, for that source's whole life on screen.
+private struct MacListChatPanel: View {
     let source: MacChatSource
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     @StateObject private var chat = ChatService.shared
@@ -126,7 +135,8 @@ struct MacChatPanelView: View {
                 .padding(8)
             }
         }
-        .task(id: source) { await load() }
+        // Behind the list's own tasks, which matter more (ADEV-1271).
+        .task(priority: .utility) { await load() }
         .sheet(item: $profileTarget) { target in MacUserProfileView(userId: target.id) }
 
     }
@@ -274,17 +284,19 @@ struct MacChatPanelView: View {
         switch source {
         case .list(let id):
             channelId = try? await chat.resolveChannel(forListId: id)
-            try? await ListMemberService.shared.fetchMembers(listId: id)
-            members = ListMemberService.shared.membersByList[id] ?? []
         case .virtual(let key):
-            // My Tasks and friends: same channel iOS and web resolve. No list members to mention.
+            // My Tasks and friends: same channel iOS and web resolve.
             channelId = try? await chat.resolveVirtualChannel(virtualKey: key)
-            members = []
         }
-        guard let cid = channelId else { loadingChannel = false; return }
-        _ = try? await chat.fetchMessages(channelId: cid)   // populates the observable cache
+        if let cid = channelId {
+            _ = try? await chat.fetchMessages(channelId: cid)   // populates the observable cache
+        }
         // Spinner clears DETERMINISTICALLY here (e4d0eb84) — it waits on nothing live.
         loadingChannel = false
+        // Who can be @mentioned comes last: the messages never wait for it. A virtual list has none.
+        guard let id = source.listIdForMembers else { return }
+        try? await ListMemberService.shared.fetchMembers(listId: id)
+        members = ListMemberService.shared.membersByList[id] ?? []
     }
 
     private func loadEarlier() {
