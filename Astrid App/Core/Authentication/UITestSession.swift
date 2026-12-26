@@ -228,6 +228,23 @@ enum UITestSession {
     /// The stand-in lists, empty in every other run.
     static let standInSidebarLists: [TaskList] = fillsSidebar(arguments: ProcessInfo.processInfo.arguments)
         ? (1...40).map { TaskList(id: "ui-test-list-\($0)", name: "List \($0)") } : []
+
+    /// The launch argument that puts a stand-in project in the sidebar, holding one list
+    /// (ADEV-1267): offline there is none to show or hide the lists of.
+    static let sidebarProjectArgument = "-uiTestSidebarProject"
+
+    /// Only under the UI-test flag.
+    nonisolated static func showsSidebarProject(arguments: [String]) -> Bool {
+        isUITesting(arguments: arguments) && arguments.contains(sidebarProjectArgument)
+    }
+
+    /// The stand-in project's sidebar section, nil in every other run.
+    static let standInSidebarProject: SidebarProjectEntry? = {
+        guard showsSidebarProject(arguments: ProcessInfo.processInfo.arguments) else { return nil }
+        let project = Project(id: projectBoardId, name: "Project")
+        return SidebarProjectEntry(project: project, name: project.name,
+                                   lists: [TaskList(id: "ui-test-project-list", name: "Project list")])
+    }()
     #endif
 
     /// The launch argument that stands in for the Share Extension (AITD-542). A test cannot drive

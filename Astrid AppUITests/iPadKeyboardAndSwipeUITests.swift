@@ -479,6 +479,37 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         XCTAssertGreaterThan(menu.frame.minX, addList.frame.minX, "the lists' pane is not beside the board")
     }
 
+    /// ADEV-1267: a project's hide/show button was only as big as its chevron, so a finger that just
+    /// missed it opened the project instead, or did nothing. Taps around the chevron hide and show
+    /// the lists; the name still opens the project.
+    @MainActor
+    func test_ADEV1267_aTapBesideAProjectsChevronHidesOrShowsItsLists() throws {
+        launchLocal(.landscapeLeft, extraArguments: [UITestLaunch.sidebarProjectArgument])
+        showPane()
+        let toggle = app.buttons["sidebar.project.toggle.\(UITestLaunch.standInProjectId)"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no project in the sidebar")
+        attach("ADEV-1267 project in the sidebar")
+        let title = listTitle.label
+
+        // The chevron, then a finger's near misses: left, right, above and below it.
+        let center = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        for (dx, dy) in [(0, 0), (-16, 0), (12, 0), (0, -12), (0, 12)] {
+            let before = toggle.label
+            center.withOffset(CGVector(dx: dx, dy: dy)).tap()
+            Thread.sleep(forTimeInterval: 0.8)
+            attach("ADEV-1267 tapped \(dx), \(dy)")
+            XCTAssertNotEqual(toggle.label, before, "a tap \(dx), \(dy) from the chevron did not toggle the lists")
+            XCTAssertTrue(listTitle.exists && listTitle.label == title,
+                          "a tap \(dx), \(dy) from the chevron opened the project")
+        }
+
+        app.buttons["sidebar.project.open.\(UITestLaunch.standInProjectId)"].firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        attach("ADEV-1267 tapped the name")
+        XCTAssertFalse(listTitle.exists && listTitle.label == title, "the project's name no longer opens the project")
+    }
+
     /// Settings has no hamburger in landscape, so a pane swiped away there needs the swipe back.
     @MainActor
     func test_ADEV1145_landscapeSettingsSwipesHideAndShowThePane() throws {
