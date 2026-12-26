@@ -3,8 +3,8 @@ import Foundation
 
 /// Selecting several tasks by touch on iPhone and iPad (ADEV-750, the touch half of ADEV-706).
 ///
-/// The system's two-finger pan needs `List(selection:)`, whose edit mode replaces swipe-to-delete
-/// with delete circles, shows drag handles and stops a tap from opening the row. So, as Jon chose:
+/// The system's two-finger pan needs `List(selection:)`, whose edit mode shows drag handles and
+/// stops a tap from opening the row. So, as Jon chose:
 /// **Select** sits in the row's existing long-press menu, and from then on each tap adds or
 /// removes a task until the selection is empty. With nothing selected a tap opens the task as
 /// before. No new control; the selection rule itself is astrid-core's, through `BulkSelection`.

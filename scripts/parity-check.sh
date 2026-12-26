@@ -18,8 +18,8 @@
 # and `mytasks`. `collapsed`, the list with its sidebar hidden, is the iPad on its side only: a
 # phone and an upright iPad keep the sidebar in a drawer, closed in `list`.
 #
-# Interactions, on the iPhone and iPad: `opendetails` (tap a task), `opensidebar` (tap the menu
-# button) and `swiperow` (drag a task row left and let go before it deletes). The simulator films
+# Interactions, on the iPhone and iPad: `opendetails` (tap a task) and `opensidebar` (tap the menu
+# button). The simulator films
 # them, and `scripts/parity-motion.swift` writes the frames, app above web, with how long each side
 # took to come to rest from the finger lifting (ADEV-1219). They have no match score, and run in ocean, upright, whatever the variants.
 #
@@ -49,7 +49,7 @@ IPAD="${ASTRID_PARITY_CHECK_IPAD:-Astrid Parity iPad Air 11-inch (M4)}"
 BASE_URL=""
 ONLY=""
 VARIANTS=""
-SCREENS="list,details,board,settings,agents,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed,opendetails,opensidebar,swiperow"
+SCREENS="list,details,board,settings,agents,sidebar,quickadd,options,assignee,due,time,repeat,lists,empty,mytasks,collapsed,opendetails,opensidebar"
 IPHONE_VARIANTS="ocean,dark"
 IPAD_VARIANTS="ocean,dark,ocean-landscape"
 MAC_VARIANTS="ocean,dark"
@@ -106,7 +106,7 @@ if [[ -n "$VARIANTS" ]]; then
     done
 fi
 
-SCREEN_NAMES="list|details|board|settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed|opendetails|opensidebar|swiperow"
+SCREEN_NAMES="list|details|board|settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|empty|mytasks|collapsed|opendetails|opensidebar"
 if [[ ! "$SCREENS" =~ ^($SCREEN_NAMES)(,($SCREEN_NAMES))*$ ]]; then
     result "FAILED — --screens takes a comma list of ${SCREEN_NAMES//|/, }; got: $SCREENS"
     exit 2
@@ -143,16 +143,15 @@ for screen in "${SCREEN_LIST[@]}"; do
         collapsed) test_name="testADEV1018_collapsedSidebar" ;;
         opendetails) test_name="testADEV1018_openDetailsMotion" ;;
         opensidebar) test_name="testADEV1018_openSidebarMotion" ;;
-        swiperow) test_name="testADEV1018_swipeRowMotion" ;;
     esac
     selector="-only-testing:Astrid AppUITests/WebParityCaptureUITests/$test_name"
     case "$screen" in
         collapsed) COLLAPSED_TESTING=("$selector") ;;
-        opendetails|opensidebar|swiperow) MOTION_TESTING+=("$selector") ;;
+        opendetails|opensidebar) MOTION_TESTING+=("$selector") ;;
         *) ONLY_TESTING+=("$selector") ;;
     esac
     case "$screen" in
-        settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed|opendetails|opensidebar|swiperow) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
+        settings|agents|sidebar|quickadd|options|assignee|due|time|repeat|lists|mytasks|collapsed|opendetails|opensidebar) MAC_LEFT_OUT="${MAC_LEFT_OUT:+$MAC_LEFT_OUT, }$screen" ;;
         *) MAC_ONLY_TESTING+=(-only-testing:"Astrid MacUITests/MacParityCaptureUITests/$test_name") ;;
     esac
 done

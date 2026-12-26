@@ -768,15 +768,8 @@ struct TaskListView: View {
                                              outdentBandRowId: $outdentBandRowId,
                                              draggingTaskId: $draggingTaskId,
                                              onDrop: applyNesting))
-                // Swipe-to-delete only where core's delete plan applies it (ADEV-1025, D80).
-                // A featured public list is not held here, so it reads as editable; like the
-                // selection menu above, it offers nothing.
-                .deleteDisabled(isViewingFromFeatured
-                    || !BulkSelection.offersDelete(task, lists: listService.lists,
-                                                   userId: AuthManager.shared.userId))
             }
-            .onDelete(perform: deleteTasks)
-            .onMove(perform: moveTask)
+            .onMove(perform: moveTask)  // no swipe acts on a row (ADEV-1262, core D80)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -1046,20 +1039,6 @@ struct TaskListView: View {
         // This ensures we get the latest server data INCLUDING any newly created tasks
         if isViewingFromFeatured, let listId = selectedListId {
             await loadFeaturedListTasks(listId: listId)
-        }
-    }
-
-    private func deleteTasks(at offsets: IndexSet) {
-        // Capture tasks before async operations to avoid index out of bounds
-        let tasksToDelete: [Task] = offsets.compactMap { index in
-            guard index < filteredTasks.count else { return nil }
-            return filteredTasks[index]
-        }
-
-        for task in tasksToDelete {
-            _Concurrency.Task {
-                try? await taskService.deleteTask(id: task.id, task: task)
-            }
         }
     }
 

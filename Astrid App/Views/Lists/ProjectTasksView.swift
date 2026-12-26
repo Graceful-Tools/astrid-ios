@@ -180,7 +180,6 @@ struct ProjectTasksView: View {
                                 // A list view's row, inset and backed as a list's (ADEV-900).
                                 .taskListRowChrome(isFirst: index == 0, background: palette.bgPrimary)
                         }
-                        .onDelete { offsets in delete(offsets.map { section.tasks[$0] }) }
                     } header: {
                         if let title = section.title { Text(verbatim: title) }
                     }
@@ -206,14 +205,6 @@ struct ProjectTasksView: View {
                     viewingProjectId: projectId)
             .contentShape(Rectangle())
             .onTapGesture { open(task) }
-    }
-
-    /// Swipe to delete, as on a list's rows: through the service's one door.
-    private func delete(_ tasks: [Task]) {
-        for task in tasks {
-            let held = taskService.tasksById[task.id] ?? task
-            _Concurrency.Task { try? await taskService.deleteTask(id: held.id, task: held) }
-        }
     }
 
     /// What a row or card tap does: the one rule a list's rows and cards use (ADEV-861).

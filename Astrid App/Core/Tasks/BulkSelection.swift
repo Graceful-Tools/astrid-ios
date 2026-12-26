@@ -66,14 +66,6 @@ enum BulkSelection {
         return (tasks.filter { applied.contains($0.id) }, plan.notice.map(noticeText))
     }
 
-    /// Whether a row offers Delete (ADEV-1025, D80): only where the core's delete plan over that one
-    /// row applies it. If the core cannot answer, the row keeps it and the server refuses what it must.
-    static func offersDelete(_ task: Task, lists: [TaskList], userId: String?) -> Bool {
-        let row = target(task, id: task.id, lists: lists, userId: userId)
-        guard let plan = try? CoreRules.selectionPlan(.delete, targets: [row]) else { return true }
-        return plan.applied.contains(task.id)
-    }
-
     /// The one line, in the existing notice surface: how many were skipped and why.
     static func noticeText(_ notice: SelectionPlan.Notice) -> String {
         let reasons = notice.reasons.map { reasonText($0.reason) }.joined(separator: "; ")

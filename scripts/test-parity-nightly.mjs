@@ -154,14 +154,25 @@ test('ADEV-1018: a screen its device can no longer capture is filed once, whatev
 test('ADEV-1018: an interaction that is no longer captured is filed once too', async () => {
   const f = fixture();
   const film = 'app 350 ms, web 280 ms';
-  await f.night(20, { 'iphone list': 80, 'iphone swiperow': film, 'ipad list': 80, 'ipad swiperow': film });
+  await f.night(20, { 'iphone list': 80, 'iphone opensidebar': film, 'ipad list': 80, 'ipad opensidebar': film });
   assert.deepEqual(f.state().accepted, { 'iphone list': 80, 'ipad list': 80 });
-  await f.night(21, { 'iphone list': 80, 'iphone swiperow': 'app 900 ms, web 280 ms', 'ipad list': 80, 'ipad swiperow': film });
+  await f.night(21, { 'iphone list': 80, 'iphone opensidebar': 'app 900 ms, web 280 ms', 'ipad list': 80, 'ipad opensidebar': film });
   assert.equal(f.board.filed.length, 0, 'a different time is not a finding');
-  for (const day of [22, 23]) await f.night(day, { 'iphone list': 80, 'iphone swiperow': film, 'ipad list': 80 });
+  for (const day of [22, 23]) await f.night(day, { 'iphone list': 80, 'iphone opensidebar': film, 'ipad list': 80 });
   assert.equal(f.board.filed.length, 1);
-  assert.match(f.board.filed[0].title, /swiperow/);
-  assert.match(f.board.filed[0].description, /not taken: ipad swiperow\./);
+  assert.match(f.board.filed[0].title, /opensidebar/);
+  assert.match(f.board.filed[0].description, /not taken: ipad opensidebar\./);
+});
+
+test('ADEV-1262: an interaction the check no longer films is forgotten, not filed as lost', async () => {
+  const f = fixture();
+  const film = 'app 350 ms, web 280 ms';
+  await f.night(20, { 'iphone list': 80 });
+  const statePath = path.join(f.dir, 'state.json');
+  fs.writeFileSync(statePath, JSON.stringify({ ...f.state(), interactions: ['iphone swiperow', 'iphone opensidebar'] }));
+  await f.night(21, { 'iphone list': 80, 'iphone opensidebar': film });
+  assert.equal(f.board.filed.length, 0);
+  assert.deepEqual(f.state().interactions, ['iphone opensidebar']);
 });
 
 test('ADEV-1018: a lost screen that could not be filed is tried again the next night', async () => {
