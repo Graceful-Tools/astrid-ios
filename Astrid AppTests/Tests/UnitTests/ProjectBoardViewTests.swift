@@ -8,7 +8,7 @@ import XCTest
 final class ProjectBoardViewTests: XCTestCase {
     private func list(_ id: String, _ name: String, project: String? = "p1") -> TaskList {
         var list = TaskList(id: id, name: name)
-        list.projectId = project
+        list.projectId = project; list.createdAt = Date(timeIntervalSince1970: id == "web" ? 1_000 : 2_000)  // Web is the older list (ADEV-1280)
         return list
     }
 

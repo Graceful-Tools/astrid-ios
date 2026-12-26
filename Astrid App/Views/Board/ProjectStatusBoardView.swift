@@ -72,15 +72,17 @@ struct ProjectStatusBoardView: View {
         Self.boardList(openedListId: listId, projectId: projectId, lists: listService.lists)
     }
 
-    /// The opened list when it is a domain list of this project; otherwise the project's first
-    /// domain list, for a shell that opened the board without one.
+    /// The opened list when it is a domain list of this project; otherwise the project's first in
+    /// core's order (ADEV-1280), for a shell that opened the board without one.
     static func boardList(openedListId: String?, projectId: String, lists: [TaskList]) -> TaskList? {
         if let openedListId,
            let opened = lists.first(where: { $0.id == openedListId }),
            opened.projectId == projectId, opened.isDomainList {
             return opened
         }
-        return lists.first { $0.projectId == projectId && $0.isDomainList }
+        let first = try? ProjectViewRule.newTaskListId(projectId: projectId, savedListIds: nil,
+                                                       lists: lists, defaultListId: nil)
+        return lists.first { $0.id == first }
     }
 
     /// A column's cards: the core's ids, drawn from the service's own tasks. Subtasks are not
