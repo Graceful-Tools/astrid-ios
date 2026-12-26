@@ -7,7 +7,7 @@ import XCTest
 final class ProjectViewRuleTests: XCTestCase {
     private func list(_ id: String, _ name: String, project: String? = "p1") -> TaskList {
         var list = TaskList(id: id, name: name)
-        list.projectId = project
+        list.projectId = project; list.createdAt = Date(timeIntervalSince1970: id == "web" ? 1_000 : 2_000)  // Web is the older list (ADEV-1280)
         return list
     }
 
@@ -71,6 +71,26 @@ final class ProjectViewRuleTests: XCTestCase {
         XCTAssertEqual(view.sections[0].tasks.map(\.id), ["a", "b"])
         let bInIos = try XCTUnwrap(view.sections[1].tasks.first { $0.id == "b" })
         XCTAssertEqual(bInIos.lists?.map(\.id), ["web", "home"])
+    }
+
+    /// ADEV-1280 (core ADEV-1278): with no saved order, the project's lists are oldest first however
+    /// they arrive, in the list view's sections and the quick-add List choices alike.
+    func testWithNoSavedOrderTheListsAreOldestFirstHoweverTheyArrive_ADEV1280() throws {
+        var saved = TaskList(id: "project-view", name: "")
+        saved.sortBy = ProjectViewRule.listSort
+        for arrival in [[web, ios, home], [home, ios, web], [ios, home, web]] {
+            let view = try ProjectViewRule.build(projectId: "p1", savedListIds: nil, lists: arrival,
+                                                 tasks: tasks, view: saved, customStates: nil,
+                                                 currentUserId: nil, wide: false, now: Date())
+            XCTAssertEqual(view.sections.map(\.listId), ["web", "ios"])
+            let added = try ProjectViewRule.newTask(projectId: "p1", savedListIds: nil, lists: arrival,
+                                                    defaultListId: nil)
+            XCTAssertEqual(added.choices, ["web", "ios"])
+            XCTAssertEqual(added.listId, "web")
+            XCTAssertEqual(try ProjectViewRule.newTask(projectId: "p1", savedListIds: ["ios", "web"], lists: arrival,
+                                                       defaultListId: nil).choices, ["ios", "web"],
+                           "an order the person saved is theirs")
+        }
     }
 
     /// ADEV-711: a project with one list looks like that list — no sections, no chip for it.

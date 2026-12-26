@@ -46,7 +46,7 @@ final class MacProjectViewPlanTests: XCTestCase {
 
     private func flatBoard() throws -> ProjectViewRule.View {
         var web = TaskList(id: "web", name: "Web")
-        web.projectId = "p1"
+        web.projectId = "p1"; web.createdAt = Date(timeIntervalSince1970: 1_000)
         var a = Task(id: "a", title: "a")
         a.listIds = ["web"]
         a.lists = [web]
@@ -105,9 +105,9 @@ final class MacProjectViewPlanTests: XCTestCase {
     /// ADEV-933: the pick is the core's too, and so is the List row it offers.
     func testANewTaskGoesToTheCoresList_ADEV828_ADEV933() throws {
         var web = TaskList(id: "web", name: "Web")
-        web.projectId = "p1"
+        web.projectId = "p1"; web.createdAt = Date(timeIntervalSince1970: 1_000)
         var ios = TaskList(id: "ios", name: "iOS")
-        ios.projectId = "p1"
+        ios.projectId = "p1"; ios.createdAt = Date(timeIntervalSince1970: 2_000)
         let lists = [web, ios]
         func answer(_ picked: String?) -> ProjectViewRule.NewTask? {
             MacProjectViewPlan.newTask(projectId: "p1", picked: picked, savedListIds: nil, lists: lists,
