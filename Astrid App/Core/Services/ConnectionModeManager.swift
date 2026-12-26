@@ -145,6 +145,15 @@ class ConnectionModeManager: ObservableObject {
     /// This allows using the app without signing in
     func createLocalUser() async {
         let localUserId = "local_\(UUID().uuidString)"
+        let localUser = User(
+            id: localUserId,
+            email: nil,
+            name: NSLocalizedString("local_user", comment: "Local User"),
+            image: nil
+        )
+        // First: after an expired session this also clears the last person's data, the keys
+        // written below among it (ADEV-1260).
+        await AuthManager.shared.nameToCore(localUser)
 
         // UI tests share the real app container (same bundle id). Persisting local-only mode from
         // a -uiTesting run left the USER'S app permanently offline (no SSE/sync) after the test
@@ -163,19 +172,10 @@ class ConnectionModeManager: ObservableObject {
             inMemoryLocalUserId = localUserId
         }
 
-        // Create a local-only user in AuthManager
-        let localUser = User(
-            id: localUserId,
-            email: nil,
-            name: NSLocalizedString("local_user", comment: "Local User"),
-            image: nil
-        )
-
         AuthManager.shared.currentUser = localUser
         AuthManager.shared.isAuthenticated = true
         AuthManager.shared.isCheckingAuth = false
         currentMode = .offlineOnly
-        Self.recordWithCore(localUser)
 
         AppLog.debug("✅ [ConnectionModeManager] Created local user: \(localUserId)")
 
@@ -203,31 +203,20 @@ class ConnectionModeManager: ObservableObject {
         AuthManager.shared.isAuthenticated = true
         AuthManager.shared.isCheckingAuth = false
         currentMode = .offlineOnly
-        Self.recordWithCore(localUser)
+        _Concurrency.Task { await AuthManager.shared.nameToCore(localUser) }
 
         AppLog.debug("✅ [ConnectionModeManager] Restored local user: \(localUserId)")
         return true
     }
 
-    /// Tell the core who the no-account person is (ADEV-881). Without it the core records nobody,
-    /// so a list made on this device has no owner and `listAccess` refuses its own creator: no
+    /// Tell the core who is here, signed in or not (ADEV-881, ADEV-1260). With nobody recorded, a
+    /// list made without an account has no owner and `listAccess` refuses its own creator: no
     /// quick-add, no list settings. `seedCache` with only `currentUser` records the person and
-    /// writes nothing else into a cache that already has data.
-    nonisolated static func recordLocalUserCommand(_ user: User) -> CoreCommand {
+    /// writes nothing else into a cache that already has data. Sent by `AuthManager.nameToCore`.
+    nonisolated static func recordUserCommand(_ user: User) -> CoreCommand {
         var command = CoreCommand(kind: "seedCache")
         command.set("currentUser", user)
         return command
-    }
-
-    private static func recordWithCore(_ user: User) {
-        let command = recordLocalUserCommand(user)
-        _Concurrency.Task {
-            do {
-                try await AppCore.shared.session.run(command)
-            } catch {
-                AppLog.debug("⚠️ [ConnectionModeManager] The core did not record the local user: \(error)")
-            }
-        }
     }
 
     // MARK: - Offline to Online Transition

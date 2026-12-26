@@ -202,6 +202,53 @@ final class AuthManagerSessionTests: XCTestCase {
         XCTAssertNil(defaults.string(forKey: Constants.UserDefaults.userId))
     }
 
+    /// Ada, signed in, with a write that has not gone; then the server rejects her session.
+    private func adaExpiresWithAnUnsentWrite() async throws -> AuthManager {
+        try keychain.saveSessionCookie("session=ada")
+        cacheServerUser()
+        connected = false
+        let auth = manager()
+        await auth.checkAuthentication()
+        try await core.run(CoreCommand(kind: "createTask", ["title": .value("Ada's, unsent")]))
+        defaults.set(true, forKey: "reminderPushEnabled")
+
+        connected = true
+        StubURLProtocol.respond = { _ in .json(#"{"error":"Unauthorized"}"#, status: 401) }
+        await auth.validateSessionInBackground()
+        XCTAssertFalse(auth.isAuthenticated, "precondition: the session is over")
+        let waiting = try await unsentWrites()
+        XCTAssertEqual(waiting, 1, "precondition: an expired session keeps the unsent write")
+        return auth
+    }
+
+    func testSomeoneElseSigningInAfterA401FindsNothingOfTheLastPersons_ADEV1260() async throws {
+        let auth = try await adaExpiresWithAnUnsentWrite()
+
+        StubURLProtocol.respond = { _ in Self.sessionJSON(id: "usr_2", name: "Bob") }
+        try await auth.signUpPasswordless(email: "bob@example.com", name: "Bob")
+
+        XCTAssertTrue(auth.isAuthenticated)
+        XCTAssertEqual(auth.currentUser?.id, "usr_2")
+        XCTAssertEqual(defaults.string(forKey: Constants.UserDefaults.userId), "usr_2")
+        let waiting = try await unsentWrites()
+        XCTAssertEqual(waiting, 0, "Ada's write must not go out as Bob")
+        let tasks = try await core.run(CoreCommand(kind: "tasks"), as: [Task].self)
+        XCTAssertTrue(tasks.isEmpty, "nor may Bob see her tasks")
+        XCTAssertNil(defaults.object(forKey: "reminderPushEnabled"), "her preferences go too")
+    }
+
+    func testTheSamePersonSigningBackInAfterA401KeepsTheirUnsentWrite_ADEV1260() async throws {
+        let auth = try await adaExpiresWithAnUnsentWrite()
+
+        StubURLProtocol.respond = { _ in Self.sessionJSON() }
+        try await auth.signUpPasswordless(email: "ada@example.com", name: "Ada")
+
+        XCTAssertEqual(auth.currentUser?.id, "usr_1")
+        let waiting = try await unsentWrites()
+        XCTAssertEqual(waiting, 1)
+        XCTAssertNotNil(defaults.object(forKey: "reminderPushEnabled"))
+    }
+
     func testAServerErrorKeepsTheUserSignedIn_AITD535() async throws {
         StubURLProtocol.respond = { _ in .json(#"{"error":"boom"}"#, status: 500) }
         try keychain.saveSessionCookie("session=abc")

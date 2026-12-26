@@ -4,6 +4,11 @@ import Foundation
 import AuthenticationServices
 import Combine
 
+/// The core's answer to being told who is here: whether that is somebody else than last time.
+private nonisolated struct NamedUser: Decodable {
+    let replaced: Bool
+}
+
 @MainActor
 class AuthManager: ObservableObject {
     static let shared = AuthManager(apiClient: .shared, keychainService: .shared)
@@ -167,6 +172,12 @@ class AuthManager: ObservableObject {
         let hasLocalAuth = checkLocalAuthentication()
 
         if hasLocalAuth {
+            // The core hears whose cache it holds on every launch, so it can tell later that
+            // somebody else has signed in (ADEV-1260). A local-only user is named on restore.
+            if let user = currentUser, !user.id.hasPrefix(Self.localUserIdPrefix) {
+                await nameToCore(user)
+            }
+
             // User has local auth - set authenticated immediately
             self.isAuthenticated = true
             AppLog.debug("⚡ [AuthManager] User authenticated offline - will validate in background")
@@ -198,19 +209,10 @@ class AuthManager: ObservableObject {
                 // Validate session with backend
                 let response: SessionResponse = try await apiClient.getSession()
                 persistRenewedSession(response)
-                self.currentUser = response.user
+                await adopt(response.user)
 
                 PrivacyLogger.debug("AuthManager", "session_validation=success")
 
-                // Save user to UserDefaults for quick access
-                defaults.set(response.user.id, forKey: Constants.UserDefaults.userId)
-                defaults.set(response.user.email, forKey: Constants.UserDefaults.userEmail)
-                if let name = response.user.name {
-                    defaults.set(name, forKey: Constants.UserDefaults.userName)
-                }
-                if let image = response.user.image {
-                    defaults.set(image, forKey: Constants.UserDefaults.userImage)
-                }
                 // Marks the cached user as this session's, so a relaunch handed the same
                 // cookie may restore it offline-first (ADEV-213).
                 if let injectedCookie = UITestSession.injectedCookie {
@@ -254,21 +256,8 @@ class AuthManager: ObservableObject {
             // Validate session with backend
             let response: SessionResponse = try await apiClient.getSession()
             persistRenewedSession(response)
-
-            await MainActor.run {
-                self.currentUser = response.user
-                AppLog.debug("✅ [AuthManager] Background session validation successful")
-
-                // Update UserDefaults with latest user info
-                defaults.set(response.user.id, forKey: Constants.UserDefaults.userId)
-                defaults.set(response.user.email, forKey: Constants.UserDefaults.userEmail)
-                if let name = response.user.name {
-                    defaults.set(name, forKey: Constants.UserDefaults.userName)
-                }
-                if let image = response.user.image {
-                    defaults.set(image, forKey: Constants.UserDefaults.userImage)
-                }
-            }
+            await adopt(response.user)
+            AppLog.debug("✅ [AuthManager] Background session validation successful")
         } catch KeychainError.notFound {
             // No session cookie - this is a critical mismatch, clear auth state
             AppLog.debug("⚠️ [AuthManager] Background validation failed: no session cookie in Keychain")
@@ -327,19 +316,9 @@ class AuthManager: ObservableObject {
             // Call signup without password - this creates a session and returns the user
             let response: SessionResponse = try await apiClient.signUpPasswordless(email: email, name: name)
 
-            self.currentUser = response.user
+            await adopt(response.user)
 
             AppLog.debug("✅ [AuthManager] Passwordless sign-up successful")
-
-            // Save user info
-            defaults.set(response.user.id, forKey: Constants.UserDefaults.userId)
-            defaults.set(response.user.email, forKey: Constants.UserDefaults.userEmail)
-            if let name = response.user.name {
-                defaults.set(name, forKey: Constants.UserDefaults.userName)
-            }
-            if let image = response.user.image {
-                defaults.set(image, forKey: Constants.UserDefaults.userImage)
-            }
 
             // Set authenticated (session-based auth)
             self.isAuthenticated = true
@@ -387,19 +366,9 @@ class AuthManager: ObservableObject {
                 fullName: fullNameString
             ))
 
-            self.currentUser = response.user
+            await adopt(response.user)
 
             PrivacyLogger.debug("AuthManager", "apple_sign_in=success")
-
-            // Save user info
-            defaults.set(response.user.id, forKey: Constants.UserDefaults.userId)
-            defaults.set(response.user.email, forKey: Constants.UserDefaults.userEmail)
-            if let name = response.user.name {
-                defaults.set(name, forKey: Constants.UserDefaults.userName)
-            }
-            if let image = response.user.image {
-                defaults.set(image, forKey: Constants.UserDefaults.userImage)
-            }
 
             // Set authenticated (session-based auth)
             self.isAuthenticated = true
@@ -436,19 +405,9 @@ class AuthManager: ObservableObject {
             // Send to backend for validation and session creation
             let response: SessionResponse = try await apiClient.signInWithGoogle(idToken: googleResult.idToken)
 
-            self.currentUser = response.user
+            await adopt(response.user)
 
             PrivacyLogger.debug("AuthManager", "google_sign_in=success")
-
-            // Save user info
-            defaults.set(response.user.id, forKey: Constants.UserDefaults.userId)
-            defaults.set(response.user.email, forKey: Constants.UserDefaults.userEmail)
-            if let name = response.user.name {
-                defaults.set(name, forKey: Constants.UserDefaults.userName)
-            }
-            if let image = response.user.image {
-                defaults.set(image, forKey: Constants.UserDefaults.userImage)
-            }
 
             // Set authenticated (session-based auth)
             self.isAuthenticated = true
@@ -491,19 +450,9 @@ class AuthManager: ObservableObject {
                 image: userResponse.image
             )
 
-            self.currentUser = user
+            await adopt(user)
 
             PrivacyLogger.debug("AuthManager", "passkey_sign_in=success")
-
-            // Save user info
-            defaults.set(user.id, forKey: Constants.UserDefaults.userId)
-            defaults.set(user.email, forKey: Constants.UserDefaults.userEmail)
-            if let name = user.name {
-                defaults.set(name, forKey: Constants.UserDefaults.userName)
-            }
-            if let image = user.image {
-                defaults.set(image, forKey: Constants.UserDefaults.userImage)
-            }
 
             // Set authenticated (session-based auth)
             self.isAuthenticated = true
@@ -562,15 +511,7 @@ class AuthManager: ObservableObject {
                 DesktopHandoff.cookieHeader(token: response.sessionToken, cookieName: response.sessionCookieName))
 
             let user = response.user
-            self.currentUser = user
-            defaults.set(user.id, forKey: Constants.UserDefaults.userId)
-            defaults.set(user.email, forKey: Constants.UserDefaults.userEmail)
-            if let name = user.name {
-                defaults.set(name, forKey: Constants.UserDefaults.userName)
-            }
-            if let image = user.image {
-                defaults.set(image, forKey: Constants.UserDefaults.userImage)
-            }
+            await adopt(user)
 
             self.isAuthenticated = true
             PrivacyLogger.debug("AuthManager", "browser_sign_in=success")
@@ -611,19 +552,9 @@ class AuthManager: ObservableObject {
                 image: userResponse.image
             )
 
-            self.currentUser = user
+            await adopt(user)
 
             PrivacyLogger.debug("AuthManager", "passkey_sign_up=success")
-
-            // Save user info
-            defaults.set(user.id, forKey: Constants.UserDefaults.userId)
-            defaults.set(user.email, forKey: Constants.UserDefaults.userEmail)
-            if let name = user.name {
-                defaults.set(name, forKey: Constants.UserDefaults.userName)
-            }
-            if let image = user.image {
-                defaults.set(image, forKey: Constants.UserDefaults.userImage)
-            }
 
             // Set authenticated (session-based auth)
             self.isAuthenticated = true
@@ -644,6 +575,38 @@ class AuthManager: ObservableObject {
             AppLog.debug("❌ [AuthManager] Passkey sign-up failed: \(error)")
             self.errorMessage = error.localizedDescription
             throw error
+        }
+    }
+
+    // MARK: - Who is signed in
+
+    /// The server said who this is: tell the core, then remember them here. Every sign-in ends in
+    /// this, before `isAuthenticated` lets a screen or a sync start.
+    private func adopt(_ user: User) async {
+        await nameToCore(user)
+        currentUser = user
+        defaults.set(user.id, forKey: Constants.UserDefaults.userId)
+        defaults.set(user.email, forKey: Constants.UserDefaults.userEmail)
+        if let name = user.name {
+            defaults.set(name, forKey: Constants.UserDefaults.userName)
+        }
+        if let image = user.image {
+            defaults.set(image, forKey: Constants.UserDefaults.userImage)
+        }
+    }
+
+    /// Tell the core whose cache it holds (ADEV-1260).
+    ///
+    /// A session that expired leaves the last person's cache and unsent writes in place, so they
+    /// lose nothing by signing back in. The core compares: if this is somebody else, it has wiped
+    /// both by the time it answers, and what the app itself holds for the last person goes too.
+    func nameToCore(_ user: User) async {
+        do {
+            let named = try await core.run(ConnectionModeManager.recordUserCommand(user), as: NamedUser.self)
+            if named.replaced { clearDepartedUser(nil) }
+        } catch {
+            // The core sends nothing on a session it cannot place, so this costs a delay, not a leak.
+            AppLog.debug("⚠️ [AuthManager] The core did not record who signed in: \(error)")
         }
     }
 
@@ -716,6 +679,18 @@ class AuthManager: ObservableObject {
             }
         }
 
+        clearDepartedUser(departingUserId)
+
+        AppLog.debug("✅ [AuthManager] All user data cleared successfully")
+
+        self.isAuthenticated = false
+        self.currentUser = nil
+    }
+
+    /// Drop everything the app holds for the last person besides their credentials and the core's
+    /// cache: preferences, sync ledgers, and the services' memory. Sign-out, and somebody else
+    /// signing in after a session expired.
+    private func clearDepartedUser(_ departingUserId: String?) {
         // ===== USERDEFAULTS - USER DATA =====
         defaults.removeObject(forKey: Constants.UserDefaults.userId)
         defaults.removeObject(forKey: Constants.UserDefaults.userEmail)
@@ -789,11 +764,6 @@ class AuthManager: ObservableObject {
         AIAgentCache.shared.clear()
         AssignableAgents.shared.reset()
         EmpathyArtService.shared.clear()
-
-        AppLog.debug("✅ [AuthManager] All user data cleared successfully")
-
-        self.isAuthenticated = false
-        self.currentUser = nil
     }
     
     // MARK: - Update Current User

@@ -13,7 +13,7 @@ final class LocalUserListOwnershipTests: XCTestCase {
     private let me = User(id: "local_ADEV881", email: nil, name: "Local User", image: nil)
 
     func testTheLocalUserIsRecordedThroughSeedCache_ADEV881() throws {
-        let data = try JSONEncoder().encode(ConnectionModeManager.recordLocalUserCommand(me))
+        let data = try JSONEncoder().encode(ConnectionModeManager.recordUserCommand(me))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(json["kind"] as? String, "seedCache")
         XCTAssertEqual((json["currentUser"] as? [String: Any])?["id"] as? String, me.id)
@@ -29,7 +29,7 @@ final class LocalUserListOwnershipTests: XCTestCase {
         filled.set("tasks", [Task(id: "t1", title: "Already here")])
         try await session.run(filled)
 
-        try await session.run(ConnectionModeManager.recordLocalUserCommand(me))
+        try await session.run(ConnectionModeManager.recordUserCommand(me))
         let list = try await session.run(ListService.createListCommand(name: "Groceries"), as: TaskList.self)
 
         XCTAssertTrue(ListPermissions.canAddTasks(list, userId: me.id),
@@ -50,7 +50,7 @@ final class LocalUserListOwnershipTests: XCTestCase {
         filled.set("lists", [old])
         try await session.run(filled)
 
-        try await session.run(ConnectionModeManager.recordLocalUserCommand(me))
+        try await session.run(ConnectionModeManager.recordUserCommand(me))
         let lists = try await session.run(CoreCommand(kind: "lists"), as: [TaskList].self)
 
         let adopted = try XCTUnwrap(lists.first { $0.id == old.id })

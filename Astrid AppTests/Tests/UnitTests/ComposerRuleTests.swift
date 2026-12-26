@@ -80,7 +80,8 @@ final class ComposerRuleTests: XCTestCase {
         XCTAssertEqual(composer.placement, "inline")
         XCTAssertEqual(composer.defaults.statusRole, "doing")
         XCTAssertEqual(composer.afterCreate, .stay)
-        XCTAssertEqual(composer.placeholder.key, "tasks.addNewTask")
+        // ADEV-1239: a compact column says "Add a task", the words this app already shows.
+        XCTAssertEqual(composer.placeholder.key, "tasks.addTaskPlaceholder")
     }
 
     /// fixtures `project/several-lists-offer-the-list-row-and-stay`, `project/one-list-has-nothing-to-choose`
