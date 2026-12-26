@@ -11,7 +11,7 @@ final class ProjectBoardListTests: XCTestCase {
 
     private func list(_ id: String, project: String?, type: String? = "regular") -> TaskList {
         var list = TestHelpers.createTestList(id: id, name: id)
-        list.projectId = project
+        list.projectId = project; list.createdAt = Date(timeIntervalSince1970: id == "web" ? 1_000 : 2_000)  // Web is the older list (ADEV-1280)
         list.listType = type
         return list
     }
@@ -33,6 +33,12 @@ final class ProjectBoardListTests: XCTestCase {
     func testWithoutAnOpenedListItFallsBackToTheFirstDomainList_ADEV3() {
         XCTAssertEqual(ProjectStatusBoardView.boardList(openedListId: nil, projectId: "dev", lists: lists)?.id,
                        "web")
+    }
+
+    /// ADEV-1280: which list stands in is core's order (oldest first), not the order they arrive in.
+    func testTheFallbackListDoesNotDependOnArrivalOrder_ADEV1280() {
+        XCTAssertEqual(ProjectStatusBoardView.boardList(openedListId: nil, projectId: "dev",
+                                                        lists: lists.reversed())?.id, "web")
     }
 
     func testAListOfAnotherProjectOrAStatusListIsNotTheBoardsList_ADEV3() {
