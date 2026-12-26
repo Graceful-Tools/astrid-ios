@@ -71,6 +71,10 @@ enum UITestLaunch {
     static let sidebarReopenArgument = "-uiTestSidebarReopen"
     /// Fills the sidebar past one screen. Must match `UITestSession.longSidebarArgument`.
     static let longSidebarArgument = "-uiTestLongSidebar"
+    /// Puts a project in the sidebar. Must match `UITestSession.sidebarProjectArgument`.
+    static let sidebarProjectArgument = "-uiTestSidebarProject"
+    /// The stand-in project's id. Must match `UITestSession.projectBoardId`.
+    static let standInProjectId = "ui-test-board"
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.
     static let sharePayloadArgument = "-uiTestSharePayload"
 

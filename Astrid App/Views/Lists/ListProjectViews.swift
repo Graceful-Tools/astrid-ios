@@ -150,9 +150,17 @@ struct SidebarProjectsSection<ListRow: View>: View {
     @State private var renamingProject: Project?
     @State private var editingProject: Project?
 
-    var body: some View {
+    private var entries: [SidebarProjectEntry] {
         let entries = SidebarProjects.entries(offered: ListProjectControl.isOffered,
                                               projects: projectService.projects, lists: lists)
+        #if DEBUG
+        return entries + [UITestSession.standInSidebarProject].compactMap { $0 }
+        #else
+        return entries
+        #endif
+    }
+
+    var body: some View {
         // The sections, the header's name and its chevron are shared with the Mac (ADEV-170).
         SidebarProjectSections(entries: entries, collapse: collapse,
                                header: { project, name in projectHeader(project, name: name) },
