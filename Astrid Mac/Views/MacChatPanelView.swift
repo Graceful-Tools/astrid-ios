@@ -293,6 +293,7 @@ private struct MacListChatPanel: View {
         }
         // Spinner clears DETERMINISTICALLY here (e4d0eb84) — it waits on nothing live.
         loadingChannel = false
+        _Concurrency.Task { await chat.refreshAssistantChoice() }
         // Who can be @mentioned comes last: the messages never wait for it. A virtual list has none.
         guard let id = source.listIdForMembers else { return }
         try? await ListMemberService.shared.fetchMembers(listId: id)
@@ -313,16 +314,20 @@ private struct MacListChatPanel: View {
         guard !t.isEmpty, let cid = channelId else { return }
         // Optimistic/offline-first: the temp message appears immediately; keep the draft until it's accepted.
         let replyId = replyingTo?.id
+        // Taken once: the send and the answer after it must agree on who answers.
+        let device = OnDeviceAstrid.Device.current
         AppActions.perform("Send message") {
-            let sent = try await chat.sendMessage(channelId: cid, content: t, replyToId: replyId)
+            let sent = try await chat.sendMessage(channelId: cid, content: t, replyToId: replyId,
+                                                  askAstrid: device)
             text = ""
             replyingTo = nil
             // Apple Intelligence parity with iOS: when the on-device model is the chosen agent,
             // Astrid answers locally. Mac never did this, so @Astrid did nothing here (8dded037).
             // When it is NOT the chosen agent, the server answers instead (9dce4c73).
-            await OnDeviceAstrid.respondIfNeeded(channelId: cid, content: t,
-                                                 listId: source.listIdForMembers,
-                                                 messageId: sent.id)
+            await OnDeviceAstrid.answerIfChosen(channelId: cid, content: t,
+                                                listId: source.listIdForMembers,
+                                                messageId: sent.id, device: device)
+            await chat.refreshAssistantChoice()
         }
     }
 }

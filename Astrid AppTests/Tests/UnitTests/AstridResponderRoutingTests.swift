@@ -19,7 +19,7 @@ final class AstridResponderRoutingTests: XCTestCase {
     private func responder(chosen: Bool, available: Bool,
                            _ content: String, listId: String?) -> OnDeviceAstrid.Reply.Responder {
         OnDeviceAstrid.reply(to: content, listId: listId,
-                             onDeviceChosen: chosen, onDeviceAvailable: available).responder
+                             device: .init(onDeviceChosen: chosen, onDeviceAvailable: available)).responder
     }
 
     // MARK: - The case the task is about

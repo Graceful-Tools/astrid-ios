@@ -762,6 +762,7 @@ class AuthManager: ObservableObject {
         SelfProfileOverride.shared.clear()
         ImageCache.shared.clearCache()
         AIAgentCache.shared.clear()
+        ChatService.shared.forgetAIAssistantSettings()
         AssignableAgents.shared.reset()
         EmpathyArtService.shared.clear()
     }
