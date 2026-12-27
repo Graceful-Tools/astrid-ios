@@ -48,6 +48,8 @@ struct EmptyStateView: View {
                 // Astrid with speech bubble (reusable component)
                 AstridSpeechBubble(message: message, character: character, marker: marker,
                                    messageIdentifier: messageIdentifier)
+                    // The bubble fills the height it is offered, which pushed a button to the bottom.
+                    .fixedSize(horizontal: false, vertical: buttonTitle != nil)
                     .padding(.horizontal, Theme.spacing24)
 
                 // Optional action button

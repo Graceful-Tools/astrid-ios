@@ -66,6 +66,7 @@ struct MacEmptyState: View {
         VStack(spacing: Theme.spacing16) {
             AstridSpeechBubble(message: copy.message, detail: copy.detail, density: .compact,
                                messageIdentifier: copy.identifier)
+                .fixedSize(horizontal: false, vertical: onRetry != nil)  // keeps Retry by the bubble
             if let onRetry {
                 Button(NSLocalizedString("actions.retry", comment: ""), action: onRetry)
                     .accessibilityIdentifier("emptyState.retry")

@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 /// The task list with no rows: the list's own words, or that it is loading or could not load
@@ -39,3 +40,4 @@ struct TaskListEmptyState: View {
         }
     }
 }
+#endif

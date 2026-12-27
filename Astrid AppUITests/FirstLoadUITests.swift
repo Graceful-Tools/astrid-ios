@@ -28,7 +28,9 @@ final class FirstLoadUITests: XCTestCase {
         XCTAssertFalse(caughtUp(app).exists, "it claims there is nothing to do")
 
         // Still out of reach: trying again ends in the same place, not in "all caught up".
-        app.buttons["Retry"].firstMatch.tap()
+        let retry = app.buttons["Retry"].firstMatch
+        XCTAssertLessThan(retry.frame.minY - failed.frame.maxY, 120, "Retry is nowhere near what it is about")
+        retry.tap()
         XCTAssertTrue(failed.waitForExistence(timeout: 40), "trying again never finished")
         XCTAssertFalse(caughtUp(app).exists)
     }
