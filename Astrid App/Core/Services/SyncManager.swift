@@ -24,18 +24,22 @@ class SyncManager: ObservableObject {
     private let lastSyncKey = "last_sync_timestamp"
     private let coreProvider: @MainActor () -> CoreSession
     private var core: CoreSession { coreProvider() }
+    /// What a pass does when the server refuses the session.
+    private let recheckSession: @MainActor () async -> Void
 
     private convenience init() {
-        self.init(coreProvider: { AppCore.shared.session })
+        self.init(coreProvider: { AppCore.shared.session }, recheckSession: SyncManager.recheckSharedSession)
     }
 
     /// A sync manager on its own core — for tests. The app uses `shared`.
-    convenience init(core: CoreSession) {
-        self.init(coreProvider: { core })
+    convenience init(core: CoreSession, recheckSession: @escaping @MainActor () async -> Void = {}) {
+        self.init(coreProvider: { core }, recheckSession: recheckSession)
     }
 
-    private init(coreProvider: @escaping @MainActor () -> CoreSession) {
+    private init(coreProvider: @escaping @MainActor () -> CoreSession,
+                 recheckSession: @escaping @MainActor () async -> Void) {
         self.coreProvider = coreProvider
+        self.recheckSession = recheckSession
         lastSyncDate = UserDefaults.standard.object(forKey: lastSyncKey) as? Date
         // A first guess, so an account that has loaded never flashes "loading"; the core corrects
         // it at once. Builds before ADEV-1326 stamped passes that fetched nothing.
@@ -104,18 +108,7 @@ class SyncManager: ObservableObject {
         do {
             answer = try await core.run(CoreCommand(kind: "sync"), as: SyncPassAnswer.self)
         } catch {
-            switch SyncPassPolicy.outcome(of: error) {
-            case .offline:
-                AppLog.debug("ℹ️ [SyncManager] Sync pass skipped: offline")
-            case .sessionRejected:
-                // Not "offline" (ADEV-250): a rejected session never fetches anything again. Ask
-                // /session to confirm; a real rejection sends the person to sign in, and a stray
-                // 401 from one endpoint signs no one out.
-                AppLog.debug("🔒 [SyncManager] Sync pass refused the session; re-checking it")
-                await AuthManager.shared.validateSessionInBackground()
-            case .failed:
-                AppLog.debug("⚠️ [SyncManager] Sync pass failed: \(error)")
-            }
+            await passFailed(error)
             return
         }
 
@@ -125,6 +118,7 @@ class SyncManager: ObservableObject {
         // Out of reach is an answer, not an error (ADEV-1326): nothing was fetched, so nothing synced.
         guard answer.fetched else {
             AppLog.debug("ℹ️ [SyncManager] Sync pass fetched nothing (skipped: \(answer.skipped))")
+            if let failure = answer.failure { await passFailed(failure) }
             return
         }
         guardDataIsolation()
@@ -145,6 +139,32 @@ class SyncManager: ObservableObject {
         let syncTime = Date()
         lastSyncDate = syncTime
         UserDefaults.standard.set(syncTime, forKey: lastSyncKey)
+    }
+
+    /// What to do about a pass that fetched nothing, whether the core threw or answered with why.
+    /// It answers (ADEV-1329): the rejected session was only looked for among thrown errors, so
+    /// nobody was ever asked to sign in again.
+    private func passFailed(_ error: Error) async {
+        switch SyncPassPolicy.outcome(of: error) {
+        case .offline:
+            AppLog.debug("ℹ️ [SyncManager] Sync pass skipped: offline")
+        case .sessionRejected:
+            // Not "offline" (ADEV-250): a rejected session never fetches anything again. Ask
+            // /session to confirm; a real rejection sends the person to sign in, and a stray
+            // 401 from one endpoint signs no one out.
+            AppLog.debug("🔒 [SyncManager] Sync pass refused the session; re-checking it")
+            await recheckSession()
+        case .failed:
+            AppLog.debug("⚠️ [SyncManager] Sync pass failed: \(error)")
+        }
+    }
+
+    /// Ask the server about the session, unless this account never had one: a local-only person
+    /// gets a 401 from every pass, and the check would sign them out (e12b5390).
+    private static func recheckSharedSession() async {
+        let auth = AuthManager.shared
+        guard AuthManager.shouldValidateSessionInBackground(userId: auth.userId) else { return }
+        await auth.validateSessionInBackground()
     }
 
     /// Read back everything a pass can move. A user-initiated pass publishes no change event
