@@ -572,6 +572,9 @@ fileprivate struct FfiConverterString: FfiConverter {
  * notification while it runs; one that schedules every reminder ahead (Apple's
  * UserNotifications) ignores it.
  *
+ * `{"change":"sessionRefused"}` means a background pass or the live stream was refused: ask the
+ * server about the session, and send the person to sign in if it says no (ADEV-1336).
+ *
  * Called on one of the core's threads, never the main one: the app hops to where it draws.
  */
 public protocol ChangeListener: AnyObject, Sendable {
@@ -587,6 +590,9 @@ public protocol ChangeListener: AnyObject, Sendable {
  * A due reminder arrives here too (`{"change":"remindersDue"}`), for a shell that posts its
  * notification while it runs; one that schedules every reminder ahead (Apple's
  * UserNotifications) ignores it.
+ *
+ * `{"change":"sessionRefused"}` means a background pass or the live stream was refused: ask the
+ * server about the session, and send the person to sign in if it says no (ADEV-1336).
  *
  * Called on one of the core's threads, never the main one: the app hops to where it draws.
  */

@@ -30,6 +30,9 @@ public enum CoreChange: Equatable, Sendable {
     /// A task's goal links, estimate or experiment results moved in the cache (core ADEV-285):
     /// ask `getTaskGoalLinks`, `getTaskEstimate` or `getTaskExperiment` again.
     case taskGoalSignals(taskId: String)
+    /// The server refused the session on a background pass or the live stream (core ADEV-1336), at
+    /// most once a minute. Not proof that it is over: ask the server about the session.
+    case sessionRefused
     /// A change this build does not know — a newer core. Treated as "read everything again".
     case unknown(String)
 
@@ -80,6 +83,7 @@ public enum CoreChange: Equatable, Sendable {
         case "notifications": self = .notifications
         case "stream": self = .stream(live: wire.live ?? false)
         case "taskGoalSignals": self = wire.id.map { .taskGoalSignals(taskId: $0) } ?? .unknown(json)
+        case "sessionRefused": self = .sessionRefused
         default: self = .unknown(json)
         }
     }

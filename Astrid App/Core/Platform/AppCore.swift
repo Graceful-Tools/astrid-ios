@@ -217,7 +217,7 @@ final class AppCore: ObservableObject {
             return [.goalSignals]
         case .unknown:
             return Set(Audience.allCases)
-        case .remindersDue, .notifications, .stream:
+        case .remindersDue, .notifications, .stream, .sessionRefused:
             return []
         }
     }
@@ -252,6 +252,8 @@ final class AppCore: ObservableObject {
         case .needsSync:
             // An external provider reported changes (a GitHub webhook): wake the mirrors.
             NotificationCenter.default.post(name: .externalSyncRefresh, object: nil)
+        case .sessionRefused:
+            _Concurrency.Task { await SyncManager.shared.sessionRefusedInBackground() }
         case .stream(let live):
             isStreamLive = live
             if live {

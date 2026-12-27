@@ -48,6 +48,46 @@ final class RejectedSessionSyncTests: XCTestCase {
         let broken = try await rechecks(after: server.baseURL)
         XCTAssertEqual(broken, 0, "a broken server says nothing about the session")
     }
+
+    // MARK: ADEV-1336 — refused where nobody asked
+
+    /// The core's own loops, against a server that refuses the session, say so without a refresh.
+    func testADEV1336_theCoreSaysWhenItIsRefusedInTheBackground() async throws {
+        let server = try await OneAnswerServer(status: "401 Unauthorized", body: #"{"error":"Unauthorized"}"#)
+        defer { server.stop() }
+        let core = try CoreSession(cachePath: ":memory:", baseURL: server.baseURL,
+                                   credentials: SignedInCredentials(), background: true)
+        defer { core.stop() }
+        let heard = XCTestExpectation(description: "sessionRefused")
+        core.subscribe(RefusalListener { heard.fulfill() })
+        await fulfillment(of: [heard], timeout: 10)
+    }
+
+    func testADEV1336_aBackgroundRefusalRechecksTheSession_andReReadsNothing() async throws {
+        XCTAssertEqual(CoreChange(json: #"{"change":"sessionRefused"}"#), .sessionRefused)
+        XCTAssertEqual(AppCore.audiences(for: .sessionRefused), [], "nothing in the cache moved")
+
+        var count = 0
+        let core = try CoreSession(cachePath: ":memory:", baseURL: "http://127.0.0.1:9",
+                                   credentials: CoreSearchFixture.NoCredentials(), background: false)
+        await SyncManager(core: core, recheckSession: { count += 1 }).sessionRefusedInBackground()
+        XCTAssertEqual(count, 1)
+    }
+}
+
+/// Somebody signed in, with a session the server may no longer accept.
+private final class SignedInCredentials: CoreCredentialStore, @unchecked Sendable {
+    func get(key: String) -> String? { key == "astrid.session-cookie" ? "next-auth.session-token=old" : nil }
+    func set(key: String, value: String) -> Bool { true }
+    func delete(key: String) -> Bool { true }
+}
+
+private final class RefusalListener: CoreChangeListener, @unchecked Sendable {
+    private let onRefusal: @Sendable () -> Void
+    init(_ onRefusal: @escaping @Sendable () -> Void) { self.onRefusal = onRefusal }
+    func onChange(changeJson: String) {
+        if CoreChange(json: changeJson) == .sessionRefused { onRefusal() }
+    }
 }
 
 /// A server on this machine that gives every request the same answer. The core has its own network
