@@ -524,7 +524,9 @@ struct TaskListView: View {
                     // when looking at the list view. Suppressed in board
                     // mode (each column has its own inline footer) and
                     // messages mode (chat has its own input).
-                    if shouldShowQuickAdd && taskViewMode == .list {
+                    if touchSelection.isActive && taskViewMode == .list {
+                        TouchSelectionBar(selection: $touchSelection, rows: filteredTasks)  // ADEV-1327
+                    } else if shouldShowQuickAdd && taskViewMode == .list {
                         QuickAddTaskView(
                             selectedList: selectedList,
                             onTaskCreated: { task in
@@ -541,6 +543,8 @@ struct TaskListView: View {
                     }
                 }
             }
+            // Around the whole list, so the last task leaving it leaves the selection too.
+            .modifier(TouchSelectionDeleteAlert(selection: $touchSelection, displayed: filteredTasks.map(\.id)))
             .ignoresFloatingKeyboard()  // Inside the stack, and in each pushed screen (ADEV-963).
             // Swipe opens the sidebar; the board's carousel owns its pans (ADEV-931, shared).
             .listSidebarSwipe(isBoardMode: taskViewMode == .board, onOpenSidebar: onMenuTap)
@@ -733,8 +737,8 @@ struct TaskListView: View {
                     isSelected: touchSelection.ids.contains(task.id) || DetailPanelChrome.rowIsOutlined(
                         taskId: task.id, panelSelectionId: selectedTaskForPanel?.id, returningTaskId: returningTaskId),
                     compactMode: usesSplitLayout,  // Always truncate in the split layout
-                    hiddenListIds: rowHiddenListIds, selectionMenu: isViewingFromFeatured ? [] : touchSelection.menu(for: task.id),
-                    onSelectionMenu: { touchSelection.perform($0, on: task.id, rows: rows) }
+                    hiddenListIds: rowHiddenListIds,
+                    longPressSelects: !isViewingFromFeatured
                 )
                 // The nesting indent is PADDING INSIDE the row, not a row inset (task 4eb92ce1).
                 // It looks identical — the card still starts at the indent — but the row view
@@ -743,21 +747,16 @@ struct TaskListView: View {
                 // gutter is exactly where you drag a subtask to pull it out of its parent.
                 .padding(.leading, rowIndent(for: task))
                 .taskListRowChrome(isFirst: index == 0, background: getPrimaryBackground())  // ADEV-900
-                .onTapGesture {
-                    if touchSelection.tap(task.id, displayed: rows.map(\.id)) == .toggled { return }
-                    // iPad: toggle the side panel (tap the same task to close).
-                    // Set instantly so the row's selected state changes immediately;
-                    // the panel's slide is animated by the container. iPhone /
-                    // forced-push: push to navigation.
-                    let outcome = panelTapOutcome(task)
-                    if outcome != .push {
-                        selectedTaskForPanel = DetailPanelTap.selection(after: outcome, tapped: task)
-                    } else {
-                        zoomSourceTaskId = DetailPanelChrome.zoomsFromRow(
-                            usesSplitLayout: usesSplitLayout, forcePushNavigation: forcePushNavigation
-                        ) ? task.id : nil
-                        taskToNavigateTo = task
-                    }
+                // A long press selects, with no menu (ADEV-1327).
+                .modifier(TaskRowTouch(
+                    onTap: { tapRow(task, displayed: rows.map(\.id)) },
+                    onLongPress: isViewingFromFeatured ? nil : {
+                        Haptics.impact(.medium)
+                        touchSelection.select(task.id, displayed: rows.map(\.id))
+                    },
+                    onDrag: { touchSelection.dropped(task.id) }))
+                .accessibilityAction(named: Text(NSLocalizedString("selection.touch.select", comment: ""))) {
+                    touchSelection.select(task.id, displayed: rows.map(\.id))
                 }
                 .matchedTransitionSource(id: task.id, in: detailZoomNamespace)
                 // Re-nesting by drag. Extracted into one modifier because inlining it here
@@ -778,7 +777,22 @@ struct TaskListView: View {
         // Selected-row highlight is instant even though the container animates the
         // detail panel's slide.
         .animation(nil, value: selectedTaskForPanel?.id)
-        .modifier(TouchSelectionDeleteAlert(selection: $touchSelection, displayed: rows.map(\.id)))
+    }
+
+    private func tapRow(_ task: Task, displayed: [String]) {
+        if touchSelection.tap(task.id, displayed: displayed) == .toggled { return }
+        // iPad: toggle the side panel (tap the same task to close). Set instantly so the row's
+        // selected state changes immediately; the panel's slide is animated by the container.
+        // iPhone / forced-push: push to navigation.
+        let outcome = panelTapOutcome(task)
+        if outcome != .push {
+            selectedTaskForPanel = DetailPanelTap.selection(after: outcome, tapped: task)
+        } else {
+            zoomSourceTaskId = DetailPanelChrome.zoomsFromRow(
+                usesSplitLayout: usesSplitLayout, forcePushNavigation: forcePushNavigation
+            ) ? task.id : nil
+            taskToNavigateTo = task
+        }
     }
 
     private func panelTapOutcome(_ task: Task) -> DetailPanelTap.Outcome {  // rows and cards alike (ADEV-861)
@@ -890,7 +904,6 @@ struct TaskListView: View {
               let listId = selectedListId else {
             return
         }
-
 
         // Get ALL tasks in this list (not just filtered - need to include completed tasks, etc.)
         let allTasksInList = taskService.tasks.filter { task in

@@ -4,10 +4,11 @@ import Foundation
 /// Selecting several tasks by touch on iPhone and iPad (ADEV-750, the touch half of ADEV-706).
 ///
 /// The system's two-finger pan needs `List(selection:)`, whose edit mode shows drag handles and
-/// stops a tap from opening the row. So, as Jon chose:
-/// **Select** sits in the row's existing long-press menu, and from then on each tap adds or
-/// removes a task until the selection is empty. With nothing selected a tap opens the task as
-/// before. No new control; the selection rule itself is astrid-core's, through `BulkSelection`.
+/// stops a tap from opening the row. So a **long press** selects the row, with no menu in between
+/// (ADEV-1327), and from then on each tap adds or removes a task until the selection is empty.
+/// With nothing selected a tap opens the task as before. While something is selected the quick add
+/// bar gives way to `TouchSelectionBar`, which acts on all of it. The selection rule itself is
+/// astrid-core's, through `BulkSelection`.
 struct TouchSelection {
     private(set) var ids: Set<String> = []
     private var ends = TaskSelection()
@@ -22,7 +23,7 @@ struct TouchSelection {
         case toggled
     }
 
-    /// "Select" from the long-press menu.
+    /// A long press. A task already selected stays selected.
     mutating func select(_ id: String, displayed: [String]) {
         guard !ids.contains(id) else { return }
         apply(BulkSelection.step(current: ids, ends: ends, .toggle(id: id), displayed: displayed))
@@ -32,6 +33,12 @@ struct TouchSelection {
         guard isActive else { return .open }
         apply(BulkSelection.step(current: ids, ends: ends, .toggle(id: id), displayed: displayed))
         return .toggled
+    }
+
+    /// The long press turned into a drag: a row that was only selected by picking it up is not a
+    /// selection.
+    mutating func dropped(_ id: String) {
+        if ids == [id] { clear() }
     }
 
     mutating func clear() {
@@ -53,103 +60,109 @@ struct TouchSelection {
         ends = next
     }
 
-    // MARK: the long-press menu
-
-    enum MenuItem: Equatable, Hashable {
-        case select
-        case complete(count: Int)
-        case delete(count: Int)
-        case deselectAll
-
-        var title: String {
-            switch self {
-            case .select:
-                return NSLocalizedString("selection.touch.select", comment: "")
-            case .complete(let count):
-                return String(format: NSLocalizedString("selection.touch.complete", comment: ""), count)
-            case .delete(let count):
-                return String(format: NSLocalizedString("selection.touch.delete", comment: ""), count)
-            case .deselectAll:
-                return NSLocalizedString("selection.touch.deselect_all", comment: "")
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-            case .select: return "checkmark.circle"
-            case .complete: return "checkmark.square"
-            case .delete: return "trash"
-            case .deselectAll: return "xmark.circle"
-            }
-        }
-
-        var isDestructive: Bool {
-            if case .delete = self { return true }
-            return false
-        }
-    }
-
-    /// The selection items for a row's long-press menu: Select on a row that is not selected, the
-    /// actions on the whole selection on one that is.
-    func menu(for id: String) -> [MenuItem] {
-        guard ids.contains(id) else { return [.select] }
-        return [.complete(count: ids.count), .delete(count: ids.count), .deselectAll]
-    }
-
     /// The selected tasks, in the order shown.
     func tasks(in rows: [Task]) -> [Task] {
         rows.filter { ids.contains($0.id) }
     }
 
-    /// The tasks a bulk Delete is asking about, until it is confirmed or cancelled.
+    // MARK: delete — always asked first: the bar's button is one tap away from the rows
+
+    /// The tasks a Delete is asking about, until it is confirmed or cancelled.
     var pendingDelete: [Task] = []
 
-    /// Carry out a menu item chosen on row `id`. A Delete of several sets `pendingDelete` for the
-    /// view to confirm, then `confirmDelete`.
-    @MainActor mutating func perform(_ item: MenuItem, on id: String, rows: [Task]) {
-        switch item {
-        case .select:
-            select(id, displayed: rows.map(\.id))
-        case .deselectAll:
-            clear()
-        case .complete:
-            Self.complete(tasks(in: rows))
-            clear()
-        case .delete:
-            let selected = tasks(in: rows)
-            if BulkSelection.deleteConfirmation(count: selected.count) != nil {
-                pendingDelete = selected
-            } else {
-                Self.delete(selected)
-                clear()
-            }
-        }
+    mutating func askToDelete(rows: [Task]) {
+        pendingDelete = tasks(in: rows)
     }
 
     @MainActor mutating func confirmDelete() {
         Self.delete(pendingDelete)
         clear()
     }
+
+    static func deleteTitle(count: Int) -> String {
+        BulkSelection.deleteConfirmation(count: count)?.title
+            ?? NSLocalizedString("tasks.delete_confirm", comment: "")
+    }
+
+    static func countLabel(_ count: Int) -> String {
+        String(format: NSLocalizedString("selection.touch.count", comment: ""), count)
+    }
 }
 
 // MARK: acting on the selection — the shared skip rule, then the canonical service
 
 extension TouchSelection {
-    /// Complete every selected task the person may edit; the ones skipped are named in the banner.
-    @MainActor static func complete(_ tasks: [Task]) {
-        for task in reachable(tasks, .complete) where !task.completed {
+    /// Complete (or reopen) every selected task the person may edit; the ones skipped are named in
+    /// the banner.
+    @MainActor static func complete(_ tasks: [Task], completed: Bool = true) {
+        for task in reachable(tasks, completed ? .complete : .reopen) where task.completed != completed {
             AppActions.perform("Complete task") {
-                _ = try await TaskService.shared.completeTask(id: task.id, completed: true, task: task)
+                _ = try await TaskService.shared.completeTask(id: task.id, completed: completed, task: task)
             }
         }
     }
 
-    /// Delete every selected task the person may edit. The caller has already asked once, with
-    /// the count (`BulkSelection.deleteConfirmation`).
+    /// Delete every selected task the person may edit. The caller has already asked once.
     @MainActor static func delete(_ tasks: [Task]) {
         for task in reachable(tasks, .delete) {
             AppActions.perform("Delete task") {
                 _ = try await TaskService.shared.deleteTask(id: task.id, task: task)
+            }
+        }
+    }
+
+    @MainActor static func setPriority(_ priority: Task.Priority, on tasks: [Task]) {
+        for task in reachable(tasks, .setPriority) where task.priority != priority {
+            TaskService.shared.applyOptimisticPriority(taskId: task.id, priority: priority)
+            AppActions.perform("Set priority") {
+                _ = try await TaskService.shared.updateTask(taskId: task.id, priority: priority.rawValue, task: task)
+            }
+        }
+    }
+
+    @MainActor static func setAssignee(_ assigneeId: String?, on tasks: [Task]) {
+        for task in reachable(tasks, .setAssignee) {
+            AppActions.perform("Update task") {
+                _ = try await TaskService.shared.updateTask(taskId: task.id, assigneeId: assigneeId ?? "", task: task)
+            }
+        }
+    }
+
+    /// The same pick on each task: a timed task keeps its own time (`DueEditor.choose`), and
+    /// clearing the date ends a repeat, as in the details.
+    @MainActor static func setDue(_ pick: DueEditor.Pick, on tasks: [Task]) {
+        for task in reachable(tasks, .setDueDate) {
+            guard let choice = DueEditor.choose(pick, date: task.dueDateTime, isAllDay: task.isAllDay) else { continue }
+            AppActions.perform("Update task") {
+                if let date = choice.date {
+                    _ = try await TaskService.shared.updateTask(
+                        taskId: task.id, dueDateTime: date, isAllDay: choice.isAllDay, task: task)
+                } else {
+                    _ = try await TaskService.shared.updateTask(
+                        taskId: task.id, dueDateTime: .distantPast, repeating: "never", task: task)
+                }
+            }
+        }
+    }
+
+    @MainActor static func setLists(shared: [String], chosen: [String], on tasks: [Task]) {
+        let adds = !Set(chosen).subtracting(shared).isEmpty
+        for task in reachable(tasks, adds ? .addToList : .removeFromList) {
+            let next = BulkQuickSet.listIds(of: task.listIds ?? [], shared: shared, chosen: chosen)
+            guard next != task.listIds ?? [] else { continue }
+            AppActions.perform("Update task") {
+                _ = try await TaskService.shared.updateTaskLists(taskId: task.id, listIds: next)
+            }
+        }
+    }
+
+    /// The board's own move for each task. A task with nothing to wait on is skipped from Waiting,
+    /// as on the Mac's board.
+    @MainActor static func move(_ tasks: [Task], toColumn columnId: String) {
+        for task in reachable(tasks, .moveToColumn(waiting: columnId == "waiting", namesCondition: false)) {
+            AppActions.perform("Move task") {
+                _ = try await TaskService.shared.moveToBoardColumn(taskId: task.id, columnId: columnId)
+                await TaskStatusOptions.shared.refresh(task.id)
             }
         }
     }

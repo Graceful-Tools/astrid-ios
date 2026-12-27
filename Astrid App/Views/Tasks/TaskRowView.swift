@@ -86,9 +86,8 @@ struct TaskRowView: View {
     /// The project view a list row stands in (ADEV-765): its row carries the status pill, worked
     /// out from the cached task because the row's `lists` are the core's chips.
     var viewingProjectId: String? = nil
-    /// The long-press menu's selection items (ADEV-750); empty where the host has no selection.
-    var selectionMenu: [TouchSelection.MenuItem] = []
-    var onSelectionMenu: ((TouchSelection.MenuItem) -> Void)? = nil
+    /// The host selects the row on a long press (ADEV-1327), so the row has no menu of its own.
+    var longPressSelects = false
 
     // Effective theme - Auto resolves to Light or Dark based on time of day
     private var effectiveTheme: String {
@@ -300,22 +299,25 @@ struct TaskRowView: View {
         .accessibilityIdentifier(TaskRowView.accessibilityIdentifier)
         // VoiceOver says "selected", and a UI test can see the selection (ADEV-750).
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        // Long-press → "Copy task id", whenever the task has one (AITD-437, spec §7).
-        .contextMenu {
-            // Select several by touch (ADEV-750): Select, or the actions on the whole selection.
-            ForEach(selectionMenu, id: \.self) { item in
-                Button(role: item.isDestructive ? .destructive : nil) {
-                    onSelectionMenu?(item)
-                } label: {
-                    Label(item.title, systemImage: item.systemImage)
+        .modifier(CopyTaskIdMenu(identifier: longPressSelects ? nil : task.identifier))
+    }
+
+    /// Long-press → "Copy task id", whenever the task has one (AITD-437, spec §7). A list row's
+    /// long press selects instead (ADEV-1327); its id is copied from the task's details.
+    private struct CopyTaskIdMenu: ViewModifier {
+        let identifier: String?
+
+        func body(content: Content) -> some View {
+            if let identifier, TaskIdentifiers.canCopy(identifier: identifier) {
+                content.contextMenu {
+                    Button {
+                        PlatformPasteboard.copy(identifier)
+                    } label: {
+                        Label(NSLocalizedString("tasks.taskId.copy", comment: ""), systemImage: TaskIdentifiers.symbolName)
+                    }
                 }
-            }
-            if TaskIdentifiers.canCopy(identifier: task.identifier), let identifier = task.identifier {
-                Button {
-                    PlatformPasteboard.copy(identifier)
-                } label: {
-                    Label(NSLocalizedString("tasks.taskId.copy", comment: ""), systemImage: TaskIdentifiers.symbolName)
-                }
+            } else {
+                content
             }
         }
     }

@@ -22,6 +22,9 @@ struct InlineAssigneePicker: View {
     /// fewer rows than if it had never asked — the reported "sometimes isn't big enough". A sheet
     /// or a detail pane has its own height and must NOT be clamped.
     var boundsListHeight: Bool = false
+    /// What no assignee says instead of "Unassigned": several tasks held by different people
+    /// (ADEV-1327).
+    var emptyText: String? = nil
 
     /// Not private, so a test can draw the row with its editor open (ADEV-1149).
     @State var isEditing = false
@@ -426,11 +429,11 @@ struct InlineAssigneePicker: View {
                             }
                         } else {
                             HStack(spacing: Theme.spacing8) {
-                                Image(systemName: "person.slash")
+                                Image(systemName: emptyText == nil ? "person.slash" : "person.2")
                                     .font(.system(size: 14))
                                     .foregroundColor(palette.textMuted)
 
-                                Text("Unassigned")
+                                Text(emptyText ?? NSLocalizedString("assignee.unassigned", comment: ""))
                                     .font(Theme.Typography.body())
                                     .foregroundColor(palette.textMuted)
                             }

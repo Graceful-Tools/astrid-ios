@@ -159,6 +159,13 @@ class SyncManager: ObservableObject {
         }
     }
 
+    /// The core's own pass or the live stream was refused (ADEV-1336): the same check a pass the
+    /// app started makes, so nobody has to pull to refresh to be asked to sign in again.
+    func sessionRefusedInBackground() async {
+        AppLog.debug("🔒 [SyncManager] The core was refused in the background; re-checking the session")
+        await recheckSession()
+    }
+
     /// Ask the server about the session, unless this account never had one: a local-only person
     /// gets a 401 from every pass, and the check would sign them out (e12b5390).
     private static func recheckSharedSession() async {
