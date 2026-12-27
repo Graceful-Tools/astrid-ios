@@ -22,5 +22,6 @@
   "X21": { "shows": ["ipad-options*", "iphone-options*-landscape"] },
   "X22": { "shows": [], "why": "none of its dialogs is a captured screen" },
   "X23": { "shows": ["iphone-sidebar*", "ipad-sidebar*", "ipad-*-landscape", "mac-*"] },
-  "X24": { "shows": [], "why": "Windows is not captured" }
+  "X24": { "shows": [], "why": "Windows is not captured" },
+  "X25": { "shows": [], "why": "Windows is not captured" }
 }
