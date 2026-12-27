@@ -34,10 +34,10 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
     }
 
     /// How many writes wait in the journal: the message, and the question behind it.
-    private func queued(_ core: CoreSession) throws -> Int {
+    private func assertQueued(_ core: CoreSession, _ expected: Int, _ message: String = "", line: UInt = #line) async throws {
         struct Stats: Decodable { let pending: Int; let running: Int }
-        let stats = try core.runBlocking(CoreCommand(kind: "outboxStats"), as: Stats.self)
-        return stats.pending + stats.running
+        let stats = try await core.run(CoreCommand(kind: "outboxStats"), as: Stats.self)
+        XCTAssertEqual(stats.pending + stats.running, expected, message, line: line)
     }
 
     // MARK: - The report
@@ -52,7 +52,7 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
                                                askAstrid: server)
         before.stop()
 
-        XCTAssertEqual(try queued(core(at: path)), 2, "the message and its question, after a relaunch")
+        try await assertQueued(core(at: path), 2, "the message and its question, after a relaunch")
     }
 
     // MARK: - Who is asked
@@ -67,7 +67,7 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
         ] {
             let core = try core()
             _ = try await chat(core).sendMessage(channelId: channel, content: content, askAstrid: device)
-            XCTAssertEqual(try queued(core), expected, "\(channel) \"\(content)\" \(device)")
+            try await assertQueued(core, expected, "\(channel) \"\(content)\" \(device)")
         }
     }
 
@@ -81,7 +81,7 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
         await OnDeviceAstrid.answerIfChosen(
             channelId: "c7", content: "hi", listId: nil, messageId: sent.id, device: server, chat: chat,
             generate: { _ in XCTFail("the server is the one to answer"); return nil })
-        XCTAssertEqual(try queued(core), 2)
+        try await assertQueued(core, 2)
     }
 
     /// Chosen, ready, and no answer came: the server is asked, about a message whose id is still
@@ -91,13 +91,13 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
         let chat = chat(core)
         let sent = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: here)
         XCTAssertTrue(sent.isPending)
-        XCTAssertEqual(try queued(core), 1)
+        try await assertQueued(core, 1)
         var prompts: [String] = []
         await OnDeviceAstrid.answerIfChosen(
             channelId: "c7", content: "hi", listId: nil, messageId: sent.id, device: here, chat: chat,
             generate: { prompts.append($0); return nil })
         XCTAssertEqual(prompts, ["hi"])
-        XCTAssertEqual(try queued(core), 2)
+        try await assertQueued(core, 2)
     }
 
     // MARK: - What the device knows without asking
