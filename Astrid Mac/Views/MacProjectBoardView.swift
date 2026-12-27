@@ -194,7 +194,9 @@ struct MacProjectBoardView: View {
             return try ProjectViewRule.build(
                 projectId: projectId, savedListIds: rows.answers[projectId]?.savedListIds,
                 lists: listService.lists, tasks: taskService.tasks, view: view,
-                viewMode: viewMode, customStates: ProjectService.shared.project(id: projectId)?.customStates,
+                viewMode: viewMode,
+                customStates: BoardColumnStates.of(projectId: projectId, projects: ProjectService.shared.projects,
+                                                   lists: listService.lists),
                 currentUserId: AuthManager.shared.userId, wide: true, now: Date())
         } catch {
             AppLog.debug("❌ [MacProjectBoardView] projectView failed: \(error)")

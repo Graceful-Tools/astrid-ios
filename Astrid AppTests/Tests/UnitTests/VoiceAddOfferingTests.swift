@@ -46,10 +46,10 @@ final class VoiceAddOfferingTests: XCTestCase {
         XCTAssertEqual(VoiceAdd.field(typed: "Buy milk", transcript: "   "), "Buy milk", "silence changes nothing")
     }
 
-    // ADEV-808: like WhatsApp, the mic and the add/send button share one slot. An empty field
-    // shows the mic; as soon as there is something to add or send, the slot becomes the + (quick
-    // add) or send (comments). While listening the slot stays the stop button, even though the
-    // words are already filling the field, so dictation can always be stopped.
+    // ADEV-808: like WhatsApp, quick add's mic and + share one slot. An empty field shows the mic;
+    // as soon as there is something to add, the slot becomes the +. While listening the slot stays
+    // the stop button, even though the words are already filling the field, so dictation can always
+    // be stopped.
     func test_ADEV808_micShowsOnlyWhileThereIsNothingToSend() {
         XCTAssertEqual(VoiceAdd.trailingControl(text: "", micAvailable: true, listening: false), .mic)
         XCTAssertEqual(VoiceAdd.trailingControl(text: "  \n", micAvailable: true, listening: false), .mic,
@@ -61,7 +61,19 @@ final class VoiceAddOfferingTests: XCTestCase {
                        "listening keeps the stop button, not the + the transcript would otherwise bring")
     }
 
-    func test_ADEV808_anAttachmentIsSomethingToSend() {
-        XCTAssertEqual(VoiceAdd.trailingControl(text: "", hasAttachments: true, micAvailable: true, listening: false), .submit)
+    // ADEV-1351: a comment's mic sits inside the field, so send stays reachable while it listens.
+    func test_ADEV1351_sendingOrEditingWhileListeningEndsTheDictation() {
+        var dictation = VoiceDictation(typed: "Note:")
+        XCTAssertEqual(dictation.hear("call"), "Note: call")
+        XCTAssertEqual(dictation.hear("call mom"), "Note: call mom", "a newer guess replaces the older one")
+        XCTAssertTrue(dictation.wrote("Note: call mom"))
+        XCTAssertFalse(dictation.wrote(""), "sent: the words still arriving must not refill the box")
+        XCTAssertFalse(dictation.wrote("Note: call mum"), "edited by hand")
+    }
+
+    func test_ADEV1351_onlyAUITestRunDrawsTheMicWithoutSpeech() {
+        XCTAssertTrue(UITestSession.showsMic(arguments: ["Astrid", "-uiTesting", "-uiTestMic"]))
+        XCTAssertFalse(UITestSession.showsMic(arguments: ["Astrid", "-uiTestMic"]))
+        XCTAssertFalse(UITestSession.showsMic(arguments: ["Astrid", "-uiTesting"]))
     }
 }

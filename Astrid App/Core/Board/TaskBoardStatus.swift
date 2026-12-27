@@ -94,11 +94,18 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
         let id: String
         let name: String
         let projectId: String?
+        /// Names the pill for someone outside the project (ADEV-1349); the core prefers a held one.
+        let boardStates: [StateStub]?
     }
 
     private struct StateStub: Encodable {
         let role: String
         let name: String
+
+        init(_ state: ProjectCustomState) {
+            role = state.role
+            name = state.name
+        }
     }
 
     private struct ProjectStub: Encodable {
@@ -121,10 +128,13 @@ nonisolated struct TaskBoardStatus: Equatable, Sendable {
         let boards = Set(heldLists.compactMap(\.projectId))
         let request = Request(
             task: wire,
-            lists: heldLists.map { ListStub(id: $0.id, name: $0.name, projectId: $0.projectId) },
+            lists: heldLists.map { list in
+                ListStub(id: list.id, name: list.name, projectId: list.projectId,
+                         boardStates: list.boardStates?.map(StateStub.init))
+            },
             projects: projects.filter { boards.contains($0.id) }.map { project in
                 ProjectStub(id: project.id, name: project.name,
-                            customStates: (project.customStates ?? []).map { StateStub(role: $0.role, name: $0.name) })
+                            customStates: (project.customStates ?? []).map(StateStub.init))
             },
             view: view)
         // `try?` flattens: nil is both "draws none" and a core that could not answer.

@@ -35,10 +35,17 @@ final class SurfaceHeaderPlanTests: XCTestCase {
 
     private func list(isMyTasks: Bool = false, hasList: Bool = true, featured: Bool = false, isPublic: Bool = false,
                       canOpenSettings: Bool = true, hasBoard: Bool = false, onBoard: Bool = false,
-                      pinned: Bool = false) -> [SurfaceHeaderPlan.ListControl] {
+                      pinned: Bool = false, hasMessages: Bool = true) -> [SurfaceHeaderPlan.ListControl] {
         SurfaceHeaderPlan.listHeader(isMyTasks: isMyTasks, hasList: hasList, featured: featured, isPublic: isPublic,
                                      canOpenSettings: canOpenSettings, hasBoard: hasBoard, onBoard: onBoard,
-                                     messagesPinnedBeside: pinned)
+                                     messagesPinnedBeside: pinned, hasMessages: hasMessages)
+    }
+
+    /// ADEV-1344: with no messages for this person there is no view to turn to, bar a board.
+    func testADEV1344_listHeader_withoutMessagesNothingTurnsToThem() {
+        XCTAssertEqual(list(isPublic: true, canOpenSettings: false, hasMessages: false), [])
+        XCTAssertEqual(list(isPublic: true, canOpenSettings: false, hasBoard: true, hasMessages: false),
+                       [.viewModeRotator], "the board is still there")
     }
 
     func testADEV997_listHeader_aListIsTheRotatorAndOneSettingsButton() {

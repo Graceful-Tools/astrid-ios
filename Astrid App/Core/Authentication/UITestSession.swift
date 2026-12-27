@@ -225,6 +225,15 @@ enum UITestSession {
         isUITesting(arguments: arguments) && arguments.contains(fingerMarkerArgument)
     }
 
+    /// The launch argument that draws the voice mics on a simulator, which has no on-device speech
+    /// and so never shows them (ADEV-1351). It draws them; dictation still cannot start there.
+    static let micArgument = "-uiTestMic"
+
+    /// Only under the UI-test flag.
+    nonisolated static func showsMic(arguments: [String]) -> Bool {
+        isUITesting(arguments: arguments) && arguments.contains(micArgument)
+    }
+
     /// The stand-in lists, empty in every other run.
     static let standInSidebarLists: [TaskList] = fillsSidebar(arguments: ProcessInfo.processInfo.arguments)
         ? (1...40).map { TaskList(id: "ui-test-list-\($0)", name: "List \($0)") } : []

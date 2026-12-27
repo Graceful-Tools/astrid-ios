@@ -22,6 +22,15 @@ enum PublicListCommands {
         return command
     }
 
+    /// One public list, read on its own (ADEV-1349). Only this read names the board's columns for
+    /// someone outside its project; a list the cache already holds takes them from it, and nothing
+    /// else.
+    static func open(listId: String) -> CoreCommand {
+        var command = CoreCommand(kind: "publicList")
+        command.set("listId", listId)
+        return command
+    }
+
     /// A featured public list's tasks (AITD-634): the core fetches them from the server without
     /// caching them, adds this account's unsent ones for the list, and answers the rows with the
     /// tasks behind them. `list` is the public list as the app holds it, when this account does

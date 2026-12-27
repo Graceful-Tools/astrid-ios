@@ -54,15 +54,17 @@ enum SurfaceHeaderPlan {
     ///   - canOpenSettings: the viewer has a role on the list (`ListPermissions.canOpenSettings`).
     ///   - hasBoard: the list belongs to a project, so it has a board.
     ///   - messagesPinnedBeside: the messages have their own pane beside this one (iPad).
+    ///   - hasMessages: the list has messages for this person (`ListPermissions.hasMessages`);
+    ///     without them there is no hidden pane to turn to (ADEV-1344).
     static func listHeader(isMyTasks: Bool, hasList: Bool, featured: Bool, isPublic: Bool,
                            canOpenSettings: Bool, hasBoard: Bool, onBoard: Bool,
-                           messagesPinnedBeside: Bool) -> [ListControl] {
+                           messagesPinnedBeside: Bool, hasMessages: Bool) -> [ListControl] {
         let request = SurfaceHeaderRequest(
             surface: isMyTasks ? .systemList : .list, view: onBoard ? .board : .list,
             // Messages pinned beside are the three-column iPad, the only wide header.
             width: messagesPinnedBeside ? .regular : .compact,
             member: canOpenSettings, public: isPublic, featured: featured,
-            chatPaneHidden: !messagesPinnedBeside, hasBoard: hasBoard)
+            chatPaneHidden: hasMessages && !messagesPinnedBeside, hasBoard: hasBoard)
         let ids = offered(request) ?? fallback(request)
         return ids.compactMap { id -> ListControl? in
             switch id {
