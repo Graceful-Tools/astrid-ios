@@ -930,7 +930,7 @@
 "chat.computer.own_note" = "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 Claude 订阅。";
 "chat.computer.server_note" = "几秒内回复。使用你的 API 密钥。";
 "chat.computer.step_install" = "在你的电脑上安装 Claude Code，并用你自己的订阅登录。";
-"chat.computer.step_run" = "在电脑上运行此命令，并让它保持运行。";
+"chat.computer.step_run" = "创建凭据，然后在那台电脑上运行此命令，并在提示时粘贴。";
 "chat.computer.step_test" = "检查你的电脑是否已连接。";
 "chat.computer.waiting" = "正在等待你的电脑…";
 

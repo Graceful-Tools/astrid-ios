@@ -65,7 +65,6 @@ struct WebhookSettingsScreen: View {
     static var title: String { NSLocalizedString("settings.agents.transport.webhook", comment: "") }
 
     @StateObject private var model = WebhookSettingsModel()
-    @StateObject private var credentials = TransportCredentialsModel()
     @State private var confirmRemove = false
 
     var body: some View {
@@ -107,9 +106,6 @@ struct WebhookSettingsScreen: View {
         }
         .agentHubScreenChrome(Self.title)
         .task { await model.load() }
-        .sheet(item: $credentials.minted) { minted in
-            TransportCredentialsSheet(minted: minted) { credentials.minted = nil }
-        }
         .confirmationDialog(
             NSLocalizedString("settings.agents.webhook.remove_confirm", comment: ""),
             isPresented: $confirmRemove,
@@ -178,27 +174,12 @@ struct WebhookSettingsScreen: View {
         } footer: {
             VStack(alignment: .leading, spacing: Theme.spacing4) {
                 Text(String(format: NSLocalizedString("settings.agents.webhook.url_hint", comment: ""), Brand.appName))
-                if let errorMessage = credentials.errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
-                }
-                if credentials.requiresWebSession {
-                    WebSessionRequiredRow()
-                }
                 // The server needs a client_credentials pair as well as the webhook secret. It is
                 // minted here, from the webhook preset, rather than on the web's developer console
                 // — the same move astrid-web made in components/agent-hub.tsx.
-                Button {
-                    _Concurrency.Task {
-                        await credentials.mint(preset: .webhookServer, agent: model.selectedAgents.first ?? "claude")
-                    }
-                } label: {
-                    HStack {
-                        Label(NSLocalizedString("settings.agents.webhook.create_credentials", comment: ""), systemImage: "key.fill")
-                        if credentials.isMinting { ProgressView().controlSize(.small) }
-                    }
+                TransportCredentialsButton(preset: .webhookServer, agent: model.selectedAgents.first ?? "claude",
+                                           needsWebhookSecret: true)
                     .font(Theme.Typography.caption2())
-                }
-                .disabled(credentials.isMinting)
             }
         }
     }
