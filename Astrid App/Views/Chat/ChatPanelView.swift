@@ -46,9 +46,6 @@ private struct ListChatPanel: View {
     @State private var availableAgents: [User] = []  // AI agents for @mention
     @State private var panelWidth: CGFloat?  // nil until laid out
 
-    /// The agent writing a reply here right now, from the core's live stream.
-    private var agentTypingName: String? { channelId.flatMap { chatService.typingAgent[$0] } }
-
     // Fallback poll, used only while the live stream is down — see ChatPollingPolicy
     @State private var pollTimer: Timer?
 
@@ -166,9 +163,9 @@ private struct ListChatPanel: View {
                         listId: listId, lists: ListService.shared.lists, projects: ProjectService.shared.projects))
                 }
 
-                // Agent typing indicator
-                if let typingName = agentTypingName {
-                    AgentTypingIndicator(agentName: typingName)
+                // An answer on its way: working, or waiting for the person's own computer
+                if let status = chatService.statusLine(channelId: channelId) {
+                    ChatStatusLineView(status: status)
                 }
 
                 // Floating input (matches QuickAddTaskView treatment)
@@ -203,6 +200,9 @@ private struct ListChatPanel: View {
         // Behind the list's own tasks, which matter more (ADEV-1271).
         .task(priority: .utility) {
             await loadChannel()
+        }
+        .task(id: channelId) {
+            if let channelId { await chatService.watchComputer(channelId: channelId) }
         }
         .onDisappear {
             stopPolling()

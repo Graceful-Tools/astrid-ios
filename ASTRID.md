@@ -298,10 +298,18 @@ agent; server-side `processAstridMessage`), and real-time updates (astrid-core's
 | `Models/ChatMessage.swift` | ChatChannel + ChatMessage domain models |
 | `Models/DTOs/ChatDTOs.swift` | API request/response types |
 
+**Who answers Messages (ADEV-1286):** the person picks "Astrid runs it" or "I run it" in Agents &
+Connections (`MessagesRunnerSection`, offered only when the server sends `modes.astrid`). With
+"I run it" their own computer answers, so `OnDeviceAstrid.Device.current` never answers here; the
+question still goes to the server, which calls no provider. The line under a conversation is
+`ChatService.statusLine(channelId:)`, drawn by `ChatStatusLineView` on every platform: set when a
+message is sent, then the server's saved state (`chatComputer`), then typing events.
+
 **API endpoints** (all `/api/v1/…`):
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
+| `/api/v1/chat/computer` | GET | The person's own computer and their open messages (through astrid-core) |
 | `/api/v1/chat/channels` | POST | Get or create channel for list/virtual key |
 | `/api/v1/chat/channels/{id}/messages` | GET | Paginated messages (cursor-based) |
 | `/api/v1/chat/channels/{id}/messages` | POST | Send message (optional fileId + attachment fields) |

@@ -11,6 +11,9 @@ public enum CoreChange: Equatable, Sendable {
     /// An agent starting or stopping a reply, in a list's chat (`channelId`) or on a task's
     /// comments (`taskId`); `agentName` is what the indicator says.
     case agentTyping(channelId: String?, taskId: String?, agentName: String?, active: Bool)
+    /// The person's own computer took, let go of or answered a message in this channel (core
+    /// ADEV-1286): ask `chatComputer` again.
+    case chatComputer(channelId: String)
     case settings
     case remindersDue
     /// Something the live stream could not describe changed: ask for a sync pass.
@@ -61,6 +64,7 @@ public enum CoreChange: Equatable, Sendable {
         case "agentTyping" where wire.channelId != nil || wire.taskId != nil:
             self = .agentTyping(channelId: wire.channelId, taskId: wire.taskId,
                                 agentName: wire.agentName, active: wire.active ?? false)
+        case "chatComputer": self = wire.channelId.map { .chatComputer(channelId: $0) } ?? .unknown(json)
         case "settings": self = .settings
         case "remindersDue": self = .remindersDue
         case "needsSync": self = .needsSync

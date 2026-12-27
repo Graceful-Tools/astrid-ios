@@ -48,6 +48,11 @@ final class RemoteResourceService {
                            as: AgentModesResponse.self)
     }
 
+    /// Whether the person's own computer is there to answer Messages (ADEV-1286).
+    func getMessagesComputer() async throws -> ChatComputerStatus.Computer {
+        try await core.run(ChatComputerStatus.command(channelId: nil), as: ChatComputerStatus.self).computer
+    }
+
     func getCopilotIntegrationStatus() async throws -> CopilotIntegrationStatus {
         try await core.run(CopilotCommands.status(), as: CopilotIntegrationStatus.self)
     }

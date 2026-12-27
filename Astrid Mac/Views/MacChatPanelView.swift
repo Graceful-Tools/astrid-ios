@@ -31,8 +31,6 @@ private struct MacListChatPanel: View {
     @State private var activeHit: MacAutocompleteHit?
     @State private var attaching = false
     @State private var replyingTo: ChatMessage?
-    /// "… is thinking" indicator (eb1b7da6), from the core's live stream.
-    private var agentTypingName: String? { channelId.flatMap { chat.typingAgent[$0] } }
     @State private var loadingChannel = false       // first-load spinner (1c3562e9)
 
     /// Live messages from the observable service cache (the core's live stream keeps it fresh).
@@ -71,15 +69,6 @@ private struct MacListChatPanel: View {
                     }
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(messages) { m in row(m).id(m.id) }
-                        if let name = agentTypingName {
-                            HStack(spacing: 6) {
-                                ProgressView().controlSize(.mini)
-                                Text(String(format: NSLocalizedString("mac.agent_thinking", comment: ""), name))
-                                    .macFont(.caption).foregroundStyle(Theme.textMuted)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 4)
-                        }
                     }
                     .padding()
                 }
@@ -88,6 +77,10 @@ private struct MacListChatPanel: View {
                     if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
             }
+            }
+            // An answer on its way (eb1b7da6), the line the iPhone draws in the same place.
+            if let status = chat.statusLine(channelId: channelId) {
+                ChatStatusLineView(status: status)
             }
             Divider()
             VStack(spacing: 0) {
@@ -137,6 +130,9 @@ private struct MacListChatPanel: View {
         }
         // Behind the list's own tasks, which matter more (ADEV-1271).
         .task(priority: .utility) { await load() }
+        .task(id: channelId) {
+            if let channelId { await chat.watchComputer(channelId: channelId) }
+        }
         .sheet(item: $profileTarget) { target in MacUserProfileView(userId: target.id) }
 
     }
