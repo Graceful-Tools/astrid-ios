@@ -13,6 +13,9 @@ struct EmptyStateView: View {
     let character: PlatformImage?
     /// The moving marker over `character` (ADEV-604): the bulb, gear or hourglass.
     let marker: EmpathyMarkerArt?
+    let buttonSymbol: String
+    /// Names the message for the UI suite, whatever the language.
+    let messageIdentifier: String?
 
     /// Create an empty state view with Astrid character
     /// - Parameters:
@@ -24,8 +27,12 @@ struct EmptyStateView: View {
         buttonTitle: String? = nil,
         buttonAction: (() -> Void)? = nil,
         character: PlatformImage? = nil,
-        marker: EmpathyMarkerArt? = nil
+        marker: EmpathyMarkerArt? = nil,
+        buttonSymbol: String = "plus.circle.fill",
+        messageIdentifier: String? = nil
     ) {
+        self.buttonSymbol = buttonSymbol
+        self.messageIdentifier = messageIdentifier
         self.character = character
         self.marker = marker
         self.message = message
@@ -39,7 +46,8 @@ struct EmptyStateView: View {
 
             VStack(spacing: Theme.spacing24) {
                 // Astrid with speech bubble (reusable component)
-                AstridSpeechBubble(message: message, character: character, marker: marker)
+                AstridSpeechBubble(message: message, character: character, marker: marker,
+                                   messageIdentifier: messageIdentifier)
                     .padding(.horizontal, Theme.spacing24)
 
                 // Optional action button
@@ -48,7 +56,7 @@ struct EmptyStateView: View {
                         buttonAction()
                     } label: {
                         HStack(spacing: Theme.spacing8) {
-                            Image(systemName: "plus.circle.fill")
+                            Image(systemName: buttonSymbol)
                                 .font(Theme.Typography.headline())
                             Text(buttonTitle)
                                 .font(Theme.Typography.headline())

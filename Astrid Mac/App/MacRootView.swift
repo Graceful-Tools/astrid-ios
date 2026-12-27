@@ -206,6 +206,7 @@ struct MacRootView: View {
     /// Tasks of a PUBLIC list you are only viewing (dfb037c7). They are not in the local store —
     /// that holds YOUR tasks — so selecting one fetches its tasks from the server on demand.
     @State private var publicListTasks: [String: [Task]] = [:]
+    @State private var publicListFailure: String?   // the list whose load last failed (ADEV-1326)
     @State private var showMyTasksFilterSheet = false
 
     /// The currently-selected real (non-virtual) list — drives the filter editor + Save-as-Smart-List.
@@ -616,7 +617,8 @@ struct MacRootView: View {
             }
             if answered?.isEmpty == true {
                 // Branded Astrid empty states (1c3562e9) — for an empty ANSWER only (AITD-460).
-                MacEmptyState(copy: .list(selectedListId, in: listService.lists, myTasksId: Self.myTasksId))
+                MacTaskListEmptyState(copy: .list(selectedListId, in: listService.lists, myTasksId: Self.myTasksId),
+                                      reloadPublicList: failedPublicList.map { id in { await loadPublicListTasksIfNeeded(id) } })
             } else {
                 taskTableBody(rows)
             }
@@ -1038,9 +1040,10 @@ struct MacRootView: View {
     /// per list for the session — browsing back and forth should not re-hit the network.
     private func loadPublicListTasksIfNeeded(_ id: String) async {
         guard let list = publicLists.first(where: { $0.id == id }), publicListTasks[id] == nil else { return }
-        guard let tasks = try? await taskService.fetchFeaturedListTasks(id, list: list) else { return }
+        guard let tasks = try? await taskService.fetchFeaturedListTasks(id, list: list) else { publicListFailure = id; return }
         publicListTasks[id] = tasks
     }
+    private var failedPublicList: String? { publicListFailure == selectedListId && publicListTasks[publicListFailure ?? ""] == nil ? publicListFailure : nil }
 
     private func sidebarActionRow(_ action: MacSidebarActions.Action) -> some View {
         Button {

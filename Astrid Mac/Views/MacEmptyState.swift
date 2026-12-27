@@ -13,9 +13,13 @@ enum MacEmptyCopy: Equatable {
     /// An empty list, filtered empty or not: `EmptyListCopy`'s words for it.
     case list(String)
     case noListSelected, chatEmpty, searchPrompt, searchNoResults
+    /// The account has never loaded here: under way, or out of reach (ADEV-1326).
+    case loading, loadFailed
 
     var message: String {
         switch self {
+        case .loading:          return NSLocalizedString("tasks.loading", comment: "")
+        case .loadFailed:       return NSLocalizedString("empty.load_failed", comment: "")
         case .list(let words):  return words
         case .noListSelected:   return NSLocalizedString("mac.empty.no_list_selected", comment: "")
         case .chatEmpty:        return NSLocalizedString("chat.empty", comment: "")
@@ -45,6 +49,8 @@ enum MacEmptyCopy: Equatable {
         case .chatEmpty: return "emptyState.chatEmpty"
         case .searchPrompt: return "emptyState.searchPrompt"
         case .searchNoResults: return "emptyState.searchNoResults"
+        case .loading: return "emptyState.loading"
+        case .loadFailed: return "emptyState.loadFailed"
         }
     }
 }
@@ -53,13 +59,55 @@ enum MacEmptyCopy: Equatable {
 /// draws, with smaller art.
 struct MacEmptyState: View {
     let copy: MacEmptyCopy
+    /// Draws Retry under the bubble.
+    var onRetry: (() -> Void)?
 
     var body: some View {
-        AstridSpeechBubble(message: copy.message, detail: copy.detail, density: .compact,
-                           messageIdentifier: copy.identifier)
-            .padding(.horizontal, Theme.spacing24)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: Theme.spacing16) {
+            AstridSpeechBubble(message: copy.message, detail: copy.detail, density: .compact,
+                               messageIdentifier: copy.identifier)
+            if let onRetry {
+                Button(NSLocalizedString("actions.retry", comment: ""), action: onRetry)
+                    .accessibilityIdentifier("emptyState.retry")
+            }
+        }
+        .padding(.horizontal, Theme.spacing24)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The task list with no rows: the list's own words, or that it is loading or could not load
+/// (ADEV-1326). iOS's twin is `TaskListEmptyState`.
+struct MacTaskListEmptyState: View {
+    let copy: MacEmptyCopy
+    /// Loads a public list again whose own load failed; nil for every other list, which follows
+    /// the account's first load.
+    var reloadPublicList: (() async -> Void)?
+
+    @ObservedObject private var sync = SyncManager.shared
+    @ObservedObject private var connection = ConnectionModeManager.shared  // no account: nothing to load
+
+    private var state: FirstLoad { reloadPublicList == nil ? sync.firstLoad : .failed }
+
+    var body: some View {
+        content.task(id: state) { if reloadPublicList == nil { await sync.watchFirstLoad() } }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch state {
+        case .done: MacEmptyState(copy: copy)
+        case .loading: MacEmptyState(copy: .loading)
+        case .failed: MacEmptyState(copy: .loadFailed, onRetry: retry)
+        }
+    }
+
+    private func retry() {
+        _Concurrency.Task {
+            if let reloadPublicList { await reloadPublicList() } else {
+                try? await sync.performFullSync(includeUserTasks: true)
+            }
+        }
     }
 }
 #endif

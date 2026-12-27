@@ -10,7 +10,7 @@ final class MacEmptyStateTests: XCTestCase {
 
     func testEveryContextHasFriendlyCopy() {
         let all: [MacEmptyCopy] = [.list(EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "", list: nil)),
-                                   .noListSelected, .chatEmpty, .searchNoResults]
+                                   .noListSelected, .chatEmpty, .searchNoResults, .loadFailed]
         for c in all {
             XCTAssertFalse(c.message.isEmpty)
             XCTAssertGreaterThan(c.message.count, 10, "Copy should be a friendly sentence, not a label")
@@ -27,6 +27,14 @@ final class MacEmptyStateTests: XCTestCase {
         XCTAssertEqual(MacEmptyCopy.list(words).message, words)
         XCTAssertEqual(MacEmptyCopy.list(words).identifier, "emptyState.noTasks")
         XCTAssertNil(MacEmptyCopy.list(words).detail)
+    }
+
+    /// ADEV-1326: a list that could not load says iOS's words for it, not the list's own.
+    func testADEV1326_aFailedLoadSaysSo() {
+        XCTAssertEqual(MacEmptyCopy.loadFailed.message, NSLocalizedString("empty.load_failed", comment: ""))
+        XCTAssertNotEqual(MacEmptyCopy.loadFailed.message, "empty.load_failed")
+        XCTAssertEqual(MacEmptyCopy.loadFailed.identifier, "emptyState.loadFailed")
+        XCTAssertNotEqual(MacEmptyCopy.loading.message, "tasks.loading")
     }
 }
 #endif
