@@ -73,6 +73,29 @@ final class ListPermissionsTests: XCTestCase {
         XCTAssertFalse(ListPermissions.canOpenSettings(l, userId: nil))
     }
 
+    // MARK: - Messages (ADEV-1344)
+
+    /// The server refuses a channel on someone else's copy-only list, so the apps offer none; a list
+    /// everyone may add to has one for everyone.
+    func testADEV1344_someoneElsesCopyOnlyListHasNoMessages_aCollaborativeOneDoes() {
+        var l = list(ownerId: "u1", members: [("u2", "member"), ("u3", "viewer")], privacy: .PUBLIC)
+        for type in ["copy_only", nil] {
+            l.publicListType = type
+            XCTAssertFalse(ListPermissions.hasMessages(l, userId: "stranger"), "\(type ?? "no type")")
+            for person in ["u1", "u2", "u3"] {
+                XCTAssertTrue(ListPermissions.hasMessages(l, userId: person), "\(person) has a role on it")
+            }
+        }
+        l.publicListType = "collaborative"
+        XCTAssertTrue(ListPermissions.hasMessages(l, userId: "stranger"))
+    }
+
+    /// A list still loading, My Tasks (no list) and a signed-out person (asked to sign in) keep theirs.
+    func testADEV1344_messagesStayWhereThereIsNoListToAskOrNobodySignedIn() {
+        XCTAssertTrue(ListPermissions.hasMessages(nil, userId: "u1"))
+        XCTAssertTrue(ListPermissions.hasMessages(list(ownerId: "u1", privacy: .PUBLIC), userId: nil))
+    }
+
     // MARK: - Deleting is stricter
 
     func testOnlyTheOwnerCanDelete() {

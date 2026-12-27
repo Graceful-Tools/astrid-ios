@@ -69,9 +69,11 @@ enum iPadPaneLayout {
     ///
     /// Whether the user has HIDDEN the pane is not asked here: a hidden pane still belongs to this
     /// selection, which is why the header offers the button that shows it (ADEV-1130).
+    ///
+    /// `hasMessages`: the list has messages for this person (`ListPermissions.hasMessages`, ADEV-1344).
     static func showsMessages(columns: Int, viewMode: HeaderToggleSegment,
-                              listId: String?) -> Bool {
-        guard viewMode == .list || viewMode == .board else { return false }
+                              listId: String?, hasMessages: Bool = true) -> Bool {
+        guard hasMessages, viewMode == .list || viewMode == .board else { return false }
         guard let listId, !listId.isEmpty else { return false }
         return !selectionsWithoutChannel.contains(listId)
     }
