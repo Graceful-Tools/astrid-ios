@@ -185,6 +185,14 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
                        "npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install")
     }
 
+    /// The command asks for credentials, so the step beside it says to create them first.
+    func testTheRunStepSaysToCreateCredentials_ADEV1315() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
+        let english = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(english.localizedString(forKey: "chat.computer.step_run", value: nil, table: nil),
+                       "Create credentials, then run this command on that computer and paste them when it asks.")
+    }
+
     func testTheRowIsOfferedOnlyWhenTheServerOffersIt_ADEV1286() async {
         let service = FakeAgentHubService()
         var heard: [AgentExecutionMode?] = []

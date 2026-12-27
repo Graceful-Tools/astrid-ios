@@ -187,6 +187,8 @@ struct ConnectionsResponse: Codable {
 enum OAuthClientPreset: String, Codable {
     case githubActions
     case webhookServer
+    /// The person's own computer, answering Messages (ADEV-1315).
+    case ownComputer
 }
 
 struct OAuthClientPresetRequest: Codable, Equatable {

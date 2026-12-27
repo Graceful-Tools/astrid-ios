@@ -104,6 +104,19 @@ final class ConnectionsCoreTests: XCTestCase {
         }
     }
 
+    /// The Messages setup makes its credentials from `ownComputer`. The core before 8dd7f24 refused
+    /// it as unknown; now the only thing stopping the unit host is that it is signed out.
+    func testTheCoreAcceptsTheOwnComputerPreset_ADEV1315() async throws {
+        let sent = try json(ConnectionCommands.mint(preset: .ownComputer, agent: "claude"))
+        XCTAssertEqual(sent["preset"] as? String, "ownComputer")
+        do {
+            _ = try await RemoteResourceService.shared.createOAuthClient(preset: .ownComputer, agent: "claude")
+            XCTFail("the unit host has no server")
+        } catch let failure as CoreFailure {
+            XCTAssertNotEqual(failure.kind, .badRequest, failure.message)
+        }
+    }
+
     // MARK: Errors, as the agent hub reads them
 
     func testACoreRefusalOfTheSessionStillAsksForTheWeb_AITD620() throws {
