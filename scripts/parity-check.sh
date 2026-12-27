@@ -9,7 +9,8 @@
 # bleed, so both fill the same screen or window. The
 # captures are exported and `scripts/parity-compose.swift` writes app | web | difference per
 # screen, with the share of pixels that match, into test-results/parity-<stamp>/ (summary.md
-# holds the table). A low score is a finding to look at, not a failure. Under the table,
+# holds the table). A low score is a finding to look at, not a failure. A screen that fails is
+# captured once more after the device's others (lib/parity-capture.sh, ADEV-1321). Under the table,
 # `parity-exceptions.mjs` lists the differences core's exceptions register already agrees to.
 #
 # Screens so far: `list`, task `details`, the project `board`, an `empty` list, and on the iPhone
@@ -67,7 +68,7 @@ result() {
 }
 
 usage() {
-    sed -n '2,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,39p'"${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 ORIGINAL_ARGS=("$@")
@@ -254,6 +255,8 @@ source "$SCRIPT_DIR/lib/mac-ui-ready.sh"
 source "$SCRIPT_DIR/lib/mac-adhoc-signing.sh"
 source "$SCRIPT_DIR/lib/sim-keyboard.sh"
 source "$SCRIPT_DIR/lib/parity-machine.sh"
+XCRESULT_SUMMARY="$SCRIPT_DIR/xcresult-summary.sh"
+source "$SCRIPT_DIR/lib/parity-capture.sh"
 
 finish() {
     stop_recording
@@ -307,34 +310,6 @@ if [[ "${DEVICES[0]}" != mac:* ]]; then
 fi
 
 FAILED_DEVICES=()
-
-# Run tests on one device and export what they attached:
-# `capture <label> <destination> <scheme> <variants> <attachments dir> <xcodebuild flags…>`.
-# Fails only when there is nothing to compose from; a failed test is noted and the rest stands.
-capture() {
-    local label="$1" destination="$2" scheme="$3" variants="$4" shots="$5"; shift 5
-    local bundle="$OUT_DIR/$label.xcresult" status counts
-    echo "Capturing on $label ($destination)..."
-    # xcodebuild hands TEST_RUNNER_<name> to the UI test runner as <name>.
-    TEST_RUNNER_PARITY_VARIANTS="$variants" xcodebuild test-without-building -project "$PROJECT_DIR/Astrid App.xcodeproj" -scheme "$scheme" \
-        -destination "$destination" "$@" -parallel-testing-enabled NO \
-        -collect-test-diagnostics never -resultBundlePath "$bundle" -quiet > "/tmp/parity_check_$label.log" 2>&1
-    status=$?
-    counts="$("$SCRIPT_DIR/xcresult-summary.sh" counts "$bundle" 2>/dev/null || true)"
-    echo "  $label: ${counts:-no result bundle}"
-    if [[ $status -ne 0 ]]; then
-        "$SCRIPT_DIR/xcresult-summary.sh" failures "$bundle" 2>/dev/null | sed 's/^/    /' || true
-        FAILED_DEVICES+=("$label")
-    elif [[ "$counts" != *" passed"* || "$counts" == "0 passed"* ]]; then
-        FAILED_DEVICES+=("$label (nothing ran: $counts)")
-    fi
-
-    mkdir -p "$shots"
-    if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$shots" >/dev/null 2>&1; then
-        FAILED_DEVICES+=("$label (no captures exported)")
-        return 1
-    fi
-}
 
 # The interactions, filmed by the simulator while the tests do them: `film <kind> <destination>`.
 film() {

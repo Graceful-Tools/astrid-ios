@@ -141,13 +141,10 @@ func sideBySide(_ app: Bitmap, _ web: Bitmap, _ diff: Bitmap) -> Bitmap {
     return sheet
 }
 
-func compose(screenshots: URL, out: URL, family: String) -> Int32 {
-    let manifestURL = screenshots.appendingPathComponent("manifest.json")
-    guard let data = try? Data(contentsOf: manifestURL),
-          let manifest = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-        print("parity-compose: no manifest.json in \(screenshots.path)")
-        return 1
-    }
+/// Screen → side → capture, from one exported folder. Nil when it holds no manifest.
+func readPairs(_ screenshots: URL) -> [String: [String: URL]]? {
+    guard let data = try? Data(contentsOf: screenshots.appendingPathComponent("manifest.json")),
+          let manifest = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
     var pairs: [String: [String: URL]] = [:]
     for test in manifest {
         for attachment in test["attachments"] as? [[String: Any]] ?? [] {
@@ -157,6 +154,18 @@ func compose(screenshots: URL, out: URL, family: String) -> Int32 {
             pairs[screen, default: [:]][side] = screenshots.appendingPathComponent(file)
         }
     }
+    return pairs
+}
+
+func compose(screenshots: URL, out: URL, family: String) -> Int32 {
+    let first = readPairs(screenshots), retry = readPairs(screenshots.appendingPathComponent("retry"))
+    if first == nil && retry == nil {
+        print("parity-compose: no manifest.json in \(screenshots.path)")
+        return 1
+    }
+    // The second pass (`lib/parity-capture.sh`) fills in only what the first did not finish, and
+    // both sides of a pair come from the same pass.
+    let pairs = (first ?? [:]).merging(retry ?? [:]) { $0.count == 2 ? $0 : $1.count == 2 ? $1 : $0 }
     try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     var rows: [String] = []
     var failed = false
@@ -240,6 +249,25 @@ func selfTest() -> Int32 {
     check(FileManager.default.fileExists(atPath: out.appendingPathComponent("iphone-list.png").path), "sheet written")
     let summary = (try? String(contentsOf: out.appendingPathComponent("summary.md"), encoding: .utf8)) ?? ""
     check(summary.contains("| iphone | list | 50.0% |"), "summary row, got: \(summary)")
+
+    // ADEV-1321: the second pass finishes what the first lost, and leaves what it had alone.
+    func write(_ files: [(String, String)], to folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = writePNG(white, to: folder.appendingPathComponent("A.png"))
+        _ = writePNG(half, to: folder.appendingPathComponent("B.png"))
+        let entries = files.map { ["exportedFileName": $0.0, "suggestedHumanReadableName": "parity-\($0.1)_0_0E50967F-86D9-4AC5-B346-BA85B9F7EE3A.png"] }
+        try? JSONSerialization.data(withJSONObject: [["attachments": entries]]).write(to: folder.appendingPathComponent("manifest.json"))
+    }
+    let twice = dir.appendingPathComponent("twice"), merged = dir.appendingPathComponent("merged")
+    write([("A.png", "list-app"), ("B.png", "list-web"), ("B.png", "lists-app")], to: twice)
+    write([("A.png", "list-app"), ("A.png", "list-web"), ("A.png", "lists-app"), ("A.png", "lists-web"),
+           ("A.png", "board-app"), ("A.png", "board-web")], to: twice.appendingPathComponent("retry"))
+    check(compose(screenshots: twice, out: merged, family: "iphone") == 0, "a pair completed on the second try composes")
+    let both = (try? String(contentsOf: merged.appendingPathComponent("summary.md"), encoding: .utf8)) ?? ""
+    check(both.contains("| iphone | list | 50.0% |"), "the first complete pair stands, got: \(both)")
+    check(both.contains("| iphone | lists | 100.0% |"), "a half pair is replaced whole, got: \(both)")
+    check(both.contains("| iphone | board | 100.0% |"), "a pair only the second try has is used, got: \(both)")
+
     if ProcessInfo.processInfo.environment["ASTRID_KEEP_TEST_FIXTURES"] != "1" {
         try? FileManager.default.removeItem(at: dir)
     }
