@@ -115,6 +115,10 @@ final class TouchSelectionUITests: XCTestCase {
         }
         let rows = UITestLaunch.visibleRows(app)
         guard rows.count >= 3 else { throw XCTSkip("needs three task rows on screen") }
+        let titles = app.staticTexts.matching(identifier: UITestLaunch.taskRowIdentifier)
+        let dragged = titles.element(boundBy: 0).label
+        let title = titles.matching(NSPredicate(format: "label == %@", dragged)).firstMatch
+        let indentBefore = title.frame.minX
         let center = CGVector(dx: 0.5, dy: 0.5)
 
         rows[0].coordinate(withNormalizedOffset: center).press(
@@ -124,6 +128,31 @@ final class TouchSelectionUITests: XCTestCase {
         XCTAssertTrue(UITestLaunch.quickAddField(app).waitForExistence(timeout: 5), "quick add is back")
         XCTAssertFalse(app.buttons["selection.edit"].exists, "a drag does not leave the row selected")
         picture("after-drag")
+
+        // The drop nested the row (ADEV-1342). Left that way it changes what the next test drags.
+        XCTAssertTrue(waitForIndent(title) { $0 > indentBefore + 8 }, "the drop nested the row")
+        dragToTopLevel(title)
+        XCTAssertTrue(waitForIndent(title) { $0 <= indentBefore + 1 }, "the row is back at top level")
+    }
+
+    /// Whether the row's title comes to sit at an indent `matches` accepts.
+    @MainActor
+    private func waitForIndent(_ title: XCUIElement, _ matches: (CGFloat) -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline {
+            if title.exists, matches(title.frame.minX) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return title.exists && matches(title.frame.minX)
+    }
+
+    /// Drop a nested row on another row's leading edge, which takes it out one level.
+    @MainActor
+    private func dragToTopLevel(_ title: XCUIElement) {
+        let lastRow = UITestLaunch.visibleRows(app)[3]
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 1.0, thenDragTo: lastRow.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.6)),
+            withVelocity: .slow, thenHoldForDuration: 0.6)
     }
 
     /// ADEV-1342: a manually sorted list still reorders by drag, with no nesting target in the way.
@@ -191,22 +220,13 @@ final class TouchSelectionUITests: XCTestCase {
             forDuration: 1.0, thenDragTo: rows[2].coordinate(withNormalizedOffset: center),
             withVelocity: .slow, thenHoldForDuration: 0.6)
 
-        let deadline = Date().addingTimeInterval(8)
-        while Date() < deadline, !(title.exists && title.frame.minX > indentBefore + 8) {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
+        _ = waitForIndent(title) { $0 > indentBefore + 8 }
         picture("after-nesting")
         XCTAssertTrue(title.exists, "the dragged task is still in the list")
         XCTAssertGreaterThan(title.frame.minX, indentBefore + 8, "\(dragged) is indented under its new parent")
 
-        let lastRow = UITestLaunch.visibleRows(app)[3]
-        title.coordinate(withNormalizedOffset: center).press(
-            forDuration: 1.0, thenDragTo: lastRow.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.6)),
-            withVelocity: .slow, thenHoldForDuration: 0.6)
-        let out = Date().addingTimeInterval(8)
-        while Date() < out, title.frame.minX > indentBefore + 1 {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
+        dragToTopLevel(title)
+        _ = waitForIndent(title) { $0 <= indentBefore + 1 }
         picture("after-outdent")
         XCTAssertEqual(title.frame.minX, indentBefore, accuracy: 1, "\(dragged) is back at top level")
         XCTAssertTrue(UITestLaunch.quickAddField(app).exists, "and nothing is left selected")
