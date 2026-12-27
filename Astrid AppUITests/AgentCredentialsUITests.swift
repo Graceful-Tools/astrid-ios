@@ -36,6 +36,19 @@ final class AgentCredentialsUITests: XCTestCase {
         assertCredentialsShown(app)
     }
 
+    /// The row drew Astrid's picture at its full size, behind the words.
+    @MainActor
+    func testADEV1320_theModelRowsPictureIsAnIcon() throws {
+        let app = try openAgents()
+        let row = button(app, "Astrid's model")
+        try scrollTo(row, "Astrid's model", in: app)
+        capture(app, "model-row")
+        let picture = row.images.firstMatch
+        XCTAssertTrue(picture.exists, "the row has no picture")
+        XCTAssertLessThan(picture.frame.width, 40)
+        XCTAssertLessThan(picture.frame.height, 40)
+    }
+
     // MARK: - Steps
 
     @MainActor

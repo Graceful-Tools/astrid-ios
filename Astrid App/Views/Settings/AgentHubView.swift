@@ -102,11 +102,7 @@ struct AgentHubView: View {
         Section {
             NavigationLink(destination: CustomAgentsScreen()) {
                 HStack(spacing: Theme.spacing12) {
-                    Image("ai-openclaw")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 30, height: 30)
-                        .clipShape(Circle())
+                    rowIcon("ai-openclaw")
                     VStack(alignment: .leading, spacing: 3) {
                         Text(NSLocalizedString("settings.agents.custom.title", comment: ""))
                         Text(NSLocalizedString("settings.agents.custom.subtitle", comment: ""))
@@ -119,6 +115,15 @@ struct AgentHubView: View {
         }
     }
 
+    /// The artwork is hundreds of points wide, so a row must always size it (ADEV-1320).
+    private func rowIcon(_ asset: String) -> some View {
+        Image(asset)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 30, height: 30)
+            .clipShape(Circle())
+    }
+
     private var assistantModelSection: some View {
         Section {
             NavigationLink(destination: DefaultAgentPickerView()) {
@@ -126,7 +131,7 @@ struct AgentHubView: View {
                     Text(String(format: NSLocalizedString("settings.agents.model.title", comment: ""), Brand.appName))
                 } icon: {
                     if let character = Brand.characterImage {
-                        Image(character)
+                        rowIcon(character)
                     } else {
                         Image(systemName: "sparkles")
                     }
