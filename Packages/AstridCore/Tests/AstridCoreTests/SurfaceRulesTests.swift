@@ -68,6 +68,21 @@ final class SurfaceRulesTests: XCTestCase {
                        answer("empty.no_lists", prompt: false))
     }
 
+    // MARK: - emptyArt
+
+    /// Core's `contracts/fixtures/empty-art.json`, case by case (core ADEV-1356).
+    func testADEV1358_emptyArt_givesWayOnANarrowPhone() throws {
+        let cases: [(row: Double, art: Double, name: String)] = [
+            (272, 96, "phone-320"), (327, 99, "phone-375"), (342, 114, "phone-390"), (354, 126, "phone-402"),
+            (382, 154, "phone-430"), (392, 160, "phone-440"), (324, 96, "the last row at the smallest art"),
+            (388, 160, "the first row with the whole art"), (300, 96, "a 300 board column"),
+            (1000, 160, "tablet"), (0, 96, "no room"),
+        ]
+        for (row, art, name) in cases {
+            XCTAssertEqual(try CoreRules.emptyArt(rowWidth: row), art, name)
+        }
+    }
+
     // MARK: - surfaceHeader
 
     private func header(_ request: SurfaceHeaderRequest) throws -> [HeaderControl] {

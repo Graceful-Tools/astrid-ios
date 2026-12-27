@@ -1,6 +1,7 @@
+import AstridCore
 import SwiftUI
 
-/// How much room an empty state's art gets (ADEV-166): iOS's full 160 pt, the Mac's denser
+/// How much room an empty state's art gets (ADEV-166): iOS's 160 pt, less on a narrow iPhone, the Mac's denser
 /// window, where a pane or a board column is smaller and read at desk distance, or none at all —
 /// a project's short board rows, which skip the art so one board never shows a different metaphor
 /// per row (ADEV-127).
@@ -13,6 +14,48 @@ enum EmptyStateDensity {
         case .compact: return AstridTokens.Layout.Compact.emptyArt
         case .textOnly: return 0
         }
+    }
+
+    /// The art's width in a row (art, gap and bubble) this wide. At the regular density it is
+    /// astrid-core's `emptyArt`: Astrid gives way on a narrow iPhone, so a long German or Russian
+    /// word fits the bubble instead of splitting (ADEV-1358). With no width yet, the full size.
+    func artWidth(rowWidth: CGFloat?) -> CGFloat {
+        guard self == .regular, let rowWidth, rowWidth.isFinite,
+              let art = try? CoreRules.emptyArt(rowWidth: rowWidth) else { return artSize }
+        return art
+    }
+}
+
+/// The art beside the bubble, centred on each other: an `HStack` whose first child is as wide as
+/// the row lets it be (`EmptyStateDensity.artWidth`). The last child is the bubble; without art it
+/// has the whole row.
+private struct EmptyArtRow: Layout {
+    let density: EmptyStateDensity
+    let spacing: CGFloat
+
+    /// The art's side, and what the bubble is offered.
+    private func parts(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (art: CGFloat, bubble: ProposedViewSize) {
+        guard subviews.count > 1 else { return (0, proposal) }
+        let art = density.artWidth(rowWidth: proposal.width)
+        return (art, ProposedViewSize(width: proposal.width.map { max(0, $0 - art - spacing) }, height: proposal.height))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        guard let bubble = subviews.last else { return .zero }
+        let parts = parts(proposal, subviews)
+        let words = bubble.sizeThatFits(parts.bubble)
+        let lead = subviews.count > 1 ? parts.art + spacing : 0
+        return CGSize(width: lead + words.width, height: max(parts.art, words.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        guard let bubble = subviews.last else { return }
+        let parts = parts(ProposedViewSize(bounds.size), subviews)
+        if subviews.count > 1 {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                              proposal: ProposedViewSize(width: parts.art, height: parts.art))
+        }
+        bubble.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: parts.bubble)
     }
 }
 
@@ -38,17 +81,20 @@ struct AstridSpeechBubble: View {
     var messageIdentifier: String? = nil
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        EmptyArtRow(density: density, spacing: Theme.spacing12) {
+            // The row decides the art's size, so it fills the square it is given.
             if density == .textOnly {
                 EmptyView()
             } else if let character {
                 Image(platformImage: character)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: density.artSize, height: density.artSize)
-                    .overlay(alignment: .topLeading) {
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay {
                         if let marker {
-                            EmpathyMarkerView(marker: marker, artSize: density.artSize)
+                            GeometryReader { art in
+                                EmpathyMarkerView(marker: marker, artSize: art.size.width)
+                            }
                         }
                     }
                     .accessibilityHidden(true)
@@ -56,7 +102,7 @@ struct AstridSpeechBubble: View {
                 Image(character)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: density.artSize, height: density.artSize)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             // Speech bubble (flexible width)

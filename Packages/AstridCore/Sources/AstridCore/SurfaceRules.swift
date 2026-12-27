@@ -56,6 +56,18 @@ public struct EmptyStateAnswer: Decodable, Equatable, Sendable {
     }
 }
 
+/// How wide Astrid is beside an empty state's bubble — core's `emptyArt` rule (ADEV-1356).
+private struct EmptyArtRequest: Encodable {
+    let kind = "emptyArt"
+    let rowWidth: Double
+
+    private enum CodingKeys: String, CodingKey { case kind, rowWidth }
+}
+
+private struct EmptyArtAnswer: Decodable {
+    let art: Double
+}
+
 /// What a header sits on — core's `surfaceHeader` rule.
 public struct SurfaceHeaderRequest: Encodable, Equatable, Sendable {
     public enum Surface: String, Encodable, Sendable { case list, systemList, savedView, project }
@@ -134,6 +146,12 @@ extension CoreRules {
     /// What an empty list or project says (core `emptyState`, ADEV-945).
     public static func emptyState(_ request: EmptyStateRequest) throws -> EmptyStateAnswer {
         try ask(request, as: EmptyStateAnswer.self)
+    }
+
+    /// The art's width at the comfortable density, in a row (art, gap and bubble, no side margins)
+    /// this wide: it gives way on a narrow phone so a long word fits (core `emptyArt`, ADEV-1356).
+    public static func emptyArt(rowWidth: Double) throws -> Double {
+        try ask(EmptyArtRequest(rowWidth: rowWidth), as: EmptyArtAnswer.self).art
     }
 
     /// The header's controls, in order (core `surfaceHeader`, ADEV-945).
