@@ -11,8 +11,9 @@ import SwiftUI
 struct MessagesRunnerSection: View {
     @ObservedObject var model: AgentHubModel
 
-    /// The command that answers Messages from the person's computer, as web gives it.
-    static let command = "npx --yes --package=@gracefultools/astrid-sdk@1 astrid-agent chat"
+    /// The command that answers Messages from the person's computer and starts again at sign-in, as
+    /// web gives it (ADEV-1316).
+    static let command = "npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install"
     static let choices: [AgentOwnership] = [.user, .astrid]
 
     private static func text(_ key: String) -> String {
