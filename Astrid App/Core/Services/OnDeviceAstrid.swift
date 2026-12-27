@@ -1,10 +1,12 @@
 //  OnDeviceAstrid.swift
-//  When Astrid should answer ON DEVICE (Apple Intelligence), and how — shared by iOS and Mac.
+//  Asking Astrid to answer a chat message, on device or through the server — shared by iOS and Mac.
 //
 //  This lived inline in iOS's ChatInputView, so the Mac chat never triggered it: with Apple
 //  Foundation Models chosen as the default agent, @mentioning Astrid on Mac did nothing at all
-//  (task 8dded037). The decision and the mention-stripping are pure here so both platforms answer
-//  identically, and so the rules are testable without a model on the machine.
+//  (task 8dded037). Whether a message is hers, who answers it and what they are asked is
+//  astrid-core's rule (`astrid_rules::astrid_reply`, ADEV-1292), shared with every client; this
+//  file only acts on the answer.
+import AstridCore
 import Foundation
 import os.log
 
@@ -12,44 +14,43 @@ private let logger = Logger(subsystem: Brand.logSubsystem, category: "OnDeviceAs
 
 enum OnDeviceAstrid {
 
-    /// Who answers this message (task 9dce4c73).
-    ///
-    /// The point of having three cases rather than a Bool: "we will not answer" and "there is
-    /// nothing to answer" are different situations that used to share one `return`, so a user
-    /// with a server-side agent selected got silence and the code looked correct.
-    enum Responder: Equatable {
-        /// Apple Intelligence answers here — private, fast, and the reason it exists.
-        case onDevice
-        /// Addressed to Astrid, but this device cannot answer. The server is asked instead.
-        case server
-        /// Not addressed to her. Answering would be barging into someone else's conversation.
-        case nobody
+    /// Who answers a message, and what they are asked.
+    struct Reply: Decodable, Equatable {
+        /// "We cannot answer here" and "there is nothing to answer" are separate cases: when they
+        /// shared one, a user with a server-side agent selected got silence (task 9dce4c73).
+        enum Responder: String, Decodable {
+            /// Apple Intelligence answers here — private, fast, and the reason it exists.
+            case onDevice
+            /// Hers to answer, but not on this device. The server is asked instead.
+            case server
+            /// Not hers, or only mentions with nothing to answer.
+            case nobody
+        }
+
+        let responder: Responder
+        /// The message without its mention markup. Empty for `nobody`.
+        let prompt: String
     }
 
-    /// Is this message Astrid's to answer at all, regardless of who ends up answering it?
-    ///
-    /// An @mention, or any message in a personal channel — there she is the only other
-    /// participant, so everything said is said to her.
-    static func isAddressed(content: String, listId: String?) -> Bool {
-        let mentionsAstrid = content.contains("@[Astrid]") || content.contains("@[astrid]")
-        let isPersonalChannel = listId == nil || listId == "my-tasks"
-        return mentionsAstrid || isPersonalChannel
+    private struct Request: Encodable {
+        let kind = "astridReply"
+        let content: String
+        let listId: String?
+        let onDeviceChosen: Bool
+        let onDeviceAvailable: Bool
     }
 
-    /// Route the message. On-device is preferred whenever it can run; the server is the
-    /// fallback, never the first choice.
-    static func responder(isOnDeviceModel: Bool, isAvailable: Bool,
-                          content: String, listId: String?) -> Responder {
-        guard isAddressed(content: content, listId: listId) else { return .nobody }
-        return (isOnDeviceModel && isAvailable) ? .onDevice : .server
-    }
-
-    /// The message with mention markup removed — the model should read what a person would, not
-    /// "@[Astrid](user-123)".
-    static func plainMessage(from content: String) -> String {
-        content
-            .replacingOccurrences(of: "@\\[[^\\]]+\\]\\([^)]+\\)", with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+    static func reply(to content: String, listId: String?,
+                      onDeviceChosen: Bool, onDeviceAvailable: Bool) -> Reply {
+        do {
+            return try CoreRules.ask(Request(content: content, listId: listId,
+                                             onDeviceChosen: onDeviceChosen,
+                                             onDeviceAvailable: onDeviceAvailable), as: Reply.self)
+        } catch {
+            // The core answers every well-formed request, and this one always is.
+            logger.error("astrid-core refused astridReply: \(error.localizedDescription, privacy: .public)")
+            return Reply(responder: .nobody, prompt: "")
+        }
     }
 
     /// Full flow: decide, generate on device, and post the reply through ChatService (the canonical
@@ -59,24 +60,23 @@ enum OnDeviceAstrid {
                                 messageId: String? = nil) async {
         // A failed settings fetch is not "she is not selected" — we simply do not know, and the
         // server does, so let it decide rather than going quiet on a network blip.
-        let isOnDeviceModel = (try? await ChatService.shared.getAIAssistantSettings())?.isOnDeviceModel ?? false
+        let onDeviceChosen = (try? await ChatService.shared.getAIAssistantSettings())?.isOnDeviceModel ?? false
 
-        switch responder(isOnDeviceModel: isOnDeviceModel,
-                         isAvailable: AppleFoundationModelService.shared.isAvailable,
-                         content: content, listId: listId) {
+        let reply = Self.reply(to: content, listId: listId, onDeviceChosen: onDeviceChosen,
+                               onDeviceAvailable:AppleFoundationModelService.shared.isAvailable)
+        switch reply.responder {
         case .nobody:
             return
         case .server:
-            await handOffToServer(channelId: channelId, content: content, messageId: messageId)
-            return
+            await handOffToServer(channelId: channelId, prompt: reply.prompt, messageId: messageId)
         case .onDevice:
-            break
+            await answerOnDevice(channelId: channelId, prompt: reply.prompt)
         }
+    }
 
-        let plain = plainMessage(from: content)
-        guard !plain.isEmpty else { return }
-
-        guard let response = await AppleFoundationModelService.shared.processChatMessage(plain) else {
+    @MainActor
+    private static func answerOnDevice(channelId: String, prompt: String) async {
+        guard let response = await AppleFoundationModelService.shared.processChatMessage(prompt) else {
             logger.error("On-device processing returned no response")
             return
         }
@@ -94,12 +94,10 @@ enum OnDeviceAstrid {
     /// call 404s, and the user sees exactly the silence they already saw — so the client half is
     /// safe to ship first, and starts working on its own once the server deploys.
     @MainActor
-    private static func handOffToServer(channelId: String, content: String, messageId: String?) async {
-        let plain = plainMessage(from: content)
-        guard !plain.isEmpty else { return }
+    private static func handOffToServer(channelId: String, prompt: String, messageId: String?) async {
         do {
             try await ChatService.shared.requestServerAstridResponse(
-                channelId: channelId, messageId: messageId, content: plain)
+                channelId: channelId, messageId: messageId, content: prompt)
             logger.notice("Astrid handed off to the server")
         } catch {
             logger.info("Server Astrid handoff unavailable: \(error.localizedDescription, privacy: .public)")
