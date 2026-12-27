@@ -17,11 +17,64 @@ class SyncManager: ObservableObject {
     @Published var lastSyncDate: Date?
     @Published var hasCompletedInitialSync = false
 
-    private let lastSyncKey = "last_sync_timestamp"
-    private var core: CoreSession { AppCore.shared.session }
+    /// Whether this account has ever loaded on this device: the core's word, not `lastSyncDate`,
+    /// which knows nothing of the core's background passes (ADEV-1326).
+    @Published private(set) var hasLoadedOnce = false
 
-    private init() {
+    private let lastSyncKey = "last_sync_timestamp"
+    private let coreProvider: @MainActor () -> CoreSession
+    private var core: CoreSession { coreProvider() }
+    /// What a pass does when the server refuses the session.
+    private let recheckSession: @MainActor () async -> Void
+
+    private convenience init() {
+        self.init(coreProvider: { AppCore.shared.session }, recheckSession: SyncManager.recheckSharedSession)
+    }
+
+    /// A sync manager on its own core — for tests. The app uses `shared`.
+    convenience init(core: CoreSession, recheckSession: @escaping @MainActor () async -> Void = {}) {
+        self.init(coreProvider: { core }, recheckSession: recheckSession)
+    }
+
+    private init(coreProvider: @escaping @MainActor () -> CoreSession,
+                 recheckSession: @escaping @MainActor () async -> Void) {
+        self.coreProvider = coreProvider
+        self.recheckSession = recheckSession
         lastSyncDate = UserDefaults.standard.object(forKey: lastSyncKey) as? Date
+        // A first guess, so an account that has loaded never flashes "loading"; the core corrects
+        // it at once. Builds before ADEV-1326 stamped passes that fetched nothing.
+        hasLoadedOnce = lastSyncDate != nil
+        _Concurrency.Task { await self.readFirstLoad() }
+    }
+
+    // MARK: - The first load
+
+    /// What an empty screen may say (ADEV-1326).
+    var firstLoad: FirstLoad {
+        .state(hasLoaded: hasLoadedOnce, isSyncing: isSyncing, attempted: hasCompletedInitialSync,
+               localOnly: ConnectionModeManager.shared.currentMode == .offlineOnly)
+    }
+
+    /// Ask the core again whether anything has loaded. Its background passes keep trying, and one
+    /// that finds an account with nothing in it announces no change. If nobody has tried yet, try.
+    func recheckFirstLoad() async {
+        await readFirstLoad()
+        guard !hasLoadedOnce, !hasCompletedInitialSync else { return }
+        try? await performFullSync(isUserInitiated: false)
+    }
+
+    /// Recheck for as long as an empty screen is waiting on the first load.
+    func watchFirstLoad() async {
+        while firstLoad != .done {
+            guard (try? await _Concurrency.Task.sleep(nanoseconds: 10_000_000_000)) != nil else { return }
+            await recheckFirstLoad()
+        }
+    }
+
+    private func readFirstLoad() async {
+        guard let last = try? await core.run(CoreCommand(kind: "outboxStats"), as: CoreLastPass.self) else { return }
+        let loaded = last.lastSync != nil
+        if hasLoadedOnce != loaded { hasLoadedOnce = loaded }
     }
 
     // MARK: - Passes
@@ -43,31 +96,31 @@ class SyncManager: ObservableObject {
         }
         guard !isSyncing else { return }
         isSyncing = true
+        var ran = true
         defer {
             isSyncing = false
-            // Mark as complete even on error, so a first launch offline does not block forever.
-            hasCompletedInitialSync = true
+            // Mark as complete even on error, so a first launch offline does not block forever. A
+            // pass that never ran settles nothing: the one it waited for is still loading.
+            if ran { hasCompletedInitialSync = true }
         }
 
+        let answer: SyncPassAnswer
         do {
-            try await core.run(CoreCommand(kind: "sync"))
+            answer = try await core.run(CoreCommand(kind: "sync"), as: SyncPassAnswer.self)
         } catch {
-            switch SyncPassPolicy.outcome(of: error) {
-            case .offline:
-                AppLog.debug("ℹ️ [SyncManager] Sync pass skipped: offline")
-            case .sessionRejected:
-                // Not "offline" (ADEV-250): a rejected session never fetches anything again. Ask
-                // /session to confirm; a real rejection sends the person to sign in, and a stray
-                // 401 from one endpoint signs no one out.
-                AppLog.debug("🔒 [SyncManager] Sync pass refused the session; re-checking it")
-                await AuthManager.shared.validateSessionInBackground()
-            case .failed:
-                AppLog.debug("⚠️ [SyncManager] Sync pass failed: \(error)")
-            }
+            await passFailed(error)
             return
         }
 
+        ran = !answer.skipped
         await reloadAfterPass()
+        await readFirstLoad()
+        // Out of reach is an answer, not an error (ADEV-1326): nothing was fetched, so nothing synced.
+        guard answer.fetched else {
+            AppLog.debug("ℹ️ [SyncManager] Sync pass fetched nothing (skipped: \(answer.skipped))")
+            if let failure = answer.failure { await passFailed(failure) }
+            return
+        }
         guardDataIsolation()
 
         // Pictures for the people on screen, off the critical path.
@@ -86,6 +139,32 @@ class SyncManager: ObservableObject {
         let syncTime = Date()
         lastSyncDate = syncTime
         UserDefaults.standard.set(syncTime, forKey: lastSyncKey)
+    }
+
+    /// What to do about a pass that fetched nothing, whether the core threw or answered with why.
+    /// It answers (ADEV-1329): the rejected session was only looked for among thrown errors, so
+    /// nobody was ever asked to sign in again.
+    private func passFailed(_ error: Error) async {
+        switch SyncPassPolicy.outcome(of: error) {
+        case .offline:
+            AppLog.debug("ℹ️ [SyncManager] Sync pass skipped: offline")
+        case .sessionRejected:
+            // Not "offline" (ADEV-250): a rejected session never fetches anything again. Ask
+            // /session to confirm; a real rejection sends the person to sign in, and a stray
+            // 401 from one endpoint signs no one out.
+            AppLog.debug("🔒 [SyncManager] Sync pass refused the session; re-checking it")
+            await recheckSession()
+        case .failed:
+            AppLog.debug("⚠️ [SyncManager] Sync pass failed: \(error)")
+        }
+    }
+
+    /// Ask the server about the session, unless this account never had one: a local-only person
+    /// gets a 401 from every pass, and the check would sign them out (e12b5390).
+    private static func recheckSharedSession() async {
+        let auth = AuthManager.shared
+        guard AuthManager.shouldValidateSessionInBackground(userId: auth.userId) else { return }
+        await auth.validateSessionInBackground()
     }
 
     /// Read back everything a pass can move. A user-initiated pass publishes no change event
@@ -129,6 +208,7 @@ class SyncManager: ObservableObject {
         TaskService.shared.clearCache()
         ListService.shared.clearCache()
         hasCompletedInitialSync = false
+        hasLoadedOnce = false
     }
 
     // MARK: - The background pass
@@ -137,6 +217,7 @@ class SyncManager: ObservableObject {
     func resetSyncState() {
         lastSyncDate = nil
         hasCompletedInitialSync = false
+        hasLoadedOnce = false
         UserDefaults.standard.removeObject(forKey: lastSyncKey)
         // The per-entity stamps the Swift sync kept; a signed-out device holds none of them.
         for key in ["last_task_sync_timestamp", "last_list_sync_timestamp",

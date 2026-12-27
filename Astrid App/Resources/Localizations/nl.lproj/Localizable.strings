@@ -182,7 +182,8 @@
 "empty.default" = "Laten we \"%1$@\" vullen! Voeg je eerste taak toe om te beginnen.";
 "empty.default_no_name" = "Tijd om georganiseerd te worden! Voeg je eerste taak toe om te beginnen.";
 "empty.featured" = "Deze lijst is momenteel leeg! Kopieer hem om hem je eigen te maken en begin met taken toevoegen.";
-"empty.my_tasks" = "Je bent helemaal bij! Geen taken aan jou toegewezen. Tijd om te ontspannen!";
+"empty.load_failed" = "Ik kon je taken niet laden. Controleer je verbinding en probeer het opnieuw.";
+"empty.my_tasks" ="Je bent helemaal bij! Geen taken aan jou toegewezen. Tijd om te ontspannen!";
 "empty.no_lists" = "Nog geen lijsten. Maak je eerste lijst om te beginnen!";
 "empty.not_in_list" = "Geen wezen taken! Al je taken zijn georganiseerd in lijsten.";
 "empty.personal" = "Klaar om je gedachten vast te leggen? Tik op taak toevoegen om je eerste taak te maken!";

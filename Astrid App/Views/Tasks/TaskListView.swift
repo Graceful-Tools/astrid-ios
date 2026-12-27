@@ -37,6 +37,7 @@ struct TaskListView: View {
     @State private var taskToShowInSheet: Task?  // For iPad modal presentation
     @State private var featuredListTasks: [Task] = []  // Tasks for featured public list
     @State private var isLoadingFeaturedTasks = false
+    @State private var featuredLoadFailed = false
     @State private var showingCopySheet = false
     @State private var taskToCopy: Task?
     @State private var touchSelection = TouchSelection()  // several tasks selected by touch (ADEV-750)
@@ -935,18 +936,12 @@ struct TaskListView: View {
 
     // MARK: - Empty State
 
+    /// Empty, still loading, or could not load (ADEV-1326). A featured list has a load of its own,
+    /// and a search nobody has typed yet has none.
     private var emptyState: some View {
-        ScrollView {
-            // Use reusable EmptyStateView component with Astrid character
-            // No button needed - both phone and iPad now use bottom quick add bar
-            EmptyStateView(
-                message: getEmptyStateMessage(),
-                buttonTitle: nil,
-                buttonAction: nil
-            )
-            .frame(minHeight: UIScreen.main.bounds.height - 200) // Ensure scrollable for pull-to-refresh
-        }
-        .refreshable { await refreshFromPull() }
+        let ownLoad: FirstLoad? = isViewingFromFeatured ? (featuredLoadFailed ? .failed : .done)
+            : selectedListId == "search" && searchText.isEmpty ? .done : nil
+        return TaskListEmptyState(message: getEmptyStateMessage(), load: ownLoad, onRefresh: refreshFromPull)
     }
 
     /// Get contextual empty state message based on list type
@@ -1001,8 +996,10 @@ struct TaskListView: View {
             }
 
             featuredListTasks = mergedTasks
+            featuredLoadFailed = false
         } catch {
             featuredListTasks = []
+            featuredLoadFailed = true
         }
     }
 

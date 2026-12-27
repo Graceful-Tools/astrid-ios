@@ -1,0 +1,80 @@
+import AstridCore
+import Network
+import XCTest
+@testable import Astrid_App
+
+/// ADEV-1329: the core answers a pass the server refused with `fetched: false`, not with an error,
+/// and the app only looked for a rejected session among errors. The person kept seeing old tasks
+/// and was never asked to sign in again.
+@MainActor
+final class RejectedSessionSyncTests: XCTestCase {
+
+    private let stampKey = "last_sync_timestamp"
+    private var savedStamp: Any?
+
+    override func setUp() async throws {
+        savedStamp = UserDefaults.standard.object(forKey: stampKey)
+        UserDefaults.standard.removeObject(forKey: stampKey)
+    }
+
+    override func tearDown() async throws {
+        UserDefaults.standard.set(savedStamp, forKey: stampKey)
+    }
+
+    /// How many times a pass against `baseURL` asked for the session to be checked again.
+    private func rechecks(after baseURL: String) async throws -> Int {
+        var count = 0
+        let core = try CoreSession(cachePath: ":memory:", baseURL: baseURL,
+                                   credentials: CoreSearchFixture.NoCredentials(), background: false)
+        let sync = SyncManager(core: core, recheckSession: { count += 1 })
+        try await sync.performFullSync()
+        XCTAssertNil(sync.lastSyncDate)
+        return count
+    }
+
+    func testADEV1329_aPassTheServerRefusedRechecksTheSession() async throws {
+        let server = try await OneAnswerServer(status: "401 Unauthorized", body: #"{"error":"Unauthorized"}"#)
+        defer { server.stop() }
+        let count = try await rechecks(after: server.baseURL)
+        XCTAssertEqual(count, 1, "a rejected session never fetches again: the person has to sign in")
+    }
+
+    func testADEV1329_noNetworkAndAServerErrorDoNot() async throws {
+        let offline = try await rechecks(after: "http://127.0.0.1:9")
+        XCTAssertEqual(offline, 0, "offline is not signed out")
+
+        let server = try await OneAnswerServer(status: "500 Internal Server Error", body: #"{"error":"boom"}"#)
+        defer { server.stop() }
+        let broken = try await rechecks(after: server.baseURL)
+        XCTAssertEqual(broken, 0, "a broken server says nothing about the session")
+    }
+}
+
+/// A server on this machine that gives every request the same answer. The core has its own network
+/// stack, so `StubURLProtocol` cannot stand in for it.
+private final class OneAnswerServer: @unchecked Sendable {
+    private let listener: NWListener
+    var baseURL: String { "http://127.0.0.1:\(listener.port?.rawValue ?? 0)" }
+
+    init(status: String, body: String) async throws {
+        let answer = Data(("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\n"
+            + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)").utf8)
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        self.listener = listener
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                connection.send(content: answer, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        let ready = XCTestExpectation(description: "listening")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.start(queue: .global())
+        let waited = await XCTWaiter().fulfillment(of: [ready], timeout: 10)
+        guard waited == .completed else { throw URLError(.cannotConnectToHost) }
+    }
+
+    func stop() { listener.cancel() }
+}
