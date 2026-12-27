@@ -17,11 +17,60 @@ class SyncManager: ObservableObject {
     @Published var lastSyncDate: Date?
     @Published var hasCompletedInitialSync = false
 
-    private let lastSyncKey = "last_sync_timestamp"
-    private var core: CoreSession { AppCore.shared.session }
+    /// Whether this account has ever loaded on this device: the core's word, not `lastSyncDate`,
+    /// which knows nothing of the core's background passes (ADEV-1326).
+    @Published private(set) var hasLoadedOnce = false
 
-    private init() {
+    private let lastSyncKey = "last_sync_timestamp"
+    private let coreProvider: @MainActor () -> CoreSession
+    private var core: CoreSession { coreProvider() }
+
+    private convenience init() {
+        self.init(coreProvider: { AppCore.shared.session })
+    }
+
+    /// A sync manager on its own core — for tests. The app uses `shared`.
+    convenience init(core: CoreSession) {
+        self.init(coreProvider: { core })
+    }
+
+    private init(coreProvider: @escaping @MainActor () -> CoreSession) {
+        self.coreProvider = coreProvider
         lastSyncDate = UserDefaults.standard.object(forKey: lastSyncKey) as? Date
+        // A first guess, so an account that has loaded never flashes "loading"; the core corrects
+        // it at once. Builds before ADEV-1326 stamped passes that fetched nothing.
+        hasLoadedOnce = lastSyncDate != nil
+        _Concurrency.Task { await self.readFirstLoad() }
+    }
+
+    // MARK: - The first load
+
+    /// What an empty screen may say (ADEV-1326).
+    var firstLoad: FirstLoad {
+        .state(hasLoaded: hasLoadedOnce, isSyncing: isSyncing, attempted: hasCompletedInitialSync,
+               localOnly: ConnectionModeManager.shared.currentMode == .offlineOnly)
+    }
+
+    /// Ask the core again whether anything has loaded. Its background passes keep trying, and one
+    /// that finds an account with nothing in it announces no change. If nobody has tried yet, try.
+    func recheckFirstLoad() async {
+        await readFirstLoad()
+        guard !hasLoadedOnce, !hasCompletedInitialSync else { return }
+        try? await performFullSync(isUserInitiated: false)
+    }
+
+    /// Recheck for as long as an empty screen is waiting on the first load.
+    func watchFirstLoad() async {
+        while firstLoad != .done {
+            guard (try? await _Concurrency.Task.sleep(nanoseconds: 10_000_000_000)) != nil else { return }
+            await recheckFirstLoad()
+        }
+    }
+
+    private func readFirstLoad() async {
+        guard let last = try? await core.run(CoreCommand(kind: "outboxStats"), as: CoreLastPass.self) else { return }
+        let loaded = last.lastSync != nil
+        if hasLoadedOnce != loaded { hasLoadedOnce = loaded }
     }
 
     // MARK: - Passes
@@ -43,14 +92,17 @@ class SyncManager: ObservableObject {
         }
         guard !isSyncing else { return }
         isSyncing = true
+        var ran = true
         defer {
             isSyncing = false
-            // Mark as complete even on error, so a first launch offline does not block forever.
-            hasCompletedInitialSync = true
+            // Mark as complete even on error, so a first launch offline does not block forever. A
+            // pass that never ran settles nothing: the one it waited for is still loading.
+            if ran { hasCompletedInitialSync = true }
         }
 
+        let answer: SyncPassAnswer
         do {
-            try await core.run(CoreCommand(kind: "sync"))
+            answer = try await core.run(CoreCommand(kind: "sync"), as: SyncPassAnswer.self)
         } catch {
             switch SyncPassPolicy.outcome(of: error) {
             case .offline:
@@ -67,7 +119,14 @@ class SyncManager: ObservableObject {
             return
         }
 
+        ran = !answer.skipped
         await reloadAfterPass()
+        await readFirstLoad()
+        // Out of reach is an answer, not an error (ADEV-1326): nothing was fetched, so nothing synced.
+        guard answer.fetched else {
+            AppLog.debug("ℹ️ [SyncManager] Sync pass fetched nothing (skipped: \(answer.skipped))")
+            return
+        }
         guardDataIsolation()
 
         // Pictures for the people on screen, off the critical path.
@@ -129,6 +188,7 @@ class SyncManager: ObservableObject {
         TaskService.shared.clearCache()
         ListService.shared.clearCache()
         hasCompletedInitialSync = false
+        hasLoadedOnce = false
     }
 
     // MARK: - The background pass
@@ -137,6 +197,7 @@ class SyncManager: ObservableObject {
     func resetSyncState() {
         lastSyncDate = nil
         hasCompletedInitialSync = false
+        hasLoadedOnce = false
         UserDefaults.standard.removeObject(forKey: lastSyncKey)
         // The per-entity stamps the Swift sync kept; a signed-out device holds none of them.
         for key in ["last_task_sync_timestamp", "last_list_sync_timestamp",
