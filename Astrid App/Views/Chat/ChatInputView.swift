@@ -52,6 +52,7 @@ struct ChatInputView: View {
                 }
             )
         }
+        .task { await ChatService.shared.refreshAssistantChoice() }
     }
 
     private func sendChatMessage(content: String, type: Comment.CommentType, fileIds: [String]) {
@@ -64,6 +65,8 @@ struct ChatInputView: View {
                                                    useMarkdown: type != .TEXT)
         guard !drafts.isEmpty else { return }
 
+        // Taken once: the send and the answer after it must agree on who answers.
+        let device = OnDeviceAstrid.Device.current
         _Concurrency.Task {
             // Sent one at a time so they land in the order they were picked. Each is caught
             // on its own: one failure must not abandon the attachments behind it.
@@ -78,7 +81,8 @@ struct ChatInputView: View {
                         type: draft.type,
                         fileId: draft.fileId,
                         replyToId: replyingTo?.id,
-                        authorId: currentUserId
+                        authorId: currentUserId,
+                        askAstrid: device
                     )
                     if mentionMessageId == nil { mentionMessageId = sent.id }
                 } catch {
@@ -87,18 +91,11 @@ struct ChatInputView: View {
             }
             await MainActor.run { onCancelReply?() }
 
-            // Check if @Astrid was mentioned and we have on-device model selected
-            await handleOnDeviceAstridMention(content: content, messageId: mentionMessageId)
+            // The rule lives in the shared `OnDeviceAstrid`; it used to be inline here, which is
+            // why the Mac chat never answered at all (task 8dded037).
+            await OnDeviceAstrid.answerIfChosen(channelId: channelId, content: content, listId: listId,
+                                                messageId: mentionMessageId, device: device)
+            await ChatService.shared.refreshAssistantChoice()
         }
-    }
-
-    /// If the message is addressed to Astrid and the user has Apple FM selected, answer on device.
-    ///
-    /// The rule and the mention-stripping now live in the SHARED `OnDeviceAstrid` — they used to
-    /// be inline here, which is why the Mac chat never answered at all (task 8dded037). Keeping
-    /// one copy is what stops the two platforms drifting apart.
-    private func handleOnDeviceAstridMention(content: String, messageId: String?) async {
-        await OnDeviceAstrid.respondIfNeeded(channelId: channelId, content: content,
-                                             listId: listId, messageId: messageId)
     }
 }

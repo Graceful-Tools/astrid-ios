@@ -14,7 +14,7 @@ final class OnDeviceAstridTests: XCTestCase {
     private func reply(_ content: String, listId: String?,
                        chosen: Bool = true, available: Bool = true) -> OnDeviceAstrid.Reply {
         OnDeviceAstrid.reply(to: content, listId: listId,
-                             onDeviceChosen: chosen, onDeviceAvailable: available)
+                             device: .init(onDeviceChosen: chosen, onDeviceAvailable: available))
     }
 
     func testAnswersWhenMentionedInAListChannel() {
