@@ -81,8 +81,11 @@ final class ListPermissionsTests: XCTestCase {
         var l = list(ownerId: "u1", members: [("u2", "member"), ("u3", "viewer")], privacy: .PUBLIC)
         for type in ["copy_only", nil] {
             l.publicListType = type
-            XCTAssertFalse(ListPermissions.hasMessages(l, userId: "stranger"), "\(type ?? "no type")")
-            for person in ["u1", "u2", "u3"] {
+            // A viewer's seat is read-only: core and web count owner, admin and member as a role.
+            for person in ["stranger", "u3"] {
+                XCTAssertFalse(ListPermissions.hasMessages(l, userId: person), "\(person), \(type ?? "no type")")
+            }
+            for person in ["u1", "u2"] {
                 XCTAssertTrue(ListPermissions.hasMessages(l, userId: person), "\(person) has a role on it")
             }
         }
