@@ -192,7 +192,7 @@ final class AppCore: ObservableObject {
             return [.lists, .members]
         case .comments:
             return [.comments]
-        case .chat:
+        case .chat, .chatComputer:
             return [.chat]
         case .agentTyping:
             return [.comments, .chat]
@@ -257,9 +257,10 @@ final class AppCore: ObservableObject {
             if live {
                 // What happened while the stream was down reached no one: one pass catches up.
                 _Concurrency.Task { _ = try? await session.run(CoreCommand(kind: "sync")) }
+                ChatService.shared.streamDidReconnect()
             } else {
                 // Nobody will say a reply finished while nothing is listening.
-                ChatService.shared.typingAgent = [:]
+                ChatService.shared.streamDidDrop()
                 CommentService.shared.typingAgent = [:]
             }
         default:

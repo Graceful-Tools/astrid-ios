@@ -64,7 +64,10 @@ struct AgentHubView: View {
                 if capabilities.capabilities.integrations.customAgents {
                     customAgentsSection(layout: layout)
                 }
-                assistantModelSection
+                MessagesRunnerSection(model: model)
+                if !model.ownComputerAnswersMessages {
+                    assistantModelSection
+                }
 
                 AgentConnectionsSections(layout: layout, model: connections) { inbound in
                     flow = .add(inbound: inbound)

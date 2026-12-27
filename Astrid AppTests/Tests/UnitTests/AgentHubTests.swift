@@ -446,6 +446,10 @@ final class FakeAgentHubService: AgentHubServicing {
         return try updateModeResult.get()
     }
 
+    var computerResult: Result<ChatComputerStatus.Computer, Error> =
+        .success(.init(online: false, lastSeenAt: nil, name: nil))
+    func getMessagesComputer() async throws -> ChatComputerStatus.Computer { try computerResult.get() }
+
     func getAIAPIKeys() async throws -> AIAPIKeysResponse {
         keysReads += 1
         return try keysResult.get()

@@ -278,7 +278,8 @@ struct CommentSectionViewEnhanced: View {
             // New comment input (offline sync supported via optimistic updates)
             // Agent typing indicator
             if let typingName = agentTypingName {
-                AgentTypingIndicator(agentName: typingName)
+                AgentTypingIndicator(text: String(
+                    format: NSLocalizedString("mac.agent_thinking", comment: ""), typingName))
             }
 
             // When hideInput is true, input is handled externally (fixed position above keyboard)

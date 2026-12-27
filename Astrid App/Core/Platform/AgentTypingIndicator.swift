@@ -1,8 +1,32 @@
 import SwiftUI
 
-/// Bouncing dots typing indicator shown when an AI agent is processing
+/// The line under a conversation while an answer is on its way, the same on iPhone, iPad and Mac
+/// (ADEV-1286): dots while an agent is working, words alone while the person's computer is not.
+struct ChatStatusLineView: View {
+    let status: ChatStatusLine
+    @ThemedPalette private var palette
+
+    var body: some View {
+        Group {
+            if status.isWorking {
+                AgentTypingIndicator(text: status.text)
+            } else {
+                Text(status.text)
+                    .font(Theme.Typography.caption2())
+                    .foregroundColor(palette.textMuted)
+                    .padding(.horizontal, Theme.spacing12)
+                    .padding(.vertical, Theme.spacing8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("chat.status")
+    }
+}
+
+/// Bouncing dots, and what is being done.
 struct AgentTypingIndicator: View {
-    let agentName: String
+    let text: String
     @ThemedPalette private var palette
 
     @State private var dot1 = false
@@ -28,7 +52,7 @@ struct AgentTypingIndicator: View {
             }
             .frame(height: 16)
 
-            Text("\(agentName) is thinking...")
+            Text(text)
                 .font(Theme.Typography.caption2())
                 .foregroundColor(palette.textMuted)
         }

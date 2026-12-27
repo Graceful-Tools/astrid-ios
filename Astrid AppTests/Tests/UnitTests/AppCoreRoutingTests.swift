@@ -62,6 +62,7 @@ final class AppCoreRoutingTests: XCTestCase {
         XCTAssertEqual(AppCore.audiences(for: .list(id: "l1")), [.lists, .members])
         XCTAssertEqual(AppCore.audiences(for: .comments(taskId: "t1")), [.comments])
         XCTAssertEqual(AppCore.audiences(for: .chat(channelId: "c1")), [.chat])
+        XCTAssertEqual(AppCore.audiences(for: .chatComputer(channelId: "c1")), [.chat], "ADEV-1286")
         XCTAssertEqual(AppCore.audiences(for: .settings), [.lists])
         XCTAssertEqual(AppCore.audiences(for: .needsSync), [.tasks])
         XCTAssertEqual(AppCore.audiences(for: .notifications), [])

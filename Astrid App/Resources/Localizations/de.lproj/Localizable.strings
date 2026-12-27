@@ -922,6 +922,17 @@
 "chat.load_earlier" = "Load earlier messages";
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
+"chat.agent_working" = "%1$@ arbeitet…";
+"chat.computer.choice" = "Wer Nachrichten beantwortet";
+"chat.computer.connected" = "Verbunden. Dein Computer beantwortet Nachrichten.";
+"chat.computer.not_seen" = "Dein Computer hat sich nicht gemeldet. Prüfe, ob der Befehl läuft, und teste dann erneut.";
+"chat.computer.offline" = "Dein Computer scheint offline zu sein. Ich antworte, sobald er wieder da ist.";
+"chat.computer.own_note" = "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.";
+"chat.computer.server_note" = "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.";
+"chat.computer.step_install" = "Installiere Claude Code auf deinem Computer und melde dich dort mit deinem eigenen Abo an.";
+"chat.computer.step_run" = "Führe dort diesen Befehl aus und lass ihn laufen.";
+"chat.computer.step_test" = "Prüfe, ob dein Computer verbunden ist.";
+"chat.computer.waiting" = "Warten auf deinen Computer…";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";

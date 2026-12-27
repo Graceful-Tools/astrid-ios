@@ -16,6 +16,7 @@ import Combine
 protocol AgentHubServicing: AnyObject {
     func getAgentModes() async throws -> AgentModesResponse
     func updateAgentMode(agent: String, mode: AgentExecutionMode) async throws -> AgentModesResponse
+    func getMessagesComputer() async throws -> ChatComputerStatus.Computer
     func getAIAPIKeys() async throws -> AIAPIKeysResponse
     func saveAIAPIKey(serviceId: String, apiKey: String) async throws
     func testAIAPIKey(serviceId: String) async throws -> TestAPIKeyResponse
@@ -59,11 +60,20 @@ final class AgentHubModel: ObservableObject {
     /// When a connection last worked as each agent, by full address (ADEV-437, ADEV-442).
     @Published var lastWorkedAt: [String: String] = [:]
 
+    /// The person's own computer, once asked (ADEV-1286).
+    @Published var messagesComputer: ChatComputerStatus.Computer?
+
     let rows = AgentRuntimeRow.all
     private let service: AgentHubServicing
+    /// Told who answers Messages whenever the server says, so the next send already knows.
+    private let onMessagesMode: @MainActor (AgentExecutionMode?) -> Void
 
-    init(service: AgentHubServicing = RemoteResourceService.shared) {
+    init(service: AgentHubServicing = RemoteResourceService.shared,
+         onMessagesMode: @escaping @MainActor (AgentExecutionMode?) -> Void = {
+             ChatService.shared.rememberMessagesMode($0)
+         }) {
         self.service = service
+        self.onMessagesMode = onMessagesMode
     }
 
     // MARK: Derived state
@@ -117,6 +127,7 @@ final class AgentHubModel: ObservableObject {
         do {
             let response = try await service.getAgentModes()
             modes = response.modes
+            onMessagesMode(messagesMode)
             lastWorkedAt = response.lastWorkedAt ?? [:]
         } catch {
             loadErrorMessage = String(
@@ -161,26 +172,56 @@ final class AgentHubModel: ObservableObject {
     /// Optimistic write with rollback, exactly like the web: the row shows the new mode at once;
     /// a failed PUT restores whatever was there before (including "nothing").
     func setMode(_ mode: AgentExecutionMode, for row: AgentRuntimeRow) async {
-        let previous = modes[row.modeMailbox]
-        modes[row.modeMailbox] = mode
-        savingRowID = row.id
+        await setMode(mode, mailbox: row.modeMailbox, savingID: row.id)
+    }
+
+    private func setMode(_ mode: AgentExecutionMode, mailbox: String, savingID: String) async {
+        let previous = modes[mailbox]
+        modes[mailbox] = mode
+        savingRowID = savingID
         actionErrorMessage = nil
         defer { savingRowID = nil }
 
         do {
-            let response = try await service.updateAgentMode(agent: row.modeMailbox, mode: mode)
+            let response = try await service.updateAgentMode(agent: mailbox, mode: mode)
             modes = response.modes
+            onMessagesMode(messagesMode)
         } catch {
             if let previous {
-                modes[row.modeMailbox] = previous
+                modes[mailbox] = previous
             } else {
-                modes.removeValue(forKey: row.modeMailbox)
+                modes.removeValue(forKey: mailbox)
             }
             actionErrorMessage = String(
                 format: NSLocalizedString("settings.agents.save_failed", comment: ""),
                 AgentHubErrors.message(error)
             )
         }
+    }
+
+    // MARK: Who answers Messages (ADEV-1286)
+
+    /// Astrid's own mailbox, whose mode is who answers Messages.
+    nonisolated static let messagesMailbox = "astrid"
+
+    /// Nil when the server does not offer the choice: then there is nothing to draw.
+    var messagesMode: AgentExecutionMode? { modes[Self.messagesMailbox] }
+
+    /// The person's own computer answers, so Astrid's model has nothing to do with Messages.
+    var ownComputerAnswersMessages: Bool { messagesMode == .polling }
+
+    func selectMessages(_ ownership: AgentOwnership) async {
+        guard let current = messagesMode,
+              let mode = AgentOwnership.modeToWrite(selecting: ownership, current: current) else { return }
+        await setMode(mode, mailbox: Self.messagesMailbox, savingID: Self.messagesMailbox)
+    }
+
+    /// Ask whether the computer has checked in. Returns whether the server answered.
+    @discardableResult
+    func loadMessagesComputer() async -> Bool {
+        guard let computer = try? await service.getMessagesComputer() else { return false }
+        messagesComputer = computer
+        return true
     }
 
     // MARK: Provider keys ("Astrid runs it")
