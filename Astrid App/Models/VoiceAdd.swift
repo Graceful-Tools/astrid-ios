@@ -19,24 +19,18 @@ enum VoiceAdd {
         speechAvailable && enabled
     }
 
-    /// What the composer's trailing slot holds (ADEV-808). The mic and the add/send button share
-    /// one slot, as in WhatsApp: the mic while there is nothing to add or send, the + (quick add)
-    /// or send (comments) once there is. While listening it stays the stop button.
+    /// What quick add's trailing slot holds (ADEV-808). The mic and the + share one slot, as in
+    /// WhatsApp: the mic while there is nothing to add, the + once there is. While listening it
+    /// stays the stop button. A comment's mic has its own place, inside the field (ADEV-1351).
     enum TrailingControl: Equatable {
         case mic
         case submit
     }
 
-    static func trailingControl(
-        text: String,
-        hasAttachments: Bool = false,
-        micAvailable: Bool,
-        listening: Bool
-    ) -> TrailingControl {
+    static func trailingControl(text: String, micAvailable: Bool, listening: Bool) -> TrailingControl {
         guard micAvailable else { return .submit }
         if listening { return .mic }
-        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !hasAttachments
-        return empty ? .mic : .submit
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .mic : .submit
     }
 
     /// The quick-add field after dictation: what was already typed stays first (a `#list` typed
@@ -49,6 +43,29 @@ enum VoiceAdd {
         guard !spoken.isEmpty else { return typed }
         return kept.isEmpty ? spoken : kept + " " + spoken
     }
+}
+
+/// One dictation into a field that can be sent or edited while the mic is on (ADEV-1351). It knows
+/// what it last wrote, so any other text is the person's, and the dictation ends there: words still
+/// arriving must not refill a comment that was just sent.
+struct VoiceDictation: Equatable {
+    /// What was in the field when the mic was tapped.
+    let typed: String
+    private var written: String
+
+    init(typed: String) {
+        self.typed = typed
+        written = typed
+    }
+
+    /// The field with everything heard so far.
+    mutating func hear(_ transcript: String) -> String {
+        written = VoiceAdd.field(typed: typed, transcript: transcript)
+        return written
+    }
+
+    /// Is this text the dictation's own?
+    func wrote(_ text: String) -> Bool { text == written }
 }
 
 /// The running transcript of one dictation. A progressive transcriber sends guesses for the words
