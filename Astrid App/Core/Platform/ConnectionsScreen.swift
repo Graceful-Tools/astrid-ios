@@ -335,10 +335,48 @@ extension MintedOAuthClient: Identifiable {
     var id: String { clientId }
 }
 
+/// Makes a preset's client credentials and shows them, once. The one way a screen offers this: a
+/// button that minted by itself could forget to show the secret, and one did (ADEV-1315).
+struct TransportCredentialsButton: View {
+    let preset: OAuthClientPreset
+    let agent: String
+    var title = NSLocalizedString("settings.agents.webhook.create_credentials", comment: "")
+    /// Only the webhook settings also hand out a second secret to mention.
+    var needsWebhookSecret = false
+    @StateObject private var credentials = TransportCredentialsModel()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.spacing8) {
+            Button {
+                _Concurrency.Task { await credentials.mint(preset: preset, agent: agent) }
+            } label: {
+                HStack {
+                    Label(title, systemImage: "key.fill")
+                    if credentials.isMinting { ProgressView().controlSize(.small) }
+                }
+            }
+            .disabled(credentials.isMinting)
+            .accessibilityIdentifier("credentials.create.\(preset.rawValue)")
+            if let errorMessage = credentials.errorMessage {
+                Text(errorMessage).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
+            }
+            if credentials.requiresWebSession {
+                WebSessionRequiredRow()
+            }
+        }
+        .sheet(item: $credentials.minted) { minted in
+            TransportCredentialsSheet(minted: minted, needsWebhookSecret: needsWebhookSecret) {
+                credentials.minted = nil
+            }
+        }
+    }
+}
+
 /// The one-time reveal of a transport's client credentials, the same shape as Custom Agent
 /// registration's sheet so a secret is presented one way wherever it appears.
 struct TransportCredentialsSheet: View {
     let minted: MintedOAuthClient
+    var needsWebhookSecret = false
     let onDone: () -> Void
     @State private var copiedField: String?
 
@@ -360,10 +398,12 @@ struct TransportCredentialsSheet: View {
                         value: minted.clientSecret, fieldId: "clientSecret", copiedField: $copiedField, isSecret: true
                     )
                 }
-                Section {
-                    Text(NSLocalizedString("settings.agents.webhook.credentials_needs_both", comment: ""))
-                        .font(Theme.Typography.caption1())
-                        .foregroundStyle(.secondary)
+                if needsWebhookSecret {
+                    Section {
+                        Text(NSLocalizedString("settings.agents.webhook.credentials_needs_both", comment: ""))
+                            .font(Theme.Typography.caption1())
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .agentHubScreenChrome(NSLocalizedString("settings.agents.webhook.credentials_title", comment: ""))

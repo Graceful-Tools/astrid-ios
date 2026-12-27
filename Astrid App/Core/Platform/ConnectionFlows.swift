@@ -257,7 +257,6 @@ struct ConnectionStepsView: View {
     let agentRow: AgentRuntimeRow?
     @ObservedObject var hub: AgentHubModel
     @ObservedObject var connections: ConnectionsModel
-    @StateObject private var credentials = TransportCredentialsModel()
     @State private var key = ""
     @State private var openedAt = Date()
 
@@ -331,14 +330,10 @@ struct ConnectionStepsView: View {
                 } else if entry.method == "access-key",
                           let preset = entry.credential?.preset.flatMap(OAuthClientPreset.init(rawValue:)) {
                     Section {
-                        Button(ConnectionFlowCopy.text("make_key")) {
-                            let agent = mailbox ?? ConnectionCatalogRules.agentMailboxes(entry).first ?? "claude"
-                            _Concurrency.Task { await credentials.mint(preset: preset, agent: agent) }
-                        }
-                        .disabled(credentials.isMinting)
-                        if let error = credentials.errorMessage {
-                            Text(error).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
-                        }
+                        TransportCredentialsButton(
+                            preset: preset,
+                            agent: mailbox ?? ConnectionCatalogRules.agentMailboxes(entry).first ?? "claude",
+                            title: ConnectionFlowCopy.text("make_key"))
                     }
                 }
                 if let snippet = ConnectionCatalogRules.snippet(entry, origin: Constants.API.baseURL, mailbox: mailbox) {

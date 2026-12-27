@@ -64,6 +64,10 @@ struct MessagesRunnerSection: View {
                 .task { await model.loadMessagesComputer() }
             VStack(alignment: .leading, spacing: Theme.spacing8) {
                 step(2, "step_run")
+                // The command asks for these. The computer answers as Claude, as on web (ADEV-1315).
+                TransportCredentialsButton(preset: .ownComputer, agent: "claude")
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 CopyableCodeBlock(code: MessagesRunnerSection.command)
             }
             // The list otherwise starts the divider at the Copy button's label.

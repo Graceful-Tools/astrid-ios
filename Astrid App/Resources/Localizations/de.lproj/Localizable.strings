@@ -930,7 +930,7 @@
 "chat.computer.own_note" = "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.";
 "chat.computer.server_note" = "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.";
 "chat.computer.step_install" = "Installiere Claude Code auf deinem Computer und melde dich dort mit deinem eigenen Abo an.";
-"chat.computer.step_run" = "Führe dort diesen Befehl aus und lass ihn laufen.";
+"chat.computer.step_run" = "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.";
 "chat.computer.step_test" = "Prüfe, ob dein Computer verbunden ist.";
 "chat.computer.waiting" = "Warten auf deinen Computer…";
 

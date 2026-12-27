@@ -932,7 +932,7 @@
 "chat.computer.own_note" = "回覆需要較長時間，且僅在你的電腦開機時可用。使用你自己的 Claude 訂閱。";
 "chat.computer.server_note" = "幾秒內回覆。使用你的 API 金鑰。";
 "chat.computer.step_install" = "在你的電腦上安裝 Claude Code，並用你自己的訂閱登入。";
-"chat.computer.step_run" = "在電腦上執行此指令，並讓它保持執行。";
+"chat.computer.step_run" = "建立憑證，然後在那台電腦上執行此指令，並在提示時貼上。";
 "chat.computer.step_test" = "檢查你的電腦是否已連線。";
 "chat.computer.waiting" = "正在等待你的電腦…";
 
