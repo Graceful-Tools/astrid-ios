@@ -1,3 +1,4 @@
+import AstridCore
 import Foundation
 
 /// Whether an empty screen can be believed (ADEV-1326). An account that has never loaded on this
@@ -24,6 +25,8 @@ struct SyncPassAnswer: Decodable, Equatable {
     let fetched: Bool
     /// The pass never ran: another held the slot for the whole wait.
     let skipped: Bool
+    /// Why a pass that ran fetched nothing: no network, or a session the server refuses (ADEV-1329).
+    var failure: CoreFailure?
 }
 
 /// When the core last finished a pass, its own background ones included. Nil if none ever has.
