@@ -2,72 +2,61 @@
 //  Regression for task 8dded037 — Astrid must answer on device (Apple Intelligence) on Mac too.
 //
 //  The rule lived inline in iOS's chat input, so the Mac chat never ran it: with Apple Foundation
-//  Models chosen as the agent, @mentioning Astrid on Mac did nothing. It is shared now, and these
-//  pin the rule so the two platforms cannot answer differently.
+//  Models chosen as the agent, @mentioning Astrid on Mac did nothing. Both ask astrid-core's
+//  `astridReply` now (ADEV-1297), and these pin what the on-device model is asked, and when.
 
 import XCTest
 @testable import Astrid_App
 
 final class OnDeviceAstridTests: XCTestCase {
 
-    /// The on-device model answers exactly when the router picks it.
-    private func answersOnDevice(isOnDeviceModel: Bool, isAvailable: Bool,
-                                 content: String, listId: String?) -> Bool {
-        OnDeviceAstrid.responder(isOnDeviceModel: isOnDeviceModel, isAvailable: isAvailable,
-                                 content: content, listId: listId) == .onDevice
+    /// The answer with the on-device model chosen and ready, unless a test says otherwise.
+    private func reply(_ content: String, listId: String?,
+                       chosen: Bool = true, available: Bool = true) -> OnDeviceAstrid.Reply {
+        OnDeviceAstrid.reply(to: content, listId: listId,
+                             onDeviceChosen: chosen, onDeviceAvailable: available)
     }
 
     func testAnswersWhenMentionedInAListChannel() {
-        XCTAssertTrue(answersOnDevice(isOnDeviceModel: true, isAvailable: true,
-                                                   content: "@[Astrid](u1) what is due today?",
-                                                   listId: "list-1"))
+        XCTAssertEqual(reply("@[Astrid](u1) what is due today?", listId: "list-1"),
+                       .init(responder: .onDevice, prompt: "what is due today?"))
     }
 
     /// In a personal channel she is the only other participant, so every message is for her.
     func testAnswersEveryMessageInAPersonalChannel() {
-        XCTAssertTrue(answersOnDevice(isOnDeviceModel: true, isAvailable: true,
-                                                   content: "what is due today?", listId: nil))
-        XCTAssertTrue(answersOnDevice(isOnDeviceModel: true, isAvailable: true,
-                                                   content: "hello", listId: "my-tasks"))
+        XCTAssertEqual(reply("what is due today?", listId: nil),
+                       .init(responder: .onDevice, prompt: "what is due today?"))
+        XCTAssertEqual(reply("hello", listId: "my-tasks"), .init(responder: .onDevice, prompt: "hello"))
     }
 
     /// A message to other people in a list channel is not hers to answer.
     func testStaysQuietInAListChannelWithoutAMention() {
-        XCTAssertFalse(answersOnDevice(isOnDeviceModel: true, isAvailable: true,
-                                                    content: "morning all", listId: "list-1"))
+        XCTAssertEqual(reply("morning all", listId: "list-1"), .init(responder: .nobody, prompt: ""))
     }
 
     /// Another agent is selected — the on-device path must not answer over it.
     func testStaysQuietWhenTheOnDeviceModelIsNotSelected() {
-        XCTAssertFalse(answersOnDevice(isOnDeviceModel: false, isAvailable: true,
-                                                    content: "@[Astrid](u1) hi", listId: nil))
+        XCTAssertNotEqual(reply("@[Astrid](u1) hi", listId: nil, chosen: false).responder, .onDevice)
     }
 
     /// Selected but unavailable (older OS / unsupported hardware): stay quiet rather than fail.
     func testStaysQuietWhenTheModelIsUnavailable() {
-        XCTAssertFalse(answersOnDevice(isOnDeviceModel: true, isAvailable: false,
-                                                    content: "@[Astrid](u1) hi", listId: nil))
+        XCTAssertNotEqual(reply("@[Astrid](u1) hi", listId: nil, available: false).responder, .onDevice)
     }
 
     func testMentionIsCaseInsensitiveForTheMarkup() {
-        XCTAssertTrue(answersOnDevice(isOnDeviceModel: true, isAvailable: true,
-                                                   content: "@[astrid](u1) hi", listId: "list-1"))
+        XCTAssertEqual(reply("@[astrid](u1) hi", listId: "list-1").responder, .onDevice)
     }
 
     /// The model should read what a person would — not the mention markup.
-    func testStripsMentionMarkup() {
-        XCTAssertEqual(OnDeviceAstrid.plainMessage(from: "@[Astrid](user-123) what is due today?"),
-                       "what is due today?")
-    }
-
     func testStripsEveryMentionAndTrims() {
-        XCTAssertEqual(
-            OnDeviceAstrid.plainMessage(from: "  @[Astrid](u1) ping @[Bob](u2)  "),
-            "ping")
+        XCTAssertEqual(reply("  @[Astrid](u1) ping @[Bob](u2)  ", listId: "list-1").prompt, "ping")
     }
 
-    /// A bare mention leaves nothing to ask — the caller skips rather than prompting with "".
-    func testMentionOnlyMessageReducesToEmpty() {
-        XCTAssertTrue(OnDeviceAstrid.plainMessage(from: "@[Astrid](u1)").isEmpty)
+    /// A bare mention leaves nothing to ask, so nobody is prompted with "".
+    func testMentionOnlyMessageAsksNobody_ADEV1297() {
+        XCTAssertEqual(reply("@[Astrid](u1)", listId: "list-1"), .init(responder: .nobody, prompt: ""))
+        XCTAssertEqual(reply("@[Astrid](u1)", listId: "list-1", chosen: false),
+                       .init(responder: .nobody, prompt: ""))
     }
 }
