@@ -119,6 +119,15 @@ class ListService: ObservableObject {
         return lists
     }
 
+    /// A list was opened: when it is public and on the board of a project this account is not in,
+    /// read the board's own columns from it (ADEV-1349). Offline, the last ones read stay.
+    func readBoardColumns(ofOpened listId: String?) async {
+        guard let listId, let list = cachedLists[listId],
+              BoardColumnStates.comeFromTheList(list, projects: ProjectService.shared.projects),
+              (try? await core.run(PublicListCommands.open(listId: listId))) != nil else { return }
+        await reload()
+    }
+
     // MARK: - Writes
 
     /// Create a list — inside `projectId` when one is named, in the same request (AITD-680/681:

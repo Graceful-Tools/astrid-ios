@@ -90,6 +90,11 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// Per-list "Recently completed" window config. `nil` falls back to
     /// the legacy 24h default. See `RecentlyCompletedWindow.swift`.
     var recentlyCompletedWindow: RecentlyCompletedWindow?
+    /// The board's own columns, on a public list, for someone outside its project (web ADEV-1334,
+    /// core ADEV-1335). **nil means the server did not say**, which is what the list collection
+    /// always answers; `[]` means the board has none. Read through `BoardColumnStates`, where a held
+    /// project wins.
+    var boardStates: [ProjectCustomState]?
 
     enum Privacy: String, Codable {
         case PRIVATE, SHARED, PUBLIC
@@ -109,7 +114,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         case filterCompletion, filterDueDate, filterAssignee, filterAssignedBy
         case filterRepeating, filterPriority, filterInLists, filterHiddenStatuses
         case projectId, listType, statusRole, statusOrder
-        case statusDescription, statusCompleted, recentlyCompletedWindow
+        case statusDescription, statusCompleted, recentlyCompletedWindow, boardStates
     }
     
     var displayColor: String {
@@ -343,6 +348,8 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         statusDescription = try c.decodeIfPresent(String.self, forKey: .statusDescription)
         statusCompleted = try c.decodeIfPresent(Bool.self, forKey: .statusCompleted)
         recentlyCompletedWindow = try c.decodeIfPresent(RecentlyCompletedWindow.self, forKey: .recentlyCompletedWindow)
+        // Free-form on the server, like `Project.customStates`: junk must not fail the list.
+        boardStates = (try? c.decodeIfPresent([ProjectCustomState].self, forKey: .boardStates)) ?? nil
     }
 }
 
