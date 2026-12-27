@@ -50,6 +50,31 @@ struct ProjectCustomState: Codable, Equatable, Hashable {
     }
 }
 
+/// Where this client learns a board's own columns (ADEV-1349). The server sends projects only to
+/// their members, so for anyone else a public list brings the columns itself (`TaskList.boardStates`).
+///
+/// The board, the status menu and the row's pill get this from the core. This is the same lookup as
+/// its `board::custom_states_of`, for the two rules the app hands the columns to: a project's view
+/// and the Statuses filter.
+nonisolated enum BoardColumnStates {
+    /// A held project's columns, even when it has none; else those of the board's most recently
+    /// updated list that brought some. nil: this client has not been told.
+    static func of(projectId: String, projects: [Project], lists: [TaskList]) -> [ProjectCustomState]? {
+        if let held = projects.first(where: { $0.id == projectId }) { return held.customStates }
+        return lists
+            .filter { $0.projectId == projectId && $0.boardStates != nil }
+            .max { ($0.updatedAt ?? .distantPast, $0.id) < ($1.updatedAt ?? .distantPast, $1.id) }?
+            .boardStates
+    }
+
+    /// Must opening `list` read it on its own to learn its board's columns? Only a public list on a
+    /// board whose project is not held: the list collection never says.
+    static func comeFromTheList(_ list: TaskList, projects: [Project]) -> Bool {
+        guard list.privacy == .PUBLIC, let projectId = list.projectId else { return false }
+        return !projects.contains { $0.id == projectId }
+    }
+}
+
 let VIRTUAL_INBOX_COLUMN_ID = "__virtual_inbox__"
 let VIRTUAL_DONE_COLUMN_ID  = "__virtual_done__"
 

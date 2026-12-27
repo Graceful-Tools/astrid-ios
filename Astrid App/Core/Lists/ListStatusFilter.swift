@@ -85,8 +85,8 @@ enum ListStatusFilter {
 
     /// The columns `list`'s picker offers: its board's, when it is on one.
     static func columns(for list: TaskList, projects: [Project]) -> [Column] {
-        let board = list.projectId.flatMap { id in projects.first { $0.id == id } }
-        return columns(customStates: board?.customStates ?? [])
+        let states = list.projectId.flatMap { BoardColumnStates.of(projectId: $0, projects: projects, lists: [list]) }
+        return columns(customStates: states ?? [])
     }
 
     /// The picker's summary: "All states", the one state shown, or "2 of 5 states".

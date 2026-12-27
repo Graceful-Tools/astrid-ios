@@ -331,7 +331,9 @@ struct ProjectTasksView: View {
                 savedListIds: boardRows.answers[projectId]?.savedListIds,
                 lists: listService.lists, tasks: taskService.tasks, view: view, viewMode: viewMode,
                 defaultListId: boardRows.defaultListId(projectId: projectId),
-                customStates: project?.customStates, currentUserId: AuthManager.shared.userId,
+                customStates: BoardColumnStates.of(projectId: projectId, projects: ProjectService.shared.projects,
+                                                   lists: listService.lists),
+                currentUserId: AuthManager.shared.userId,
                 wide: false, now: Date())
         } catch {
             AppLog.debug("❌ [ProjectTasksView] projectView failed: \(error)")
