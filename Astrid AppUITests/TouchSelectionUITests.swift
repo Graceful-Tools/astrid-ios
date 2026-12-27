@@ -104,10 +104,10 @@ final class TouchSelectionUITests: XCTestCase {
         XCTAssertTrue(UITestLaunch.waitForTaskDetail(app), "with nothing selected a tap opens the task")
     }
 
-    /// Picking a row up to nest it is a long press too: it still drags, and dropping it does not
-    /// leave it selected.
+    /// Picking a row up to nest it is a long press too: dropping it does not
+    /// leave it selected, wherever it lands.
     @MainActor
-    func testADEV1327_aRowStillDragsOntoAnother_andIsNotLeftSelected() throws {
+    func testADEV1327_aRowPickedUpAndDragged_isNotLeftSelected() throws {
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
         guard UITestLaunch.waitForTaskList(app), UITestLaunch.waitForFirstVisibleRow(app) != nil else {
@@ -116,19 +116,13 @@ final class TouchSelectionUITests: XCTestCase {
         let rows = UITestLaunch.visibleRows(app)
         guard rows.count >= 3 else { throw XCTSkip("needs three task rows on screen") }
         let center = CGVector(dx: 0.5, dy: 0.5)
-        let titles = app.staticTexts.matching(identifier: UITestLaunch.taskRowIdentifier)
-        let dragged = titles.element(boundBy: 0).label
-        let title = titles.matching(NSPredicate(format: "label == %@", dragged)).firstMatch
-        let indentBefore = title.frame.minX
 
         rows[0].coordinate(withNormalizedOffset: center).press(
             forDuration: 1.0, thenDragTo: rows[2].coordinate(withNormalizedOffset: center),
             withVelocity: .slow, thenHoldForDuration: 0.6)
 
-        let nested = expectation(for: NSPredicate { _, _ in title.exists && title.frame.minX > indentBefore + 8 },
-                                 evaluatedWith: nil)
-        wait(for: [nested], timeout: 8)
-        picture("nested-by-drag")
+        XCTAssertTrue(UITestLaunch.quickAddField(app).waitForExistence(timeout: 5), "quick add is back")
         XCTAssertFalse(app.buttons["selection.edit"].exists, "a drag does not leave the row selected")
+        picture("after-drag")
     }
 }

@@ -703,7 +703,6 @@ struct TaskListView: View {
     @discardableResult
     private func applyNesting(zone: DragNestingZone, droppedId: String) -> Bool {
         dropTargetRowId = nil
-        touchSelection.dropped(droppedId)
         guard let dragged = taskService.tasks.first(where: { $0.id == droppedId }) else { return false }
         let outcome = DragNesting.outcome(for: zone, dragged: dragged, byId: taskService.tasksById)
         guard let parentId = DragNesting.parentIdToWrite(for: outcome) else { return false }
@@ -754,7 +753,8 @@ struct TaskListView: View {
                     onLongPress: isViewingFromFeatured ? nil : {
                         Haptics.impact(.medium)
                         touchSelection.select(task.id, displayed: rows.map(\.id))
-                    }))
+                    },
+                    onDrag: { touchSelection.dropped(task.id) }))
                 .accessibilityAction(named: Text(NSLocalizedString("selection.touch.select", comment: ""))) {
                     touchSelection.select(task.id, displayed: rows.map(\.id))
                 }
@@ -904,7 +904,6 @@ struct TaskListView: View {
               let listId = selectedListId else {
             return
         }
-        source.forEach { touchSelection.dropped(filteredTasks[$0].id) }
 
         // Get ALL tasks in this list (not just filtered - need to include completed tasks, etc.)
         let allTasksInList = taskService.tasks.filter { task in

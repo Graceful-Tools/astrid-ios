@@ -150,7 +150,7 @@ struct BulkQuickSetSheet: View {
             InlineAssigneePicker(label: NSLocalizedString("tasks.assignee", comment: ""),
                                  assigneeId: $assigneeId, taskListIds: common.listIds, taskId: nil,
                                  availableLists: listService.lists,
-                                 onSave: { [tasks] picked in await TouchSelection.setAssignee(picked, on: tasks) },
+                                 onSave: { [tasks] picked in TouchSelection.setAssignee(picked, on: tasks) },
                                  showLabel: false, emptyText: common.assigneeDiffers ? mixed : nil)
         }
         if offers(.dueDate) {
