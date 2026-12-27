@@ -25,6 +25,8 @@ struct RichTextInput: View {
     var onTimerTap: (() -> Void)? = nil    // Task detail only: timer in the send slot while input is empty
     /// Task detail only: the paperclip menu also offers to write a decision (ADEV-189).
     var onAskForDecision: (() -> Void)? = nil
+    /// Task detail only: the mic inside the field (ADEV-1351).
+    var offersVoice = false
     var focusReport: Binding<Bool>? = nil  // Reports the text field's focus to the host view
     /// Task detail only: the blue Reply, Reassign & Ready button above the input (ADEV-360).
     var handBack: ReplyHandBackHost? = nil
@@ -97,74 +99,84 @@ struct RichTextInput: View {
 
             // Main input row: [text field] [paperclip] [send]
             HStack(alignment: .bottom, spacing: Theme.spacing8) {
-                // Text input — standard visible TextEditor with placeholder
-                ZStack(alignment: .topLeading) {
-                    // Placeholder — offset to match TextEditor's natural text position
-                    if text.isEmpty {
-                        Text(placeholder)
-                            .font(Theme.Typography.body())
-                            .foregroundColor(placeholderColor)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .allowsHitTesting(false)
-                    }
+                // Text input — standard visible TextEditor with placeholder, and the mic
+                HStack(alignment: .bottom, spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        // Placeholder — offset to match TextEditor's natural text position
+                        if text.isEmpty {
+                            Text(placeholder)
+                                .font(Theme.Typography.body())
+                                .foregroundColor(placeholderColor)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .allowsHitTesting(false)
+                        }
 
-                    // Visible TextEditor — uses natural internal padding, cursor aligns with text
-                    TextEditor(text: $text)
-                        // Lets a UI test name the comment box (task 91a7e180).
-                        //
-                        // The suite asked for `app.textFields` with a `placeholderValue`
-                        // containing "comment", which could never match on two counts: this is a
-                        // TextEditor, which XCUITest exposes as a text VIEW, and the placeholder
-                        // above is a separate Text so `placeholderValue` is empty. Four tests
-                        // skipped with "Comment input field not found" — a sentence about the app
-                        // that was really about the query. Exactly the shape that once hid
-                        // quick-add, and fixed the same way.
-                        //
-                        // This is THE comment box on the task detail: the detail mounts it
-                        // through `.safeAreaInset(edge: .bottom)`. Two older TextEditors in
-                        // `TaskDetailViewNew` and `CommentSectionViewEnhanced` look like the
-                        // comment input and are not the one on screen — measured by marking each
-                        // placeholder and reading which one the accessibility tree showed.
-                        .accessibilityIdentifier(CommentInput.accessibilityIdentifier)
-                        .font(Theme.Typography.body())
-                        .foregroundColor(textColor)
-                        .tint(textColor)
-                        .focused($isFocused)
-                        .scrollContentBackground(.hidden)
-                        .onChange(of: text) { _, newValue in
-                            handleTextChange(newValue)
-                        }
-                        .onKeyPress(.upArrow) {
-                            guard showAutocomplete else { return .ignored }
-                            selectedIndex = selectedIndex <= 0 ? autocompleteItems.count - 1 : selectedIndex - 1
-                            return .handled
-                        }
-                        .onKeyPress(.downArrow) {
-                            guard showAutocomplete else { return .ignored }
-                            selectedIndex = selectedIndex >= autocompleteItems.count - 1 ? 0 : selectedIndex + 1
-                            return .handled
-                        }
-                        .onKeyPress(.tab) {
-                            guard showAutocomplete, autocompleteItems.indices.contains(selectedIndex) else { return .ignored }
-                            insertItem(autocompleteItems[selectedIndex])
-                            return .handled
-                        }
-                        .onKeyPress(.return) {
-                            if showAutocomplete, autocompleteItems.indices.contains(selectedIndex) {
+                        // Visible TextEditor — uses natural internal padding, cursor aligns with text
+                        TextEditor(text: $text)
+                            // Lets a UI test name the comment box (task 91a7e180).
+                            //
+                            // The suite asked for `app.textFields` with a `placeholderValue`
+                            // containing "comment", which could never match on two counts: this is a
+                            // TextEditor, which XCUITest exposes as a text VIEW, and the placeholder
+                            // above is a separate Text so `placeholderValue` is empty. Four tests
+                            // skipped with "Comment input field not found" — a sentence about the app
+                            // that was really about the query. Exactly the shape that once hid
+                            // quick-add, and fixed the same way.
+                            //
+                            // This is THE comment box on the task detail: the detail mounts it
+                            // through `.safeAreaInset(edge: .bottom)`. The older TextEditor in
+                            // `CommentSectionViewEnhanced` looks like the comment input and is not
+                            // the one on screen there. `TaskDetailViewNew` had another, which took
+                            // ADEV-808's mic with nobody seeing it, so ADEV-1351 deleted it.
+                            .accessibilityIdentifier(CommentInput.accessibilityIdentifier)
+                            .font(Theme.Typography.body())
+                            .foregroundColor(textColor)
+                            .tint(textColor)
+                            .focused($isFocused)
+                            .scrollContentBackground(.hidden)
+                            .onChange(of: text) { _, newValue in
+                                handleTextChange(newValue)
+                            }
+                            .onKeyPress(.upArrow) {
+                                guard showAutocomplete else { return .ignored }
+                                selectedIndex = selectedIndex <= 0 ? autocompleteItems.count - 1 : selectedIndex - 1
+                                return .handled
+                            }
+                            .onKeyPress(.downArrow) {
+                                guard showAutocomplete else { return .ignored }
+                                selectedIndex = selectedIndex >= autocompleteItems.count - 1 ? 0 : selectedIndex + 1
+                                return .handled
+                            }
+                            .onKeyPress(.tab) {
+                                guard showAutocomplete, autocompleteItems.indices.contains(selectedIndex) else { return .ignored }
                                 insertItem(autocompleteItems[selectedIndex])
                                 return .handled
                             }
-                            return .ignored
-                        }
-                        .onKeyPress(.escape) {
-                            guard showAutocomplete else { return .ignored }
-                            clearAutocomplete()
-                            return .handled
-                        }
+                            .onKeyPress(.return) {
+                                if showAutocomplete, autocompleteItems.indices.contains(selectedIndex) {
+                                    insertItem(autocompleteItems[selectedIndex])
+                                    return .handled
+                                }
+                                return .ignored
+                            }
+                            .onKeyPress(.escape) {
+                                guard showAutocomplete else { return .ignored }
+                                clearAutocomplete()
+                                return .handled
+                            }
+                    }
+                    .frame(minHeight: 36, maxHeight: 200)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    // Inside the box, at its right edge: the text wraps before it.
+                    if offersVoice {
+                        CommentMicButton(text: $text, onDictationEnded: { isFocused = true })
+                            .font(.system(size: 16))
+                            .frame(width: 36, height: 36)
+                            .disabled(isSubmitting)
+                    }
                 }
-                .frame(minHeight: 36, maxHeight: 200)
-                .fixedSize(horizontal: false, vertical: true)
                 .background(inputBackgroundColor)
                 .cornerRadius(Theme.radiusMedium)
                 .overlay(

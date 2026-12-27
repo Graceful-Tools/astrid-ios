@@ -12,10 +12,8 @@ import Foundation
 /// same: name the element, and let the test ask for it by name.
 ///
 /// Stamped on `RichTextInput`, which is what the task detail actually mounts through
-/// `.safeAreaInset(edge: .bottom)`. Two older TextEditors — one in `TaskDetailViewNew`, one in
-/// `CommentSectionViewEnhanced` — read like the comment input and are not the one on screen.
-/// That cost an hour: marking each placeholder and reading back which one the accessibility
-/// tree showed is what settled it.
+/// `.safeAreaInset(edge: .bottom)`. An older TextEditor in `CommentSectionViewEnhanced` reads like
+/// the comment input and is not the one on screen there.
 enum CommentInput {
     static let accessibilityIdentifier = "comment.field"
 }

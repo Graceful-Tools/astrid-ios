@@ -33,6 +33,9 @@ final class VoiceAddRecorder: ObservableObject {
 
     /// Whether this device can transcribe on device at all.
     static var isSupported: Bool {
+        #if DEBUG
+        if UITestSession.showsMic(arguments: ProcessInfo.processInfo.arguments) { return true }
+        #endif
         if #available(iOS 26, macOS 26, *) { return SpeechTranscriber.isAvailable }
         return false
     }
