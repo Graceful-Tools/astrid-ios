@@ -24,6 +24,8 @@ class ChatService: ObservableObject {
     @Published var hasMore: [String: Bool] = [:]
     /// channelId → the agent writing a reply there right now.
     @Published var typingAgent: [String: String] = [:]
+    /// channelId → where the person's open message there is, when their own computer answers it.
+    @Published private(set) var computerStatus: [String: ChatComputerStatus.Open] = [:]
 
     private var core: CoreSession { coreSource() }
     private let coreSource: () -> CoreSession
@@ -31,9 +33,27 @@ class ChatService: ObservableObject {
     /// When each channel was last asked of the server, so reopening a panel does not fetch twice.
     private var lastFetchTime: [String: Date] = [:]
 
-    init(core: @escaping () -> CoreSession = { AppCore.shared.session }, defaults: UserDefaults = .standard) {
+    private let computerSource: ((String) async throws -> ChatComputerStatus)?
+    private let isOnline: @MainActor () -> Bool
+    private let quietAfter: Duration
+    /// Channels a panel is showing, once for each panel.
+    private var openChannels: [String] = []
+    /// Channels whose "waiting" line is this device's own, drawn before the server has said.
+    private var expectingComputer: Set<String> = []
+    private var quietTimers: [String: _Concurrency.Task<Void, Never>] = [:]
+    /// The newest read of each channel's state; an older answer would bring an answered message back.
+    private var computerReads: [String: Int] = [:]
+
+    /// - Parameter quietAfter: how long "working" stays after its last start (API contract: 45 s).
+    init(core: @escaping () -> CoreSession = { AppCore.shared.session }, defaults: UserDefaults = .standard,
+         computer: ((String) async throws -> ChatComputerStatus)? = nil,
+         isOnline: @escaping @MainActor () -> Bool = { NetworkMonitor.shared.isConnected },
+         quietAfter: Duration = .seconds(45)) {
         coreSource = core
         self.defaults = defaults
+        computerSource = computer
+        self.isOnline = isOnline
+        self.quietAfter = quietAfter
     }
 
     // MARK: - Channels
@@ -124,7 +144,12 @@ class ChatService: ObservableObject {
         guard cachedMessages[channelId] != messages else { return }
         cachedMessages[channelId] = messages
         // A reply from an agent is the end of its typing, whatever the stream said.
-        if messages.last?.isFromAgent == true { typingAgent[channelId] = nil }
+        if messages.last?.isFromAgent == true {
+            let hadComputer = computerStatus[channelId] != nil
+            stopWaiting(channelId: channelId)
+            // Another message may still be open.
+            if hadComputer { _Concurrency.Task { await self.refreshComputer(channelId: channelId) } }
+        }
         NotificationCenter.default.post(name: .chatMessageDidSync, object: nil, userInfo: ["channelId": channelId])
     }
 
@@ -142,19 +167,120 @@ class ChatService: ObservableObject {
         case .chat(let channelId) where cachedMessages[channelId] != nil:
             _Concurrency.Task { await self.read(channelId: channelId) }
         case .agentTyping(let channelId?, _, let agentName, let active):
-            typingAgent[channelId] = active ? (agentName ?? "Agent") : nil
+            if active {
+                // Somebody is answering, so this device's guess that it waits is over.
+                if expectingComputer.remove(channelId) != nil { computerStatus[channelId] = nil }
+                typingAgent[channelId] = agentName ?? Brand.appName
+                hideWhenQuiet(channelId: channelId)
+            } else {
+                typingAgent[channelId] = nil
+            }
+        case .chatComputer(let channelId) where openChannels.contains(channelId):
+            _Concurrency.Task { await self.refreshComputer(channelId: channelId) }
         case .delivered(let delivery) where !delivery.undescribed:
             // The channels a delivery touched, of those a panel is showing (AITD-454).
             for channelId in delivery.channelIds where cachedMessages[channelId] != nil {
                 _Concurrency.Task { await self.read(channelId: channelId) }
             }
+            refreshOpenComputers()
         case .synced, .unknown, .delivered:
             for channelId in cachedMessages.keys {
                 _Concurrency.Task { await self.read(channelId: channelId) }
             }
+            refreshOpenComputers()
             refreshOutboxCounts()
         default:
             break
+        }
+    }
+
+    // MARK: - An answer on its way (ADEV-1286)
+
+    /// The one line under a conversation, on every platform.
+    func statusLine(channelId: String?) -> ChatStatusLine? {
+        guard let channelId else { return nil }
+        return ChatStatusLine(computer: computerStatus[channelId], typingAgent: typingAgent[channelId])
+    }
+
+    /// Keep a conversation's state current while it is on screen. Runs until it is cancelled.
+    ///
+    /// A computer going offline and a claim running out come from the clock and have no event, so
+    /// an open message is read again every 20 seconds (API contract).
+    func watchComputer(channelId: String) async {
+        openChannels.append(channelId)
+        defer { openChannels.firstIndex(of: channelId).map { _ = openChannels.remove(at: $0) } }
+        if isOwnComputerChosen { await refreshComputer(channelId: channelId) }
+        while !_Concurrency.Task.isCancelled {
+            try? await _Concurrency.Task.sleep(for: .seconds(20))
+            guard !_Concurrency.Task.isCancelled else { return }
+            if computerStatus[channelId] != nil { await refreshComputer(channelId: channelId) }
+        }
+    }
+
+    /// Ask the server where the person's open message is. A failed read keeps the last answer.
+    func refreshComputer(channelId: String) async {
+        let read = (computerReads[channelId] ?? 0) + 1
+        computerReads[channelId] = read
+        guard let answer = try? await readComputer(channelId: channelId),
+              computerReads[channelId] == read else { return }
+        // Nothing open yet, and this device has just sent something: the server has still to hear
+        // of it. The line it drew stays until the server knows, somebody answers, or it runs out.
+        if answer.enabled, answer.status == nil, expectingComputer.contains(channelId) { return }
+        expectingComputer.remove(channelId)
+        if computerStatus[channelId] != answer.status { computerStatus[channelId] = answer.status }
+    }
+
+    private func readComputer(channelId: String) async throws -> ChatComputerStatus {
+        if let computerSource { return try await computerSource(channelId) }
+        return try await core.run(ChatComputerStatus.command(channelId: channelId), as: ChatComputerStatus.self)
+    }
+
+    /// The conversations on screen, for someone whose own computer answers. Nobody else has a state.
+    private func refreshOpenComputers() {
+        guard isOwnComputerChosen else { return }
+        for channelId in Set(openChannels) {
+            _Concurrency.Task { await self.refreshComputer(channelId: channelId) }
+        }
+    }
+
+    /// The live stream is back: whatever moved meanwhile told no one.
+    func streamDidReconnect() { refreshOpenComputers() }
+
+    /// The live stream dropped: nobody will say a reply finished while nothing is listening.
+    func streamDidDrop() { typingAgent = [:] }
+
+    /// A message Astrid will answer was just sent: say so now, rather than when the server does.
+    /// Not while offline, when nobody has it yet.
+    private func expectAnswer(channelId: String, content: String, device: OnDeviceAstrid.Device) {
+        guard isOnline(), let source = channelForList.first(where: { $0.value == channelId })?.key else { return }
+        let listId = source.hasPrefix("virtual-chat:") ? nil : source
+        guard OnDeviceAstrid.reply(to: content, listId: listId, device: device).responder != .nobody else { return }
+        if !isOwnComputerChosen {
+            typingAgent[channelId] = Brand.appName
+        } else if computerStatus[channelId] == nil {
+            expectingComputer.insert(channelId)
+            computerStatus[channelId] = .init(state: .waiting, agentName: nil)
+        }
+        hideWhenQuiet(channelId: channelId)
+    }
+
+    /// Nothing more is coming: an answer, an error, or the message was taken back.
+    func stopWaiting(channelId: String) {
+        quietTimers.removeValue(forKey: channelId)?.cancel()
+        typingAgent[channelId] = nil
+        expectingComputer.remove(channelId)
+        computerStatus[channelId] = nil
+    }
+
+    /// Take down what this device drew on its own word, or a start nobody renewed.
+    private func hideWhenQuiet(channelId: String) {
+        quietTimers[channelId]?.cancel()
+        quietTimers[channelId] = _Concurrency.Task { [quietAfter] in
+            try? await _Concurrency.Task.sleep(for: quietAfter)
+            guard !_Concurrency.Task.isCancelled else { return }
+            self.quietTimers[channelId] = nil
+            self.typingAgent[channelId] = nil
+            if self.expectingComputer.remove(channelId) != nil { self.computerStatus[channelId] = nil }
         }
     }
 
@@ -194,6 +320,7 @@ class ChatService: ObservableObject {
         bucket.removeAll { $0.id == message.id }
         bucket.append(message)
         cachedMessages[channelId] = bucket
+        if let askAstrid { expectAnswer(channelId: channelId, content: content, device: askAstrid) }
         refreshOutboxCounts()
         return message
     }
@@ -202,6 +329,7 @@ class ChatService: ObservableObject {
     /// message not yet sent is not sent.
     func deleteMessage(id: String, channelId: String) async throws {
         cachedMessages[channelId]?.removeAll { $0.id == id }
+        if id.hasPrefix("temp_") { stopWaiting(channelId: channelId) }
         try await core.run(CoreCommand(kind: "forgetChatMessage", ["messageId": .value(id)]))
         refreshOutboxCounts()
     }
@@ -226,6 +354,12 @@ class ChatService: ObservableObject {
         hasMore = [:]
         typingAgent = [:]
         lastFetchTime = [:]
+        quietTimers.values.forEach { $0.cancel() }
+        quietTimers = [:]
+        expectingComputer = []
+        // An answer still on its way belongs to the person who left.
+        computerReads = computerReads.mapValues { $0 + 1 }
+        computerStatus = [:]
     }
 
     // MARK: - Agents
@@ -286,9 +420,37 @@ class ChatService: ObservableObject {
         defaults.set(settings.isOnDeviceModel, forKey: Self.onDeviceChosenKey)
     }
 
-    /// Hear the choice again when it may have changed, for the next send.
-    func refreshAssistantChoice() async {
+    private var ownComputerHeardAt: Date?
+    private static let ownComputerKey = "astrid_own_computer_chosen"
+
+    /// Whether the person chose "I run it" for Messages, as this device last heard, kept like the
+    /// on-device choice and for the same reason. Then their computer answers, and this device must
+    /// not (ADEV-1286).
+    var isOwnComputerChosen: Bool { defaults.bool(forKey: Self.ownComputerKey) }
+
+    /// Keep who answers Messages. Nil is a server that does not offer the choice: Astrid does.
+    func rememberMessagesMode(_ mode: AgentExecutionMode?) {
+        ownComputerHeardAt = Date()
+        let chosen = mode == .polling
+        guard chosen != isOwnComputerChosen else { return }
+        defaults.set(chosen, forKey: Self.ownComputerKey)
+        // Heard while a conversation is open: its state may be waiting to be read.
+        refreshOpenComputers()
+    }
+
+    /// Hear the choices again when they may have changed, for the next send.
+    ///
+    /// - Parameter force: something just showed that what this device knew is out of date.
+    func refreshAssistantChoice(force: Bool = false) async {
+        if force {
+            cachedAIAssistantSettings = nil
+            ownComputerHeardAt = nil
+        }
         _ = try? await getAIAssistantSettings()
+        if let heard = ownComputerHeardAt, Date().timeIntervalSince(heard) < aiAssistantSettingsTTL { return }
+        guard let modes = try? await core.run(CopilotCommands.modes(), as: AgentModesResponse.self).modes
+        else { return }
+        rememberMessagesMode(modes[AgentHubModel.messagesMailbox])
     }
 
     /// The user's AI assistant settings, from a short in-memory cache so the on-device-model gate
@@ -307,6 +469,8 @@ class ChatService: ObservableObject {
     func forgetAIAssistantSettings() {
         cachedAIAssistantSettings = nil
         defaults.removeObject(forKey: Self.onDeviceChosenKey)
+        ownComputerHeardAt = nil
+        defaults.removeObject(forKey: Self.ownComputerKey)
     }
 
     /// Update the user's AI-assistant settings, then refresh the short-lived cache.

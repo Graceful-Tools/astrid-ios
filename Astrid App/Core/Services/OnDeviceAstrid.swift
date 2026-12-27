@@ -44,8 +44,15 @@ enum OnDeviceAstrid {
 
         /// This device now. Read without waiting: a message is on its way out with it.
         @MainActor static var current: Device {
-            Device(onDeviceChosen: ChatService.shared.isOnDeviceAstridChosen,
-                   onDeviceAvailable: AppleFoundationModelService.shared.isAvailable)
+            now(chat: .shared, onDeviceAvailable: AppleFoundationModelService.shared.isAvailable)
+        }
+
+        /// "I run it" outranks the on-device model: the person's computer answers, so this device
+        /// must not (ADEV-1286). The question still goes to the server, which calls no provider
+        /// then, and answers after all if the person has since switched back on another device.
+        @MainActor static func now(chat: ChatService, onDeviceAvailable: Bool) -> Device {
+            Device(onDeviceChosen: chat.isOnDeviceAstridChosen && !chat.isOwnComputerChosen,
+                   onDeviceAvailable: onDeviceAvailable)
         }
     }
 
@@ -96,6 +103,10 @@ enum OnDeviceAstrid {
             logger.notice("On-device response posted to channel")
         } catch {
             logger.error("Failed to post on-device response: \(error.localizedDescription, privacy: .public)")
+            chat.stopWaiting(channelId: channelId)
+            // The server refuses an answer from here once "I run it" is chosen (409), which
+            // another device may have done since this one last heard.
+            await chat.refreshAssistantChoice(force: true)
         }
     }
 
@@ -103,12 +114,13 @@ enum OnDeviceAstrid {
     @MainActor
     private static func askServerInstead(channelId: String, prompt: String, messageId: String?,
                                          chat: ChatService) async {
-        guard let messageId else { return }
+        guard let messageId else { return chat.stopWaiting(channelId: channelId) }
         do {
             try await chat.requestServerAstridResponse(
                 channelId: channelId, messageId: messageId, content: prompt)
             logger.notice("Astrid handed off to the server")
         } catch {
+            chat.stopWaiting(channelId: channelId)
             logger.info("Server Astrid handoff unavailable: \(error.localizedDescription, privacy: .public)")
         }
     }

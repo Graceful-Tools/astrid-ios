@@ -60,7 +60,10 @@ struct MacAgentHubView: View {
                                        model: connections)
                     }
                 }
-                MacAssistantModelSection()
+                MessagesRunnerSection(model: model)
+                if !model.ownComputerAnswersMessages {
+                    MacAssistantModelSection()
+                }
                 AgentConnectionsSections(layout: layout, model: connections) { inbound in
                     flow = .add(inbound: inbound)
                 }

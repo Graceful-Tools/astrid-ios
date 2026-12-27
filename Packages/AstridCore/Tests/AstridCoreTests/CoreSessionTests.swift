@@ -111,6 +111,12 @@ final class CoreChangeTests: XCTestCase {
         XCTAssertEqual(CoreChange(json: #"{"change":"stream","live":true}"#), .stream(live: true))
     }
 
+    /// Unread, it was `unknown`, and every service read everything again on each step.
+    func testTheComputersStepsNameTheirChannel_ADEV1286() {
+        XCTAssertEqual(CoreChange(json: #"{"change":"chatComputer","channelId":"c"}"#),
+                       .chatComputer(channelId: "c"))
+    }
+
     /// AITD-454: a delivery names what it touched and carries the journal's counts.
     func testADeliveryReadsWithWhatItTouched_AITD454() {
         let json = #"{"change":"delivered","taskIds":["temp_1","t1"],"listIds":[],"commentTaskIds":["t9"],"channelIds":[],"undescribed":false,"pending":2,"running":1,"failed":0}"#
