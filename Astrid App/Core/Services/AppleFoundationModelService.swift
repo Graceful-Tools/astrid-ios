@@ -31,7 +31,7 @@ final class AppleFoundationModelService {
 
     /// Process a chat message directed at Astrid and generate a response.
     /// The model can read tasks and return structured actions (create/update/complete).
-    /// Returns the response text to post as Astrid, or nil if unavailable.
+    /// Returns the response text to post as Astrid, or nil if the model is unavailable or failed.
     func processChatMessage(_ message: String) async -> String? {
         #if canImport(FoundationModels)
         if #available(iOS 26, macOS 26, *) {
@@ -143,7 +143,9 @@ extension AppleFoundationModelService {
             return responseText
         } catch {
             logger.error("On-device chat processing failed: \(error.localizedDescription)")
-            return "I had trouble processing that on-device. Please try again."
+            // Only `respond` throws, so no action has run: the server can take the question over
+            // whole (`OnDeviceAstrid.askServerInstead`, ADEV-1303).
+            return nil
         }
     }
 

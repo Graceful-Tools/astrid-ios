@@ -32,6 +32,23 @@ enum OnDeviceAstrid {
         let prompt: String
     }
 
+    /// What this device can do about answering as Astrid. The core decides from it whether to
+    /// queue the question for the server, and this file whether to answer here, so one message is
+    /// sent and answered with the SAME value: two readings could disagree, and she would answer
+    /// twice or not at all.
+    nonisolated struct Device: Encodable, Equatable, Sendable {
+        /// The person chose the on-device model as their assistant.
+        let onDeviceChosen: Bool
+        /// The on-device model can run here.
+        let onDeviceAvailable: Bool
+
+        /// This device now. Read without waiting: a message is on its way out with it.
+        @MainActor static var current: Device {
+            Device(onDeviceChosen: ChatService.shared.isOnDeviceAstridChosen,
+                   onDeviceAvailable: AppleFoundationModelService.shared.isAvailable)
+        }
+    }
+
     private struct Request: Encodable {
         let kind = "astridReply"
         let content: String
@@ -40,12 +57,11 @@ enum OnDeviceAstrid {
         let onDeviceAvailable: Bool
     }
 
-    static func reply(to content: String, listId: String?,
-                      onDeviceChosen: Bool, onDeviceAvailable: Bool) -> Reply {
+    static func reply(to content: String, listId: String?, device: Device) -> Reply {
         do {
             return try CoreRules.ask(Request(content: content, listId: listId,
-                                             onDeviceChosen: onDeviceChosen,
-                                             onDeviceAvailable: onDeviceAvailable), as: Reply.self)
+                                             onDeviceChosen: device.onDeviceChosen,
+                                             onDeviceAvailable: device.onDeviceAvailable), as: Reply.self)
         } catch {
             // The core answers every well-formed request, and this one always is.
             logger.error("astrid-core refused astridReply: \(error.localizedDescription, privacy: .public)")
@@ -53,50 +69,43 @@ enum OnDeviceAstrid {
         }
     }
 
-    /// Full flow: decide, generate on device, and post the reply through ChatService (the canonical
-    /// entry point for anything that writes to a channel). Silent when it does not apply.
+    /// After a message is sent: answer it here when this device is the one to, and post the reply
+    /// through ChatService (the canonical entry point for anything that writes to a channel).
+    ///
+    /// `device` is the one the message was sent with. When the server is to answer, the core has
+    /// already queued the question with the message (ADEV-1303) and there is nothing to do.
+    ///
+    /// An answer made here is posted now or not at all: offline, or with the app closed first, it
+    /// is lost. It was made from the tasks as they were, and hours later it would answer a
+    /// conversation that has moved on, which is why the core's `postAgentResponse` is online only.
     @MainActor
-    static func respondIfNeeded(channelId: String, content: String, listId: String?,
-                                messageId: String? = nil) async {
-        // A failed settings fetch is not "she is not selected" — we simply do not know, and the
-        // server does, so let it decide rather than going quiet on a network blip.
-        let onDeviceChosen = (try? await ChatService.shared.getAIAssistantSettings())?.isOnDeviceModel ?? false
-
-        let reply = Self.reply(to: content, listId: listId, onDeviceChosen: onDeviceChosen,
-                               onDeviceAvailable:AppleFoundationModelService.shared.isAvailable)
-        switch reply.responder {
-        case .nobody:
-            return
-        case .server:
-            await handOffToServer(channelId: channelId, prompt: reply.prompt, messageId: messageId)
-        case .onDevice:
-            await answerOnDevice(channelId: channelId, prompt: reply.prompt)
-        }
-    }
-
-    @MainActor
-    private static func answerOnDevice(channelId: String, prompt: String) async {
-        guard let response = await AppleFoundationModelService.shared.processChatMessage(prompt) else {
+    static func answerIfChosen(
+        channelId: String, content: String, listId: String?, messageId: String?, device: Device,
+        chat: ChatService = .shared,
+        generate: (String) async -> String? = { await AppleFoundationModelService.shared.processChatMessage($0) }
+    ) async {
+        let reply = Self.reply(to: content, listId: listId, device: device)
+        guard reply.responder == .onDevice else { return }
+        guard let response = await generate(reply.prompt) else {
             logger.error("On-device processing returned no response")
+            await askServerInstead(channelId: channelId, prompt: reply.prompt, messageId: messageId, chat: chat)
             return
         }
         do {
-            try await ChatService.shared.postAgentResponse(channelId: channelId, content: response)
+            try await chat.postAgentResponse(channelId: channelId, content: response)
             logger.notice("On-device response posted to channel")
         } catch {
             logger.error("Failed to post on-device response: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    /// Ask the server to answer as Astrid, because this device cannot.
-    ///
-    /// Failure is deliberately quiet. Until the server ships its half (web task f0700542) this
-    /// call 404s, and the user sees exactly the silence they already saw — so the client half is
-    /// safe to ship first, and starts working on its own once the server deploys.
+    /// The model was chosen and ready, and gave no answer: the server is asked after all.
     @MainActor
-    private static func handOffToServer(channelId: String, prompt: String, messageId: String?) async {
+    private static func askServerInstead(channelId: String, prompt: String, messageId: String?,
+                                         chat: ChatService) async {
+        guard let messageId else { return }
         do {
-            try await ChatService.shared.requestServerAstridResponse(
+            try await chat.requestServerAstridResponse(
                 channelId: channelId, messageId: messageId, content: prompt)
             logger.notice("Astrid handed off to the server")
         } catch {

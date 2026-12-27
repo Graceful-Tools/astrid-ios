@@ -25,11 +25,16 @@ class ChatService: ObservableObject {
     /// channelId → the agent writing a reply there right now.
     @Published var typingAgent: [String: String] = [:]
 
-    private var core: CoreSession { AppCore.shared.session }
+    private var core: CoreSession { coreSource() }
+    private let coreSource: () -> CoreSession
+    private let defaults: UserDefaults
     /// When each channel was last asked of the server, so reopening a panel does not fetch twice.
     private var lastFetchTime: [String: Date] = [:]
 
-    init() {}
+    init(core: @escaping () -> CoreSession = { AppCore.shared.session }, defaults: UserDefaults = .standard) {
+        coreSource = core
+        self.defaults = defaults
+    }
 
     // MARK: - Channels
 
@@ -160,17 +165,22 @@ class ChatService: ObservableObject {
     /// - Parameter fileId: a file to carry. A temporary one is a file the person just picked,
     ///   staged by `AttachmentService`: the core copies it, uploads it, and sends the message once
     ///   the upload answers, all through its journal.
+    /// - Parameter askAstrid: what this device can do about answering as Astrid. The core then
+    ///   queues the question for the server with the message, when the server is the one to answer,
+    ///   so it outlives the app being closed (ADEV-1303). Nil asks nobody.
     func sendMessage(
         channelId: String,
         content: String,
         type: Comment.CommentType = .TEXT,
         fileId: String? = nil,
         replyToId: String? = nil,
-        authorId: String? = nil
+        authorId: String? = nil,
+        askAstrid: OnDeviceAstrid.Device? = nil
     ) async throws -> ChatMessage {
         var command = CoreCommand(kind: "sendChatMessage", [
             "channelId": .value(channelId), "content": .value(content), "type": .value(type.rawValue),
         ])
+        command.set("askAstrid", askAstrid)
         command.set("replyToId", replyToId)
         command.set("fileId", fileId)
         if let fileId, fileId.hasPrefix("temp_"),
@@ -258,11 +268,28 @@ class ChatService: ObservableObject {
 
     // MARK: - AI Assistant (on-device / agent response)
     //
-    // `getAIAssistantSettings` is called on every @Astrid send, so it is cached briefly to avoid a
-    // round-trip per message.
+    // The settings are refreshed on every send, so they are cached briefly to avoid a round-trip
+    // per message.
 
     private var cachedAIAssistantSettings: (value: AIAssistantSettings, fetchedAt: Date)?
     private let aiAssistantSettingsTTL: TimeInterval = 60
+    private static let onDeviceChosenKey = "astrid_on_device_chosen"
+
+    /// Whether the on-device model is the chosen assistant, as this device last heard. Kept across
+    /// launches because a message is sent with it: a send must not wait for the network, least of
+    /// all offline. Never heard is no, and the server decides.
+    var isOnDeviceAstridChosen: Bool { defaults.bool(forKey: Self.onDeviceChosenKey) }
+
+    /// Keep what the server said about the assistant.
+    func remember(_ settings: AIAssistantSettings) {
+        cachedAIAssistantSettings = (settings, Date())
+        defaults.set(settings.isOnDeviceModel, forKey: Self.onDeviceChosenKey)
+    }
+
+    /// Hear the choice again when it may have changed, for the next send.
+    func refreshAssistantChoice() async {
+        _ = try? await getAIAssistantSettings()
+    }
 
     /// The user's AI assistant settings, from a short in-memory cache so the on-device-model gate
     /// does not re-fetch on every keystroke.
@@ -272,13 +299,14 @@ class ChatService: ObservableObject {
             return cached.value
         }
         let settings = try await AstridAPIClient.shared.getAIAssistantSettings()
-        cachedAIAssistantSettings = (settings, Date())
+        remember(settings)
         return settings
     }
 
-    /// Invalidate the AI-assistant-settings cache (e.g., after the user changes the model).
-    func invalidateAIAssistantSettingsCache() {
+    /// Forget the assistant settings: they belong to the person signing out.
+    func forgetAIAssistantSettings() {
         cachedAIAssistantSettings = nil
+        defaults.removeObject(forKey: Self.onDeviceChosenKey)
     }
 
     /// Update the user's AI-assistant settings, then refresh the short-lived cache.
@@ -289,7 +317,7 @@ class ChatService: ObservableObject {
     ) async throws -> AIAssistantSettings {
         let settings = try await AstridAPIClient.shared.updateAIAssistantSettings(
             defaultAgentId: defaultAgentId, preferredService: preferredService)
-        cachedAIAssistantSettings = (settings, Date())
+        remember(settings)
         return settings
     }
 
@@ -300,13 +328,13 @@ class ChatService: ObservableObject {
         ]))
     }
 
-    /// Ask the server to answer as Astrid when this device cannot (task 9dce4c73).
-    func requestServerAstridResponse(channelId: String, messageId: String?, content: String) async throws {
-        var command = CoreCommand(kind: "requestAstridResponse", [
-            "channelId": .value(channelId), "content": .value(content),
-        ])
-        command.set("messageId", messageId)
-        try await core.run(command)
+    /// Ask the server to answer as Astrid after all, when this device was to and could not. For
+    /// that alone: a send asks for itself (`sendMessage(askAstrid:)`). `messageId` may still be
+    /// temporary; the core then asks once the message is delivered (ADEV-1303).
+    func requestServerAstridResponse(channelId: String, messageId: String, content: String) async throws {
+        try await core.run(CoreCommand(kind: "requestAstridResponse", [
+            "channelId": .value(channelId), "messageId": .value(messageId), "content": .value(content),
+        ]))
     }
 }
 
