@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers   // `.text` for the drag payload's UTType (task 4eb92ce1)
 
 struct TaskListView: View {
     @Environment(\.colorScheme) var colorScheme
@@ -763,13 +762,14 @@ struct TaskListView: View {
                 // pushed the row body past what the type-checker will solve.
                 .modifier(TaskRowNestingDrop(task: task,
                                              indent: rowIndent(for: task),
+                                             reorders: isManualSortEnabled,
                                              targetedRowId: $dropTargetRowId,
                                              insertionLineAboveId: $insertionLineAboveId,
                                              outdentBandRowId: $outdentBandRowId,
                                              draggingTaskId: $draggingTaskId,
                                              onDrop: applyNesting))
             }
-            .onMove(perform: moveTask)  // no swipe acts on a row (ADEV-1262, core D80)
+            .onMove(perform: reorder)  // no swipe acts on a row (ADEV-1262, core D80)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -895,6 +895,13 @@ struct TaskListView: View {
 
         // Check if list's sortBy is set to "manual"
         return list.sortBy == "manual"
+    }
+
+    /// Reorder only where the order is the person's own. Anywhere else the list still took every
+    /// drop as a move, did nothing with it, and the row under it never nested (ADEV-1342).
+    private var reorder: ((IndexSet, Int) -> Void)? {
+        guard isManualSortEnabled else { return nil }
+        return { moveTask(from: $0, to: $1) }
     }
 
     /// Handle task reordering via drag & drop
@@ -1151,10 +1158,10 @@ struct TaskListView: View {
 ///    nesting, promoting and outdenting were indistinguishable until after you let go.
 ///  · **`.dropDestination` inside a `List` does not reliably receive the event at all.** The
 ///    row's own handling swallows the higher-level modifier — the same defect that left the
-///    Mac's checkbox dead (652edb22) and its drag unable to start (83f45d49). `.onDrop` is
-///    the lower-level API that actually gets called, and the Mac has been on it since.
+///    Mac's checkbox dead (652edb22) and its drag unable to start (83f45d49). Nor does `.onDrop`,
+///    which works on the Mac: on iOS the list takes the drag first (ADEV-1342, `RowDropTarget`).
 ///
-/// So each outcome is now its own view with its own `.onDrop` and its own highlight, exactly
+/// So each outcome is now its own view with its own target and its own highlight, exactly
 /// as `MacRootView` does it: the row body nests, the line above promotes to top level, the
 /// leading band outdents one level.
 ///
@@ -1166,6 +1173,9 @@ struct TaskRowNestingDrop: ViewModifier {
     let task: Task
     /// The row's nesting indent, so the band covers the gutter it creates (4eb92ce1).
     let indent: CGFloat
+    /// The drag reorders the list: the targets stay down, because the list hears of a drag only
+    /// where no row takes it.
+    let reorders: Bool
     @Binding var targetedRowId: String?
     @Binding var insertionLineAboveId: String?
     @Binding var outdentBandRowId: String?
@@ -1177,12 +1187,10 @@ struct TaskRowNestingDrop: ViewModifier {
             // `.onDrag`, not `.draggable`: same reason the Mac switched. `.draggable` claims
             // the first touch as a possible drag and swallows the tap that opens the task.
             .onDrag {
-                draggingTaskId = task.id
+                if !reorders { draggingTaskId = task.id }
                 return NSItemProvider(object: task.id as NSString)
             }
-            .onDrop(of: [.text], isTargeted: hover($targetedRowId)) { providers in
-                receive(providers, zone: .onRow(task.id))
-            }
+            .overlay { if draggingTaskId != nil { target($targetedRowId, zone: .onRow(task.id)) } }
             .overlay {
                 if targetedRowId == task.id {
                     RoundedRectangle(cornerRadius: Theme.radiusMedium)
@@ -1204,9 +1212,7 @@ struct TaskRowNestingDrop: ViewModifier {
             // the target, and it is more generous here than on the Mac for that reason.
             .padding(.vertical, 7)
             .contentShape(Rectangle())
-            .onDrop(of: [.text], isTargeted: hover($insertionLineAboveId)) { providers in
-                receive(providers, zone: .betweenRows(above: task.id))
-            }
+            .overlay { target($insertionLineAboveId, zone: .betweenRows(above: task.id)) }
             // The line is the only thing describing this affordance, so it carries the words.
             .accessibilityLabel(NSLocalizedString("subtasks.promote_drop_target", comment: ""))
             .accessibilityIdentifier(SubtaskPromotion.dropTargetId)
@@ -1227,28 +1233,16 @@ struct TaskRowNestingDrop: ViewModifier {
                 }
                 .frame(width: DragNesting.outdentBandWidth(rowWidth: geo.size.width, indent: indent))
                 .contentShape(Rectangle())
-                .onDrop(of: [.text], isTargeted: hover($outdentBandRowId)) { providers in
-                    receive(providers, zone: .outdent)
-                }
+                .overlay { target($outdentBandRowId, zone: .outdent) }
                 .accessibilityLabel(NSLocalizedString("subtasks.outdent_drop_target", comment: ""))
         }
     }
 
-    /// Read the dragged id off the provider and resolve the drop through the shared rules.
-    /// Every target funnels through here so the three cannot disagree about cycles.
-    private func receive(_ providers: [NSItemProvider], zone: DragNestingZone) -> Bool {
-        guard let provider = providers.first else { return false }
-        _ = provider.loadObject(ofClass: NSString.self) { value, _ in
-            guard let droppedId = value as? String else { return }
-            DispatchQueue.main.async {
-                targetedRowId = nil
-                insertionLineAboveId = nil
-                outdentBandRowId = nil
-                draggingTaskId = nil    // the drag ended here; retire the lines
-                _ = onDrop(zone, droppedId)
-            }
-        }
-        return true
+    /// One outcome's target. Every one resolves its drop through the shared rules, so the three
+    /// cannot disagree about cycles.
+    private func target(_ lit: Binding<String?>, zone: DragNestingZone) -> RowDropTarget {
+        RowDropTarget(isTargeted: hover(lit), onDragEnded: { draggingTaskId = nil },
+                      onDrop: { droppedId in _ = onDrop(zone, droppedId) })
     }
 
     /// Hover binding for one target, matching the Mac's inline shape.
