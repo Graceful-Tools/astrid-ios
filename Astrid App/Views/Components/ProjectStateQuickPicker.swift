@@ -23,6 +23,10 @@ struct ProjectStateQuickPicker: View {
     /// — but `TaskDetailViewNew` keeps a `@State` copy taken when it opened, and without this
     /// the chips kept lighting the pre-move column and the buttons looked dead.
     var onTaskUpdated: ((Task) -> Void)? = nil
+    /// Several tasks on one board (ADEV-1327): `task` stands for them, no column is lit while they
+    /// are in different ones, and `onChoose` moves them all instead of this one.
+    var marksCurrent = true
+    var onChoose: ((ProjectBoardColumn) -> Void)? = nil
 
     /// The task's columns and which one it is in, from the core (AITD-461). Shared, so a picker
     /// opened again draws its last answer at once while the core is asked again.
@@ -35,7 +39,7 @@ struct ProjectStateQuickPicker: View {
         answer?.columns.map(\.column) ?? []
     }
 
-    private var currentColumnId: String? { answer?.current }
+    private var currentColumnId: String? { marksCurrent ? answer?.current : nil }
 
     /// What the core reads to answer: asked again whenever the task moves.
     private var askKey: String {
@@ -67,6 +71,7 @@ struct ProjectStateQuickPicker: View {
 
     private func move(to column: ProjectBoardColumn) {
         onMoved()
+        if let onChoose { return onChoose(column) }
         _Concurrency.Task {
             do {
                 // The task's own board, the core's move: nothing when it is already there,

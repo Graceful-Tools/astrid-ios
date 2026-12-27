@@ -1252,7 +1252,7 @@
 "selection.delete.message" = "Alle geselecteerde taken worden verwijderd.";
 "selection.delete.confirm" = "Verwijderen";
 "selection.touch.select" = "Selecteer";
-"selection.touch.complete" = "%d voltooien";
+"selection.touch.count" = "%d geselecteerd";
 "selection.touch.delete" = "%d verwijderen";
 "selection.touch.deselect_all" = "Alles deselecteren";
 "mac.delete_list_named" = "“%@” verwijderen";

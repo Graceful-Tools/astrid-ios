@@ -47,18 +47,22 @@ struct PriorityEditor: View {
 
     let selection: Task.Priority
     var layout: Layout = .detail
+    /// Several tasks whose priorities differ (ADEV-1327): no button reads as the current one.
+    var isMixed = false
     let onSelect: (Task.Priority) -> Void
+
+    private func isCurrent(_ priority: Task.Priority) -> Bool { !isMixed && selection == priority }
 
     var body: some View {
         HStack(spacing: layout.spacing) {
             ForEach(Self.options, id: \.self) { priority in
                 Button { onSelect(priority) } label: {
-                    PriorityFace(priority: priority, filled: selection == priority, layout: layout)
+                    PriorityFace(priority: priority, filled: isCurrent(priority), layout: layout)
                 }
                 .buttonStyle(.plain)
                 .priorityEditorHover(priority)
                 .accessibilityLabel(Text(priority.pickerTitle))
-                .accessibilityAddTraits(selection == priority ? .isSelected : [])
+                .accessibilityAddTraits(isCurrent(priority) ? .isSelected : [])
                 .frame(maxWidth: layout.fillsWidth ? .infinity : nil)
             }
         }

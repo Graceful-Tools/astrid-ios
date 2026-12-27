@@ -13,6 +13,11 @@ struct InlineDatePicker: View {
     /// Sizes the trigger to its content instead of filling the row, so Date, Time and Repeat can
     /// share one line in the task detail (Task 42013da7).
     var compact: Bool = false
+    /// What an empty date says instead of "No due date": several tasks whose dates differ.
+    var emptyText: String? = nil
+    /// The pick itself, for an owner that applies it to several tasks (ADEV-1327): each stores its
+    /// own date for the same pick.
+    var onPick: ((DueEditor.Pick) -> Void)? = nil
 
     @State private var showingPicker = false
 
@@ -37,7 +42,7 @@ struct InlineDatePicker: View {
                         // Words, not a bare calendar glyph: "no date" has to SAY so (42013da7).
                         // The slashed clock and repeat symbols stay — those are states you scan
                         // past, whereas an empty date is a thing you are being asked to fill in.
-                        Text(NSLocalizedString("picker.no_due_date", comment: "No due date"))
+                        Text(emptyText ?? NSLocalizedString("picker.no_due_date", comment: "No due date"))
                             .font(Theme.Typography.body())
                             .foregroundColor(palette.textMuted)
                             .lineLimit(1)
@@ -78,6 +83,7 @@ struct InlineDatePicker: View {
     /// date with no time as all-day (`saveDueDate`).
     private func choose(_ choice: DueEditor.Choice) {
         date = choice.date
+        onPick?(choice.pick)
         guard case .day = choice.pick else {
             showingPicker = false
             onSave?()

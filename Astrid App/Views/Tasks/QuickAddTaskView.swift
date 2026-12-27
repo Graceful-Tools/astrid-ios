@@ -1,30 +1,6 @@
 import AstridCore
 import SwiftUI
 
-/// Outer chrome for QuickAddTaskView.
-///
-/// Default (list view): a floating rounded card with a lift shadow and
-/// an 8pt side margin.
-///
-/// Board footer: flush — no corner radius, no shadow, no side margin —
-/// so the bar spans the full column width and sits flat against the
-/// column's bottom edge. The column's own `.clipShape` rounds the
-/// bottom corners.
-private struct QuickAddOuterChrome: ViewModifier {
-    let boardFooterStyle: Bool
-    func body(content: Content) -> some View {
-        if boardFooterStyle {
-            content
-        } else {
-            content
-                .cornerRadius(Theme.radiusLarge)
-                .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: -2)
-                .padding(.horizontal, 8)  // Match task row horizontal margins
-                .padding(.bottom, 0)      // Sit at bottom, SwiftUI handles keyboard avoidance
-        }
-    }
-}
-
 /// Quick add task view fixed at bottom (matching mobile web)
 /// Allows adding multiple tasks in a row
 struct QuickAddTaskView: View {
@@ -533,23 +509,9 @@ struct QuickAddTaskView: View {
             // already paints the white surface behind the footer.
             // A fill here would stack on the frame and look whiter.
             Color.clear
-        } else if effectiveTheme == .light {
-            // Light theme: Use thin material for glass effect
-            Rectangle()
-                .fill(Theme.LiquidGlass.secondaryGlassMaterial)
         } else {
-            containerBackgroundColor
+            QuickAddBarGround()
         }
-    }
-
-    private var containerBackgroundColor: Color {
-        // Dark: the footer chrome uses the header-bar tier so the
-        // floating add-task card matches the task-list header / the
-        // board chrome.
-        if effectiveTheme == .dark {
-            return Theme.Dark.headerBg
-        }
-        return Color.white.opacity(0.8)  // 20% transparent white (light & ocean)
     }
 
     private func addTask(navigateToDetails: Bool = false) {

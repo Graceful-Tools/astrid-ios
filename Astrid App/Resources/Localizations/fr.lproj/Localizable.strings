@@ -1268,7 +1268,7 @@
 "selection.delete.message" = "Toutes les tâches sélectionnées seront supprimées.";
 "selection.delete.confirm" = "Supprimer";
 "selection.touch.select" = "Sélectionner";
-"selection.touch.complete" = "Terminer %d";
+"selection.touch.count" = "Sélection : %d";
 "selection.touch.delete" = "Supprimer %d";
 "selection.touch.deselect_all" = "Tout désélectionner";
 "mac.delete_list_named" = "Supprimer « %@ »";

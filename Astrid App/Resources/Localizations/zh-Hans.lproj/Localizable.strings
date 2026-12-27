@@ -1252,7 +1252,7 @@
 "selection.delete.message" = "所选任务将全部删除。";
 "selection.delete.confirm" = "删除";
 "selection.touch.select" = "选择";
-"selection.touch.complete" = "完成 %d 项";
+"selection.touch.count" = "已选择 %d 项";
 "selection.touch.delete" = "删除 %d 项";
 "selection.touch.deselect_all" = "取消全选";
 "mac.delete_list_named" = "删除“%@”";
