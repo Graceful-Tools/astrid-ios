@@ -60,6 +60,17 @@ enum ListPermissions {
         access(list, userId: userId).hasExplicitRole
     }
 
+    /// Does this list have messages for this user (ADEV-1344)? Anyone with a role on it, and anyone
+    /// on a public list everyone may add to. Someone else's copy-only list has none: the server
+    /// refuses its channel, so nothing offers Messages there. Web's `userCanRequestListChatChannel`,
+    /// except that a list not loaded yet and a signed-out user (whom the panel asks to sign in) keep
+    /// them.
+    static func hasMessages(_ list: TaskList?, userId: String?) -> Bool {
+        guard let list, let userId else { return true }
+        let theirs = access(list, userId: userId)
+        return theirs.hasExplicitRole || theirs.canEditTasks
+    }
+
     /// May this user change the list's settings — name, image, defaults, filters, sharing?
     /// Owner or admin.
     static func canEditSettings(_ list: TaskList, userId: String?) -> Bool {

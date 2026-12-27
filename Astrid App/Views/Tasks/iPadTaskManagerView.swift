@@ -372,7 +372,15 @@ struct iPadTaskManagerView: View {
 
     /// Does the messages pane belong beside the list right now?
     private func showsMessagesPane(columns: Int) -> Bool {
-        iPadPaneLayout.showsMessages(columns: columns, viewMode: listViewMode, listId: selectedListId)
+        iPadPaneLayout.showsMessages(columns: columns, viewMode: listViewMode, listId: selectedListId,
+                                     hasMessages: ListPermissions.hasMessages(viewedList, userId: authManager.userId))
+    }
+
+    /// The list on screen: the public one being browsed, or one of the person's own.
+    private var viewedList: TaskList? {
+        isViewingFromFeatured
+            ? featuredList
+            : selectedListId.flatMap { id in listService.lists.first { $0.id == id } }
     }
 
     /// Shows the hidden messages pane, for the header's button; nil while the pane is on screen or
@@ -746,12 +754,9 @@ struct iPadTaskManagerView: View {
     /// and not the creator", so a user with no edit right on a shared list got an editable panel
     /// on iPad (ADEV-1034).
     private func shouldShowTaskAsReadOnly(task: Task) -> Bool {
-        let viewing = isViewingFromFeatured
-            ? featuredList
-            : selectedListId.flatMap { id in listService.lists.first { $0.id == id } }
-        return ListPermissions.isTaskDetailReadOnly(task, viewing: viewing, knownLists: listService.lists,
-                                                    isViewingFromFeatured: isViewingFromFeatured,
-                                                    isMyTasks: selectedListId == "my-tasks",
-                                                    userId: authManager.userId)
+        ListPermissions.isTaskDetailReadOnly(task, viewing: viewedList, knownLists: listService.lists,
+                                             isViewingFromFeatured: isViewingFromFeatured,
+                                             isMyTasks: selectedListId == "my-tasks",
+                                             userId: authManager.userId)
     }
 }

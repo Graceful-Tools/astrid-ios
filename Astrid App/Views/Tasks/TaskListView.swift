@@ -143,6 +143,8 @@ struct TaskListView: View {
         return ListPermissions.canOpenSettings(list, userId: AuthManager.shared.userId)
     }
 
+    private var hasMessages: Bool { ListPermissions.hasMessages(selectedList, userId: AuthManager.shared.userId) }
+
     /// Navigation title based on current view state
     private var navigationTitle: String {
         // If search is active, show search query
@@ -403,7 +405,8 @@ struct TaskListView: View {
             canOpenSettings: canShowListSettings,
             hasBoard: selectedList?.projectId != nil,
             onBoard: taskViewMode == .board,
-            messagesPinnedBeside: messagesArePinnedBeside)
+            messagesPinnedBeside: messagesArePinnedBeside,
+            hasMessages: hasMessages)
     }
 
     @ViewBuilder
@@ -431,7 +434,7 @@ struct TaskListView: View {
             ViewModeRotatorButton(
                 mode: $taskViewMode,
                 hasBoard: selectedList?.projectId != nil,
-                includesMessages: !messagesArePinnedBeside
+                includesMessages: hasMessages && !messagesArePinnedBeside
             )
         case .myTasksFilter:
             // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.

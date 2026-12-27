@@ -109,7 +109,9 @@ struct MacRootView: View {
     private var chatSource: MacChatSource? {
         MacChatSource.forSelection(selectedListId: selectedListId,
                                    myTasksId: Self.myTasksId, searchId: Self.searchId,
-                                   isRealList: currentRealList != nil, userId: auth.userId)
+                                   isRealList: currentRealList != nil
+                                       && ListPermissions.hasMessages(currentRealList, userId: auth.userId),
+                                   userId: auth.userId)
     }
 
     /// 3-column mode: wide content + a selection that HAS a channel → chat is a persistent right

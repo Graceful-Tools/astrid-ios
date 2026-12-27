@@ -94,6 +94,16 @@ final class iPadPaneLayoutTests: XCTestCase {
                                                     listId: nil))
     }
 
+    /// ADEV-1344: someone else's copy-only list has no messages, so no pane beside it or its board.
+    func testADEV1344_aListWithoutMessagesForThisPersonHasNoPane() {
+        for columns in [2, 3] {
+            for mode in [HeaderToggleSegment.list, .board] {
+                XCTAssertFalse(iPadPaneLayout.showsMessages(columns: columns, viewMode: mode,
+                                                            listId: "list-1", hasMessages: false))
+            }
+        }
+    }
+
     // MARK: widths
 
     /// Every pane in view has to add up to the screen, or a column gets clipped off the edge.
