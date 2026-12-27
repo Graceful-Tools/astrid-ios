@@ -125,4 +125,90 @@ final class TouchSelectionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["selection.edit"].exists, "a drag does not leave the row selected")
         picture("after-drag")
     }
+
+    /// ADEV-1342: a manually sorted list still reorders by drag, with no nesting target in the way.
+    @MainActor
+    func testADEV1342_aManuallySortedListStillReorders() throws {
+        app.launch()
+        try UITestLaunch.skipUnlessSignedIn(app)
+        guard UITestLaunch.waitForTaskList(app), UITestLaunch.waitForFirstVisibleRow(app) != nil else {
+            throw UITestFailure("Task list with rows not visible")
+        }
+        try sortMyTasks(from: "Auto", to: "Manual")
+        let rows = UITestLaunch.visibleRows(app)
+        guard rows.count >= 3 else { throw XCTSkip("needs three task rows on screen") }
+        let titles = app.staticTexts.matching(identifier: UITestLaunch.taskRowIdentifier)
+        let dragged = titles.element(boundBy: 0).label
+        let title = titles.matching(NSPredicate(format: "label == %@", dragged)).firstMatch
+        let before = title.frame
+        let center = CGVector(dx: 0.5, dy: 0.5)
+
+        rows[0].coordinate(withNormalizedOffset: center).press(
+            forDuration: 1.0, thenDragTo: rows[2].coordinate(withNormalizedOffset: center),
+            withVelocity: .slow, thenHoldForDuration: 0.6)
+        // Past the snap back a refused move makes.
+        RunLoop.current.run(until: Date().addingTimeInterval(4))
+        picture("after-reorder")
+        let after = title.frame
+        try sortMyTasks(from: "Manual", to: "Auto")
+        XCTAssertGreaterThan(after.minY, before.minY + 40, "\(dragged) moved down the list and stayed")
+        XCTAssertEqual(after.minX, before.minX, accuracy: 1, "and was not nested")
+    }
+
+    @MainActor
+    private func sortMyTasks(from: String, to: String) throws {
+        app.buttons["myTasksFilterButton"].tap()
+        let sort = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", from)).firstMatch
+        guard sort.waitForExistence(timeout: 5) else { throw UITestFailure("no sort picker showing \(from)") }
+        sort.tap()
+        let choice = app.buttons[to].firstMatch
+        guard choice.waitForExistence(timeout: 5) else { throw UITestFailure("the sort picker has no \(to)") }
+        choice.tap()
+        app.buttons["Done"].firstMatch.tap()
+        guard UITestLaunch.waitForFirstVisibleRow(app) != nil else { throw UITestFailure("no rows after sorting") }
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+    }
+
+    /// ADEV-1342: dropping a row on another makes it that row's subtask, so it is drawn indented;
+    /// dropping it on a row's leading edge takes it back out.
+    @MainActor
+    func testADEV1342_aRowDroppedOnAnother_becomesItsSubtask() throws {
+        app.launch()
+        try UITestLaunch.skipUnlessSignedIn(app)
+        guard UITestLaunch.waitForTaskList(app), UITestLaunch.waitForFirstVisibleRow(app) != nil else {
+            throw UITestFailure("Task list with rows not visible")
+        }
+        let rows = UITestLaunch.visibleRows(app)
+        guard rows.count >= 3 else { throw XCTSkip("needs three task rows on screen") }
+        let titles = app.staticTexts.matching(identifier: UITestLaunch.taskRowIdentifier)
+        let dragged = titles.element(boundBy: 0).label
+        let title = titles.matching(NSPredicate(format: "label == %@", dragged)).firstMatch
+        let indentBefore = title.frame.minX
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        picture("before-nesting")
+
+        rows[0].coordinate(withNormalizedOffset: center).press(
+            forDuration: 1.0, thenDragTo: rows[2].coordinate(withNormalizedOffset: center),
+            withVelocity: .slow, thenHoldForDuration: 0.6)
+
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline, !(title.exists && title.frame.minX > indentBefore + 8) {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        picture("after-nesting")
+        XCTAssertTrue(title.exists, "the dragged task is still in the list")
+        XCTAssertGreaterThan(title.frame.minX, indentBefore + 8, "\(dragged) is indented under its new parent")
+
+        let lastRow = UITestLaunch.visibleRows(app)[3]
+        title.coordinate(withNormalizedOffset: center).press(
+            forDuration: 1.0, thenDragTo: lastRow.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.6)),
+            withVelocity: .slow, thenHoldForDuration: 0.6)
+        let out = Date().addingTimeInterval(8)
+        while Date() < out, title.frame.minX > indentBefore + 1 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        picture("after-outdent")
+        XCTAssertEqual(title.frame.minX, indentBefore, accuracy: 1, "\(dragged) is back at top level")
+        XCTAssertTrue(UITestLaunch.quickAddField(app).exists, "and nothing is left selected")
+    }
 }
