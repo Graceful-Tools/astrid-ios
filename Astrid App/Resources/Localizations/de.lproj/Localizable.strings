@@ -1252,7 +1252,7 @@
 "selection.delete.message" = "Alle ausgewählten Aufgaben werden gelöscht.";
 "selection.delete.confirm" = "Löschen";
 "selection.touch.select" = "Auswählen";
-"selection.touch.complete" = "%d erledigen";
+"selection.touch.count" = "%d ausgewählt";
 "selection.touch.delete" = "%d löschen";
 "selection.touch.deselect_all" = "Auswahl aufheben";
 "mac.delete_list_named" = "„%@“ löschen";

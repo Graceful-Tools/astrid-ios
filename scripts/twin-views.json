@@ -13,7 +13,8 @@
         "ADEV-962: QuickAddTaskView's field reads the core's composer-field tokens (DS44), which exist for the comfortable (touch) density only; MacQuickAddBar is the compact row-shaped bar on the compact row tokens, and the core has no compact composer tokens for it to read",
         "ADEV-1004: MacQuickAddBar's list bar reads the core's compact composer-field tokens (DS45, at the numbers it drew), the compact twin of the comfortable ones QuickAddTaskView reads since ADEV-962; nothing changes on iOS",
         "ADEV-959: the iOS sheet's Who row draws the shared AssigneeEditor, the editor iOS task details and MacAssigneePicker draw; MacQuickAddBar's Who is MacDraftDefaultsPicker's menu, which offers the list's default as its own choice, so it has no checklist rows to change",
-        "ADEV-1149: the iOS sheet takes the theme's ground (pickerSheetGround); the Mac's choices open in a popover, which macOS draws on its own material, so there is no sheet ground to set"
+        "ADEV-1149: the iOS sheet takes the theme's ground (pickerSheetGround); the Mac's choices open in a popover, which macOS draws on its own material, so there is no sheet ground to set",
+        "ADEV-1327: the iOS bar's ground moved to QuickAddBarGround, which the touch selection bar shares; the look is unchanged, and the Mac selects with Shift and ⌘ and acts on the selection from its menus and keys, so it has no selection bar"
       ]
     },
     {
@@ -21,7 +22,7 @@
       "what": "a task's row in a list",
       "ios": ["Astrid App/Views/Tasks/TaskRowView.swift", "Astrid App/Views/Components/CompactTaskRow.swift"],
       "mac": ["Astrid Mac/Views/MacTaskRow.swift"],
-      "platform": ["ADEV-955: TaskRowView's haptics and copy go through the Platform shims so it compiles into the Mac target, the step before MacTaskRow can draw it; the row looks and acts the same on iOS", "ADEV-955: a board card's meta items are drawn by BoardCardMetaItemView, which MacBoardCard draws too; MacTaskRow draws no board meta, and nothing changes on iOS"]
+      "platform": ["ADEV-955: TaskRowView's haptics and copy go through the Platform shims so it compiles into the Mac target, the step before MacTaskRow can draw it; the row looks and acts the same on iOS", "ADEV-955: a board card's meta items are drawn by BoardCardMetaItemView, which MacBoardCard draws too; MacTaskRow draws no board meta, and nothing changes on iOS", "ADEV-1327: a long press on an iOS list row selects it, so the row has no menu there; the Mac selects with a click and keeps its right-click menu"]
     },
     {
       "pattern": "board",

@@ -18,8 +18,8 @@
     "staticThemeText": 26,
     "staticThemePriority": 0,
     "staticThemeColours": 300,
-    "hardcodedCopy": 73,
-    "uniqueHardcodedStrings": 64
+    "hardcodedCopy": 72,
+    "uniqueHardcodedStrings": 63
   },
   "mac": {
     "colourLiterals": 6,

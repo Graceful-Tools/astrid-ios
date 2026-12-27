@@ -1252,7 +1252,7 @@
 "selection.delete.message" = "Tutte le attività selezionate verranno eliminate.";
 "selection.delete.confirm" = "Elimina";
 "selection.touch.select" = "Seleziona";
-"selection.touch.complete" = "Completa %d";
+"selection.touch.count" = "Selezionate: %d";
 "selection.touch.delete" = "Elimina %d";
 "selection.touch.deselect_all" = "Deseleziona tutto";
 "mac.delete_list_named" = "Elimina “%@”";

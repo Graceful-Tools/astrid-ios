@@ -1252,7 +1252,7 @@
 "selection.delete.message" = "Все выбранные задачи будут удалены.";
 "selection.delete.confirm" = "Удалить";
 "selection.touch.select" = "Выбрать";
-"selection.touch.complete" = "Завершить: %d";
+"selection.touch.count" = "Выбрано: %d";
 "selection.touch.delete" = "Удалить: %d";
 "selection.touch.deselect_all" = "Снять выбор";
 "mac.delete_list_named" = "Удалить «%@»";

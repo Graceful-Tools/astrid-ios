@@ -1254,7 +1254,7 @@
 "selection.delete.message" = "선택한 모든 작업이 삭제됩니다.";
 "selection.delete.confirm" = "삭제";
 "selection.touch.select" = "선택";
-"selection.touch.complete" = "%d개 완료";
+"selection.touch.count" = "%d개 선택됨";
 "selection.touch.delete" = "%d개 삭제";
 "selection.touch.deselect_all" = "모두 선택 해제";
 "mac.delete_list_named" = "“%@” 삭제";

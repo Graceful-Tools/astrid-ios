@@ -2,9 +2,9 @@ import AstridCore
 import XCTest
 @testable import Astrid_App
 
-/// ADEV-750: selecting several tasks by touch on iPhone/iPad. "Select" sits in the row's
-/// long-press menu; while anything is selected a tap adds or removes a task, and with nothing
-/// selected a tap opens the task as it always did. No new control.
+/// ADEV-750, ADEV-1327: selecting several tasks by touch on iPhone/iPad. A long press selects;
+/// while anything is selected a tap adds or removes a task, and with nothing selected a tap opens
+/// the task as it always did. The bar that replaces quick add acts on the whole selection.
 final class TouchSelectionTests: XCTestCase {
     private let shown = ["a", "b", "c", "d"]
 
@@ -15,11 +15,13 @@ final class TouchSelectionTests: XCTestCase {
         XCTAssertFalse(s.isActive)
     }
 
-    func testADEV750_selectFromTheMenu_thenTapsAddAndRemove_untilEmpty() {
+    func testADEV750_aLongPressSelects_thenTapsAddAndRemove_untilEmpty() {
         var s = TouchSelection()
         s.select("b", displayed: shown)
         XCTAssertEqual(s.ids, ["b"])
         XCTAssertTrue(s.isActive)
+        s.select("b", displayed: shown)
+        XCTAssertEqual(s.ids, ["b"], "pressing a selected row again keeps it")
 
         XCTAssertEqual(s.tap("d", displayed: shown), .toggled)
         XCTAssertEqual(s.ids, ["b", "d"])
@@ -46,38 +48,90 @@ final class TouchSelectionTests: XCTestCase {
         XCTAssertEqual(s.ids, ["c"])
     }
 
-    func testADEV750_theMenuOffersSelectOnAnUnselectedRow_andTheActionsOnASelectedOne() {
+    func testADEV1327_aRowPickedUpAndDraggedIsNotLeftSelected_butASelectionOfSeveralIs() {
         var s = TouchSelection()
-        XCTAssertEqual(s.menu(for: "a"), [.select])
+        s.select("a", displayed: shown)
+        s.dropped("a")
+        XCTAssertFalse(s.isActive)
 
         s.select("a", displayed: shown)
         _ = s.tap("b", displayed: shown)
-        XCTAssertEqual(s.menu(for: "a"), [.complete(count: 2), .delete(count: 2), .deselectAll])
-        XCTAssertEqual(s.menu(for: "c"), [.select], "an unselected row still offers Select")
+        s.dropped("a")
+        XCTAssertEqual(s.ids, ["a", "b"])
+    }
+
+    func testADEV1327_deleteAlwaysWaitsForConfirmation_oneTaskIncluded() {
+        let rows = shown.map { TestHelpers.createTestTask(id: $0) }
+        var s = TouchSelection()
+        s.select("c", displayed: shown)
+        s.askToDelete(rows: rows)
+        XCTAssertEqual(s.pendingDelete.map(\.id), ["c"])
+        XCTAssertEqual(s.ids, ["c"], "nothing is deleted or deselected yet")
+
+        _ = s.tap("a", displayed: shown)
+        s.askToDelete(rows: rows)
+        XCTAssertEqual(s.pendingDelete.map(\.id), ["a", "c"], "in the order shown")
+        XCTAssertFalse(TouchSelection.deleteTitle(count: 1).contains("tasks.delete"))
+        XCTAssertTrue(TouchSelection.deleteTitle(count: 2).contains("2"))
+        XCTAssertTrue(TouchSelection.countLabel(3).contains("3"))
+    }
+
+    // MARK: the quick set's rules
+
+    func testADEV1327_theQuickSetShowsWhatEveryTaskShares() {
+        let due = Date(timeIntervalSince1970: 1_798_329_600)
+        let a = TestHelpers.createTestTask(id: "a", priority: .high, dueDateTime: due, assigneeId: "u1", listIds: ["x", "y"])
+        let b = TestHelpers.createTestTask(id: "b", priority: .high, dueDateTime: due, assigneeId: "u2", listIds: ["y", "z"])
+        let common = BulkQuickSet([a, b])
+        XCTAssertEqual(common.priority, .high)
+        XCTAssertEqual(common.due, due)
+        XCTAssertFalse(common.dueDiffers)
+        XCTAssertNil(common.assigneeId)
+        XCTAssertTrue(common.assigneeDiffers)
+        XCTAssertEqual(common.listIds, ["y"])
+    }
+
+    func testADEV1327_differentValuesReadAsMixed_andNoValueIsNotMixed() {
+        let a = TestHelpers.createTestTask(id: "a", priority: .low, dueDateTime: Date())
+        let b = TestHelpers.createTestTask(id: "b", priority: .high)
+        let common = BulkQuickSet([a, b])
+        XCTAssertNil(common.priority)
+        XCTAssertTrue(common.dueDiffers)
+        XCTAssertFalse(common.assigneeDiffers, "nobody holds either")
+    }
+
+    func testADEV1327_changingTheSharedListsKeepsTheOnesOnlySomeTasksAreOn() {
+        XCTAssertEqual(BulkQuickSet.listIds(of: ["x", "y"], shared: ["y"], chosen: ["z"]), ["x", "z"])
+        XCTAssertEqual(BulkQuickSet.listIds(of: ["y", "z"], shared: ["y"], chosen: ["z"]), ["z"])
+        XCTAssertEqual(BulkQuickSet.listIds(of: ["x", "y"], shared: ["y"], chosen: ["y"]), ["x", "y"])
+    }
+
+    func testADEV1327_projectStateIsOfferedOnlyForTasksOfOneProject() {
+        var one = TaskList(id: "l1", name: "One"); one.projectId = "p1"
+        var two = TaskList(id: "l2", name: "Two"); two.projectId = "p1"
+        var other = TaskList(id: "l3", name: "Other"); other.projectId = "p2"
+        let lists = [one, two, other]
+        let a = TestHelpers.createTestTask(id: "a", listIds: ["l1"])
+        let b = TestHelpers.createTestTask(id: "b", listIds: ["l2"])
+        let c = TestHelpers.createTestTask(id: "c", listIds: ["l3"])
+        XCTAssertEqual(BulkQuickSet.sharedProjectId([a, b], lists: lists), "p1")
+        XCTAssertNil(BulkQuickSet.sharedProjectId([a, c], lists: lists))
+        XCTAssertNil(BulkQuickSet.sharedProjectId([a, TestHelpers.createTestTask(id: "d")], lists: lists))
     }
 
     @MainActor
-    func testADEV750_theMenuSelects_deselects_andADeleteOfSeveralWaitsForConfirmation() {
-        let rows = shown.map { TestHelpers.createTestTask(id: $0) }
-        var s = TouchSelection()
-        s.perform(.select, on: "a", rows: rows)
-        s.perform(.select, on: "c", rows: rows)
-        XCTAssertEqual(s.ids, ["a", "c"])
-
-        s.perform(.delete(count: 2), on: "a", rows: rows)
-        XCTAssertEqual(s.pendingDelete.map(\.id), ["a", "c"], "two tasks: asked first, nothing deleted yet")
-        XCTAssertEqual(s.ids, ["a", "c"])
-
-        s.perform(.deselectAll, on: "a", rows: rows)
-        XCTAssertTrue(s.ids.isEmpty)
-        XCTAssertTrue(s.pendingDelete.isEmpty)
-    }
-
-    func testADEV750_menuTitlesResolveInEnglish() {
-        for item in [TouchSelection.MenuItem.select, .complete(count: 2), .delete(count: 2), .deselectAll] {
-            let title = item.title
-            XCTAssertFalse(title.hasPrefix("selection."), "\(title) must resolve to copy")
+    func testADEV1327_onePriorityReachesEveryTask_andATimedTaskKeepsItsTime() {
+        let rows = ["adev1327-a", "adev1327-b"].map { TestHelpers.createTestTask(id: $0) }
+        rows.forEach(TaskService.shared.adoptForTesting)
+        TouchSelection.setPriority(.high, on: rows)
+        for id in rows.map(\.id) {
+            XCTAssertEqual(TaskService.shared.tasks.first { $0.id == id }?.priority, .high, id)
         }
-        XCTAssertTrue(TouchSelection.MenuItem.complete(count: 3).title.contains("3"))
+
+        let nine = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date())!
+        let day = Calendar.current.date(byAdding: .day, value: 3, to: Date())!
+        let moved = DueEditor.choose(.day(day), date: nine, isAllDay: false)
+        XCTAssertEqual(moved?.date.map { Calendar.current.component(.hour, from: $0) }, 9)
+        XCTAssertEqual(moved?.isAllDay, false)
     }
 }
