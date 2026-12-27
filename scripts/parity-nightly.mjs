@@ -16,8 +16,8 @@
 // so a slow slide still adds up to a finding. A score cannot say what already differed on the
 // first night: those differences are found by looking at the pictures.
 //
-// A screen that had a score and is missing tonight, though its device ran, gets a task too, once until
-// it is captured again. So does a lost interaction, which has times for each side and no score. A device that captured nothing (a locked Mac) is a failed run instead.
+// The screens that had a score and are missing tonight, though their device ran (and parity-check.sh
+// took them twice), get one task between them, once until they are captured again. So does a lost interaction, which has times for each side and no score. A device that captured nothing (a locked Mac) is a failed run instead.
 //
 // The board hears about the first night, a night that filed something, and a failure that is new.
 // Ends with one RESULT: line, or prints nothing at all when --if-due and not due.
@@ -104,17 +104,26 @@ export function lostScreens(missing, scores) {
   return missing.filter(key => ran.has(key.split(' ')[0]));
 }
 
-export function lostTaskFor(screen, keys, failures, out) {
+/** One task for everything a night lost: screens lost together usually share a cause (ADEV-1321). */
+export function lostTaskFor(keys, failures, out) {
+  const screens = [...new Set(keys.map(screenOf))];
+  const screen = screens.join(', ');
   return {
     screen,
-    title: `The nightly parity check can't capture ${screen} any more`,
+    title: `[mac] The nightly parity check can't capture ${screen} any more`,
     description: [
-      `The nightly parity check (ADEV-1018) used to capture \`${screen}\` in the native app and on web. Tonight the same devices ran, and these pictures were not taken: ${keys.join(', ')}. Until they are, nobody sees that screen drift.`,
+      'NEEDS-MAC: the parity simulators, and tonight\'s result bundles.',
+      '',
+      `The nightly parity check (ADEV-1018) used to capture ${screens.map(name => `\`${name}\``).join(', ')} in the native app and on web. Tonight the same devices ran, and these pictures were not taken: ${keys.join(', ')}. Until they are, nobody sees that drift.`,
       '',
       ...(failures.length > 0 ? ['What failed tonight, on any screen:', '', ...failures.map(line => `- ${line}`), ''] : []),
-      'Usually the words or the control the capture looks for changed: fix it in astrid-ios `Astrid AppUITests/WebParityCaptureUITests.swift` (the Mac: `Astrid MacUITests/MacParityCaptureUITests.swift`). If the screen itself is broken, fix the screen. The `…-unreached` picture in the result bundle shows where it stopped.',
+      'Open the pictures of where it stopped first (`…-unreached`, `native-no-list-row`, `web-page-did-not-load`; `manifest.json` in each `…-captures` folder names them and gives the time).',
       '',
-      `Capture it again on the Mac, in astrid-ios: \`npm run parity:check -- --screens ${screen}\`. Tonight's results: \`${out}\`.`,
+      '- **Blank pages, or an app with no lists or tasks:** nothing was loading. Capture it again before changing anything.',
+      '- **The screen is there, and the capture looked for something else:** the words or the control changed. Fix it in astrid-ios `Astrid AppUITests/WebParityCaptureUITests.swift` (the Mac: `Astrid MacUITests/MacParityCaptureUITests.swift`).',
+      '- **The screen itself is broken:** fix the screen.',
+      '',
+      `Capture it again on the Mac, in astrid-ios: \`npm run parity:check -- --screens ${screens.join(',')}\`. Tonight's results: \`${out}\`.`,
     ].join('\n'),
     pictures: [],
   };
@@ -220,14 +229,14 @@ export async function nightly({ args, statePath, now, capture, file, post }) {
   const failures = output.split('\n').filter(line => line.includes(' — failed')).map(line => line.trim());
   const lost = [];
   state.lost = known;
-  for (const screen of new Set(fresh.map(screenOf))) {
-    const keys = fresh.filter(key => screenOf(key) === screen);
+  if (fresh.length > 0) {
+    const task = lostTaskFor(fresh, failures, out);
     try {
-      lost.push({ screen, id: await file(lostTaskFor(screen, keys, failures, out)) });
-      state.lost.push(...keys);
+      lost.push({ screen: task.screen, id: await file(task) });
+      state.lost.push(...fresh);
     } catch (error) {
-      console.log(`  could not file ${screen}: ${error.message}`);
-      unfiled.push(screen);
+      console.log(`  could not file ${task.screen}: ${error.message}`);
+      unfiled.push(task.screen);
     }
   }
 

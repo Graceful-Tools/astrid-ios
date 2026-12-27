@@ -150,6 +150,21 @@ test('ADEV-1018: a screen its device can no longer capture is filed once, whatev
   assert.equal(f.board.filed.length, 2);
 });
 
+// 2026-12-27: nothing loaded for two and a half minutes, and one cause became three tasks.
+test('ADEV-1321: a night that loses several screens files one task, naming them all', async () => {
+  const f = fixture();
+  await f.night(20, { 'iphone list': 80, 'iphone board': 70, 'iphone lists': 60, 'iphone lists-dark': 61, 'iphone mytasks': 50 });
+  await f.night(21, { 'iphone list': 80 }, { ok: false });
+  assert.equal(f.board.filed.length, 1);
+  const [task] = f.board.filed;
+  assert.match(task.title, /board, lists, mytasks/);
+  assert.match(task.description, /not taken: iphone board, iphone lists, iphone lists-dark, iphone mytasks\./);
+  assert.match(task.description, /--screens board,lists,mytasks`/);
+  assert.match(task.description, /^NEEDS-MAC:/);
+  await f.night(22, { 'iphone list': 80 }, { ok: false });
+  assert.equal(f.board.filed.length, 1);
+});
+
 // The interactions have no match score, so without this a lost one would never be missed.
 test('ADEV-1018: an interaction that is no longer captured is filed once too', async () => {
   const f = fixture();

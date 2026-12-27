@@ -41,8 +41,8 @@ check "--variants overrides both" 0 "ipad: .* \(dark-landscape\)$" --dry-run --v
 check "--variants takes a list" 0 "iphone: .* \(light, dark-landscape\)( without collapsed)?$" --dry-run --variants light,dark-landscape
 check "an unknown variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants sepia-landscape
 check "an empty variant is refused" 2 "RESULT: FAILED — --variants takes" --dry-run --variants light,,dark
-grep -q 'TEST_RUNNER_PARITY_VARIANTS' "$SCRIPT" \
-  || { echo "✗ parity-check.sh does not hand the variants to the test runner"; fail=1; }
+grep -q 'TEST_RUNNER_PARITY_VARIANTS' scripts/lib/parity-capture.sh \
+  || { echo "✗ parity-capture.sh does not hand the variants to the test runner"; fail=1; }
 # ADEV-1018 fourth slice: the project board, and --screens to run only some.
 check "every screen runs by default" 0 "Screens: list, details, board, settings, agents, sidebar, quickadd, options, assignee, due, time, repeat, lists, empty, mytasks, collapsed, opendetails, opensidebar$" --dry-run
 check "--screens picks screens" 0 "Screens: board, list$" --dry-run --screens board,list
@@ -191,6 +191,51 @@ grep -qx finished "$CALLS" || { echo "✗ stop_recording does not let the record
 if STUB_NEVER=1 record "start_recording UDID-1 '$TMP/film.mov'" >/dev/null; then
   echo "✗ a recording that never starts reads as started"; fail=1
 fi
+# ADEV-1321: a short outage lost three screens. What failed is taken once more, after the rest, and
+# only that. Fakes: an xcodebuild that logs its tests and fails the passes named in STUB_FAILS, an
+# exporter that does nothing, and a summary that names two failures (one test in two variants).
+cat > "$TMP/xcodebuild" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$CALLS"
+pass=first; case "$*" in *-retry.xcresult*) pass=retry ;; esac
+case " ${STUB_FAILS:-} " in *" $pass "*) exit 65 ;; esac
+STUB
+cat > "$TMP/summary" <<'STUB'
+#!/bin/bash
+pass=first; case "$2" in *-retry.xcresult) pass=retry ;; esac
+case " ${STUB_FAILS:-} " in *" $pass "*) ;; *) [ "$1" = failures ] || echo "3 passed, 0 skipped, 0 failed"; exit ;; esac
+[ "$1" = failures ] || { echo "1 passed, 0 skipped, 2 failed"; exit; }
+for ((i = 0; i < ${STUB_LOST:-1}; i++)); do echo "Parity/testLost$i() — failed - blank"; echo "Parity/testLost$i() — failed - blank, dark"; done
+STUB
+printf '#!/bin/bash\nexit 0\n' > "$TMP/export"
+chmod +x "$TMP/xcodebuild" "$TMP/summary" "$TMP/export"
+take() {  # take <label>: capture two tests; the run's lines, then what it holds failed
+  : > "$CALLS"
+  XCODEBUILD="$TMP/xcodebuild" XCRUN="$TMP/export" XCRESULT_SUMMARY="$TMP/summary" bash -uc "
+    PROJECT_DIR='$TMP' OUT_DIR='$TMP'; FAILED_DEVICES=()
+    source scripts/lib/parity-capture.sh
+    capture '$1' platform=x 'Astrid App' ocean '$TMP/$1-shots' -derivedDataPath dd '-only-testing:Astrid AppUITests/Parity/testLost0' '-only-testing:Astrid AppUITests/Parity/testKept'
+    echo \"failed: \${FAILED_DEVICES[*]:-none}\"" 2>&1
+}
+passes() { grep -c -- '-resultBundlePath' "$CALLS"; }
+out="$(STUB_FAILS= take iphone)"
+{ [ "$(passes)" -eq 1 ] && grep -qx 'failed: none' <<<"$out"; } || { echo "✗ a clean capture is taken twice: $out"; fail=1; }
+out="$(STUB_FAILS=first take iphone)"
+{ [ "$(passes)" -eq 2 ] && grep -qx 'failed: none' <<<"$out"; } || { echo "✗ a screen captured on the second try still fails: $out"; fail=1; }
+if grep -q ' — failed' <<<"$out"; then echo "✗ a screen captured on the second try is reported as failed"; fail=1; fi
+again="$(tail -1 "$CALLS")"
+grep -q -- '-derivedDataPath dd .*-only-testing:Astrid AppUITests/Parity/testLost0 ' <<<"$again" || { echo "✗ the second pass does not take the failed screen: $again"; fail=1; }
+if grep -q testKept <<<"$again"; then echo "✗ the second pass takes a screen that was captured"; fail=1; fi
+[ -d "$TMP/iphone-shots/retry" ] || { echo "✗ the second pass is not exported where the composer looks"; fail=1; }
+out="$(STUB_FAILS='first retry' take iphone)"
+{ [ "$(passes)" -eq 2 ] && grep -qx 'failed: iphone' <<<"$out" && grep -q 'testLost0() — failed' <<<"$out"; } \
+  || { echo "✗ a screen lost twice is not a failure: $out"; fail=1; }
+out="$(STUB_LOST=7 STUB_FAILS=first take iphone)"
+{ [ "$(passes)" -eq 1 ] && grep -qx 'failed: iphone' <<<"$out"; } || { echo "✗ a device that lost most screens is run again: $out"; fail=1; }
+out="$(STUB_FAILS=first take iphone-motion)"
+[ "$(passes)" -eq 1 ] || { echo "✗ a filmed run is taken again without its film"; fail=1; }
+grep -q 'lib/parity-capture.sh' "$SCRIPT" || { echo "✗ parity-check.sh does not use the retrying capture"; fail=1; }
+
 # ADEV-1018 tenth slice: a local core framework a pin behind drew an assignee picker with nobody in
 # it. Fakes: a check that passes once the rebuild has run, and a rebuild that says it ran.
 printf '#!/bin/bash\necho "RESULT: checked"\n[ -e "$BUILT" ]\n' > "$TMP/check-framework"
