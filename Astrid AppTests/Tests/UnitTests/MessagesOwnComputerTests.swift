@@ -178,6 +178,13 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
 
     // MARK: - The settings row
 
+    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.2 is the first that starts at
+    /// sign-in on Windows too, and a plain @1 could run an older copy already on the computer.
+    func testTheSetupCommandIsWebs_ADEV1316() {
+        XCTAssertEqual(MessagesRunnerSection.command,
+                       "npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install")
+    }
+
     func testTheRowIsOfferedOnlyWhenTheServerOffersIt_ADEV1286() async {
         let service = FakeAgentHubService()
         var heard: [AgentExecutionMode?] = []
