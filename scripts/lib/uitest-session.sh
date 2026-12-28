@@ -76,6 +76,13 @@ write_uitest_session() {
         fi
     fi
 
+    # The monkey stresses the offline app without a session, and says so in its RESULT line
+    # (ADEV-1390). Every other caller stops below.
+    if [[ -z "$cookie" && "${ASTRID_UITEST_SESSION_OPTIONAL:-}" == "1" ]]; then
+        rm -f "$SESSION_PLIST"
+        return 1
+    fi
+
     if [[ -z "$cookie" ]]; then
         # A hard stop, not a warning. Signed out, every test that needs an account skips
         # itself and the run still reports "✓ UI tests passed (28 passed, 36 skipped)" —
