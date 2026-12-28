@@ -124,34 +124,28 @@ final class CommentUITests: XCTestCase {
                        "Dragging down on the comment bar should put the keyboard away")
     }
 
-    // MARK: - The mic
+    // MARK: - The field
 
-    /// ADEV-1351: the mic is inside the comment box, at its right edge, and stays there beside
-    /// typed text. Asked of the running app because ADEV-808 put it on a comment bar nothing drew,
-    /// with every rule test green.
+    /// ADEV-1351: Jon had the comment mic removed, so the text runs to the paperclip; quick add
+    /// keeps its own. ADEV-1361: the paperclip is centred on the one-line field, now as tall as
+    /// quick add's.
     @MainActor
-    func testADEV1351_theMicIsInsideTheCommentBoxAtItsRightEdge() throws {
+    func testADEV1351_theCommentBoxHasNoMicAndQuickAddKeepsIts() throws {
         app.launchArguments += [UITestLaunch.micArgument]
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
 
-        let field = try UITestLaunch.openFirstTaskComment(app)
-        let mic = app.buttons["comment.voice"].firstMatch
-        let paperclip = app.descendants(matching: .any).matching(identifier: "comment.attachMenu").firstMatch
-        XCTAssertTrue(mic.waitForExistence(timeout: 5), "No mic in the comment box")
-        attach("ADEV-1351 mic in the empty comment box")
-        XCTAssertGreaterThanOrEqual(mic.frame.minX, field.frame.maxX - 1, "right of the text")
-        XCTAssertLessThan(mic.frame.maxX, paperclip.frame.minX, "inside the box, before the paperclip")
-        XCTAssertEqual(mic.frame.midY, field.frame.midY, accuracy: 4, "on the text's line")
+        XCTAssertTrue(app.buttons["quickAdd.voice"].firstMatch.waitForExistence(timeout: 15),
+                      "Quick add's mic was not part of the request")
+        attach("ADEV-1361 add-task field")
 
-        field.tap()
-        guard app.keyboards.element.waitForExistence(timeout: 10) else {
-            throw UITestFailure("Keyboard did not appear, so nothing could be typed")
-        }
-        field.typeText("Draft")
-        XCTAssertTrue(app.buttons["comment.send"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(mic.exists, "The mic stays, to add to what is typed")
-        attach("ADEV-1351 mic beside typed text")
+        let field = try UITestLaunch.openFirstTaskComment(app)
+        let paperclip = app.descendants(matching: .any).matching(identifier: "comment.attachMenu").firstMatch
+        XCTAssertTrue(paperclip.waitForExistence(timeout: 5))
+        attach("ADEV-1361 empty comment field")
+        XCTAssertFalse(app.buttons["comment.voice"].exists, "The comment box has no mic")
+        XCTAssertLessThan(paperclip.frame.minX - field.frame.maxX, 30, "Nothing sits between text and paperclip")
+        XCTAssertEqual(paperclip.frame.midY, field.frame.midY, accuracy: 2, "Centred on the text's line")
     }
 
     // MARK: - What must survive the dismissal

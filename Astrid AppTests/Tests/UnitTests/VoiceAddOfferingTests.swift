@@ -61,16 +61,6 @@ final class VoiceAddOfferingTests: XCTestCase {
                        "listening keeps the stop button, not the + the transcript would otherwise bring")
     }
 
-    // ADEV-1351: a comment's mic sits inside the field, so send stays reachable while it listens.
-    func test_ADEV1351_sendingOrEditingWhileListeningEndsTheDictation() {
-        var dictation = VoiceDictation(typed: "Note:")
-        XCTAssertEqual(dictation.hear("call"), "Note: call")
-        XCTAssertEqual(dictation.hear("call mom"), "Note: call mom", "a newer guess replaces the older one")
-        XCTAssertTrue(dictation.wrote("Note: call mom"))
-        XCTAssertFalse(dictation.wrote(""), "sent: the words still arriving must not refill the box")
-        XCTAssertFalse(dictation.wrote("Note: call mum"), "edited by hand")
-    }
-
     func test_ADEV1351_onlyAUITestRunDrawsTheMicWithoutSpeech() {
         XCTAssertTrue(UITestSession.showsMic(arguments: ["Astrid", "-uiTesting", "-uiTestMic"]))
         XCTAssertFalse(UITestSession.showsMic(arguments: ["Astrid", "-uiTestMic"]))

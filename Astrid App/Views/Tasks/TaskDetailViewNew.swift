@@ -588,7 +588,6 @@ struct TaskDetailViewNew: View {
                         },
                         onTimerTap: { showTimer = true },
                         onAskForDecision: isReadOnly ? nil : { showingDecisionComposer = true }, // ADEV-189
-                        offersVoice: true, // ADEV-1351
                         focusReport: $commentInputFocused,
                         handBack: .init(taskId: task.id, post: submitCommentFromRichInput) { task = $0; editedAssigneeId = $0.assigneeId } // ADEV-360
                     )
