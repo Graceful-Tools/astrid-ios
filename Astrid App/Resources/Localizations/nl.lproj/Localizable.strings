@@ -2034,6 +2034,14 @@
 "settings.agents_connections.api_description" = "Voor je eigen scripts en apps.";
 "settings.agents_connections.can_access_app" = "Heeft toegang tot %@";
 "settings.agents_connections.app_can_access" = "%@ heeft toegang tot";
+"agents.personal.cannot_edit_list" = "Je kunt taken in deze lijst niet wijzigen";
+"agents.personal.name" = "%2$@ van %1$@";
+"agents.personal.name_custom" = "Agent van %1$@";
+"agents.personal.name_custom_no_owner" = "Persoonlijke agent";
+"agents.personal.name_no_owner" = "Persoonlijke %1$@";
+"agents.personal.not_your_agent" = "Je kunt alleen je eigen agent toevoegen";
+"agents.personal.only_owner" = "Alleen %1$@ kan deze agent werk geven";
+"agents.personal.only_owner_no_name" = "Alleen de eigenaar kan deze agent werk geven";
 "agents.status.connected" = "Verbonden";
 "agents.status.not_connected" = "Niet verbonden";
 

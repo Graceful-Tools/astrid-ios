@@ -2034,6 +2034,14 @@
 "settings.agents_connections.api_description" = "用于你自己的脚本和应用。";
 "settings.agents_connections.can_access_app" = "可访问 %@";
 "settings.agents_connections.app_can_access" = "%@ 可访问";
+"agents.personal.cannot_edit_list" = "你无法更改此列表中的任务";
+"agents.personal.name" = "%1$@ 的 %2$@";
+"agents.personal.name_custom" = "%1$@ 的智能体";
+"agents.personal.name_custom_no_owner" = "个人智能体";
+"agents.personal.name_no_owner" = "个人 %1$@";
+"agents.personal.not_your_agent" = "你只能添加自己的智能体";
+"agents.personal.only_owner" = "只有 %1$@ 可以给此智能体分配工作";
+"agents.personal.only_owner_no_name" = "只有所有者可以给此智能体分配工作";
 "agents.status.connected" = "已连接";
 "agents.status.not_connected" = "未连接";
 

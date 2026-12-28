@@ -2036,6 +2036,14 @@
 "settings.agents_connections.api_description" = "用於你自己的指令碼和應用程式。";
 "settings.agents_connections.can_access_app" = "可存取 %@";
 "settings.agents_connections.app_can_access" = "%@ 可存取";
+"agents.personal.cannot_edit_list" = "你無法更改此清單中的任務";
+"agents.personal.name" = "%1$@ 的 %2$@";
+"agents.personal.name_custom" = "%1$@ 的代理";
+"agents.personal.name_custom_no_owner" = "個人代理";
+"agents.personal.name_no_owner" = "個人 %1$@";
+"agents.personal.not_your_agent" = "你只能新增自己的代理";
+"agents.personal.only_owner" = "只有 %1$@ 可以指派工作給此代理";
+"agents.personal.only_owner_no_name" = "只有擁有者可以指派工作給此代理";
 "agents.status.connected" = "已連接";
 "agents.status.not_connected" = "未連接";
 

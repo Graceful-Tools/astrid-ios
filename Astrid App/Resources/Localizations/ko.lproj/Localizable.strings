@@ -2036,6 +2036,14 @@
 "settings.agents_connections.api_description" = "내 스크립트와 앱용.";
 "settings.agents_connections.can_access_app" = "%@에 액세스 가능";
 "settings.agents_connections.app_can_access" = "%@이(가) 액세스 가능";
+"agents.personal.cannot_edit_list" = "이 목록의 작업을 변경할 수 없습니다";
+"agents.personal.name" = "%1$@의 %2$@";
+"agents.personal.name_custom" = "%1$@의 에이전트";
+"agents.personal.name_custom_no_owner" = "개인 에이전트";
+"agents.personal.name_no_owner" = "개인 %1$@";
+"agents.personal.not_your_agent" = "내 에이전트만 추가할 수 있습니다";
+"agents.personal.only_owner" = "이 에이전트에게 작업을 맡길 수 있는 사람: %1$@";
+"agents.personal.only_owner_no_name" = "소유자만 이 에이전트에게 작업을 맡길 수 있습니다";
 "agents.status.connected" = "연결됨";
 "agents.status.not_connected" = "연결 안 됨";
 

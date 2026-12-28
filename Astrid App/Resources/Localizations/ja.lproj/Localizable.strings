@@ -2034,6 +2034,14 @@
 "settings.agents_connections.api_description" = "自分のスクリプトやアプリ用。";
 "settings.agents_connections.can_access_app" = "%@にアクセスできる";
 "settings.agents_connections.app_can_access" = "%@がアクセスできる";
+"agents.personal.cannot_edit_list" = "このリストのタスクは変更できません";
+"agents.personal.name" = "%1$@の%2$@";
+"agents.personal.name_custom" = "%1$@のエージェント";
+"agents.personal.name_custom_no_owner" = "個人用エージェント";
+"agents.personal.name_no_owner" = "個人用%1$@";
+"agents.personal.not_your_agent" = "追加できるのは自分のエージェントだけです";
+"agents.personal.only_owner" = "このエージェントに作業を依頼できるのは%1$@だけです";
+"agents.personal.only_owner_no_name" = "このエージェントに作業を依頼できるのは所有者だけです";
 "agents.status.connected" = "接続済み";
 "agents.status.not_connected" = "未接続";
 

@@ -2050,6 +2050,14 @@
 "settings.agents_connections.api_description" = "Para tus propios scripts y apps.";
 "settings.agents_connections.can_access_app" = "Puede acceder a %@";
 "settings.agents_connections.app_can_access" = "%@ puede acceder a";
+"agents.personal.cannot_edit_list" = "No puedes cambiar las tareas de esta lista";
+"agents.personal.name" = "%2$@ de %1$@";
+"agents.personal.name_custom" = "Agente de %1$@";
+"agents.personal.name_custom_no_owner" = "Agente personal";
+"agents.personal.name_no_owner" = "%1$@ personal";
+"agents.personal.not_your_agent" = "Solo puedes añadir tu propio agente";
+"agents.personal.only_owner" = "Solo %1$@ puede dar trabajo a este agente";
+"agents.personal.only_owner_no_name" = "Solo su propietario puede dar trabajo a este agente";
 "agents.status.connected" = "Conectado";
 "agents.status.not_connected" = "No conectado";
 
