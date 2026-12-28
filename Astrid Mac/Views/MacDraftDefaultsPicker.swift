@@ -22,14 +22,14 @@ import SwiftUI
 struct MacAssigneeChoice: Identifiable, Equatable {
     let id: String
     let label: String
-    /// False for an agent with no connection (the core's `isAssignable`, ADEV-1123).
+    /// False for an agent that cannot be given the task (the core's `isAssignable`, ADEV-1123).
     var isAssignable = true
+    /// Why not, from the shared row (`AssigneeRow.whyNot`).
+    var whyNot: String? = nil
 
     /// The row's words. A menu row has no second line, so an agent that cannot be picked says why
     /// beside its name.
-    var menuLabel: String {
-        isAssignable ? label : "\(label) · \(NSLocalizedString(AssigneeRow.notConnectedKey, comment: "Not connected"))"
-    }
+    var menuLabel: String { whyNot.map { "\(label) · \($0)" } ?? label }
 }
 
 /// The pure half — what the picker offers and what it calls the default.

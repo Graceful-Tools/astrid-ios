@@ -931,16 +931,18 @@
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
 "chat.agent_working" = "%1$@ is working…";
+"chat.computer.agent_note" = "Replies take longer, and only while your computer is on. Uses your own %1$@ plan.";
 "chat.computer.choice" = "Who answers Messages";
 "chat.computer.connected" = "Connected. Your computer answers Messages.";
+"chat.computer.install_agent" = "On your computer, install %1$@ and sign in to it with your own plan.";
+"chat.computer.model_note" = "Uses Claude Opus. To use another model, add --model sonnet to the end of the command.";
 "chat.computer.not_seen" = "Your computer hasn't checked in. Make sure the command is running, then test again.";
 "chat.computer.offline" = "Your computer looks offline. I'll answer when it's back.";
-"chat.computer.own_note" = "Replies take longer, and only while your computer is on. Uses your own Claude plan.";
 "chat.computer.server_note" = "Replies in seconds. Uses your API key.";
-"chat.computer.step_install" = "On your computer, install Claude Code and sign in to it with your own plan.";
 "chat.computer.step_run" = "Create credentials, then run this command on that computer and paste them when it asks.";
 "chat.computer.step_test" = "Check that your computer is connected.";
 "chat.computer.waiting" = "Waiting for your computer…";
+"chat.computer.which_agent" = "Which agent";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";
@@ -1577,6 +1579,9 @@
 "reminders.triage.caught_up" = "All caught up";
 "reminders.triage.done" = "Done";
 "chat.hide_messages" = "Hide messages";
+"chat.messages_service.note" = "Your organization runs %1$@ here for everyone, so there's nothing to set up.";
+"chat.messages_service.offline" = "%1$@ isn't answering right now. Your message will wait until it can.";
+"chat.messages_service.waiting" = "Waiting for %1$@…";
 "chat.show_messages" = "Show messages";
 "tasks.wont_do" = "Won't do";
 "tasks.reopen" = "Reopen";
@@ -2040,6 +2045,14 @@
 "settings.agents_connections.api_description" = "For your own scripts and apps.";
 "settings.agents_connections.can_access_app" = "Can access %@";
 "settings.agents_connections.app_can_access" = "%@ can access";
+"agents.personal.cannot_edit_list" = "You can't change tasks in this list";
+"agents.personal.name" = "%1$@'s %2$@";
+"agents.personal.name_custom" = "%1$@'s agent";
+"agents.personal.name_custom_no_owner" = "Personal agent";
+"agents.personal.name_no_owner" = "Personal %1$@";
+"agents.personal.not_your_agent" = "You can only add your own agent";
+"agents.personal.only_owner" = "Only %1$@ can give work to this agent";
+"agents.personal.only_owner_no_name" = "Only its owner can give work to this agent";
 "agents.status.connected" = "Connected";
 "agents.status.not_connected" = "Not connected";
 

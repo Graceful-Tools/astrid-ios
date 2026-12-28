@@ -183,6 +183,11 @@ enum BuiltInModel: String, CaseIterable {
         /// When a connection of the user last worked as each agent, keyed by the agent's full
         /// address (ADEV-437). Read by core's row status (ADEV-442); absent from older servers.
         var lastWorkedAt: [String: String]? = nil
+        /// `service` when the server's organization answers Messages for everyone; `modes` then has
+        /// no choice for it (ADEV-1388).
+        var messagesAnsweredBy: String? = nil
+
+        var serviceAnswersMessages: Bool { messagesAnsweredBy == ChatComputerStatus.service }
     }
 
     struct UpdateAgentModeRequest: Codable, Equatable {

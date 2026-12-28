@@ -25,9 +25,10 @@ enum MacAssigneeOptions {
     /// everyone by name; a member whose record never hydrated is not offered.
     @MainActor
     static func question(for task: Task) -> AssigneeQuestion {
-        AssigneeQuestion(listIds: taskListMembershipIdsInOrder(task),
-                         agents: AssignableAgents.shared.agents,
-                         currentUser: AuthManager.shared.currentUser)
+        let listIds = taskListMembershipIdsInOrder(task)
+        return AssigneeQuestion(listIds: listIds,
+                                agents: AssignableAgents.shared.offered(on: listIds),
+                                currentUser: AuthManager.shared.currentUser)
     }
 
     /// The picker's rows from the core's answer: only the SHAPING is the Mac's — the "no one"
@@ -44,7 +45,8 @@ enum MacAssigneeOptions {
         }
         return rows(answer, currentUserId: nil).compactMap { row in
             row.userId.map {
-                MacAssigneeChoice(id: $0, label: row.displayName, isAssignable: row.isAssignable)
+                MacAssigneeChoice(id: $0, label: row.displayName, isAssignable: row.isAssignable,
+                                  whyNot: row.whyNot)
             }
         }
     }

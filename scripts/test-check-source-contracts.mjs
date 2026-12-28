@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { vendored } from './core/vendor-strings.mjs'
 import { coreWordViolations, LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules, twinViolations } from './check-source-contracts.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -401,6 +402,14 @@ test('ADEV-1222 agents-page-words-are-core flags a word that differs or is missi
   assert.deepEqual(check().map((v) => v.message).sort(), [
     '"settings.agents.line" is missing; astrid-core says "%1$@ picks up %2$@"',
     '"settings.agents.off" says "Disabled"; astrid-core says "Off"'])
+})
+
+test('ADEV-1396 vendor-strings overwrites a word where it stands, puts a new one in key order beside its neighbours, and removes one', () => {
+  const app = '"chat.b" = "B";\n"chat.d" = "old";\n"chat.e" = "gone";\n\n"other" = "O";\n'
+  const line = (key) => [key, `"${key}" = "new";`]
+  assert.equal(vendored(app, [line('chat.c'), line('chat.d'), line('chat.a')], ['chat.e']),
+    '"chat.a" = "new";\n"chat.b" = "B";\n"chat.c" = "new";\n"chat.d" = "new";\n\n"other" = "O";\n')
+  assert.equal(vendored(app, [line('solo.word')]), `${app}"solo.word" = "new";\n`)
 })
 
 test('ADEV-752 nothing-below-board-cards flags the stack and what is in it, never the card or a comment', () => {

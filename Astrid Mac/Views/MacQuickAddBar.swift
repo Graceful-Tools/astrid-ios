@@ -109,6 +109,7 @@ struct MacQuickAddBar: View {
             .popover(isPresented: $showDraftDefaults, arrowEdge: .top) {
                 draftDefaultsPicker
                     .task(id: assigneeQuestion) { await AssigneePicks.ask(assigneeQuestion) }
+                    .task(id: assigneeQuestion.listIds) { await assignableAgents.refresh(on: assigneeQuestion.listIds) }
             }
 
             // Wraps + expands vertically for long titles (a02a6819); Return still commits.
@@ -402,8 +403,9 @@ struct MacQuickAddBar: View {
     /// What the Who row asks the core: the destination list, the agents on offer and who is
     /// signed in — the question the task details' picker asks.
     private var assigneeQuestion: AssigneeQuestion {
-        AssigneeQuestion(listIds: list.map { [$0.id] } ?? [], agents: assignableAgents.agents,
-                         currentUser: auth.currentUser)
+        let listIds = list.map { [$0.id] } ?? []
+        return AssigneeQuestion(listIds: listIds, agents: assignableAgents.offered(on: listIds),
+                                currentUser: auth.currentUser)
     }
 
     /// Who the task can go to, in the core's order (CONTRACTS D47); the list's members only for the

@@ -65,7 +65,7 @@ struct AgentHubView: View {
                     customAgentsSection(layout: layout)
                 }
                 MessagesRunnerSection(model: model)
-                if !model.ownComputerAnswersMessages {
+                if model.usesAssistantModel {
                     assistantModelSection
                 }
 

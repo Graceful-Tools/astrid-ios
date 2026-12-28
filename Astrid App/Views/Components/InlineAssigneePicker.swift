@@ -46,8 +46,8 @@ struct InlineAssigneePicker: View {
     /// What this picker asks: the task's lists as the editor holds them, the people its search
     /// found, the agents on offer, and who is signed in.
     private var question: AssigneeQuestion {
-        AssigneeQuestion(listIds: taskListIds, discovered: discoveredUsers, agents: assignableAgents.agents,
-                         currentUser: authManager.currentUser)
+        AssigneeQuestion(listIds: taskListIds, discovered: discoveredUsers,
+                         agents: assignableAgents.offered(on: taskListIds), currentUser: authManager.currentUser)
     }
 
     /// Who this task can be assigned to — astrid-core's answer (`assigneeOptions`, CONTRACTS D47),
@@ -69,6 +69,7 @@ struct InlineAssigneePicker: View {
             let users = try await RemoteResourceService.shared.searchUsersWithAIAgents(
                 query: "", taskId: taskId, listIds: taskListIds.isEmpty ? nil : taskListIds)
             discoveredUsers = users.filter { $0.isAIAgent != true }
+            assignableAgents.note(users, on: taskListIds)
         } catch {
             AppLog.debug("❌ [InlineAssigneePicker] Failed to fetch assignees: \(error)")
         }

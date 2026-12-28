@@ -181,6 +181,17 @@ final class MacAssigneeOptionsTests: XCTestCase {
         XCTAssertNil(pick("", over: "me"), "the default row")
     }
 
+    /// ADEV-1382: a menu row has no second line, so somebody else's agent gives core's reason
+    /// beside its name, not "Not connected".
+    func testADEV1382TheComposersMenuSaysWhyAnAgentIsNotYours() {
+        var agent = agents()[1]
+        agent.agent = UserAgent(canAssign: false, reason: .init(key: "agents.personal.only_owner", owner: "Cathy"))
+        let answer = AssigneeAnswer(options: [.init(userId: "neo", isCurrentUser: false, isAgent: true,
+                                                    isAssignable: false, user: agent)])
+        let reason = String(format: NSLocalizedString("agents.personal.only_owner", comment: ""), "Cathy")
+        XCTAssertEqual(MacAssigneeOptions.choices(answer, members: []).map(\.menuLabel), ["Neo · \(reason)"])
+    }
+
     /// Before the core has answered, the list's members stand in.
     func testADEV1123TheComposersMenuStartsFromTheListsMembers() {
         let choices = MacAssigneeOptions.choices(nil, members: [member("u1", name: "Adam")])

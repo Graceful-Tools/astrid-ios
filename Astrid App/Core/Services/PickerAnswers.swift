@@ -188,10 +188,13 @@ nonisolated struct AssigneeQuestion: Equatable, Sendable {
     var currentUser: User?
 
     /// What the answer is remembered under. Whole records, not ids: a name that arrives later is
-    /// a different answer, and so is an agent that has since been connected (ADEV-1123).
+    /// a different answer, and so is an agent that has since been connected (ADEV-1123), or whose
+    /// owner has since let you give it work (ADEV-1382).
     var key: String {
         func ids(_ users: [User]) -> String {
-            users.map { "\($0.id):\($0.name ?? "")\($0.isConnected == false ? ":off" : "")" }.joined(separator: ",")
+            users.map {
+                "\($0.id):\($0.displayName)\($0.isConnected == false ? ":off" : "")\($0.agent?.canAssign == false ? ":no" : "")"
+            }.joined(separator: ",")
         }
         return "assignee|\(listIds.joined(separator: ","))|\(ids(discovered))|\(ids(agents))|\(currentUser.map { ids([$0]) } ?? "")"
     }
