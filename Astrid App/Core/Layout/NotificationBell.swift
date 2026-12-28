@@ -1,0 +1,209 @@
+//  NotificationBell.swift
+//  The bell in the sidebar's header and the list it opens, drawn once for iPhone, iPad and Mac
+//  (ADEV-1407; web `components/notification-bell.tsx` and `notification-bell-popover.tsx`).
+//
+//  A popover on the Mac and iPad, a sheet on iPhone. Hidden, with nothing said, when there is no
+//  account or no server to be told by.
+
+import SwiftUI
+
+struct NotificationBell: View {
+    let muted: Color
+    @ObservedObject var model: NotificationsModel
+    /// After a row opened its task: the drawer the bell sits in closes.
+    var onOpened: () -> Void = {}
+
+    @ObservedObject private var auth = AuthManager.shared
+    @ObservedObject private var connection = ConnectionModeManager.shared
+    @State private var isOpen = false
+
+    var body: some View {
+        if NotificationsModel.isOffered(userId: auth.userId, isLocalOnly: connection.currentMode == .offlineOnly) {
+            Button {
+                isOpen = true
+            } label: {
+                SidebarHeaderIcon(systemName: "bell", color: muted)
+                    .overlay(alignment: .topTrailing) { badge }
+            }
+            .buttonStyle(.plain)
+            #if os(macOS)
+            .macPointingHand()
+            .help(NotificationsWording.title)
+            #endif
+            .accessibilityLabel(NotificationsWording.accessibilityLabel(unread: model.unreadCount))
+            .accessibilityIdentifier("sidebar.notifications")
+            .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+                NotificationListContent(model: model, onOpen: open)
+                    // Read only where a popover becomes a sheet, which is the phone.
+                    .presentationDetents([.medium, .large])
+            }
+            // On appear, and again for whoever signs in next.
+            .task(id: auth.userId) { await model.load() }
+            .onChange(of: isOpen) { _, open in
+                if open { _Concurrency.Task { await model.load() } }
+            }
+        }
+    }
+
+    @ViewBuilder private var badge: some View {
+        if let text = NotificationsWording.badge(unread: model.unreadCount) {
+            Text(verbatim: text)
+                .font(Theme.Typography.caption2())
+                .fontWeight(.medium)
+                .foregroundColor(BoardQuestionBadge.style.text)
+                .padding(.horizontal, Theme.spacing4)
+                .frame(minWidth: Theme.spacing16, minHeight: Theme.spacing16)
+                .background(Capsule().fill(BoardQuestionBadge.style.fill))
+                .fixedSize()
+                .offset(x: Theme.spacing2, y: -Theme.spacing2)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func open(_ taskId: String) {
+        isOpen = false
+        TaskOpening.open(taskId: taskId)
+        onOpened()
+    }
+}
+
+/// What the bell opens: the title and Mark all read, then the latest notifications.
+struct NotificationListContent: View {
+    /// Web's `--popover-wide-width` and `max-h-96`, for the popover. A sheet fills its width.
+    static let width: CGFloat = 352
+    static let popoverHeight: CGFloat = 384
+
+    @ObservedObject var model: NotificationsModel
+    let onOpen: (String) -> Void
+    @ThemedPalette private var palette
+
+    var body: some View {
+        VStack(spacing: .zero) {
+            header
+            Divider()
+            if let error = model.errorMessage {
+                Text(error)
+                    .foregroundColor(palette.errorInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Theme.spacing12)
+            }
+            if !model.items.isEmpty {
+                ScrollView { rows }
+            } else if model.isLoading {
+                HStack(spacing: Theme.spacing8) {
+                    ProgressView().controlSize(.small)
+                    Text(NSLocalizedString("messages.loading", comment: ""))
+                }
+                .modifier(Notice(color: palette.textMuted))
+            } else if model.errorMessage == nil {
+                Text(NSLocalizedString("notificationBell.allCaughtUp", comment: ""))
+                    .modifier(Notice(color: palette.textMuted))
+            }
+            Spacer(minLength: 0)
+        }
+        .font(Self.rowFont)
+        .frame(idealWidth: Self.width, maxWidth: .infinity, idealHeight: model.items.isEmpty ? nil : Self.popoverHeight,
+               maxHeight: .infinity, alignment: .top)
+        .background(palette.surface)
+        #if os(macOS)
+        .frame(width: Self.width)
+        #else
+        .presentationBackground(palette.surface)
+        #endif
+        .accessibilityIdentifier("notifications.list")
+    }
+
+    private var header: some View {
+        HStack {
+            Text(NotificationsWording.title)
+                .fontWeight(.medium)
+                .foregroundColor(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Theme.spacing8)
+            Button {
+                _Concurrency.Task { await model.markAllRead() }
+            } label: {
+                Label(NSLocalizedString("notificationBell.markAllRead", comment: ""), systemImage: "checkmark")
+                    .font(Theme.Typography.caption1())
+                    .foregroundColor(model.unreadCount == 0 ? palette.textMuted : palette.textPrimary)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.unreadCount == 0)
+            .accessibilityIdentifier("notifications.markAllRead")
+        }
+        .padding(Theme.spacing12)
+    }
+
+    private var rows: some View {
+        VStack(spacing: .zero) {
+            ForEach(model.items) { item in
+                if let taskId = item.taskIdToOpen {
+                    Button { onOpen(taskId) } label: { NotificationRow(item: item) }
+                        .buttonStyle(.plain)
+                        #if os(macOS)
+                        .macPointingHand()
+                        #endif
+                } else {
+                    NotificationRow(item: item)
+                }
+                Divider()
+            }
+        }
+    }
+
+    /// Web's `text-sm`: the Mac's body, a step under it on a phone.
+    private static var rowFont: Font {
+        #if os(macOS)
+        Theme.Typography.body()
+        #else
+        Theme.Typography.subheadline()
+        #endif
+    }
+
+    private struct Notice: ViewModifier {
+        let color: Color
+
+        func body(content: Content) -> some View {
+            content
+                .foregroundColor(color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Theme.spacing32)
+                .padding(.horizontal, Theme.spacing12)
+        }
+    }
+}
+
+/// What happened, to which task, and when. Unread stands on a faint ground.
+private struct NotificationRow: View {
+    let item: InboxNotification
+    @ThemedPalette private var palette
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.spacing12) {
+            VStack(alignment: .leading, spacing: Theme.spacing2) {
+                Text(NotificationsWording.kind(item.kind))
+                    .fontWeight(.medium)
+                    .foregroundColor(palette.textPrimary)
+                Text(verbatim: NotificationsWording.task(item))
+                    .foregroundColor(palette.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            Spacer(minLength: 0)
+            if let when = NotificationsWording.when(item) {
+                Text(verbatim: when)
+                    .font(Theme.Typography.caption1())
+                    .foregroundColor(palette.textMuted)
+                    .fixedSize()
+            }
+        }
+        .padding(Theme.spacing12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(item.isRead ? palette.surface : palette.bgTertiary)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("notifications.row")
+    }
+}

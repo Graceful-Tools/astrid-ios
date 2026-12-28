@@ -27,7 +27,7 @@ class TaskPresenter: ObservableObject {
         AppLog.debug("🔄 [TaskPresenter] Fetching task \(taskId)...")
         _Concurrency.Task {
             do {
-                let task = try await taskService.fetchTask(id: taskId)
+                let task = try await taskService.taskToOpen(id: taskId)
                 AppLog.debug("✅ [TaskPresenter] Task fetched: \(task.title)")
                 await MainActor.run {
                     self.showTask(task)
@@ -47,6 +47,12 @@ class TaskPresenter: ObservableObject {
         }
         self.taskToShow = task
         self.isShowingTask = true
+    }
+
+    /// What the main view shows while a task is pushed. Settings and the profile have no task stack
+    /// to push onto, so a task opened over them gives way to My Tasks (ADEV-1407).
+    static func selection(toShowTaskFrom selected: String?) -> String? {
+        selected == "settings" || selected == "profile" ? "my-tasks" : selected
     }
 
     /// Dismiss the task detail view

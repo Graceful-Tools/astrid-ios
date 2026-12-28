@@ -43,6 +43,12 @@ enum MacDetailPresentation {
         }
     }
 
+    /// The content a task asked for from elsewhere (the bell, a link) opens over. Chat shows no
+    /// detail, so it gives way to the list (ADEV-1407).
+    static func mode(toShowTaskFrom mode: MacRootView.ContentMode) -> MacRootView.ContentMode {
+        mode == .chat ? .list : mode
+    }
+
     /// Full screen centres in the content area it fills; the pop-out hugs the edge it docks on —
     /// trailing beside a list, either edge beside a board card (AITD-679).
     static func alignment(for style: Style, side: BoardCardCallout.Side = .trailing) -> Alignment {

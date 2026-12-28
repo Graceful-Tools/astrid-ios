@@ -1056,6 +1056,17 @@
 "Color" = "Farbe";
 "Language" = "Sprache";
 "Notifications" = "Benachrichtigungen";
+"notificationBell.markAllRead" = "Alle als gelesen markieren";
+"notificationBell.allCaughtUp" = "Du bist auf dem neuesten Stand.";
+"notificationBell.loadFailed" = "Benachrichtigungen konnten nicht geladen werden";
+"notificationBell.updateFailed" = "Benachrichtigungen konnten nicht aktualisiert werden";
+"notificationBell.taskUpdate" = "Aufgabenaktualisierung";
+"notificationBell.kinds.assigned" = "Zugewiesen";
+"notificationBell.kinds.mentioned" = "Erwähnt";
+"notificationBell.kinds.replied" = "Geantwortet";
+"notificationBell.kinds.commented" = "Kommentiert";
+"notificationBell.kinds.statusChanged" = "Status geändert";
+"notificationBell.kinds.agentQuiet" = "Agent ist verstummt";
 "Appearance" = "Erscheinungsbild";
 "Connection" = "Verbindung";
 "AI Assistant" = "KI-Assistent";
