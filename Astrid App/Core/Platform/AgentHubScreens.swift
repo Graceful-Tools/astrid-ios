@@ -335,7 +335,6 @@ struct CustomAgentsScreen: View {
     @State private var showRegisterSheet = false
     @State private var newAgentName = ""
     @State private var agentToDelete: CustomAgent?
-    @State private var copiedField: String?
     #if os(iOS)
     @State private var photoTarget: CustomAgent?
     @State private var photoSelection: PhotosPickerItem?
@@ -390,6 +389,7 @@ struct CustomAgentsScreen: View {
                 Section(NSLocalizedString("settings.openclaw.section", comment: "")) {
                     ForEach(model.agents) { agent in
                         agentRow(agent)
+                        OwnAgentListRows(agent: agent, model: model)
                     }
                 }
             }
@@ -472,6 +472,10 @@ struct CustomAgentsScreen: View {
             .disabled(model.updatingPhotoId == agent.id)
 
             VStack(alignment: .leading, spacing: 4) {
+                // One made by its kind has an address nobody chose, so its name says which it is.
+                if AgentKinds.kind(forMailbox: agent.kind ?? "") != nil {
+                    Text(agent.name).font(Theme.Typography.body()).foregroundColor(primaryColor)
+                }
                 Text(agent.email)
                     .font(.system(.subheadline, design: .monospaced))
                     .foregroundColor(primaryColor)
@@ -658,19 +662,7 @@ struct CustomAgentsScreen: View {
     private func credentialsSheet(_ result: CustomAgentRegistrationResult) -> some View {
         NavigationStack {
             List {
-                Section {
-                    Label(NSLocalizedString("settings.openclaw.credentials_warning", comment: ""), systemImage: "exclamationmark.triangle.fill")
-                        .font(Theme.Typography.body())
-                        .foregroundColor(.orange)
-                }
-                Section {
-                    credentialRow(NSLocalizedString("settings.openclaw.credential.email", comment: ""), result.agent.email, "email")
-                    credentialRow(NSLocalizedString("settings.openclaw.credential.client_id", comment: ""), result.oauth.clientId, "clientId")
-                    credentialRow(NSLocalizedString("settings.openclaw.credential.client_secret", comment: ""), result.oauth.clientSecret, "clientSecret", isSecret: true)
-                    credentialRow(NSLocalizedString("settings.openclaw.credential.token_endpoint", comment: ""), result.config.tokenEndpoint, "tokenEndpoint")
-                    credentialRow(NSLocalizedString("settings.openclaw.credential.api_base", comment: ""), result.config.apiBase, "apiBase")
-                    credentialRow(NSLocalizedString("settings.openclaw.credential.sse_endpoint", comment: ""), result.config.sseEndpoint, "sseEndpoint")
-                }
+                AgentCredentialSections(result: result)
             }
             .agentHubScreenChrome(NSLocalizedString("settings.openclaw.credentials_title", comment: ""))
             .toolbar {
@@ -680,34 +672,6 @@ struct CustomAgentsScreen: View {
             }
         }
         .agentHubNestedSheetSize()
-    }
-
-    private func credentialRow(_ label: String, _ value: String, _ fieldId: String, isSecret: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(Theme.Typography.caption2())
-                .foregroundColor(secondaryColor)
-            HStack {
-                Text(value)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(isSecret ? .orange : primaryColor)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                Button {
-                    PlatformPasteboard.copy(value)
-                    copiedField = fieldId
-                    _Concurrency.Task {
-                        try? await _Concurrency.Task.sleep(for: .seconds(2))
-                        if copiedField == fieldId { copiedField = nil }
-                    }
-                } label: {
-                    Image(systemName: copiedField == fieldId ? "checkmark" : "doc.on.doc")
-                        .foregroundColor(copiedField == fieldId ? .green : Theme.accent)
-                }
-                .buttonStyle(.borderless)
-            }
-        }
     }
 
     // MARK: - Picking an agent photo

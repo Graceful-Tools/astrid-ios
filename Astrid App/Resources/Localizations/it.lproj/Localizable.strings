@@ -2037,7 +2037,10 @@
 "settings.agents_connections.api_description" = "Per i tuoi script e le tue app.";
 "settings.agents_connections.can_access_app" = "Può accedere a %@";
 "settings.agents_connections.app_can_access" = "%@ può accedere a";
+"agents.personal.add_to_list" = "Aggiungi a un elenco";
 "agents.personal.cannot_edit_list" = "Non puoi modificare le attività di questo elenco";
+"agents.personal.just_mine" = "Solo mio";
+"agents.personal.just_mine_note" = "Un agente tutto tuo. Solo tu puoi assegnargli lavoro, finché non decidi diversamente.";
 "agents.personal.name" = "%2$@ di %1$@";
 "agents.personal.name_custom" = "Agente di %1$@";
 "agents.personal.name_custom_no_owner" = "Agente personale";
@@ -2045,6 +2048,11 @@
 "agents.personal.not_your_agent" = "Puoi aggiungere solo il tuo agente";
 "agents.personal.only_owner" = "Solo %1$@ può assegnare lavoro a questo agente";
 "agents.personal.only_owner_no_name" = "Solo il proprietario può assegnare lavoro a questo agente";
+"agents.personal.shared" = "Agente condiviso";
+"agents.personal.shared_note" = "Lo stesso agente che usano tutti qui.";
+"agents.personal.work_from.everyone_on_list" = "Tutti in questo elenco";
+"agents.personal.work_from.only_me" = "Solo io";
+"agents.personal.work_from.title" = "Chi può assegnargli lavoro";
 "agents.status.connected" = "Collegato";
 "agents.status.not_connected" = "Non collegato";
 

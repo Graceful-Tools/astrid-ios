@@ -96,6 +96,14 @@ final class RemoteResourceService {
                           as: CustomAgentRegistrationResult.self)
     }
 
+    func registerOwnAgent(kind: String) async throws -> CustomAgentRegistrationResult {
+        try await core.run(CustomAgentCommands.registerOwn(kind: kind), as: CustomAgentRegistrationResult.self)
+    }
+
+    func setCustomAgentWorkFrom(id: String, listId: String, workFrom: String) async throws {
+        try await core.run(CustomAgentCommands.setWorkFrom(id: id, listId: listId, workFrom: workFrom))
+    }
+
     func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse {
         try await core.run(CustomAgentCommands.setPhoto(id: id, image: image), as: CustomAgentUpdateResponse.self)
     }

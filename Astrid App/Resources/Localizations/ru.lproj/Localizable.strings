@@ -2037,7 +2037,10 @@
 "settings.agents_connections.api_description" = "Для ваших собственных скриптов и приложений.";
 "settings.agents_connections.can_access_app" = "Есть доступ к %@";
 "settings.agents_connections.app_can_access" = "%@ имеет доступ к";
+"agents.personal.add_to_list" = "Добавить в список";
 "agents.personal.cannot_edit_list" = "Вы не можете изменять задачи в этом списке";
+"agents.personal.just_mine" = "Только мой";
+"agents.personal.just_mine_note" = "Ваш собственный агент. Давать ему работу можете только вы, пока не решите иначе.";
 "agents.personal.name" = "%2$@ (%1$@)";
 "agents.personal.name_custom" = "Агент (%1$@)";
 "agents.personal.name_custom_no_owner" = "Личный агент";
@@ -2045,6 +2048,11 @@
 "agents.personal.not_your_agent" = "Можно добавить только своего агента";
 "agents.personal.only_owner" = "Давать работу этому агенту может только %1$@";
 "agents.personal.only_owner_no_name" = "Давать работу этому агенту может только его владелец";
+"agents.personal.shared" = "Общий агент";
+"agents.personal.shared_note" = "Тот же агент, которым здесь пользуются все.";
+"agents.personal.work_from.everyone_on_list" = "Все участники этого списка";
+"agents.personal.work_from.only_me" = "Только я";
+"agents.personal.work_from.title" = "Кто может давать ему работу";
 "agents.status.connected" = "Подключён";
 "agents.status.not_connected" = "Не подключён";
 

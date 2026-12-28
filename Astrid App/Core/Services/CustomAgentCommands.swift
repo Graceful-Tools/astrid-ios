@@ -22,6 +22,22 @@ enum CustomAgentCommands {
         return command
     }
 
+    /// An agent of your own, "Jon's Claude" (ADEV-1382): it has a kind, and the server makes its
+    /// address and its name.
+    static func registerOwn(kind: String) -> CoreCommand {
+        var command = CoreCommand(kind: "registerCustomAgent")
+        command.set("agentKind", kind)
+        return command
+    }
+
+    /// Who may give your own agent work on one list. Its other lists, and its name, stay as they are.
+    static func setWorkFrom(id: String, listId: String, workFrom: String) -> CoreCommand {
+        var command = CoreCommand(kind: "updateCustomAgent")
+        command.set("agentId", id)
+        command.set("workFrom", [listId: workFrom])
+        return command
+    }
+
     static func delete(id: String) -> CoreCommand {
         var command = CoreCommand(kind: "deleteCustomAgent")
         command.set("agentId", id)

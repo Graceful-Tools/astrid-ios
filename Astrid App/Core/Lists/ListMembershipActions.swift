@@ -92,6 +92,14 @@ enum ListMembershipActions {
         return try await members.addMember(listId: listId, email: email, role: "member")
     }
 
+    /// The agents a list's Members tab offers this person: a manager the shared ones and their own,
+    /// anyone else who can edit the list only their own. Nobody adds somebody else's (ADEV-1382).
+    static func offered(_ agents: [User], on list: TaskList, userId: String?) -> [User] {
+        let manages = ListPermissions.canEditSettings(list, userId: userId)
+        let addsOwn = ListPermissions.canAddOwnAgent(to: list, userId: userId)
+        return agents.filter { $0.agent.map { $0.isMine == true && (addsOwn || manages) } ?? manages }
+    }
+
     /// Remove an agent, resolving its membership id from its email first.
     ///
     /// `roster` is whichever membership rows the caller has — iOS passes the ones on its `list`

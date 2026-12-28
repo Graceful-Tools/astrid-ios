@@ -36,6 +36,8 @@ protocol WebhookSettingsServicing: AnyObject {
 protocol CustomAgentsServicing: AnyObject {
     func getCustomAgents() async throws -> [CustomAgent]
     func registerCustomAgent(name: String, listIds: [String]?) async throws -> CustomAgentRegistrationResult
+    func registerOwnAgent(kind: String) async throws -> CustomAgentRegistrationResult
+    func setCustomAgentWorkFrom(id: String, listId: String, workFrom: String) async throws
     func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse
     func deleteCustomAgent(id: String) async throws
     func createCopilotCloudAgentToken() async throws -> MCPUserTokenResponse
@@ -457,10 +459,87 @@ final class CustomAgentsModel: ObservableObject {
     /// The one-time credentials of the agent just registered.
     @Published var registrationResult: CustomAgentRegistrationResult?
 
-    private let service: CustomAgentsServicing
+    /// The agent and list a change is out for.
+    @Published private(set) var changingSeat: String?
 
-    init(service: CustomAgentsServicing = RemoteResourceService.shared) {
+    private let service: CustomAgentsServicing
+    private let addToList: @MainActor (_ listId: String, _ email: String) async throws -> Void
+    /// The server has said which agents there are.
+    private var knowsAgents = false
+
+    init(service: CustomAgentsServicing = RemoteResourceService.shared,
+         addToList: @escaping @MainActor (_ listId: String, _ email: String) async throws -> Void = {
+             try await ListMembershipActions.addMember(listId: $0, email: $1, role: "member")
+         }) {
         self.service = service
+        self.addToList = addToList
+    }
+
+    // MARK: Your own agent (ADEV-1382)
+
+    /// Your own agent of this kind, if you have made one.
+    func own(kind: String) -> CustomAgent? { agents.first { $0.kind == kind } }
+
+    /// "Just mine": the agent of this kind you already have, or a new one, whose credentials are
+    /// then in `registrationResult`. Nil when neither could be had. Nothing is made while it is not
+    /// known which agents there are, or every visit offline would leave another one behind.
+    func useOwn(kind: String) async -> CustomAgent? {
+        if !knowsAgents { await load() }
+        guard knowsAgents, !isRegistering else { return nil }
+        if let mine = own(kind: kind) { return mine }
+        isRegistering = true
+        errorMessage = nil
+        defer { isRegistering = false }
+        do {
+            let made = try await service.registerOwnAgent(kind: kind)
+            registrationResult = made
+            agents = (try? await service.getCustomAgents()) ?? agents
+            // Made, even if the list of agents could not be read again: known, so not made twice.
+            if own(kind: kind) == nil {
+                agents.append(CustomAgent(id: made.agent.id, email: made.agent.email, name: made.agent.name,
+                                          image: nil, agentName: made.agent.email, status: "idle", registeredAt: "",
+                                          lastActiveAt: nil, oauthClientId: made.oauth.clientId, kind: kind, lists: []))
+            }
+        } catch {
+            errorMessage = AgentHubErrors.message(error)
+            return nil
+        }
+        return own(kind: kind)
+    }
+
+    /// Who may give the agent work on one list: shown at once, put back when the server refuses.
+    func setWorkFrom(_ choice: String, for agentId: String, on listId: String) async {
+        guard let seat = agents.first(where: { $0.id == agentId })?.lists?.first(where: { $0.id == listId }),
+              seat.workFrom != choice else { return }
+        errorMessage = nil
+        changingSeat = agentId + listId
+        defer { changingSeat = nil }
+        showWorkFrom(choice, for: agentId, on: listId)
+        do {
+            try await service.setCustomAgentWorkFrom(id: agentId, listId: listId, workFrom: choice)
+        } catch {
+            showWorkFrom(seat.workFrom, for: agentId, on: listId)
+            errorMessage = AgentHubErrors.message(error)
+        }
+    }
+
+    private func showWorkFrom(_ choice: String?, for agentId: String, on listId: String) {
+        guard let index = agents.firstIndex(where: { $0.id == agentId }),
+              let seat = agents[index].lists?.firstIndex(where: { $0.id == listId }) else { return }
+        agents[index].lists?[seat].workFrom = choice
+    }
+
+    /// Put your own agent on a list you can edit (`ListPermissions.canAddOwnAgent`).
+    func add(_ agent: CustomAgent, toList listId: String) async {
+        errorMessage = nil
+        changingSeat = agent.id + listId
+        defer { changingSeat = nil }
+        do {
+            try await addToList(listId, agent.email)
+            agents = (try? await service.getCustomAgents()) ?? agents
+        } catch {
+            errorMessage = AgentHubErrors.message(error)
+        }
     }
 
     func load() async {
@@ -469,6 +548,7 @@ final class CustomAgentsModel: ObservableObject {
         defer { isLoading = false }
         do {
             agents = try await service.getCustomAgents()
+            knowsAgents = true
         } catch {
             errorMessage = AgentHubErrors.message(error)
         }
@@ -519,11 +599,7 @@ final class CustomAgentsModel: ObservableObject {
             )
             let response = try await service.updateCustomAgent(id: agent.id, image: upload.url)
             if let index = agents.firstIndex(where: { $0.id == agent.id }) {
-                agents[index] = CustomAgent(
-                    id: agent.id, email: agent.email, name: agent.name, image: response.image,
-                    agentName: agent.agentName, status: agent.status, registeredAt: agent.registeredAt,
-                    lastActiveAt: agent.lastActiveAt, oauthClientId: agent.oauthClientId
-                )
+                agents[index].image = response.image
             }
         } catch {
             errorMessage = AgentHubErrors.message(error)

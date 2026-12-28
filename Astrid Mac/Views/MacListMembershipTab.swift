@@ -81,7 +81,7 @@ struct MacListMembershipTab: View {
         MacSettingsColumn(padding: 0) {
             membersSection
             if canManageMembers { inviteSection }
-            if canManage { agentsSection }
+            if canManage || !offeredAgents.isEmpty { agentsSection }
             if canManage { privacySection }
             leaveSection
         }
@@ -242,11 +242,11 @@ struct MacListMembershipTab: View {
             if loadingAgents {
                 Text(NSLocalizedString("lists.loading_ai_agents", comment: ""))
                     .macFont(.caption).foregroundStyle(Theme.textMuted)
-            } else if availableAgents.isEmpty {
+            } else if offeredAgents.isEmpty {
                 Text(NSLocalizedString("lists.no_ai_agents_hint", comment: ""))
                     .macFont(.caption).foregroundStyle(Theme.textMuted)
             } else {
-                ForEach(availableAgents) { agent in
+                ForEach(offeredAgents) { agent in
                     HStack {
                         HStack(spacing: 8) {
                             MacAuthorAvatar(display: MacAuthorDisplay.of(authorId: agent.id,
@@ -269,6 +269,10 @@ struct MacListMembershipTab: View {
                 }
             }
         }
+    }
+
+    private var offeredAgents: [User] {
+        ListMembershipActions.offered(availableAgents, on: currentList, userId: AuthManager.shared.userId)
     }
 
     /// The SHARED rule (AITD-399). The Mac's roster is `ListMemberService.membersByList`, which

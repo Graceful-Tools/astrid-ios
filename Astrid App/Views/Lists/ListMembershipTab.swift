@@ -324,8 +324,8 @@ struct ListMembershipTab: View {
                     .foregroundColor(palette.textSecondary)
             }
 
-            // AI Agents Section - Only show if user can edit AND has AI agents available
-            if canEditSettings && !availableAiAgents.isEmpty {
+            // AI Agents Section - the ones this person may add; a member has only their own
+            if !offeredAgents.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: Theme.spacing12) {
                         Text(NSLocalizedString("lists.available_agents", comment: ""))
@@ -341,7 +341,7 @@ struct ListMembershipTab: View {
                                     .foregroundColor(palette.textMuted)
                             }
                         } else {
-                            ForEach(availableAiAgents) { agent in
+                            ForEach(offeredAgents) { agent in
                                 let agentDescription: String = {
                                     if isGitHubConnected {
                                         switch agent.aiAgentType {
@@ -772,6 +772,10 @@ struct ListMembershipTab: View {
 
         availableAiAgents = await ListMembershipActions.availableAgents()
         isGitHubConnected = (try? await apiClient.getGitHubStatus())?.isGitHubConnected ?? false
+    }
+
+    private var offeredAgents: [User] {
+        ListMembershipActions.offered(availableAiAgents, on: list, userId: AuthManager.shared.userId)
     }
 
     /// The SHARED rule (AITD-399) — `removedMemberEmails` is why iOS passes `excluding:`: a row

@@ -2037,7 +2037,10 @@
 "settings.agents_connections.api_description" = "用于你自己的脚本和应用。";
 "settings.agents_connections.can_access_app" = "可访问 %@";
 "settings.agents_connections.app_can_access" = "%@ 可访问";
+"agents.personal.add_to_list" = "添加到列表";
 "agents.personal.cannot_edit_list" = "你无法更改此列表中的任务";
+"agents.personal.just_mine" = "仅属于我";
+"agents.personal.just_mine_note" = "你自己的智能体。在你更改设置之前，只有你可以给它分配工作。";
 "agents.personal.name" = "%1$@ 的 %2$@";
 "agents.personal.name_custom" = "%1$@ 的智能体";
 "agents.personal.name_custom_no_owner" = "个人智能体";
@@ -2045,6 +2048,11 @@
 "agents.personal.not_your_agent" = "你只能添加自己的智能体";
 "agents.personal.only_owner" = "只有 %1$@ 可以给此智能体分配工作";
 "agents.personal.only_owner_no_name" = "只有所有者可以给此智能体分配工作";
+"agents.personal.shared" = "共享智能体";
+"agents.personal.shared_note" = "这里所有人共用的同一个智能体。";
+"agents.personal.work_from.everyone_on_list" = "此列表中的所有人";
+"agents.personal.work_from.only_me" = "仅自己";
+"agents.personal.work_from.title" = "谁可以给它分配工作";
 "agents.status.connected" = "已连接";
 "agents.status.not_connected" = "未连接";
 
