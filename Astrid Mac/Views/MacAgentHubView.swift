@@ -61,7 +61,7 @@ struct MacAgentHubView: View {
                     }
                 }
                 MessagesRunnerSection(model: model)
-                if !model.ownComputerAnswersMessages {
+                if model.usesAssistantModel {
                     MacAssistantModelSection()
                 }
                 AgentConnectionsSections(layout: layout, model: connections) { inbound in

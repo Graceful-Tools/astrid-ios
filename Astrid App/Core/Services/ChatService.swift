@@ -199,7 +199,8 @@ class ChatService: ObservableObject {
     /// The one line under a conversation, on every platform.
     func statusLine(channelId: String?) -> ChatStatusLine? {
         guard let channelId else { return nil }
-        return ChatStatusLine(computer: computerStatus[channelId], typingAgent: typingAgent[channelId])
+        return ChatStatusLine(computer: computerStatus[channelId], byService: isServiceAnswering,
+                              typingAgent: typingAgent[channelId])
     }
 
     /// Keep a conversation's state current while it is on screen. Runs until it is cancelled.
@@ -209,7 +210,7 @@ class ChatService: ObservableObject {
     func watchComputer(channelId: String) async {
         openChannels.append(channelId)
         defer { openChannels.firstIndex(of: channelId).map { _ = openChannels.remove(at: $0) } }
-        if isOwnComputerChosen { await refreshComputer(channelId: channelId) }
+        if answersHaveState { await refreshComputer(channelId: channelId) }
         while !_Concurrency.Task.isCancelled {
             try? await _Concurrency.Task.sleep(for: .seconds(20))
             guard !_Concurrency.Task.isCancelled else { return }
@@ -225,7 +226,8 @@ class ChatService: ObservableObject {
               computerReads[channelId] == read else { return }
         // Nothing open yet, and this device has just sent something: the server has still to hear
         // of it. The line it drew stays until the server knows, somebody answers, or it runs out.
-        if answer.enabled, answer.status == nil, expectingComputer.contains(channelId) { return }
+        if answer.enabled || answer.isAnsweredByService, answer.status == nil,
+           expectingComputer.contains(channelId) { return }
         expectingComputer.remove(channelId)
         if computerStatus[channelId] != answer.status { computerStatus[channelId] = answer.status }
     }
@@ -235,9 +237,9 @@ class ChatService: ObservableObject {
         return try await core.run(ChatComputerStatus.command(channelId: channelId), as: ChatComputerStatus.self)
     }
 
-    /// The conversations on screen, for someone whose own computer answers. Nobody else has a state.
+    /// The conversations on screen, when the server keeps a state for them. Nobody else has one.
     private func refreshOpenComputers() {
-        guard isOwnComputerChosen else { return }
+        guard answersHaveState else { return }
         for channelId in Set(openChannels) {
             _Concurrency.Task { await self.refreshComputer(channelId: channelId) }
         }
@@ -255,7 +257,7 @@ class ChatService: ObservableObject {
         guard isOnline(), let source = channelForList.first(where: { $0.value == channelId })?.key else { return }
         let listId = source.hasPrefix("virtual-chat:") ? nil : source
         guard OnDeviceAstrid.reply(to: content, listId: listId, device: device).responder != .nobody else { return }
-        if !isOwnComputerChosen {
+        if !answersHaveState {
             typingAgent[channelId] = Brand.appName
         } else if computerStatus[channelId] == nil {
             expectingComputer.insert(channelId)
@@ -428,12 +430,24 @@ class ChatService: ObservableObject {
     /// not (ADEV-1286).
     var isOwnComputerChosen: Bool { defaults.bool(forKey: Self.ownComputerKey) }
 
-    /// Keep who answers Messages. Nil is a server that does not offer the choice: Astrid does.
-    func rememberMessagesMode(_ mode: AgentExecutionMode?) {
+    private static let serviceKey = "astrid_service_answers_messages"
+
+    /// Whether this server's organization answers Messages for everyone, as this device last heard,
+    /// kept for the same reason. Nobody chooses then, and this device must not answer (ADEV-1388).
+    var isServiceAnswering: Bool { defaults.bool(forKey: Self.serviceKey) }
+
+    /// The server keeps where each message is: someone other than its own model answers.
+    private var answersHaveState: Bool { isOwnComputerChosen || isServiceAnswering }
+
+    /// Keep who answers Messages. Nil is a server that does not offer the choice: Astrid does, or
+    /// the organization's service.
+    func rememberMessagesMode(_ mode: AgentExecutionMode?, byService: Bool = false) {
         ownComputerHeardAt = Date()
         let chosen = mode == .polling
-        guard chosen != isOwnComputerChosen else { return }
+        guard chosen != isOwnComputerChosen || byService != isServiceAnswering else { return }
+        objectWillChange.send()
         defaults.set(chosen, forKey: Self.ownComputerKey)
+        defaults.set(byService, forKey: Self.serviceKey)
         // Heard while a conversation is open: its state may be waiting to be read.
         refreshOpenComputers()
     }
@@ -448,9 +462,9 @@ class ChatService: ObservableObject {
         }
         _ = try? await getAIAssistantSettings()
         if let heard = ownComputerHeardAt, Date().timeIntervalSince(heard) < aiAssistantSettingsTTL { return }
-        guard let modes = try? await core.run(CopilotCommands.modes(), as: AgentModesResponse.self).modes
+        guard let answer = try? await core.run(CopilotCommands.modes(), as: AgentModesResponse.self)
         else { return }
-        rememberMessagesMode(modes[AgentHubModel.messagesMailbox])
+        rememberMessagesMode(answer.modes[AgentHubModel.messagesMailbox], byService: answer.serviceAnswersMessages)
     }
 
     /// The user's AI assistant settings, from a short in-memory cache so the on-device-model gate
@@ -471,6 +485,7 @@ class ChatService: ObservableObject {
         defaults.removeObject(forKey: Self.onDeviceChosenKey)
         ownComputerHeardAt = nil
         defaults.removeObject(forKey: Self.ownComputerKey)
+        defaults.removeObject(forKey: Self.serviceKey)
     }
 
     /// Update the user's AI-assistant settings, then refresh the short-lived cache.

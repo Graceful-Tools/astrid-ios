@@ -4,7 +4,8 @@
 //
 //  It is the agent rows' choice without Off. "Astrid runs it" keeps the model picker below it;
 //  "I run it" shows the setup steps for the person's own computer instead. The server offers the
-//  choice by sending a mode for Astrid. Without one this draws nothing.
+//  choice by sending a mode for Astrid. Without one this draws nothing, or one line saying that the
+//  server's organization answers for everyone (ADEV-1388).
 
 import SwiftUI
 
@@ -57,8 +58,22 @@ struct MessagesRunnerSection: View {
         NSLocalizedString("chat.computer.\(key)", comment: "")
     }
 
+    /// What stands here when the organization's service answers: no choice and no steps (ADEV-1388).
+    static var serviceNote: String {
+        String(format: NSLocalizedString("chat.messages_service.note", comment: ""), Brand.appName)
+    }
+
     var body: some View {
-        if let mode = model.messagesMode {
+        if model.serviceAnswersMessages {
+            Section {
+                Text(Self.serviceNote)
+                    .font(Theme.Typography.body())
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("agentRow.astrid.service")
+            } header: {
+                Text(Brand.appName)
+            }
+        } else if let mode = model.messagesMode {
             Section {
                 VStack(alignment: .leading, spacing: Theme.spacing8) {
                     Text(Self.text("choice"))
