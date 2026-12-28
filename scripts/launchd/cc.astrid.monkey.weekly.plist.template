@@ -5,7 +5,11 @@
   A TEMPLATE, not an installable plist. Install:
     ./scripts/launchd/install.sh cc.astrid.monkey.weekly
 
-  which fills in this checkout's absolute path, then bootstraps the job. Re-run it after moving the checkout.
+  which fills in the absolute path, then bootstraps the job. Re-run it after moving the checkout.
+
+  It runs in the fixall loop's worktree (astrid-ios-loop, beside this checkout), which stays on
+  origin/main, never in the interactive checkout: that one fell 497 commits behind and the job
+  re-filed a bug main had already fixed (ADEV-1390).
 
   Check / remove:
     launchctl list | grep astrid.monkey
@@ -27,7 +31,7 @@
     <array>
         <string>/bin/bash</string>
         <string>-lc</string>
-        <string>cd "__REPO_ROOT__" &amp;&amp; ./scripts/monkey-weekly.sh</string>
+        <string>cd "__REPO_PARENT__/astrid-ios-loop" &amp;&amp; ./scripts/monkey-weekly.sh</string>
     </array>
 
     <key>StartCalendarInterval</key>
