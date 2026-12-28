@@ -127,5 +127,23 @@ if [ "$status" -ne 1 ] || [[ "$out" != *"MINT-REASON"* ]]; then
   fail=1
 fi
 
+# ADEV-1390: the monkey runs offline without a session, so a failed mint must return to it, still
+# saying why. It minted by its own older route, which this Mac has no credentials for any more, so
+# every run was offline.
+out="$(PATH="$tmp/bin:$PATH" ASTRID_UITEST_COOKIE= /bin/bash -c '
+  set -euo pipefail
+  PROJECT_DIR="$1"; ASTRID_WEB_DIR="$2"; SESSION_PLIST="$3"
+  source "$1/scripts/lib/uitest-session.sh"
+  ASTRID_UITEST_SESSION_OPTIONAL=1 write_uitest_session || echo "WENT-ON"
+' _ "$REPO" "$tmp/web" "$tmp/session.plist" 2>&1)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$out" != *"MINT-REASON"* || "$out" != *"WENT-ON"* ]] || [ -e "$tmp/session.plist" ]; then
+  echo "✗ ADEV-1390: with an optional session a failed mint must return, not exit; got ($status): $out"
+  fail=1
+fi
+if ! grep -q "lib/uitest-session.sh" scripts/monkey-test.sh || grep -q "uitest-account.ts" scripts/monkey-test.sh; then
+  echo "✗ ADEV-1390: monkey-test.sh must mint through lib/uitest-session.sh, not a route of its own"
+  fail=1
+fi
+
 [ "$fail" -eq 0 ] || exit 1
 echo "✓ uitest-session: the mint runs with and without .env.local under set -u; keyboardCheck and parityCheck only when asked; a failed mint says why"
