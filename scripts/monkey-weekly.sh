@@ -61,6 +61,7 @@ if [ "${1:-}" = "--record" ]; then
   exit 0
 fi
 
+ORIGINAL_ARGS=("$@")
 ACTIONS=200
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -77,7 +78,10 @@ done
 TSX="${FIXALL_TSX:-${ASTRID_WEB_DIR:-$ROOT/../astrid-web}/node_modules/.bin/tsx}"
 SESSION_SCRIPT="${ASTRID_WEB_DIR:-$ROOT/../astrid-web}/scripts/fixall-session.ts"
 LOCK_WAIT_MINUTES="${MONKEY_LOCK_WAIT_MINUTES:-120}"
-if [ -x "$TSX" ]; then
+if [ -n "${MONKEY_TREE_UPDATED:-}" ] && [ -x "$TSX" ]; then
+  # Re-started below on updated code: exec keeps the pid, so the lock is still this run's.
+  trap '"$TSX" "$SESSION_SCRIPT" release --machine --pid $$ >/dev/null 2>&1' EXIT
+elif [ -x "$TSX" ]; then
   waited=0
   while :; do
     set +e
@@ -101,6 +105,29 @@ else
   echo "  ⚠️  no tsx at $TSX — running without the machine lock"
 fi
 
+# Test current code (ADEV-1390). The job used to run in the interactive checkout, which was 497
+# commits behind main in 2026-W53, so it re-filed a false red that main had fixed a week before.
+# Now the launchd job runs in the loop's tree, and a clean tree on its main branch is brought up to
+# origin/main, after the lock, so no scheduled run is using it. Any other tree is left alone, and
+# the digest and board post say how far behind it is.
+tgit() { git -C "$ROOT" -c core.fsmonitor=false "$@"; }
+if [ -z "${MONKEY_TREE_UPDATED:-}" ]; then
+  GIT_TERMINAL_PROMPT=0 tgit fetch -q origin main 2>/dev/null \
+    || echo "  ⚠️  could not fetch origin/main — running on what this checkout has"
+  before=$(tgit rev-parse HEAD)
+  case "$(tgit symbolic-ref -q --short HEAD || true)" in
+    main|"${FIXALL_LOOP_BRANCH:-fixall-loop}")
+      [ -n "$(tgit status --porcelain)" ] || tgit merge -q --ff-only origin/main 2>/dev/null || true ;;
+  esac
+  # Restart on the updated copy: bash has this file open and would finish on the old one.
+  if [ "$(tgit rev-parse HEAD)" != "$before" ]; then
+    MONKEY_TREE_UPDATED=1 exec "$ROOT/scripts/monkey-weekly.sh" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
+  fi
+fi
+CODE="Code: \`$(tgit rev-parse --short HEAD)\`"
+BEHIND=$(tgit rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
+[ "$BEHIND" = 0 ] || CODE+=" — **$BEHIND commit(s) behind origin/main**, so this may report bugs already fixed"
+
 WEEK=$(date +%Y-W%V)
 SEED=$(date +%Y%V)          # same every day within a week, different next week
 DIGEST="$ROOT/build/monkey/weekly-$WEEK.md"
@@ -114,6 +141,8 @@ mkdir -p "$ROOT/build/monkey"
   echo "./scripts/monkey-test.sh <ios|mac> --actions $ACTIONS --seed $SEED"
   echo '```'
   echo ""
+  echo "$CODE"
+  echo ""
 } > "$DIGEST"
 
 WEB="$ROOT/../astrid-web"
@@ -122,7 +151,9 @@ POST=""          # the board message, built per platform below
 
 # Lines a person should read: the "after dropping noise" block plus the yes/no counts.
 findings_excerpt() {
-  sed -n '/after dropping known test-environment noise:/,$p' "$1" 2>/dev/null | head -20 | cut -c1-200
+  # A run that stopped before its sweep has no findings file. That must not end this script under
+  # `set -e`, before the other platform and the board post (ADEV-1390).
+  sed -n '/after dropping known test-environment noise:/,$p' "$1" 2>/dev/null | head -20 | cut -c1-200 || true
 }
 
 OVERALL="ok"
@@ -163,7 +194,7 @@ for target in ios mac; do
   if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ] && [ -z "${ASTRID_MONKEY_NO_POST:-}" ] && [ -d "$WEB" ]; then
     (cd "$WEB" && npx tsx scripts/file-ios-task.ts \
       "Weekly monkey: the $target app did not survive the random run" \
-      "The weekly monkey ($WEEK, seed $SEED, $ACTIONS actions) reported FAILED on $target. Replay: \`./scripts/monkey-test.sh $target --actions $ACTIONS --seed $SEED\`. Log: \`build/monkey/monkey-$target.log\` on the Mac that ran it."$'\n\n```\n'"$excerpt"$'\n```' \
+      "The weekly monkey ($WEEK, seed $SEED, $ACTIONS actions) reported FAILED on $target. Replay: \`./scripts/monkey-test.sh $target --actions $ACTIONS --seed $SEED\`. Log: \`build/monkey/monkey-$target.log\` on the Mac that ran it. $CODE."$'\n\n```\n'"$excerpt"$'\n```' \
       -p 2) || echo "  (could not file the task — see above)"
   fi
 
@@ -189,7 +220,7 @@ esac
 
 if [ -z "${ASTRID_MONKEY_NO_POST:-}" ] && [ -d "$WEB" ]; then
   (cd "$WEB" && npx tsx scripts/post-list-message.ts "$IOS_LIST_ID" \
-    "# Weekly monkey — $WEEK"$'\n'"${RESULT%% Read *}"$'\n\n'"Seed \`$SEED\`, $ACTIONS actions per platform."$'\n\n'"$POST") \
+    "# Weekly monkey — $WEEK"$'\n'"${RESULT%% Read *}"$'\n\n'"Seed \`$SEED\`, $ACTIONS actions per platform. $CODE."$'\n\n'"$POST") \
     || echo "  (could not post to the board — see above)"
 fi
 

@@ -157,4 +157,38 @@ else echo "  ✗ ADEV-1054: no simulator — rc $rc, got: \"$(printf "%s\n" "$go
 if [ ! -e "$TMP/out/findings-ios.txt" ]; then echo "  ✓ ADEV-1054: an early exit leaves no stale findings file"
 else echo "  ✗ ADEV-1054: last week's findings file is still there"; FAILS=$((FAILS+1)); fi
 
+# ADEV-1390: the W53 weekly run filed the ADEV-1054 false red again, a week after its fix. The job
+# ran from the interactive checkout, 497 commits behind main, so it ran the old scripts. It now
+# runs in the loop's tree and brings that up to origin/main first, or says how far behind it is.
+echo "monkey-weekly.sh runs current code"
+if grep -q 'cd "__REPO_PARENT__/astrid-ios-loop"' scripts/launchd/cc.astrid.monkey.weekly.plist.template; then
+  echo "  ✓ ADEV-1390: the weekly job runs in the loop's tree"
+else echo "  ✗ ADEV-1390: the weekly job does not run in the loop's tree"; FAILS=$((FAILS+1)); fi
+
+fgit() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+stub_monkey() {  # dir, word the stub prints
+  printf '#!/bin/bash\necho "MONKEY-%s $1"\necho "RESULT: OK"\n' "$2" > "$1/scripts/monkey-test.sh"
+  chmod +x "$1/scripts/monkey-test.sh"
+}
+SRC="$TMP/src"; mkdir -p "$SRC/scripts"
+cp scripts/monkey-weekly.sh "$SRC/scripts/"
+echo "build/" > "$SRC/.gitignore"
+stub_monkey "$SRC" old
+{ fgit -C "$SRC" init -q -b main; fgit -C "$SRC" add -A; fgit -C "$SRC" commit -qm old
+  fgit clone -q "$SRC" "$TMP/clean"; fgit clone -q "$SRC" "$TMP/dirty"; } >/dev/null 2>&1
+stub_monkey "$SRC" new
+fgit -C "$SRC" commit -qam new
+echo "someone's edit" >> "$TMP/dirty/.gitignore"
+weekly() { env -u MONKEY_TREE_UPDATED FIXALL_TSX=/nonexistent ASTRID_MONKEY_NO_POST=1 "$1/scripts/monkey-weekly.sh" 2>&1; }
+
+got=$(weekly "$TMP/clean")
+if [[ "$got" == *"MONKEY-new ios"* && "$got" != *"MONKEY-old"* && "$got" != *"behind origin/main"* ]]; then
+  echo "  ✓ ADEV-1390: a clean stale tree is brought up to main before the run"
+else echo "  ✗ ADEV-1390: clean stale tree — got: \"$got\""; FAILS=$((FAILS+1)); fi
+got=$(weekly "$TMP/dirty")
+if [[ "$got" == *"MONKEY-old ios"* ]] && grep -q "1 commit(s) behind origin/main" "$TMP"/dirty/build/monkey/weekly-*.md \
+   && grep -q "someone's edit" "$TMP/dirty/.gitignore"; then
+  echo "  ✓ ADEV-1390: a dirty tree is left alone and the digest says it is behind"
+else echo "  ✗ ADEV-1390: dirty tree — got: \"$got\""; FAILS=$((FAILS+1)); fi
+
 [ "$FAILS" -eq 0 ] && echo "RESULT: OK — monkey verdict" || { echo "RESULT: FAILED — $FAILS monkey verdict case(s)"; exit 1; }

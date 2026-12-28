@@ -254,30 +254,23 @@ stop_log_capture() {
 }
 trap stop_log_capture EXIT INT TERM
 
-# iOS needs the shared test account; the Mac suite is hermetic and runs offline.
+# iOS signs in with an account of this run's own, like the UI suites (lib/uitest-session.sh); the
+# Mac suite is hermetic and runs offline.
 RUN_MODE="offline"
 if [ "$TARGET" = "ios" ]; then
+  PROJECT_DIR="$ROOT"
   SESSION_PLIST="$ROOT/Astrid AppUITests/UITestSession.plist"
-  [ -f "$SESSION_PLIST" ] && RUN_MODE="signed-in"
-  if [ ! -f "$SESSION_PLIST" ] && [ -d "$ROOT/../astrid-web" ]; then
-    echo "  Minting a session for uitest@astrid.cc..."
-    # --env-file is not optional: tsx does not load .env.local on its own, so without it the
-    # mint dies on a missing NEXTAUTH_SECRET and the suite runs signed out.
-    COOKIE=$(cd "$ROOT/../astrid-web" && npx tsx --env-file=.env.local scripts/uitest-account.ts --cookie 2>/dev/null | tail -1) || COOKIE=""
-    case "$COOKIE" in *"❌"*|"") COOKIE="" ;; esac
-    if [ -n "$COOKIE" ]; then
-      /usr/libexec/PlistBuddy -c "Add :sessionCookie string $COOKIE" "$SESSION_PLIST" >/dev/null 2>&1 || true
-      [ -f "$SESSION_PLIST" ] && RUN_MODE="signed-in"
-      echo "  Signed-in run"
-    else
-      echo "  No session could be minted — the monkey will run OFFLINE instead of skipping."
-    fi
-  fi
-  # Never leave a live credential in the working tree. A function, not an inline command list:
-  # the EXIT trap's final status leaks into the script's own exit status, so a stray non-zero
-  # from `rm` reported a perfectly good run as a failure.
-  cleanup_ios() { stop_log_capture; rm -f "$SESSION_PLIST" 2>/dev/null; return 0; }
+  source "$ROOT/scripts/lib/uitest-session.sh"
+  # Never leave a live credential in the working tree, nor the account on the server. A function,
+  # not an inline command list: the EXIT trap's final status leaks into the script's own exit
+  # status, so a stray non-zero from `rm` reported a perfectly good run as a failure.
+  cleanup_ios() { stop_log_capture; cleanup_uitest_session || true; return 0; }
   trap cleanup_ios EXIT INT TERM
+  if ASTRID_UITEST_SESSION_OPTIONAL=1 write_uitest_session; then
+    RUN_MODE="signed-in"
+  else
+    echo "  No session could be minted — the monkey will run OFFLINE instead of skipping."
+  fi
 fi
 
 start_log_capture
