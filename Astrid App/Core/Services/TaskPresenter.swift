@@ -47,7 +47,13 @@ class TaskPresenter: ObservableObject {
         }
         self.taskToShow = task
         self.isShowingTask = true
+        pushed.send()
     }
+
+    /// Said once per task pushed. Not `$isShowingTask`: that replays its value to every new
+    /// subscriber, and would throw someone out of Settings while an earlier task is still marked
+    /// as showing (ADEV-1407).
+    let pushed = PassthroughSubject<Void, Never>()
 
     /// What the main view shows while a task is pushed. Settings and the profile have no task stack
     /// to push onto, so a task opened over them gives way to My Tasks (ADEV-1407).
