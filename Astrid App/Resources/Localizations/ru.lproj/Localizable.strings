@@ -2056,6 +2056,15 @@
 "agents.personal.not_your_agent" = "Можно добавить только своего агента";
 "agents.personal.only_owner" = "Давать работу этому агенту может только %1$@";
 "agents.personal.only_owner_no_name" = "Давать работу этому агенту может только его владелец";
+"agents.personal.setup.add_to_list" = "Чтобы использовать его в списке, добавьте его в настройках этого списка, в разделе «Участники».";
+"agents.personal.setup.mine" = "Только мой";
+"agents.personal.setup.mine_hint" = "Носит ваше имя. Работу ему даёте только вы, пока не откроете его для списка.";
+"agents.personal.setup.shared" = "Общий %1$@";
+"agents.personal.setup.shared_hint" = "Один %1$@ для всех, как %2$@.";
+"agents.personal.work_from.everyone_on_list" = "Все участники этого списка";
+"agents.personal.work_from.only_me" = "Только я";
+"agents.personal.work_from.title" = "Кто может давать ему работу";
+"agents.personal.your_agents" = "Ваши агенты";
 "agents.status.connected" = "Подключён";
 "agents.status.not_connected" = "Не подключён";
 

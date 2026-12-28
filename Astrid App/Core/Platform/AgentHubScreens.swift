@@ -322,6 +322,39 @@ struct CopilotCloudAgentScreen: View {
 
 // MARK: - Custom Agents
 
+/// One of your agents' pictures, here and on a list's Members tab (ADEV-1382).
+struct CustomAgentAvatar: View {
+    let agent: CustomAgent
+
+    var body: some View {
+        if let image = agent.image, !image.isEmpty, let url = resolvedImageURL(image) {
+            AsyncImage(url: url) { phase in
+                if case .success(let img) = phase {
+                    img.resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(agent.markAsset).resizable().aspectRatio(contentMode: .fit)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(Circle())
+        } else {
+            Image(agent.markAsset)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 40, height: 40)
+                .clipShape(Circle())
+        }
+    }
+
+    private func resolvedImageURL(_ image: String) -> URL? {
+        var path = image
+        if path.hasSuffix(".svg") { path = path.replacingOccurrences(of: ".svg", with: ".png") }
+        if path.hasPrefix("http") { return URL(string: path) }
+        let base = Constants.API.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return URL(string: base + path)
+    }
+}
+
 /// Register (credentials shown once), list, re-photo and delete Custom Agents. A peer section of
 /// the Agent Hub, not a per-provider mode — a Custom Agent is its own identity over OAuth + REST +
 /// SSE. Formerly OpenClawSettingsView; the server still stores these as `openclaw_worker`, which is
@@ -460,7 +493,7 @@ struct CustomAgentsScreen: View {
                 selectPhoto(for: agent)
             } label: {
                 ZStack(alignment: .bottomTrailing) {
-                    agentAvatar(agent)
+                    CustomAgentAvatar(agent: agent)
                     Image(systemName: "camera.fill")
                         .font(.system(size: 9))
                         .padding(3)
@@ -472,9 +505,11 @@ struct CustomAgentsScreen: View {
             .disabled(model.updatingPhotoId == agent.id)
 
             VStack(alignment: .leading, spacing: 4) {
+                // Name first: one made by its kind has an address nobody chose (ADEV-1382).
+                Text(agent.shownName).font(Theme.Typography.body()).foregroundColor(primaryColor)
                 Text(agent.email)
                     .font(.system(.subheadline, design: .monospaced))
-                    .foregroundColor(primaryColor)
+                    .foregroundColor(secondaryColor)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 HStack(spacing: Theme.spacing8) {
@@ -506,35 +541,6 @@ struct CustomAgentsScreen: View {
             }
         }
         .padding(.vertical, 4)
-    }
-
-    @ViewBuilder
-    private func agentAvatar(_ agent: CustomAgent) -> some View {
-        if let image = agent.image, !image.isEmpty, let url = resolvedImageURL(image) {
-            AsyncImage(url: url) { phase in
-                if case .success(let img) = phase {
-                    img.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Image("ai-openclaw").resizable().aspectRatio(contentMode: .fit)
-                }
-            }
-            .frame(width: 40, height: 40)
-            .clipShape(Circle())
-        } else {
-            Image("ai-openclaw")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 40, height: 40)
-                .clipShape(Circle())
-        }
-    }
-
-    private func resolvedImageURL(_ image: String) -> URL? {
-        var path = image
-        if path.hasSuffix(".svg") { path = path.replacingOccurrences(of: ".svg", with: ".png") }
-        if path.hasPrefix("http") { return URL(string: path) }
-        let base = Constants.API.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return URL(string: base + path)
     }
 
     private func statusBadge(_ status: String) -> (Color, String) {

@@ -2056,6 +2056,15 @@
 "agents.personal.not_your_agent" = "Você só pode adicionar seu próprio agente";
 "agents.personal.only_owner" = "Só %1$@ pode dar trabalho a este agente";
 "agents.personal.only_owner_no_name" = "Só o proprietário pode dar trabalho a este agente";
+"agents.personal.setup.add_to_list" = "Para usá-lo em uma lista, adicione-o nas configurações dessa lista, em Membros.";
+"agents.personal.setup.mine" = "Só meu";
+"agents.personal.setup.mine_hint" = "Leva o seu nome. Só você dá trabalho a ele, a menos que o abra para uma lista.";
+"agents.personal.setup.shared" = "%1$@ compartilhado";
+"agents.personal.setup.shared_hint" = "Um só %1$@ para todos, como %2$@.";
+"agents.personal.work_from.everyone_on_list" = "Todos nesta lista";
+"agents.personal.work_from.only_me" = "Só eu";
+"agents.personal.work_from.title" = "Quem pode dar trabalho a ele";
+"agents.personal.your_agents" = "Seus agentes";
 "agents.status.connected" = "Conectado";
 "agents.status.not_connected" = "Não conectado";
 

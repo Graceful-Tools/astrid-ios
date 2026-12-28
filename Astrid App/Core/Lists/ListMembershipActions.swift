@@ -92,6 +92,12 @@ enum ListMembershipActions {
         return try await members.addMember(listId: listId, email: email, role: "member")
     }
 
+    /// The shared agents, which a list's managers add. Somebody's own agent is not among them: its
+    /// owner adds it, under "Your agents" (ADEV-1382).
+    static func shared(_ agents: [User]) -> [User] {
+        agents.filter { $0.agent == nil }
+    }
+
     /// Remove an agent, resolving its membership id from its email first.
     ///
     /// `roster` is whichever membership rows the caller has — iOS passes the ones on its `list`

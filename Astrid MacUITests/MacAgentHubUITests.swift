@@ -36,6 +36,64 @@ final class MacAgentHubUITests: XCTestCase {
         XCTAssertFalse(sheet.radioButtons["Astrid runs it"].exists, "the sheet asks who runs it again")
     }
 
+    /// "Just mine" goes to the steps under the agent's own name, and the list's Members tab then
+    /// takes that agent and says who can give it work (ADEV-1382).
+    @MainActor
+    func testADEV1382_yourOwnAgentIsSetUpAndJoinsAList() throws {
+        let app = MacUITestLaunch.makeApp(arguments: ["-macSettingsTab", "ai"], signedIn: true)
+        app.launch()
+        XCTAssertTrue(element(app, "sidebar.myTasks").waitForExistence(timeout: 45), "the signed-in shell never appeared")
+        app.typeKey(",", modifierFlags: .command)
+        let connect = element(app, "agentRow.claude.action")
+        XCTAssertTrue(connect.waitForExistence(timeout: 30), "Claude's row has no button")
+        let window = app.windows.containing(.any, identifier: "agentRow.claude.ownership").firstMatch
+        connect.click()
+        let sheet = window.sheets.firstMatch
+        let mine = element(app, "ownAgent.mine")
+        let asked = mine.waitForExistence(timeout: 20)
+        add(MacWindowEvidence.attachment(of: sheet, name: "mac-own-agent-choice"))
+        XCTAssertTrue(asked, "the setup does not ask whose agent it is")
+        XCTAssertTrue(element(app, "ownAgent.shared").exists, "the shared agent is offered beside it")
+        mine.click()
+        let hint = app.staticTexts["To use it on a list, add it in that list's settings, under Members."].firstMatch
+        let made = hint.waitForExistence(timeout: 20)
+        add(MacWindowEvidence.attachment(of: sheet, name: "mac-own-agent-steps"))
+        XCTAssertTrue(made, "the steps for a new agent do not say where to add it to a list")
+
+        // A fresh launch, so the list's settings read the agent from the server.
+        app.terminate()
+        let again = MacUITestLaunch.makeApp(signedIn: true)
+        again.launch()
+        let name = try XCTUnwrap(UITestSessionResource.fixtures).lists.main.name
+        XCTAssertTrue(again.staticTexts[name].firstMatch.waitForExistence(timeout: 45), "the run's list is not in the sidebar")
+        again.staticTexts[name].firstMatch.click()
+        let gear = element(again, "board.listSettings")
+        XCTAssertTrue(gear.waitForExistence(timeout: 15), "the list has no settings button")
+        gear.click()
+        let settings = again.popovers.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "the gear opened nothing")
+        let members = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Members' OR title == 'Members'")).firstMatch
+        XCTAssertTrue(members.waitForExistence(timeout: 10), "list settings has no Members tab")
+        members.click()
+        let join = yourAgents(again, "add")
+        let offered = join.waitForExistence(timeout: 20)
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-your-agents-before"))
+        XCTAssertTrue(offered, "Members does not offer your own agent")
+        join.click()
+        let joined = yourAgents(again, "workFrom").waitForExistence(timeout: 20)
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-your-agents-on-the-list"))
+        XCTAssertTrue(joined, "on the list, it does not say who can give it work")
+        XCTAssertTrue(yourAgents(again, "remove").exists, "it cannot be taken off again")
+    }
+
+    /// A control in the "Your agents" section: its identifier holds the agent's id, made by the server.
+    @MainActor
+    private func yourAgents(_ app: XCUIApplication, _ control: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'yourAgents.' AND identifier ENDSWITH %@", ".\(control)"))
+            .firstMatch
+    }
+
     @MainActor
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch

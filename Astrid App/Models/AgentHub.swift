@@ -199,6 +199,51 @@ enum CustomAgentNaming {
     }
 }
 
+// MARK: - An agent of your own (ADEV-1382)
+
+/// Which tools a person can have an agent of their own for. Core names them.
+enum AgentKinds {
+    private struct Question: Encodable {
+        struct Agent: Encodable {
+            let id = ""
+            let ownerId = ""
+            let kind: String
+        }
+        let kind = "personalAgentName"
+        let agent: Agent
+    }
+
+    /// The kind of agent a row's mailbox is, or nil when core does not know the tool.
+    static func kind(forMailbox mailbox: String) -> String? {
+        let name = try? CoreRules.ask(Question(agent: .init(kind: mailbox)), as: UserAgent.Words.self)
+        return name?.agent == nil ? nil : mailbox
+    }
+}
+
+/// "Who can give it work", as core draws it: the title, the choices in order, and which one stands.
+struct AgentWorkFrom: Decodable, Equatable {
+    struct Choice: Decodable, Equatable, Identifiable {
+        let value: String
+        let titleKey: String
+        let isSelected: Bool
+        var id: String { value }
+    }
+
+    let titleKey: String
+    let choices: [Choice]
+
+    var selected: String? { choices.first(where: \.isSelected)?.value }
+
+    private struct Question: Encodable {
+        let kind = "personalAgentWorkFrom"
+        let chosen: String?
+    }
+
+    static func setting(chosen: String?) -> AgentWorkFrom? {
+        try? CoreRules.ask(Question(chosen: chosen), as: AgentWorkFrom.self)
+    }
+}
+
 // MARK: - Errors
 
 enum AgentHubErrors {
@@ -234,7 +279,10 @@ enum AgentHubErrors {
         if let data = body.data(using: .utf8),
            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let message = object["error"] as? String {
-            return message
+            // A personal agent's refusal carries core's words for it, which the app has in the
+            // reader's language (ADEV-1382).
+            let reason = object["reason"] as? [String: Any]
+            return UserAgent.Words(key: reason?["key"] as? String, owner: reason?["owner"] as? String).text ?? message
         }
         return nil
     }

@@ -2056,6 +2056,15 @@
 "agents.personal.not_your_agent" = "Je kunt alleen je eigen agent toevoegen";
 "agents.personal.only_owner" = "Alleen %1$@ kan deze agent werk geven";
 "agents.personal.only_owner_no_name" = "Alleen de eigenaar kan deze agent werk geven";
+"agents.personal.setup.add_to_list" = "Wil je hem in een lijst gebruiken, voeg hem dan toe in de instellingen van die lijst, onder Leden.";
+"agents.personal.setup.mine" = "Alleen van mij";
+"agents.personal.setup.mine_hint" = "Draagt jouw naam. Alleen jij geeft hem werk, tenzij je hem voor een lijst openstelt.";
+"agents.personal.setup.shared" = "Gedeelde %1$@";
+"agents.personal.setup.shared_hint" = "Eén %1$@ voor iedereen, als %2$@.";
+"agents.personal.work_from.everyone_on_list" = "Iedereen in deze lijst";
+"agents.personal.work_from.only_me" = "Alleen ik";
+"agents.personal.work_from.title" = "Wie het werk kan geven";
+"agents.personal.your_agents" = "Je agents";
 "agents.status.connected" = "Verbonden";
 "agents.status.not_connected" = "Niet verbonden";
 

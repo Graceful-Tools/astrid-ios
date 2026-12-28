@@ -73,6 +73,15 @@ struct ConnectAgentView: View {
     @ObservedObject var hub: AgentHubModel
     @ObservedObject var connections: ConnectionsModel
     @StateObject private var capabilities = ServerCapabilityService.shared
+    @StateObject private var ownAgents = CustomAgentsModel()
+    /// The shared agent rather than one of their own.
+    @State private var choseShared = false
+
+    /// The kind of agent of your own this row can have, or nil when this server has none.
+    private var ownKind: String? {
+        guard hub.mode(for: row) == .polling, capabilities.capabilities.integrations.customAgents else { return nil }
+        return AgentKinds.kind(forMailbox: row.pollMailbox)
+    }
 
     var body: some View {
         let attached = connections.layout.attached(to: row.id)
@@ -98,16 +107,43 @@ struct ConnectAgentView: View {
         }
         .agentHubScreenChrome(ConnectionFlowCopy.format("connect_title", row.label))
         .connectionActions(connections)
+        .task(id: ownKind) {
+            if ownKind != nil { await ownAgents.load() }
+        }
     }
 
+    /// Whose agent it is first, for someone with none of their own yet, then the steps (ADEV-1382).
     @ViewBuilder private var setupSteps: some View {
+        switch ownAgents.setupStage(kind: ownKind, choseShared: choseShared) {
+        case .loading:
+            Section { ProgressView().controlSize(.small) }
+        case .ask:
+            if let ownKind {
+                OwnAgentChoice(row: row, kind: ownKind, model: ownAgents) { choseShared = true }
+            }
+        case .steps(let ownName):
+            steps(ownName: ownName)
+        }
+    }
+
+    /// The same steps for both: a tool that signs in as you finds your own agent's work first
+    /// (astrid-web docs/specs/TEAM_AGENTS.md).
+    @ViewBuilder private func steps(ownName: String?) -> some View {
         if let entry = ConnectionCatalogRules.harnessEntry(forMailbox: row.pollMailbox,
                                                            in: ConnectionCatalogRules.catalog(),
                                                            integrations: capabilities.capabilities.integrations) {
-            ConnectionStepsView(entry: entry, mailbox: row.pollMailbox, agentRow: row,
+            ConnectionStepsView(entry: entry, mailbox: row.pollMailbox, agentRow: row, ownAgentName: ownName,
                                 hub: hub, connections: connections)
         } else {
             Section { Text(ConnectionFlowCopy.format("no_steps", row.label)).foregroundStyle(.secondary) }
+        }
+        // Only when it was made just now: it is on no list yet.
+        if ownName != nil, ownAgents.registrationResult != nil {
+            Section {
+                Text(NSLocalizedString("agents.personal.setup.add_to_list", comment: ""))
+                    .font(Theme.Typography.caption1())
+                    .foregroundStyle(.secondary)
+            }
         }
         if capabilities.capabilities.integrations.mcp {
             Section {
@@ -255,6 +291,8 @@ struct ConnectionStepsView: View {
     let mailbox: String?
     /// The agent row this flow connects, when it came from one.
     let agentRow: AgentRuntimeRow?
+    /// Your own agent's name, when these steps connect it rather than the shared one (ADEV-1382).
+    var ownAgentName: String?
     @ObservedObject var hub: AgentHubModel
     @ObservedObject var connections: ConnectionsModel
     @State private var key = ""
@@ -270,7 +308,7 @@ struct ConnectionStepsView: View {
     var body: some View {
         Section {
             if let mailbox {
-                Text(ConnectionFlowCopy.format("works_as_agent", ConnectionFlowCopy.address(mailbox)))
+                Text(ConnectionFlowCopy.format("works_as_agent", ownAgentName ?? ConnectionFlowCopy.address(mailbox)))
                     .font(Theme.Typography.caption1())
                     .foregroundStyle(.secondary)
             }
