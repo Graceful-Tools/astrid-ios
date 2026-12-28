@@ -923,16 +923,18 @@
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
 "chat.agent_working" = "%1$@ работает…";
+"chat.computer.agent_note" = "Ответы идут дольше и только пока ваш компьютер включён. Использует вашу подписку %1$@.";
 "chat.computer.choice" = "Кто отвечает на сообщения";
 "chat.computer.connected" = "Подключено. На сообщения отвечает ваш компьютер.";
+"chat.computer.install_agent" = "Установите %1$@ на свой компьютер и войдите со своей подпиской.";
+"chat.computer.model_note" = "Использует Claude Opus. Чтобы выбрать другую модель, добавьте --model sonnet в конец команды.";
 "chat.computer.not_seen" = "Компьютер не выходил на связь. Убедитесь, что команда запущена, и проверьте ещё раз.";
 "chat.computer.offline" = "Похоже, ваш компьютер не в сети. Я отвечу, когда он вернётся.";
-"chat.computer.own_note" = "Ответы идут дольше и только пока ваш компьютер включён. Использует вашу подписку Claude.";
 "chat.computer.server_note" = "Отвечает за секунды. Использует ваш API-ключ.";
-"chat.computer.step_install" = "Установите Claude Code на свой компьютер и войдите со своей подпиской.";
 "chat.computer.step_run" = "Создайте учётные данные, затем запустите эту команду на том компьютере и вставьте их, когда она попросит.";
 "chat.computer.step_test" = "Проверьте, что компьютер подключён.";
 "chat.computer.waiting" = "Ожидаем ваш компьютер…";
+"chat.computer.which_agent" = "Какой агент";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";

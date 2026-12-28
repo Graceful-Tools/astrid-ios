@@ -178,11 +178,43 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
 
     // MARK: - The settings row
 
-    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.2 is the first that starts at
-    /// sign-in on Windows too, and a plain @1 could run an older copy already on the computer.
+    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.4 asks for Opus and keeps the
+    /// model a person chose, and a plain @1 could run an older copy already on the computer.
     func testTheSetupCommandIsWebs_ADEV1316() {
-        XCTAssertEqual(MessagesRunnerSection.command,
-                       "npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install")
+        XCTAssertEqual(MessagesAgent.all[0].command,
+                       "npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install")
+    }
+
+    /// Only the agents web's runner accepts, Claude Code first.
+    func testTheAgentsAreTheRunnersOwn_ADEV1396() {
+        XCTAssertEqual(MessagesAgent.all.map(\.harness), ["claude"])
+    }
+
+    func testTheSetupNamesTheChosenAgent_ADEV1396() {
+        let other = MessagesAgent(harness: "other", name: "Other Agent")
+        XCTAssertTrue(other.command.hasSuffix("astrid-agent chat --install --harness other"))
+        XCTAssertTrue(other.installStep.contains("Other Agent"))
+        XCTAssertTrue(other.note.contains("Other Agent"))
+        XCTAssertNil(other.modelNote, "the line about Opus is Claude's")
+        XCTAssertTrue(MessagesAgent.all[0].installStep.contains("Claude Code"))
+        XCTAssertEqual(MessagesAgent.all[0].modelNote?.contains("Opus"), true)
+    }
+
+    /// In every language the words take the name, and none has one agent's name written in.
+    func testNoLanguageFixesTheAgent_ADEV1396() throws {
+        for language in Bundle.main.localizations where language != "Base" {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let words = try XCTUnwrap(Bundle(path: path))
+            func word(_ key: String) -> String {
+                words.localizedString(forKey: "chat.computer.\(key)", value: "missing", table: nil)
+            }
+            for key in ["install_agent", "agent_note"] {
+                XCTAssertTrue(word(key).contains("%1$@"), "\(language) \(key)")
+                XCTAssertFalse(word(key).contains("Claude"), "\(language) \(key)")
+            }
+            XCTAssertNotEqual(word("which_agent"), "missing", language)
+            XCTAssertTrue(word("model_note").contains("--model sonnet"), language)
+        }
     }
 
     /// The command asks for credentials, so the step beside it says to create them first.

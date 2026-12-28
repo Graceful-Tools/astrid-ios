@@ -923,16 +923,18 @@
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
 "chat.agent_working" = "%1$@ is bezig…";
+"chat.computer.agent_note" = "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen %1$@-abonnement.";
 "chat.computer.choice" = "Wie berichten beantwoordt";
 "chat.computer.connected" = "Verbonden. Je computer beantwoordt berichten.";
+"chat.computer.install_agent" = "Installeer %1$@ op je computer en log in met je eigen abonnement.";
+"chat.computer.model_note" = "Gebruikt Claude Opus. Voeg --model sonnet toe aan het einde van de opdracht om een ander model te gebruiken.";
 "chat.computer.not_seen" = "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw.";
 "chat.computer.offline" = "Je computer lijkt offline. Ik antwoord zodra hij terug is.";
-"chat.computer.own_note" = "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen Claude-abonnement.";
 "chat.computer.server_note" = "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.";
-"chat.computer.step_install" = "Installeer Claude Code op je computer en log in met je eigen abonnement.";
 "chat.computer.step_run" = "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.";
 "chat.computer.step_test" = "Controleer of je computer verbonden is.";
 "chat.computer.waiting" = "Wachten op je computer…";
+"chat.computer.which_agent" = "Welke agent";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";

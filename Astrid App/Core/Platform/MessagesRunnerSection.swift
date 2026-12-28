@@ -8,12 +8,49 @@
 
 import SwiftUI
 
+/// An agent that can answer Messages from the person's computer (ADEV-1396). The setup steps, the
+/// command and the notes all come from here; with two of them the screen asks which.
+nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
+    /// Its name in the command's `--harness`, and the agent the computer answers as.
+    let harness: String
+    /// The program's own name. Not translated.
+    let name: String
+    /// The key of the line about its model, when it has one.
+    var modelNoteKey: String?
+
+    /// Those the runner accepts: web's `CHAT_HARNESSES` (`packages/astrid-sdk/src/chat-harness.ts`).
+    /// An agent is added there only once it is proven to use Astrid's tools and nothing else.
+    static let all = [MessagesAgent(harness: "claude", name: "Claude Code", modelNoteKey: "chat.computer.model_note")]
+
+    var id: String { harness }
+
+    /// Answers Messages from the person's computer and starts again at sign-in, as web gives it
+    /// (ADEV-1316). The runner's own default agent needs no `--harness`.
+    var command: String {
+        let install = "npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install"
+        return self == Self.all[0] ? install : "\(install) --harness \(harness)"
+    }
+
+    var installStep: String { named("chat.computer.install_agent") }
+    var note: String { named("chat.computer.agent_note") }
+
+    /// The option in it stays in one piece: a line may otherwise break after its hyphens.
+    var modelNote: String? {
+        modelNoteKey.map {
+            NSLocalizedString($0, comment: "").replacingOccurrences(of: "--model ", with: "-\u{2060}-\u{2060}model\u{00A0}")
+        }
+    }
+
+    private func named(_ key: String) -> String {
+        String(format: NSLocalizedString(key, comment: ""), name)
+    }
+}
+
 struct MessagesRunnerSection: View {
     @ObservedObject var model: AgentHubModel
 
-    /// The command that answers Messages from the person's computer and starts again at sign-in, as
-    /// web gives it (ADEV-1316).
-    static let command = "npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install"
+    @State private var agent = MessagesAgent.all[0]
+
     static let choices: [AgentOwnership] = [.user, .astrid]
 
     private static func text(_ key: String) -> String {
@@ -38,12 +75,18 @@ struct MessagesRunnerSection: View {
                     .disabled(model.savingRowID != nil)
                     .accessibilityIdentifier("agentRow.astrid.ownership")
 
-                    Text(Self.text(model.ownComputerAnswersMessages ? "own_note" : "server_note"))
+                    Text(model.ownComputerAnswersMessages ? agent.note : Self.text("server_note"))
                         .font(Theme.Typography.caption1())
                         .foregroundStyle(.secondary)
                 }
                 if model.ownComputerAnswersMessages {
-                    OwnComputerSetup(model: model)
+                    if MessagesAgent.all.count > 1 {
+                        Picker(Self.text("which_agent"), selection: $agent) {
+                            ForEach(MessagesAgent.all) { Text($0.name).tag($0) }
+                        }
+                        .accessibilityIdentifier("agentRow.astrid.agent")
+                    }
+                    OwnComputerSetup(model: model, agent: agent)
                 }
             } header: {
                 Text(Brand.appName)
@@ -54,26 +97,33 @@ struct MessagesRunnerSection: View {
     /// Install, run the command, test.
     private struct OwnComputerSetup: View {
         @ObservedObject var model: AgentHubModel
+        let agent: MessagesAgent
         @ThemedPalette private var palette
         @State private var testing = false
         @State private var tested = false
         @State private var failed = false
 
         var body: some View {
-            step(1, "step_install")
+            step(1, agent.installStep)
                 .task { await model.loadMessagesComputer() }
             VStack(alignment: .leading, spacing: Theme.spacing8) {
-                step(2, "step_run")
-                // The command asks for these. The computer answers as Claude, as on web (ADEV-1315).
-                TransportCredentialsButton(preset: .ownComputer, agent: "claude")
+                step(2, MessagesRunnerSection.text("step_run"))
+                // The command asks for these. The computer answers as this agent, as on web (ADEV-1315).
+                TransportCredentialsButton(preset: .ownComputer, agent: agent.harness)
+                    .id(agent)
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                CopyableCodeBlock(code: MessagesRunnerSection.command)
+                CopyableCodeBlock(code: agent.command)
+                if let modelNote = agent.modelNote {
+                    Text(modelNote)
+                        .font(Theme.Typography.caption1())
+                        .foregroundStyle(.secondary)
+                }
             }
             // The list otherwise starts the divider at the Copy button's label.
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             VStack(alignment: .leading, spacing: Theme.spacing8) {
-                step(3, "step_test")
+                step(3, MessagesRunnerSection.text("step_test"))
                 HStack {
                     Button(ConnectionFlowCopy.text("test")) { test() }
                         .buttonStyle(.bordered)
@@ -104,10 +154,10 @@ struct MessagesRunnerSection: View {
             .font(Theme.Typography.caption1())
         }
 
-        private func step(_ number: Int, _ key: String) -> some View {
+        private func step(_ number: Int, _ text: String) -> some View {
             HStack(alignment: .firstTextBaseline, spacing: Theme.spacing8) {
                 Text("\(number).").foregroundStyle(.secondary)
-                Text(MessagesRunnerSection.text(key))
+                Text(text)
             }
             .font(Theme.Typography.body())
         }
