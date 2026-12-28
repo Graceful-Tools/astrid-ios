@@ -17,14 +17,17 @@ nonisolated struct User: Identifiable, Codable, Equatable, Hashable {
     /// people, and for records that do not say. Who can be picked is the core's answer
     /// (`AssigneeAnswer.Option.isAssignable`), not a reading of this.
     var isConnected: Bool?
+    /// Whose personal agent this is, on records the user search answered (ADEV-1382).
+    var agent: UserAgent?
 
     enum CodingKeys: String, CodingKey {
         case id, email, name, image, createdAt, defaultDueTime
-        case isPending, isAIAgent, aiAgentType, isConnected
+        case isPending, isAIAgent, aiAgentType, isConnected, agent
     }
 
+    /// A personal agent goes by core's name for it, in the reader's language.
     var displayName: String {
-        name ?? email ?? "Unknown User"
+        agent?.name?.text ?? name ?? email ?? "Unknown User"
     }
 
     var initials: String {
@@ -49,7 +52,8 @@ nonisolated struct User: Identifiable, Codable, Equatable, Hashable {
     /// Local asset image name for AI agent brand icon, if available
     var agentBrandImageAsset: String? {
         guard isAIAgent == true else { return nil }
-        return User.brandImageAsset(forAgentSlug: aiAgentType)
+        return User.brandImageAsset(forAgentSlug: agent?.kind)
+            ?? User.brandImageAsset(forAgentSlug: aiAgentType)
             ?? User.brandImageAsset(forAgentSlug: agentMailbox)
     }
 

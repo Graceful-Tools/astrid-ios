@@ -168,6 +168,7 @@ struct MacAssigneePicker: View {
         .onChange(of: task.id) { pickedIds = nil }
         .task(id: question) { await AssigneePicks.ask(question) }
         .task(id: showingPicker) { await assignableAgents.refresh() }
+        .task(id: question.listIds) { await assignableAgents.refresh(on: question.listIds) }
         .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
             // The shared Who editor, in the popover's layout (ADEV-959).
             AssigneeEditor(rows: options, layout: .mac, tapRemoves: allowsMultiple, isSelected: isSelected,

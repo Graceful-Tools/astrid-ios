@@ -65,11 +65,13 @@ final class AssigneeEditorTests: XCTestCase {
         XCTAssertEqual(row.displayName, NSLocalizedString("assignee.unassigned", comment: ""))
     }
 
+    private func words(_ key: String?) -> String? { key.map { NSLocalizedString($0, comment: "") } }
+
     /// The line under a name: you before agent, and one agent key on both iOS surfaces.
     func testADEV959TheSubtitleIsYouThenAgent() {
         let rows = self.rows(people: [user("me", "Me", agent: true), user("claude", "Claude", agent: true),
                                       user("u1", "Adam")], currentUserId: "me")
-        XCTAssertEqual(rows.map(\.subtitleKey), [nil, "assignee.you", "picker.ai_agent", nil])
+        XCTAssertEqual(rows.map(\.subtitle), [nil, "assignee.you", "picker.ai_agent", nil].map(words))
     }
 
     /// An agent with no connection says so and cannot be picked; everyone else, and "no one", can.
@@ -78,7 +80,7 @@ final class AssigneeEditorTests: XCTestCase {
                                       user("u1", "Adam")], currentUserId: nil, notConnected: ["claude"])
         let editor = AssigneeEditor(rows: rows, isSelected: { _ in false }, onPick: { _ in })
         XCTAssertEqual(rows.map(editor.canPick), [true, false, true, true])
-        XCTAssertEqual(rows.map(\.subtitleKey), [nil, "agents.status.not_connected", "picker.ai_agent", nil])
+        XCTAssertEqual(rows.map(\.subtitle), [nil, "agents.status.not_connected", "picker.ai_agent", nil].map(words))
     }
 
     /// The task's own agent keeps its row and its check after its connection is gone. It is not

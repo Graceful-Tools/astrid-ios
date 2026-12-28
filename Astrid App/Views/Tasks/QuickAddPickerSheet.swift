@@ -42,7 +42,7 @@ struct QuickAddPickerSheet: View {
     /// What the Who row asks the core: the destination list, the agents and who is signed in —
     /// the question task details asks (ADEV-953).
     private var question: AssigneeQuestion {
-        AssigneeQuestion(listIds: listIds ?? [], agents: assignableAgents.agents,
+        AssigneeQuestion(listIds: listIds ?? [], agents: assignableAgents.offered(on: listIds ?? []),
                          currentUser: authManager.currentUser)
     }
 
@@ -73,6 +73,7 @@ struct QuickAddPickerSheet: View {
         .padding(.top, Theme.spacing8)
         .pickerSheetGround()
         .task { if authManager.isAuthenticated { await assignableAgents.refresh() } }
+        .task(id: listIds) { if authManager.isAuthenticated { await assignableAgents.refresh(on: listIds ?? []) } }
         .task(id: question) {
             await AssigneePicks.ask(question)
             if let answer = AssigneePicks.answer(question) { lastAnswer = answer }
