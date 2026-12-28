@@ -923,16 +923,18 @@
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
 "chat.agent_working" = "%1$@ sta lavorando…";
+"chat.computer.agent_note" = "Le risposte richiedono più tempo e arrivano solo mentre il computer è acceso. Usa il tuo piano %1$@.";
 "chat.computer.choice" = "Chi risponde ai messaggi";
 "chat.computer.connected" = "Connesso. Il tuo computer risponde ai messaggi.";
+"chat.computer.install_agent" = "Sul tuo computer, installa %1$@ e accedi con il tuo piano.";
+"chat.computer.model_note" = "Usa Claude Opus. Per usare un altro modello, aggiungi --model sonnet alla fine del comando.";
 "chat.computer.not_seen" = "Il tuo computer non si è fatto sentire. Controlla che il comando sia in esecuzione, poi riprova.";
 "chat.computer.offline" = "Il tuo computer sembra offline. Risponderò quando torna.";
-"chat.computer.own_note" = "Le risposte richiedono più tempo e arrivano solo mentre il computer è acceso. Usa il tuo piano Claude.";
 "chat.computer.server_note" = "Risponde in pochi secondi. Usa la tua chiave API.";
-"chat.computer.step_install" = "Sul tuo computer, installa Claude Code e accedi con il tuo piano.";
 "chat.computer.step_run" = "Crea le credenziali, poi esegui questo comando su quel computer e incollale quando le chiede.";
 "chat.computer.step_test" = "Verifica che il tuo computer sia connesso.";
 "chat.computer.waiting" = "In attesa del tuo computer…";
+"chat.computer.which_agent" = "Quale agente";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";
@@ -1569,6 +1571,9 @@
 "reminders.triage.caught_up" = "Tutto in ordine";
 "reminders.triage.done" = "Fine";
 "chat.hide_messages" = "Nascondi messaggi";
+"chat.messages_service.note" = "La tua organizzazione gestisce %1$@ qui per tutti: non devi configurare nulla.";
+"chat.messages_service.offline" = "%1$@ non sta rispondendo in questo momento. Il tuo messaggio resterà in attesa.";
+"chat.messages_service.waiting" = "In attesa di %1$@…";
 "chat.show_messages" = "Mostra messaggi";
 "tasks.wont_do" = "Non verrà fatto";
 "tasks.reopen" = "Riapri";
@@ -2032,6 +2037,14 @@
 "settings.agents_connections.api_description" = "Per i tuoi script e le tue app.";
 "settings.agents_connections.can_access_app" = "Può accedere a %@";
 "settings.agents_connections.app_can_access" = "%@ può accedere a";
+"agents.personal.cannot_edit_list" = "Non puoi modificare le attività di questo elenco";
+"agents.personal.name" = "%2$@ di %1$@";
+"agents.personal.name_custom" = "Agente di %1$@";
+"agents.personal.name_custom_no_owner" = "Agente personale";
+"agents.personal.name_no_owner" = "%1$@ personale";
+"agents.personal.not_your_agent" = "Puoi aggiungere solo il tuo agente";
+"agents.personal.only_owner" = "Solo %1$@ può assegnare lavoro a questo agente";
+"agents.personal.only_owner_no_name" = "Solo il proprietario può assegnare lavoro a questo agente";
 "agents.status.connected" = "Collegato";
 "agents.status.not_connected" = "Non collegato";
 

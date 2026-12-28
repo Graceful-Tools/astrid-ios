@@ -923,16 +923,18 @@
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
 "chat.agent_working" = "%1$@が作業中…";
+"chat.computer.agent_note" = "返信には時間がかかり、コンピュータの電源が入っている間だけ届きます。あなた自身の%1$@プランを使います。";
 "chat.computer.choice" = "メッセージに答えるのは";
 "chat.computer.connected" = "接続済みです。あなたのコンピュータがメッセージに答えます。";
+"chat.computer.install_agent" = "コンピュータに%1$@をインストールし、自分のプランでサインインします。";
+"chat.computer.model_note" = "Claude Opusを使います。別のモデルを使うには、コマンドの末尾に --model sonnet を追加します。";
 "chat.computer.not_seen" = "コンピュータからの応答がありません。コマンドが動いていることを確かめて、もう一度テストしてください。";
 "chat.computer.offline" = "あなたのコンピュータはオフラインのようです。復帰したらお答えします。";
-"chat.computer.own_note" = "返信には時間がかかり、コンピュータの電源が入っている間だけ届きます。あなた自身のClaudeプランを使います。";
 "chat.computer.server_note" = "数秒で返信します。あなたのAPIキーを使います。";
-"chat.computer.step_install" = "コンピュータにClaude Codeをインストールし、自分のプランでサインインします。";
 "chat.computer.step_run" = "認証情報を作成し、そのコンピュータでこのコマンドを実行して、求められたら貼り付けます。";
 "chat.computer.step_test" = "コンピュータが接続されているか確認します。";
 "chat.computer.waiting" = "あなたのコンピュータを待っています…";
+"chat.computer.which_agent" = "使用するエージェント";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";
@@ -1569,6 +1571,9 @@
 "reminders.triage.caught_up" = "すべて完了";
 "reminders.triage.done" = "完了";
 "chat.hide_messages" = "メッセージを隠す";
+"chat.messages_service.note" = "ここでは組織が全員のために%1$@を運用しているため、設定は必要ありません。";
+"chat.messages_service.offline" = "%1$@は今、返信できません。返信できるようになるまでメッセージは保留されます。";
+"chat.messages_service.waiting" = "%1$@の返信を待っています…";
 "chat.show_messages" = "メッセージを表示";
 "tasks.wont_do" = "対応しない";
 "tasks.reopen" = "再開";
@@ -2032,6 +2037,14 @@
 "settings.agents_connections.api_description" = "自分のスクリプトやアプリ用。";
 "settings.agents_connections.can_access_app" = "%@にアクセスできる";
 "settings.agents_connections.app_can_access" = "%@がアクセスできる";
+"agents.personal.cannot_edit_list" = "このリストのタスクは変更できません";
+"agents.personal.name" = "%1$@の%2$@";
+"agents.personal.name_custom" = "%1$@のエージェント";
+"agents.personal.name_custom_no_owner" = "個人用エージェント";
+"agents.personal.name_no_owner" = "個人用%1$@";
+"agents.personal.not_your_agent" = "追加できるのは自分のエージェントだけです";
+"agents.personal.only_owner" = "このエージェントに作業を依頼できるのは%1$@だけです";
+"agents.personal.only_owner_no_name" = "このエージェントに作業を依頼できるのは所有者だけです";
 "agents.status.connected" = "接続済み";
 "agents.status.not_connected" = "未接続";
 

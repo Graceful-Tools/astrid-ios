@@ -16,10 +16,11 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
     private final class Computer {
         var status: ChatComputerStatus.Open?
         var enabled = true
+        var answeredBy: String?
         var reads = 0
         func answer() -> ChatComputerStatus {
             reads += 1
-            return ChatComputerStatus(enabled: enabled,
+            return ChatComputerStatus(enabled: enabled, answeredBy: answeredBy,
                                       computer: .init(online: true, lastSeenAt: nil, name: nil), status: status)
         }
     }
@@ -176,13 +177,121 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
         XCTAssertNil(try JSONDecoder().decode(ChatComputerStatus.self, from: Data(quiet.utf8)).status)
     }
 
+    // MARK: - The organization's service answers (ADEV-1388)
+
+    private static let answeredByService = #"{"agents":[],"modes":{"claude":"api"},"messagesAnsweredBy":"service"}"#
+
+    func testNoOnDeviceAnswerWhenTheServiceAnswers_ADEV1388() async throws {
+        let chat = try chat()
+        chat.remember(AIAssistantSettings(defaultAgentId: kAppleFoundationModelId, preferredService: nil))
+        func now() -> OnDeviceAstrid.Device { .now(chat: chat, onDeviceAvailable: true) }
+        XCTAssertTrue(now().onDeviceChosen, "every other server is as before")
+
+        chat.rememberMessagesMode(nil, byService: true)
+        XCTAssertFalse(now().onDeviceChosen)
+        await OnDeviceAstrid.answerIfChosen(
+            channelId: "c7", content: "hi", listId: nil, messageId: "m1", device: now(), chat: chat,
+            generate: { _ in XCTFail("this device must not answer"); return nil })
+
+        chat.rememberMessagesMode(nil)
+        XCTAssertTrue(now().onDeviceChosen, "the server stopped running it for everyone")
+    }
+
+    func testWhoAnswersIsKeptAcrossLaunchesAndForgottenAtSignOut_ADEV1388() throws {
+        let first = try chat()
+        first.rememberMessagesMode(nil, byService: true)
+        XCTAssertTrue(try chat().isServiceAnswering)
+        XCTAssertFalse(first.isOwnComputerChosen)
+        first.forgetAIAssistantSettings()
+        XCTAssertFalse(try chat().isServiceAnswering)
+    }
+
+    func testAConversationFollowsTheServiceAndNamesNoComputer_ADEV1388() async throws {
+        let computer = Computer()
+        (computer.enabled, computer.answeredBy) = (false, "service")
+        let chat = try chat(computer)
+        chat.rememberMessagesMode(nil, byService: true)
+        _ = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: server)
+        XCTAssertEqual(chat.statusLine(channelId: "c7"), .waitingForService)
+        await chat.refreshComputer(channelId: "c7")
+        XCTAssertEqual(chat.statusLine(channelId: "c7"), .waitingForService, "the server has yet to hear of it")
+
+        computer.status = .init(state: .working, agentName: nil)
+        await chat.refreshComputer(channelId: "c7")
+        XCTAssertEqual(chat.statusLine(channelId: "c7"), .working(agent: Brand.appName))
+
+        computer.status = .init(state: .offline, agentName: nil)
+        await chat.refreshComputer(channelId: "c7")
+        XCTAssertEqual(chat.statusLine(channelId: "c7"), .serviceOffline)
+
+        computer.status = nil
+        await chat.refreshComputer(channelId: "c7")
+        XCTAssertNil(chat.statusLine(channelId: "c7"), "answered")
+
+        for line in [ChatStatusLine.waitingForService, .serviceOffline] {
+            XCTAssertTrue(line.text.contains(Brand.appName), line.text)
+            XCTAssertFalse(line.text.localizedCaseInsensitiveContains("computer"), line.text)
+        }
+    }
+
+    func testSettingsSayTheServiceAnswersAndOfferNoChoice_ADEV1388() async throws {
+        let service = FakeAgentHubService()
+        var heard: [Bool] = []
+        let model = AgentHubModel(service: service, onMessagesMode: { heard.append($1) })
+        await model.load()
+        XCTAssertFalse(model.serviceAnswersMessages)
+        XCTAssertTrue(model.usesAssistantModel)
+
+        service.modesResult = .success(
+            try JSONDecoder().decode(AgentModesResponse.self, from: Data(Self.answeredByService.utf8)))
+        await model.load()
+        XCTAssertTrue(model.serviceAnswersMessages)
+        XCTAssertNil(model.messagesMode, "nothing to choose")
+        XCTAssertFalse(model.usesAssistantModel, "no model to pick for it either")
+        XCTAssertEqual(heard, [false, true], "the next send already knows")
+        XCTAssertTrue(MessagesRunnerSection.serviceNote.contains(Brand.appName))
+        XCTAssertFalse(MessagesRunnerSection.serviceNote.contains("Claude"))
+    }
+
     // MARK: - The settings row
 
-    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.2 is the first that starts at
-    /// sign-in on Windows too, and a plain @1 could run an older copy already on the computer.
+    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.4 asks for Opus and keeps the
+    /// model a person chose, and a plain @1 could run an older copy already on the computer.
     func testTheSetupCommandIsWebs_ADEV1316() {
-        XCTAssertEqual(MessagesRunnerSection.command,
-                       "npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install")
+        XCTAssertEqual(MessagesAgent.all[0].command,
+                       "npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install")
+    }
+
+    /// Only the agents web's runner accepts, Claude Code first.
+    func testTheAgentsAreTheRunnersOwn_ADEV1396() {
+        XCTAssertEqual(MessagesAgent.all.map(\.harness), ["claude"])
+    }
+
+    func testTheSetupNamesTheChosenAgent_ADEV1396() {
+        let other = MessagesAgent(harness: "other", name: "Other Agent")
+        XCTAssertTrue(other.command.hasSuffix("astrid-agent chat --install --harness other"))
+        XCTAssertTrue(other.installStep.contains("Other Agent"))
+        XCTAssertTrue(other.note.contains("Other Agent"))
+        XCTAssertNil(other.modelNote, "the line about Opus is Claude's")
+        XCTAssertTrue(MessagesAgent.all[0].installStep.contains("Claude Code"))
+        XCTAssertEqual(MessagesAgent.all[0].modelNote?.contains("Opus"), true)
+    }
+
+    /// In every language the words take the name, and none has one agent's name written in.
+    func testNoLanguageFixesTheAgent_ADEV1396() throws {
+        for language in Bundle.main.localizations where language != "Base" {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let words = try XCTUnwrap(Bundle(path: path))
+            func word(_ key: String) -> String {
+                words.localizedString(forKey: "chat.computer.\(key)", value: "missing", table: nil)
+            }
+            for key in ["install_agent", "agent_note"] {
+                XCTAssertTrue(word(key).contains("%1$@"), "\(language) \(key)")
+                XCTAssertFalse(word(key).contains("Claude"), "\(language) \(key)")
+            }
+            XCTAssertNotEqual(word("which_agent"), "missing", language)
+            XCTAssertTrue(word("model_note").contains("--model sonnet"), language)
+        }
     }
 
     /// The command asks for credentials, so the step beside it says to create them first.
@@ -196,7 +305,7 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
     func testTheRowIsOfferedOnlyWhenTheServerOffersIt_ADEV1286() async {
         let service = FakeAgentHubService()
         var heard: [AgentExecutionMode?] = []
-        let model = AgentHubModel(service: service, onMessagesMode: { heard.append($0) })
+        let model = AgentHubModel(service: service, onMessagesMode: { mode, _ in heard.append(mode) })
         await model.load()
         XCTAssertNil(model.messagesMode)
 
@@ -212,7 +321,7 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
     func testChoosingWritesAstridsModeAndRollsBackWhenRefused_ADEV1286() async {
         let service = FakeAgentHubService()
         var heard: [AgentExecutionMode?] = []
-        let model = AgentHubModel(service: service, onMessagesMode: { heard.append($0) })
+        let model = AgentHubModel(service: service, onMessagesMode: { mode, _ in heard.append(mode) })
         model.modes = ["astrid": .api]
         service.updateModeResult = .success(AgentModesResponse(agents: [], modes: ["astrid": .polling], meta: nil))
         await model.selectMessages(.user)

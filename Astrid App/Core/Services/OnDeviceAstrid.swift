@@ -50,8 +50,10 @@ enum OnDeviceAstrid {
         /// "I run it" outranks the on-device model: the person's computer answers, so this device
         /// must not (ADEV-1286). The question still goes to the server, which calls no provider
         /// then, and answers after all if the person has since switched back on another device.
+        /// The organization's service outranks it too (ADEV-1388).
         @MainActor static func now(chat: ChatService, onDeviceAvailable: Bool) -> Device {
-            Device(onDeviceChosen: chat.isOnDeviceAstridChosen && !chat.isOwnComputerChosen,
+            Device(onDeviceChosen: chat.isOnDeviceAstridChosen && !chat.isOwnComputerChosen
+                       && !chat.isServiceAnswering,
                    onDeviceAvailable: onDeviceAvailable)
         }
     }

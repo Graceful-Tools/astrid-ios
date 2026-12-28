@@ -66,11 +66,11 @@ final class AgentHubModel: ObservableObject {
     let rows = AgentRuntimeRow.all
     private let service: AgentHubServicing
     /// Told who answers Messages whenever the server says, so the next send already knows.
-    private let onMessagesMode: @MainActor (AgentExecutionMode?) -> Void
+    private let onMessagesMode: @MainActor (AgentExecutionMode?, _ byService: Bool) -> Void
 
     init(service: AgentHubServicing = RemoteResourceService.shared,
-         onMessagesMode: @escaping @MainActor (AgentExecutionMode?) -> Void = {
-             ChatService.shared.rememberMessagesMode($0)
+         onMessagesMode: @escaping @MainActor (AgentExecutionMode?, _ byService: Bool) -> Void = {
+             ChatService.shared.rememberMessagesMode($0, byService: $1)
          }) {
         self.service = service
         self.onMessagesMode = onMessagesMode
@@ -126,8 +126,7 @@ final class AgentHubModel: ObservableObject {
 
         do {
             let response = try await service.getAgentModes()
-            modes = response.modes
-            onMessagesMode(messagesMode)
+            hear(response)
             lastWorkedAt = response.lastWorkedAt ?? [:]
         } catch {
             loadErrorMessage = String(
@@ -183,9 +182,7 @@ final class AgentHubModel: ObservableObject {
         defer { savingRowID = nil }
 
         do {
-            let response = try await service.updateAgentMode(agent: mailbox, mode: mode)
-            modes = response.modes
-            onMessagesMode(messagesMode)
+            hear(try await service.updateAgentMode(agent: mailbox, mode: mode))
         } catch {
             if let previous {
                 modes[mailbox] = previous
@@ -209,6 +206,19 @@ final class AgentHubModel: ObservableObject {
 
     /// The person's own computer answers, so Astrid's model has nothing to do with Messages.
     var ownComputerAnswersMessages: Bool { messagesMode == .polling }
+
+    /// The server's organization answers for everyone, so there is nothing to choose or set up
+    /// (ADEV-1388).
+    @Published private(set) var serviceAnswersMessages = false
+
+    /// The model picked for Astrid is the one that answers.
+    var usesAssistantModel: Bool { !ownComputerAnswersMessages && !serviceAnswersMessages }
+
+    private func hear(_ response: AgentModesResponse) {
+        modes = response.modes
+        serviceAnswersMessages = response.serviceAnswersMessages
+        onMessagesMode(messagesMode, serviceAnswersMessages)
+    }
 
     func selectMessages(_ ownership: AgentOwnership) async {
         guard let current = messagesMode,

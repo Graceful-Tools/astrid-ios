@@ -26,8 +26,14 @@ nonisolated struct ChatComputerStatus: Decodable, Equatable, Sendable {
 
     /// The person chose "I run it".
     let enabled: Bool
+    /// `service` when the server's organization runs the assistant for everyone (ADEV-1388).
+    var answeredBy: String?
     let computer: Computer
     let status: Open?
+
+    /// How the server says so, here and with the agent modes.
+    static let service = "service"
+    var isAnsweredByService: Bool { answeredBy == Self.service }
 
     /// `channelId` nil asks about the computer alone, for the settings row.
     static func command(channelId: String?) -> CoreCommand {
@@ -42,13 +48,16 @@ nonisolated enum ChatStatusLine: Equatable, Sendable {
     case working(agent: String)
     case waitingForComputer
     case computerOffline
+    /// The organization's service answers here, so no computer is named (ADEV-1388).
+    case waitingForService
+    case serviceOffline
 
     /// The saved state of the person's own message is the better answer; typing events only pass by.
-    init?(computer: ChatComputerStatus.Open?, typingAgent: String?) {
+    init?(computer: ChatComputerStatus.Open?, byService: Bool = false, typingAgent: String?) {
         switch computer?.state {
         case .working: self = .working(agent: computer?.agentName ?? Brand.appName)
-        case .waiting: self = .waitingForComputer
-        case .offline: self = .computerOffline
+        case .waiting: self = byService ? .waitingForService : .waitingForComputer
+        case .offline: self = byService ? .serviceOffline : .computerOffline
         case nil:
             guard let typingAgent else { return nil }
             self = .working(agent: typingAgent)
@@ -61,6 +70,10 @@ nonisolated enum ChatStatusLine: Equatable, Sendable {
             return String(format: NSLocalizedString("chat.agent_working", comment: ""), agent)
         case .waitingForComputer: return NSLocalizedString("chat.computer.waiting", comment: "")
         case .computerOffline: return NSLocalizedString("chat.computer.offline", comment: "")
+        case .waitingForService:
+            return String(format: NSLocalizedString("chat.messages_service.waiting", comment: ""), Brand.appName)
+        case .serviceOffline:
+            return String(format: NSLocalizedString("chat.messages_service.offline", comment: ""), Brand.appName)
         }
     }
 

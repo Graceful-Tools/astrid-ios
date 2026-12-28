@@ -923,16 +923,18 @@
 "chat.message_placeholder" = "Message...";
 "chat.send" = "Send";
 "chat.agent_working" = "%1$@ 正在处理…";
+"chat.computer.agent_note" = "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 %1$@ 订阅。";
 "chat.computer.choice" = "由谁回复消息";
 "chat.computer.connected" = "已连接。你的电脑会回复消息。";
+"chat.computer.install_agent" = "在你的电脑上安装 %1$@，并用你自己的订阅登录。";
+"chat.computer.model_note" = "使用 Claude Opus。要使用其他模型，请在命令末尾添加 --model sonnet。";
 "chat.computer.not_seen" = "你的电脑尚未响应。请确认命令正在运行，然后再次测试。";
 "chat.computer.offline" = "你的电脑似乎已离线。等它恢复后我会回复。";
-"chat.computer.own_note" = "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 Claude 订阅。";
 "chat.computer.server_note" = "几秒内回复。使用你的 API 密钥。";
-"chat.computer.step_install" = "在你的电脑上安装 Claude Code，并用你自己的订阅登录。";
 "chat.computer.step_run" = "创建凭据，然后在那台电脑上运行此命令，并在提示时粘贴。";
 "chat.computer.step_test" = "检查你的电脑是否已连接。";
 "chat.computer.waiting" = "正在等待你的电脑…";
+"chat.computer.which_agent" = "使用哪个智能体";
 
 /* Default Agent Settings */
 "settings.default_agent.section" = "Default AI Agent";
@@ -1569,6 +1571,9 @@
 "reminders.triage.caught_up" = "全部处理完毕";
 "reminders.triage.done" = "完成";
 "chat.hide_messages" = "隐藏消息";
+"chat.messages_service.note" = "你的组织在这里为所有人运行 %1$@，你无需进行任何设置。";
+"chat.messages_service.offline" = "%1$@ 目前无法回复。你的消息会一直等待，直到可以回复。";
+"chat.messages_service.waiting" = "正在等待 %1$@…";
 "chat.show_messages" = "显示消息";
 "tasks.wont_do" = "不做";
 "tasks.reopen" = "重新打开";
@@ -2032,6 +2037,14 @@
 "settings.agents_connections.api_description" = "用于你自己的脚本和应用。";
 "settings.agents_connections.can_access_app" = "可访问 %@";
 "settings.agents_connections.app_can_access" = "%@ 可访问";
+"agents.personal.cannot_edit_list" = "你无法更改此列表中的任务";
+"agents.personal.name" = "%1$@ 的 %2$@";
+"agents.personal.name_custom" = "%1$@ 的智能体";
+"agents.personal.name_custom_no_owner" = "个人智能体";
+"agents.personal.name_no_owner" = "个人 %1$@";
+"agents.personal.not_your_agent" = "你只能添加自己的智能体";
+"agents.personal.only_owner" = "只有 %1$@ 可以给此智能体分配工作";
+"agents.personal.only_owner_no_name" = "只有所有者可以给此智能体分配工作";
 "agents.status.connected" = "已连接";
 "agents.status.not_connected" = "未连接";
 
