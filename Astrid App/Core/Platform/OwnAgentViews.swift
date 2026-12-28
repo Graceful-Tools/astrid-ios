@@ -17,6 +17,7 @@ struct OwnAgentChoice: View {
     let kind: String
     @ObservedObject var model: CustomAgentsModel
     let onShared: () -> Void
+    @ThemedPalette private var palette
 
     var body: some View {
         Section {
@@ -31,7 +32,7 @@ struct OwnAgentChoice: View {
                    systemImage: "person.2", id: "ownAgent.shared", action: onShared)
             if model.isRegistering { ProgressView().controlSize(.small) }
             if let message = model.errorMessage {
-                Text(message).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
+                Text(message).font(Theme.Typography.caption1()).foregroundStyle(palette.errorInk)
             }
         }
         .disabled(model.isRegistering)
@@ -43,7 +44,7 @@ struct OwnAgentChoice: View {
             Label {
                 FlowChoiceLabel(title: title, description: description)
             } icon: {
-                Image(systemName: systemImage).foregroundStyle(Theme.accent)
+                Image(systemName: systemImage).foregroundStyle(palette.accent)
             }
         }
         .buttonStyle(.plain)
@@ -60,6 +61,7 @@ struct YourAgentsSection: View {
     @ObservedObject var model: CustomAgentsModel
     /// An agent of theirs joined or left, so the roster on screen is behind.
     let onChange: (CustomAgent) -> Void
+    @ThemedPalette private var palette
 
     private var title: String { NSLocalizedString("agents.personal.your_agents", comment: "") }
 
@@ -93,7 +95,7 @@ struct YourAgentsSection: View {
         }
         .disabled(model.changingSeat != nil)
         if let message = model.errorMessage {
-            Text(message).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
+            Text(message).font(Theme.Typography.caption1()).foregroundStyle(palette.errorInk)
         }
     }
 

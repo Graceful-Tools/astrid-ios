@@ -54,6 +54,13 @@ final class OwnAgentSetupTests: XCTestCase {
         XCTAssertNil(old.lists)
     }
 
+    /// "Jon's Claude" wore the lobster under "Your agents" and Claude's mark in the roster above it.
+    func testADEV1382AnAgentWithNoPictureWearsItsToolsMark() throws {
+        XCTAssertEqual(try agent("a1", kind: "claude").markAsset, "ai-claude")
+        XCTAssertEqual(try agent("a2", kind: "codex").markAsset, "ai-openai")
+        XCTAssertEqual(try agent("a3", kind: "custom").markAsset, "ai-openclaw")
+    }
+
     // MARK: Core's answers
 
     /// The words and their order are core's: only me first, and the choice when nobody chose.

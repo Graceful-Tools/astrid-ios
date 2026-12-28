@@ -332,13 +332,13 @@ struct CustomAgentAvatar: View {
                 if case .success(let img) = phase {
                     img.resizable().aspectRatio(contentMode: .fill)
                 } else {
-                    Image("ai-openclaw").resizable().aspectRatio(contentMode: .fit)
+                    Image(agent.markAsset).resizable().aspectRatio(contentMode: .fit)
                 }
             }
             .frame(width: 40, height: 40)
             .clipShape(Circle())
         } else {
-            Image("ai-openclaw")
+            Image(agent.markAsset)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 40, height: 40)

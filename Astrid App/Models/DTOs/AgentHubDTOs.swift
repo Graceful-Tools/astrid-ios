@@ -112,6 +112,9 @@ struct CustomAgent: Codable, Identifiable, Equatable {
     /// What to call it: its name, or its address where it has none.
     var shownName: String { name.isEmpty ? email : name }
 
+    /// The mark it wears with no picture of its own: its tool's, as on the list's roster.
+    var markAsset: String { User.brandImageAsset(forAgentSlug: kind) ?? "ai-openclaw" }
+
     /// A list it is on, and who may give it work there (`AgentWorkFrom`).
     struct Seat: Codable, Identifiable, Equatable {
         let id: String

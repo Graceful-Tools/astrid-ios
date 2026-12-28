@@ -470,6 +470,60 @@ final class E2EJourneyUITests: XCTestCase {
         XCTAssertEqual(words.label, "No messages yet")
     }
 
+    // MARK: - 16. An agent of your own
+
+    /// Choosing "Just mine" goes to the setup steps under the agent's own name, and the list's
+    /// Members tab then takes that agent and says who can give it work (ADEV-1382).
+    @MainActor
+    func test16_ADEV1382_yourOwnAgentIsSetUpAndJoinsAList() throws {
+        try launchSignedIn()
+        try openSidebar()
+        try element("sidebar.settings").tap()
+        try element("settings.agents").tap()
+        let whoRunsIt = try element("agentRow.claude.ownership", timeout: 30)
+        // Only a change of choice opens the setup by itself; an account may start on "I run it".
+        let iRunIt = whoRunsIt.buttons["I run it"].firstMatch
+        if iRunIt.isSelected {
+            try element("agentRow.claude.action").tap()
+        } else {
+            iRunIt.tap()
+        }
+
+        let mine = try element("ownAgent.mine", timeout: 20)
+        XCTAssertTrue(app.buttons["ownAgent.shared"].firstMatch.exists, "the shared agent is offered beside it")
+        attachScreenshot("ADEV-1382 whose agent")
+        mine.tap()
+        let hint = app.staticTexts["To use it on a list, add it in that list's settings, under Members."].firstMatch
+        for _ in 0..<6 where !(hint.exists && hint.isHittable) {
+            _ = hint.waitForExistence(timeout: 3)
+            if !(hint.exists && hint.isHittable) { app.swipeUp() }
+        }
+        attachScreenshot("ADEV-1382 setup steps")
+        XCTAssertTrue(hint.exists, "the steps for a new agent say where to add it to a list")
+
+        // A fresh launch, so the list's settings read the agent from the server.
+        app.terminate()
+        app = UITestLaunch.makeApp()
+        try launchSignedIn()
+        try openList(fixtures.lists.main.id)
+        try openListSettings()
+        segment("person.2").tap()
+        let add = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'yourAgents.' AND identifier ENDSWITH '.add'")).firstMatch
+        for _ in 0..<6 where !(add.exists && add.isHittable) {
+            _ = add.waitForExistence(timeout: 3)
+            if !(add.exists && add.isHittable) { app.swipeUp() }
+        }
+        attachScreenshot("ADEV-1382 your agents, before")
+        add.tap()
+        let workFrom = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'yourAgents.' AND identifier ENDSWITH '.workFrom'")).firstMatch
+        let joined = workFrom.waitForExistence(timeout: 20)
+        attachScreenshot("ADEV-1382 your agents, on the list")
+        XCTAssertTrue(joined, "on the list, it says who can give it work")
+        let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'yourAgents.' AND identifier ENDSWITH '.remove'")).firstMatch
+        XCTAssertTrue(remove.exists, "it can be taken off again")
+    }
+
     // MARK: - Steps
 
     /// Show the open list as `view` ("List", "Board" or "Messages"), from the header's menu.
