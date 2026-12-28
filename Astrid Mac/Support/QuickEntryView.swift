@@ -99,8 +99,9 @@ struct QuickEntryView: View {
     /// What the Who row asks the core: the picked list (read again when the pick changes, as the
     /// composer's `followsPickedList` says), the agents on offer and who is signed in.
     private var assigneeQuestion: AssigneeQuestion {
-        AssigneeQuestion(listIds: chosenList.map { [$0.id] } ?? [], agents: assignableAgents.agents,
-                         currentUser: auth.currentUser)
+        let listIds = chosenList.map { [$0.id] } ?? []
+        return AssigneeQuestion(listIds: listIds, agents: assignableAgents.offered(on: listIds),
+                                currentUser: auth.currentUser)
     }
 
     /// Who the task can go to: the picked list's people in the core's order; with no list, you.
@@ -161,6 +162,7 @@ struct QuickEntryView: View {
                             duePick: composer?.offers(.due) == true ? $duePick : nil,
                             defaultDue: MacQuickAddPreview.defaultDue(for: chosenList))
                         .task(id: assigneeQuestion) { await AssigneePicks.ask(assigneeQuestion) }
+                        .task(id: assigneeQuestion.listIds) { await assignableAgents.refresh(on: assigneeQuestion.listIds) }
                     }
 
                 TextField(NSLocalizedString("mac.quick_add_placeholder", comment: ""), text: $text, axis: .vertical)

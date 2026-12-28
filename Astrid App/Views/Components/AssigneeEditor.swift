@@ -13,9 +13,17 @@ struct AssigneeRow: Identifiable, Equatable {
     let userId: String?
     let user: User?
     let isCurrentUser: Bool
-    /// False for an agent with no connection (the core's `isAssignable`, ADEV-1123): the row says
-    /// so and offers to connect it, and cannot be picked.
+    /// False for an agent with no connection (the core's `isAssignable`, ADEV-1123), or one whose
+    /// owner keeps it to themselves (ADEV-1382): the row says why, and cannot be picked.
     var isAssignable = true
+
+    /// Why this row cannot be picked: core's reason for a personal agent, else "Not connected".
+    var whyNot: String? {
+        guard !isAssignable else { return nil }
+        return isRefused ? user?.agent?.reason?.text : NSLocalizedString(Self.notConnectedKey, comment: "Not connected")
+    }
+    /// Its owner says no, so connecting it is not the way to use it.
+    var isRefused: Bool { user?.agent?.canAssign == false }
 
     var id: String { userId ?? "__unassigned__" }
     var isUnassigned: Bool { userId == nil }
@@ -46,12 +54,12 @@ struct AssigneeRow: Identifiable, Equatable {
         return [AssigneeRow(userId: nil, user: nil, isCurrentUser: false)] + people
     }
 
-    /// The line under a row's name on iOS: "Not connected", "You", "AI Agent", or nothing. One key
-    /// for the agent line on both iOS surfaces (quick add used to read `profile.ai_agent`).
-    var subtitleKey: String? {
-        if !isAssignable { return Self.notConnectedKey }
-        if isCurrentUser { return "assignee.you" }
-        if isAIAgent { return "picker.ai_agent" }
+    /// The line under a row's name on iOS: why it cannot be picked, "You", "AI Agent", or nothing.
+    /// One key for the agent line on both iOS surfaces (quick add used to read `profile.ai_agent`).
+    var subtitle: String? {
+        if !isAssignable { return whyNot }
+        if isCurrentUser { return NSLocalizedString("assignee.you", comment: "You") }
+        if isAIAgent { return NSLocalizedString("picker.ai_agent", comment: "AI Agent") }
         return nil
     }
 }
@@ -199,15 +207,17 @@ struct AssigneeEditor<Face: View>: View {
                 rowContent(row, isOn: isOn)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(isOn ? .isSelected : [])
-                Button(action: connect) {
-                    Text(NSLocalizedString("assignee.agent_connect_to_use", comment: "Connect to use"))
-                        .assigneeEditorFont(layout.subtitleSize, style: .caption1)
-                        .foregroundColor(palette.accent)
-                        .contentShape(Rectangle())
+                if !row.isRefused {
+                    Button(action: connect) {
+                        Text(NSLocalizedString("assignee.agent_connect_to_use", comment: "Connect to use"))
+                            .assigneeEditorFont(layout.subtitleSize, style: .caption1)
+                            .foregroundColor(palette.accent)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .assigneeEditorPointingHand()
+                    .accessibilityIdentifier("assignee-connect")
                 }
-                .buttonStyle(.plain)
-                .assigneeEditorPointingHand()
-                .accessibilityIdentifier("assignee-connect")
             }
         }
     }
@@ -243,8 +253,8 @@ struct AssigneeEditor<Face: View>: View {
                 Text(row.displayName)
                     .assigneeEditorFont(layout.nameSize, style: .body)
                     .foregroundColor(nameColor)
-                if let key = row.subtitleKey {
-                    Text(NSLocalizedString(key, comment: ""))
+                if let subtitle = row.subtitle {
+                    Text(subtitle)
                         .assigneeEditorFont(layout.subtitleSize, style: .caption2)
                         .foregroundColor(palette.textMuted)
                 }
@@ -253,8 +263,8 @@ struct AssigneeEditor<Face: View>: View {
             Text(row.displayName)
                 .assigneeEditorFont(layout.nameSize, style: .body)
                 .foregroundColor(nameColor)
-            if row.isCurrentUser || !row.isAssignable {
-                Text(NSLocalizedString(row.isAssignable ? "mac.you" : AssigneeRow.notConnectedKey, comment: "(you)"))
+            if let note = row.whyNot ?? (row.isCurrentUser ? NSLocalizedString("mac.you", comment: "(you)") : nil) {
+                Text(note)
                     .assigneeEditorFont(layout.subtitleSize, style: .caption2)
                     .foregroundColor(palette.textMuted)
             }
