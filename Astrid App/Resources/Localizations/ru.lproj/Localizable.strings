@@ -1571,6 +1571,9 @@
 "reminders.triage.caught_up" = "Всё разобрано";
 "reminders.triage.done" = "Готово";
 "chat.hide_messages" = "Скрыть сообщения";
+"chat.messages_service.note" = "Ваша организация обеспечивает работу %1$@ для всех, настраивать ничего не нужно.";
+"chat.messages_service.offline" = "%1$@ сейчас не отвечает. Сообщение подождёт, пока ответ станет возможен.";
+"chat.messages_service.waiting" = "Ожидаем ответ: %1$@…";
 "chat.show_messages" = "Показать сообщения";
 "tasks.wont_do" = "Не будет сделано";
 "tasks.reopen" = "Открыть снова";

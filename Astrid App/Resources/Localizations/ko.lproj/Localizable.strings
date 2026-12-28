@@ -1573,6 +1573,9 @@
 "reminders.triage.caught_up" = "모두 처리됨";
 "reminders.triage.done" = "완료";
 "chat.hide_messages" = "메시지 숨기기";
+"chat.messages_service.note" = "조직에서 모두를 위해 %1$@ 서비스를 운영하므로 설정할 것이 없습니다.";
+"chat.messages_service.offline" = "지금은 %1$@의 답변을 받을 수 없습니다. 답변할 수 있을 때까지 메시지가 대기합니다.";
+"chat.messages_service.waiting" = "%1$@의 답변을 기다리는 중…";
 "chat.show_messages" = "메시지 표시";
 "tasks.wont_do" = "하지 않음";
 "tasks.reopen" = "다시 열기";

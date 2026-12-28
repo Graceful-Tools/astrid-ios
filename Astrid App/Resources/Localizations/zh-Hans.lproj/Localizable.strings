@@ -1571,6 +1571,9 @@
 "reminders.triage.caught_up" = "全部处理完毕";
 "reminders.triage.done" = "完成";
 "chat.hide_messages" = "隐藏消息";
+"chat.messages_service.note" = "你的组织在这里为所有人运行 %1$@，你无需进行任何设置。";
+"chat.messages_service.offline" = "%1$@ 目前无法回复。你的消息会一直等待，直到可以回复。";
+"chat.messages_service.waiting" = "正在等待 %1$@…";
 "chat.show_messages" = "显示消息";
 "tasks.wont_do" = "不做";
 "tasks.reopen" = "重新打开";

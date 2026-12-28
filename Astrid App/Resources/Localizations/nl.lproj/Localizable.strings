@@ -1571,6 +1571,9 @@
 "reminders.triage.caught_up" = "Alles bijgewerkt";
 "reminders.triage.done" = "Klaar";
 "chat.hide_messages" = "Berichten verbergen";
+"chat.messages_service.note" = "Je organisatie beheert %1$@ hier voor iedereen, dus je hoeft niets in te stellen.";
+"chat.messages_service.offline" = "%1$@ antwoordt nu niet. Je bericht wacht tot het weer kan.";
+"chat.messages_service.waiting" = "Wachten op %1$@…";
 "chat.show_messages" = "Berichten tonen";
 "tasks.wont_do" = "Doen we niet";
 "tasks.reopen" = "Heropenen";

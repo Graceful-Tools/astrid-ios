@@ -1587,6 +1587,9 @@
 "reminders.triage.caught_up" = "Tout est à jour";
 "reminders.triage.done" = "Terminé";
 "chat.hide_messages" = "Masquer les messages";
+"chat.messages_service.note" = "Votre organisation gère %1$@ ici pour tout le monde : vous n'avez rien à configurer.";
+"chat.messages_service.offline" = "%1$@ ne répond pas pour le moment. Votre message attendra son retour.";
+"chat.messages_service.waiting" = "En attente de %1$@…";
 "chat.show_messages" = "Afficher les messages";
 "tasks.wont_do" = "Ne sera pas fait";
 "tasks.reopen" = "Rouvrir";

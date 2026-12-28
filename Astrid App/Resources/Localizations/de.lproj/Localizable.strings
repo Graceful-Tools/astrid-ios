@@ -1571,6 +1571,9 @@
 "reminders.triage.caught_up" = "Alles erledigt";
 "reminders.triage.done" = "Fertig";
 "chat.hide_messages" = "Nachrichten ausblenden";
+"chat.messages_service.note" = "Deine Organisation betreibt %1$@ hier für alle. Du musst nichts einrichten.";
+"chat.messages_service.offline" = "%1$@ antwortet gerade nicht. Deine Nachricht wartet, bis es wieder geht.";
+"chat.messages_service.waiting" = "Warten auf %1$@…";
 "chat.show_messages" = "Nachrichten einblenden";
 "tasks.wont_do" = "Wird nicht erledigt";
 "tasks.reopen" = "Wieder öffnen";
