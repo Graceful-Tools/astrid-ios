@@ -256,9 +256,6 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
                     .onChange(of: draft.text) { draft.updateSuggestions(taskId: taskId, members: members) }
                     .onSubmit(addComment)
                     .accessibilityIdentifier("comment.input")   // the Mac E2E journeys (AITD-529)
-                // The mic at the field's trailing edge, the iPhone's own view (ADEV-1351).
-                CommentMicButton(text: $draft.text, onDictationEnded: { focus.wrappedValue = true })
-                    .macPointingHand()
                 accessory()
                 // The trailing slot becomes Send as soon as there is something to send (AITD-303).
                 // Return already posted; nothing said so, and a staged screenshot had no visible
