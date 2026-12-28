@@ -74,8 +74,8 @@ struct ConnectAgentView: View {
     @ObservedObject var connections: ConnectionsModel
     @StateObject private var capabilities = ServerCapabilityService.shared
     @StateObject private var ownAgents = CustomAgentsModel()
-    /// "Just mine" rather than the shared agent. It stands from the start once you have one.
-    @State private var justMine = false
+    /// The shared agent rather than one of their own.
+    @State private var choseShared = false
 
     /// The kind of agent of your own this row can have, or nil when this server has none.
     private var ownKind: String? {
@@ -108,31 +108,43 @@ struct ConnectAgentView: View {
         .agentHubScreenChrome(ConnectionFlowCopy.format("connect_title", row.label))
         .connectionActions(connections)
         .task(id: ownKind) {
-            guard let ownKind else { return }
-            await ownAgents.load()
-            if ownAgents.own(kind: ownKind) != nil { justMine = true }
+            if ownKind != nil { await ownAgents.load() }
         }
     }
 
+    /// Whose agent it is first, for someone with none of their own yet, then the steps (ADEV-1382).
     @ViewBuilder private var setupSteps: some View {
-        let mine = justMine ? ownKind.flatMap(ownAgents.own) : nil
-        if let ownKind {
-            OwnAgentChoice(kind: ownKind, model: ownAgents, justMine: $justMine)
+        switch ownAgents.setupStage(kind: ownKind, choseShared: choseShared) {
+        case .loading:
+            Section { ProgressView().controlSize(.small) }
+        case .ask:
+            if let ownKind {
+                OwnAgentChoice(row: row, kind: ownKind, model: ownAgents) { choseShared = true }
+            }
+        case .steps(let ownName):
+            steps(ownName: ownName)
         }
-        // The steps are the same for both: a tool that signs in as you finds your own agent's work
-        // first (astrid-web docs/specs/TEAM_AGENTS.md).
+    }
+
+    /// The same steps for both: a tool that signs in as you finds your own agent's work first
+    /// (astrid-web docs/specs/TEAM_AGENTS.md).
+    @ViewBuilder private func steps(ownName: String?) -> some View {
         if let entry = ConnectionCatalogRules.harnessEntry(forMailbox: row.pollMailbox,
                                                            in: ConnectionCatalogRules.catalog(),
                                                            integrations: capabilities.capabilities.integrations) {
-            ConnectionStepsView(entry: entry, mailbox: row.pollMailbox, agentRow: row, ownAgentName: mine?.name,
+            ConnectionStepsView(entry: entry, mailbox: row.pollMailbox, agentRow: row, ownAgentName: ownName,
                                 hub: hub, connections: connections)
         } else {
             Section { Text(ConnectionFlowCopy.format("no_steps", row.label)).foregroundStyle(.secondary) }
         }
-        if let mine {
-            Section { OwnAgentListRows(agent: mine, model: ownAgents) }
+        // Only when it was made just now: it is on no list yet.
+        if ownName != nil, ownAgents.registrationResult != nil {
+            Section {
+                Text(NSLocalizedString("agents.personal.setup.add_to_list", comment: ""))
+                    .font(Theme.Typography.caption1())
+                    .foregroundStyle(.secondary)
+            }
         }
-        if let made = ownAgents.registrationResult { AgentCredentialSections(result: made) }
         if capabilities.capabilities.integrations.mcp {
             Section {
                 if row.usesOAuth {

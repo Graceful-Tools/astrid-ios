@@ -86,29 +86,56 @@ final class OwnAgentSetupTests: XCTestCase {
         XCTAssertFalse(ListPermissions.canAddOwnAgent(to: list, userId: "jon"))
     }
 
-    /// A list's Members tab offers a plain member their own agents only, and a manager the shared
-    /// ones too; nobody is offered somebody else's.
-    func testADEV1382TheMembersTabOffersAMemberTheirOwnAgents() {
+    /// A list's managers add the shared agents; somebody's own is only under its owner's "Your agents".
+    func testADEV1382TheSharedAgentsLeaveOutPersonalOnes() {
         func agent(_ id: String, mine: Bool?) -> User {
             var user = User(id: id, email: "\(id)@example.com", name: id, image: nil, isAIAgent: true)
             user.agent = mine.map { UserAgent(kind: "claude", isMine: $0) }
             return user
         }
         let agents = [agent("shared", mine: nil), agent("jons", mine: true), agent("cathys", mine: false)]
-        var list = TaskList(id: "l", name: "List")
-        list.ownerId = "cathy"
-        list.listMembers = [ListMember(id: "m", listId: "l", userId: "jon", role: "member")]
-        XCTAssertEqual(ListMembershipActions.offered(agents, on: list, userId: "jon").map(\.id), ["jons"])
-        XCTAssertEqual(ListMembershipActions.offered(agents, on: list, userId: "cathy").map(\.id), ["shared", "jons"])
-        XCTAssertEqual(ListMembershipActions.offered(agents, on: list, userId: "stranger").map(\.id), [])
+        XCTAssertEqual(ListMembershipActions.shared(agents).map(\.id), ["shared"])
+    }
+
+    /// Every word the screens say is in the app, with the places its arguments go.
+    func testADEV1382TheWordsAreInTheApp() {
+        for key in ["setup.add_to_list", "setup.mine", "setup.mine_hint", "setup.shared", "setup.shared_hint",
+                    "your_agents"].map({ "agents.personal.\($0)" }) {
+            XCTAssertNotEqual(NSLocalizedString(key, comment: ""), key, "\(key) is not in the app")
+        }
+        let hint = String(format: NSLocalizedString("agents.personal.setup.shared_hint", comment: ""), "Claude", "c@d.cc")
+        XCTAssertTrue(hint.contains("Claude") && hint.contains("c@d.cc"), hint)
     }
 
     // MARK: The model
 
+    /// Web's order: ask only someone who could have one and has none, else straight to the steps.
+    func testADEV1382IRunItAsksWhoseOnlyWhenThereIsAChoice() async throws {
+        let fake = FakeOwnAgentService()
+        fake.made = try agent("a1", kind: "claude")
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in })
+        XCTAssertEqual(model.setupStage(kind: "claude", choseShared: false), .loading)
+        XCTAssertEqual(model.setupStage(kind: nil, choseShared: false), .steps(ownName: nil))
+        await model.load()
+        XCTAssertEqual(model.setupStage(kind: "claude", choseShared: false), .ask)
+        XCTAssertEqual(model.setupStage(kind: "claude", choseShared: true), .steps(ownName: nil))
+        await model.useOwn(kind: "claude")
+        XCTAssertEqual(model.setupStage(kind: "claude", choseShared: false), .steps(ownName: "Jon's claude"))
+        XCTAssertEqual(model.setupStage(kind: "codex", choseShared: false), .ask)
+    }
+
+    func testADEV1382TheStepsStillShowWhenTheAgentsCannotBeRead() async {
+        let fake = FakeOwnAgentService()
+        fake.failsToList = true
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in })
+        await model.load()
+        XCTAssertEqual(model.setupStage(kind: "claude", choseShared: false), .steps(ownName: nil))
+    }
+
     func testADEV1382ChoosingJustMineRegistersItOnceAndKeepsTheSecret() async throws {
         let fake = FakeOwnAgentService()
         fake.made = try agent("a1", kind: "claude")
-        let model = CustomAgentsModel(service: fake, addToList: { _, _ in })
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in })
         await model.load()
 
         let made = await model.useOwn(kind: "claude")
@@ -123,7 +150,7 @@ final class OwnAgentSetupTests: XCTestCase {
     func testADEV1382NothingIsMadeWhileTheListOfAgentsIsUnknown() async {
         let fake = FakeOwnAgentService()
         fake.failsToList = true
-        let model = CustomAgentsModel(service: fake, addToList: { _, _ in })
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in })
         let made = await model.useOwn(kind: "claude")
         XCTAssertNil(made)
         XCTAssertEqual(fake.registeredKinds, [])
@@ -133,7 +160,7 @@ final class OwnAgentSetupTests: XCTestCase {
     func testADEV1382ARefusedChoiceGoesBack() async throws {
         let fake = FakeOwnAgentService()
         fake.agents = [try agent("a1", kind: "claude", lists: #"[{"id":"l1","name":"Home","workFrom":"onlyMe"}]"#)]
-        let model = CustomAgentsModel(service: fake, addToList: { _, _ in })
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in })
         await model.load()
 
         await model.setWorkFrom("everyoneOnList", for: "a1", on: "l1")
@@ -150,16 +177,36 @@ final class OwnAgentSetupTests: XCTestCase {
         let fake = FakeOwnAgentService()
         let before = try agent("a1", kind: "claude")
         fake.agents = [before]
-        var added: [String] = []
+        var changes: [String] = []
         let after = try agent("a1", kind: "claude", lists: #"[{"id":"l1","name":"Home","workFrom":"onlyMe"}]"#)
-        let model = CustomAgentsModel(service: fake, addToList: { listId, email in
-            added.append("\(listId)/\(email)")
-            fake.agents = [after]
+        let model = CustomAgentsModel(service: fake, changeMembership: { listId, agent, seated in
+            changes.append("\(listId)/\(agent.id)/\(seated)")
+            fake.agents = [seated ? after : before]
         })
         await model.load()
-        await model.add(before, toList: "l1")
-        XCTAssertEqual(added, ["l1/claude-3f9a.oc@example.com"])
-        XCTAssertEqual(model.agents[0].lists?.map(\.id), ["l1"])
+        let list = TaskList(id: "l1", name: "Home")
+        let added = await model.setSeat(before, on: list, seated: true)
+        XCTAssertTrue(added)
+        XCTAssertEqual(model.agents[0].lists?.first?.workFrom, "onlyMe")
+        // Offline, the change is queued and the server cannot be asked: it is shown all the same.
+        fake.failsToList = true
+        let removed = await model.setSeat(after, on: list, seated: false)
+        XCTAssertTrue(removed)
+        XCTAssertEqual(model.agents[0].lists, [])
+        XCTAssertEqual(changes, ["l1/a1/true", "l1/a1/false"])
+    }
+
+    func testADEV1382ARefusedAddLeavesItOffTheList() async throws {
+        struct Refused: Error {}
+        let fake = FakeOwnAgentService()
+        let mine = try agent("a1", kind: "claude")
+        fake.agents = [mine]
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in throw Refused() })
+        await model.load()
+        let added = await model.setSeat(mine, on: TaskList(id: "l1", name: "Home"), seated: true)
+        XCTAssertFalse(added)
+        XCTAssertEqual(model.agents[0].lists, [])
+        XCTAssertNotNil(model.errorMessage)
     }
 
     /// A refusal is said in the reader's language, in core's words.

@@ -2053,10 +2053,7 @@
 "settings.agents_connections.api_description" = "Para tus propios scripts y apps.";
 "settings.agents_connections.can_access_app" = "Puede acceder a %@";
 "settings.agents_connections.app_can_access" = "%@ puede acceder a";
-"agents.personal.add_to_list" = "Añadir a una lista";
 "agents.personal.cannot_edit_list" = "No puedes cambiar las tareas de esta lista";
-"agents.personal.just_mine" = "Solo mío";
-"agents.personal.just_mine_note" = "Un agente propio. Solo tú puedes darle trabajo, hasta que decidas otra cosa.";
 "agents.personal.name" = "%2$@ de %1$@";
 "agents.personal.name_custom" = "Agente de %1$@";
 "agents.personal.name_custom_no_owner" = "Agente personal";
@@ -2064,11 +2061,15 @@
 "agents.personal.not_your_agent" = "Solo puedes añadir tu propio agente";
 "agents.personal.only_owner" = "Solo %1$@ puede dar trabajo a este agente";
 "agents.personal.only_owner_no_name" = "Solo su propietario puede dar trabajo a este agente";
-"agents.personal.shared" = "Agente compartido";
-"agents.personal.shared_note" = "El mismo agente que usan todos aquí.";
+"agents.personal.setup.add_to_list" = "Para usarlo en una lista, añádelo en los ajustes de esa lista, en Miembros.";
+"agents.personal.setup.mine" = "Solo mío";
+"agents.personal.setup.mine_hint" = "Lleva tu nombre. Solo tú le das trabajo, salvo que lo abras a una lista.";
+"agents.personal.setup.shared" = "%1$@ compartido";
+"agents.personal.setup.shared_hint" = "Un solo %1$@ para todos, como %2$@.";
 "agents.personal.work_from.everyone_on_list" = "Todos en esta lista";
 "agents.personal.work_from.only_me" = "Solo yo";
 "agents.personal.work_from.title" = "Quién puede darle trabajo";
+"agents.personal.your_agents" = "Tus agentes";
 "agents.status.connected" = "Conectado";
 "agents.status.not_connected" = "No conectado";
 

@@ -2039,10 +2039,7 @@
 "settings.agents_connections.api_description" = "用於你自己的指令碼和應用程式。";
 "settings.agents_connections.can_access_app" = "可存取 %@";
 "settings.agents_connections.app_can_access" = "%@ 可存取";
-"agents.personal.add_to_list" = "新增到清單";
 "agents.personal.cannot_edit_list" = "你無法更改此清單中的任務";
-"agents.personal.just_mine" = "僅屬於我";
-"agents.personal.just_mine_note" = "你自己的代理。在你變更設定之前，只有你可以指派工作給它。";
 "agents.personal.name" = "%1$@ 的 %2$@";
 "agents.personal.name_custom" = "%1$@ 的代理";
 "agents.personal.name_custom_no_owner" = "個人代理";
@@ -2050,11 +2047,15 @@
 "agents.personal.not_your_agent" = "你只能新增自己的代理";
 "agents.personal.only_owner" = "只有 %1$@ 可以指派工作給此代理";
 "agents.personal.only_owner_no_name" = "只有擁有者可以指派工作給此代理";
-"agents.personal.shared" = "共用代理";
-"agents.personal.shared_note" = "這裡所有人共用的同一個代理。";
+"agents.personal.setup.add_to_list" = "要在清單中使用它，請在該清單設定的「成員」中新增。";
+"agents.personal.setup.mine" = "僅供我用";
+"agents.personal.setup.mine_hint" = "以你的名字命名。除非你向某個清單開放，否則只有你能指派工作給它。";
+"agents.personal.setup.shared" = "共用的 %1$@";
+"agents.personal.setup.shared_hint" = "所有人共用一個 %1$@，身分為 %2$@。";
 "agents.personal.work_from.everyone_on_list" = "此清單中的所有人";
 "agents.personal.work_from.only_me" = "僅自己";
 "agents.personal.work_from.title" = "誰可以指派工作給它";
+"agents.personal.your_agents" = "你的代理";
 "agents.status.connected" = "已連接";
 "agents.status.not_connected" = "未連接";
 

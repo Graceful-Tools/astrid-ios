@@ -2037,10 +2037,7 @@
 "settings.agents_connections.api_description" = "自分のスクリプトやアプリ用。";
 "settings.agents_connections.can_access_app" = "%@にアクセスできる";
 "settings.agents_connections.app_can_access" = "%@がアクセスできる";
-"agents.personal.add_to_list" = "リストに追加";
 "agents.personal.cannot_edit_list" = "このリストのタスクは変更できません";
-"agents.personal.just_mine" = "自分専用";
-"agents.personal.just_mine_note" = "あなた専用のエージェントです。設定を変えるまで、作業を依頼できるのはあなただけです。";
 "agents.personal.name" = "%1$@の%2$@";
 "agents.personal.name_custom" = "%1$@のエージェント";
 "agents.personal.name_custom_no_owner" = "個人用エージェント";
@@ -2048,11 +2045,15 @@
 "agents.personal.not_your_agent" = "追加できるのは自分のエージェントだけです";
 "agents.personal.only_owner" = "このエージェントに作業を依頼できるのは%1$@だけです";
 "agents.personal.only_owner_no_name" = "このエージェントに作業を依頼できるのは所有者だけです";
-"agents.personal.shared" = "共有エージェント";
-"agents.personal.shared_note" = "ここにいる全員が使う同じエージェントです。";
+"agents.personal.setup.add_to_list" = "リストで使うには、そのリストの設定の「メンバー」で追加してください。";
+"agents.personal.setup.mine" = "自分専用";
+"agents.personal.setup.mine_hint" = "あなたの名前が付きます。リストに開放しない限り、作業を依頼できるのは自分だけです。";
+"agents.personal.setup.shared" = "共有の%1$@";
+"agents.personal.setup.shared_hint" = "全員で使う1つの%1$@（%2$@）です。";
 "agents.personal.work_from.everyone_on_list" = "このリストの全員";
 "agents.personal.work_from.only_me" = "自分のみ";
 "agents.personal.work_from.title" = "作業を依頼できる人";
+"agents.personal.your_agents" = "あなたのエージェント";
 "agents.status.connected" = "接続済み";
 "agents.status.not_connected" = "未接続";
 

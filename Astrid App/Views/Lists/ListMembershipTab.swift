@@ -20,6 +20,7 @@ struct ListMembershipTab: View {
     @State private var errorMessage: String?
 
     // AI Agents state - now stores full User objects with profile photos
+    @StateObject private var ownAgents = CustomAgentsModel()
     @State private var availableAiAgents: [User] = []
     @State private var loadingAiProviders = false
     @State private var removingAgents = Set<String>()
@@ -306,6 +307,12 @@ struct ListMembershipTab: View {
                 }
             }
 
+            // The person's own agents, whoever manages the list (ADEV-1382)
+            YourAgentsSection(list: list, model: ownAgents) { agent in
+                removedMemberEmails.remove(agent.email)
+                _Concurrency.Task { _ = try? await listService.fetchLists() }
+            }
+
             // Share List Section
             Section {
                 Button(action: { showingShareList = true }) {
@@ -324,8 +331,8 @@ struct ListMembershipTab: View {
                     .foregroundColor(palette.textSecondary)
             }
 
-            // AI Agents Section - the ones this person may add; a member has only their own
-            if !offeredAgents.isEmpty {
+            // AI Agents Section - Only show if user can edit AND has AI agents available
+            if canEditSettings && !availableAiAgents.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: Theme.spacing12) {
                         Text(NSLocalizedString("lists.available_agents", comment: ""))
@@ -341,7 +348,7 @@ struct ListMembershipTab: View {
                                     .foregroundColor(palette.textMuted)
                             }
                         } else {
-                            ForEach(offeredAgents) { agent in
+                            ForEach(availableAiAgents) { agent in
                                 let agentDescription: String = {
                                     if isGitHubConnected {
                                         switch agent.aiAgentType {
@@ -519,6 +526,7 @@ struct ListMembershipTab: View {
         }
         .scrollContentBackground(.hidden)
         .background(palette.bgPrimary)
+        .loadsOwnAgents(ownAgents, for: list)
         .task {
             await loadAiProviders()
         }
@@ -770,12 +778,8 @@ struct ListMembershipTab: View {
         loadingAiProviders = true
         defer { loadingAiProviders = false }
 
-        availableAiAgents = await ListMembershipActions.availableAgents()
+        availableAiAgents = ListMembershipActions.shared(await ListMembershipActions.availableAgents())
         isGitHubConnected = (try? await apiClient.getGitHubStatus())?.isGitHubConnected ?? false
-    }
-
-    private var offeredAgents: [User] {
-        ListMembershipActions.offered(availableAiAgents, on: list, userId: AuthManager.shared.userId)
     }
 
     /// The SHARED rule (AITD-399) — `removedMemberEmails` is why iOS passes `excluding:`: a row

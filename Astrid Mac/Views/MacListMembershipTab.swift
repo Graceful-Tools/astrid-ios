@@ -37,6 +37,7 @@ struct MacListMembershipTab: View {
     @State private var contactSuggestions: [ContactSearchResult] = []
     @State private var loadingMembers = true
     @State private var profileTarget: MacProfileTarget?
+    @StateObject private var ownAgents = CustomAgentsModel()
     @State private var availableAgents: [User] = []
     @State private var loadingAgents = false
     @State private var confirmingLeave = false
@@ -81,11 +82,16 @@ struct MacListMembershipTab: View {
         MacSettingsColumn(padding: 0) {
             membersSection
             if canManageMembers { inviteSection }
-            if canManage || !offeredAgents.isEmpty { agentsSection }
+            // The person's own agents, whoever manages the list (ADEV-1382)
+            YourAgentsSection(list: currentList, model: ownAgents) { _ in
+                _Concurrency.Task { try? await svc.fetchMembers(listId: list.id) }
+            }
+            if canManage { agentsSection }
             if canManage { privacySection }
             leaveSection
         }
         .sheet(item: $profileTarget) { MacUserProfileView(userId: $0.id) }
+        .loadsOwnAgents(ownAgents, for: currentList)
         .task {
             try? await svc.fetchMembers(listId: list.id)
             loadingMembers = false
@@ -242,11 +248,11 @@ struct MacListMembershipTab: View {
             if loadingAgents {
                 Text(NSLocalizedString("lists.loading_ai_agents", comment: ""))
                     .macFont(.caption).foregroundStyle(Theme.textMuted)
-            } else if offeredAgents.isEmpty {
+            } else if availableAgents.isEmpty {
                 Text(NSLocalizedString("lists.no_ai_agents_hint", comment: ""))
                     .macFont(.caption).foregroundStyle(Theme.textMuted)
             } else {
-                ForEach(offeredAgents) { agent in
+                ForEach(availableAgents) { agent in
                     HStack {
                         HStack(spacing: 8) {
                             MacAuthorAvatar(display: MacAuthorDisplay.of(authorId: agent.id,
@@ -269,10 +275,6 @@ struct MacListMembershipTab: View {
                 }
             }
         }
-    }
-
-    private var offeredAgents: [User] {
-        ListMembershipActions.offered(availableAgents, on: currentList, userId: AuthManager.shared.userId)
     }
 
     /// The SHARED rule (AITD-399). The Mac's roster is `ListMemberService.membersByList`, which
@@ -415,7 +417,7 @@ struct MacListMembershipTab: View {
     private func loadAgents() async {
         loadingAgents = true
         defer { loadingAgents = false }
-        availableAgents = await ListMembershipActions.availableAgents()
+        availableAgents = ListMembershipActions.shared(await ListMembershipActions.availableAgents())
     }
 
     private func savePrivacy() {

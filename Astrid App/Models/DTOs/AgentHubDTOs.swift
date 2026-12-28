@@ -109,6 +109,9 @@ struct CustomAgent: Codable, Identifiable, Equatable {
     var chosenName: String?
     var lists: [Seat]?
 
+    /// What to call it: its name, or its address where it has none.
+    var shownName: String { name.isEmpty ? email : name }
+
     /// A list it is on, and who may give it work there (`AgentWorkFrom`).
     struct Seat: Codable, Identifiable, Equatable {
         let id: String

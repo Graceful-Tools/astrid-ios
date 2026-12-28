@@ -463,19 +463,42 @@ final class CustomAgentsModel: ObservableObject {
     @Published private(set) var changingSeat: String?
 
     private let service: CustomAgentsServicing
-    private let addToList: @MainActor (_ listId: String, _ email: String) async throws -> Void
+    /// Puts one of the person's agents on a list, or takes it off.
+    typealias MembershipChange = @MainActor (_ listId: String, _ agent: CustomAgent, _ seated: Bool) async throws -> Void
+    private let changeMembership: MembershipChange
     /// The server has said which agents there are.
     private var knowsAgents = false
 
     init(service: CustomAgentsServicing = RemoteResourceService.shared,
-         addToList: @escaping @MainActor (_ listId: String, _ email: String) async throws -> Void = {
-             try await ListMembershipActions.addMember(listId: $0, email: $1, role: "member")
+         changeMembership: @escaping MembershipChange = { listId, agent, seated in
+             if seated {
+                 try await ListMembershipActions.addMember(listId: listId, email: agent.email, role: "member")
+             } else {
+                 try await ListMembershipActions.removeMember(listId: listId, userId: agent.id)
+             }
          }) {
         self.service = service
-        self.addToList = addToList
+        self.changeMembership = changeMembership
     }
 
     // MARK: Your own agent (ADEV-1382)
+
+    /// What setting up an agent shows: whether to ask whose it is, or the steps for one.
+    enum SetupStage: Equatable {
+        case loading
+        case ask
+        /// The steps, for your own agent by name, or for the shared one (nil).
+        case steps(ownName: String?)
+    }
+
+    /// Someone with their own agent of this kind is not asked again. Where there can be none (`kind`
+    /// nil), or it is not known which there are, the steps are the shared agent's, as before.
+    func setupStage(kind: String?, choseShared: Bool) -> SetupStage {
+        guard let kind, !choseShared else { return .steps(ownName: nil) }
+        if let mine = own(kind: kind) { return .steps(ownName: mine.shownName) }
+        if knowsAgents { return .ask }
+        return isLoading ? .loading : .steps(ownName: nil)
+    }
 
     /// Your own agent of this kind, if you have made one.
     func own(kind: String) -> CustomAgent? { agents.first { $0.kind == kind } }
@@ -483,6 +506,7 @@ final class CustomAgentsModel: ObservableObject {
     /// "Just mine": the agent of this kind you already have, or a new one, whose credentials are
     /// then in `registrationResult`. Nil when neither could be had. Nothing is made while it is not
     /// known which agents there are, or every visit offline would leave another one behind.
+    @discardableResult
     func useOwn(kind: String) async -> CustomAgent? {
         if !knowsAgents { await load() }
         guard knowsAgents, !isRegistering else { return nil }
@@ -529,17 +553,25 @@ final class CustomAgentsModel: ObservableObject {
         agents[index].lists?[seat].workFrom = choice
     }
 
-    /// Put your own agent on a list you can edit (`ListPermissions.canAddOwnAgent`).
-    func add(_ agent: CustomAgent, toList listId: String) async {
+    /// Put your own agent on a list you can edit (`ListPermissions.canAddOwnAgent`), or take it off.
+    /// Returns whether that happened. The server's word on where it is follows, when it can be had.
+    func setSeat(_ agent: CustomAgent, on list: TaskList, seated: Bool) async -> Bool {
         errorMessage = nil
-        changingSeat = agent.id + listId
+        changingSeat = agent.id + list.id
         defer { changingSeat = nil }
         do {
-            try await addToList(listId, agent.email)
-            agents = (try? await service.getCustomAgents()) ?? agents
+            try await changeMembership(list.id, agent, seated)
         } catch {
             errorMessage = AgentHubErrors.message(error)
+            return false
         }
+        if let index = agents.firstIndex(where: { $0.id == agent.id }) {
+            var seats = (agents[index].lists ?? []).filter { $0.id != list.id }
+            if seated { seats.append(CustomAgent.Seat(id: list.id, name: list.name)) }
+            agents[index].lists = seats
+        }
+        agents = (try? await service.getCustomAgents()) ?? agents
+        return true
     }
 
     func load() async {

@@ -2039,10 +2039,7 @@
 "settings.agents_connections.api_description" = "내 스크립트와 앱용.";
 "settings.agents_connections.can_access_app" = "%@에 액세스 가능";
 "settings.agents_connections.app_can_access" = "%@이(가) 액세스 가능";
-"agents.personal.add_to_list" = "목록에 추가";
 "agents.personal.cannot_edit_list" = "이 목록의 작업을 변경할 수 없습니다";
-"agents.personal.just_mine" = "나만의 에이전트";
-"agents.personal.just_mine_note" = "나만 쓰는 에이전트입니다. 설정을 바꾸기 전에는 나만 작업을 맡길 수 있습니다.";
 "agents.personal.name" = "%1$@의 %2$@";
 "agents.personal.name_custom" = "%1$@의 에이전트";
 "agents.personal.name_custom_no_owner" = "개인 에이전트";
@@ -2050,11 +2047,15 @@
 "agents.personal.not_your_agent" = "내 에이전트만 추가할 수 있습니다";
 "agents.personal.only_owner" = "이 에이전트에게 작업을 맡길 수 있는 사람: %1$@";
 "agents.personal.only_owner_no_name" = "소유자만 이 에이전트에게 작업을 맡길 수 있습니다";
-"agents.personal.shared" = "공유 에이전트";
-"agents.personal.shared_note" = "여기 있는 모두가 함께 쓰는 에이전트입니다.";
+"agents.personal.setup.add_to_list" = "목록에서 사용하려면 해당 목록 설정의 멤버에서 추가하세요.";
+"agents.personal.setup.mine" = "나만 사용";
+"agents.personal.setup.mine_hint" = "내 이름이 붙습니다. 목록에 공개하지 않는 한 나만 작업을 맡길 수 있습니다.";
+"agents.personal.setup.shared" = "공유 %1$@";
+"agents.personal.setup.shared_hint" = "모두가 함께 쓰는 %1$@(%2$@)입니다.";
 "agents.personal.work_from.everyone_on_list" = "이 목록의 모든 사람";
 "agents.personal.work_from.only_me" = "나만";
 "agents.personal.work_from.title" = "작업을 맡길 수 있는 사람";
+"agents.personal.your_agents" = "내 에이전트";
 "agents.status.connected" = "연결됨";
 "agents.status.not_connected" = "연결 안 됨";
 

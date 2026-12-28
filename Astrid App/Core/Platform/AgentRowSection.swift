@@ -77,7 +77,13 @@ struct AgentRowSection: View {
             VStack(alignment: .leading, spacing: Theme.spacing8) {
                 Picker(row.label, selection: Binding(
                     get: { mode.ownership },
-                    set: { choice in _Concurrency.Task { await model.select(choice, for: row) } }
+                    set: { choice in
+                        _Concurrency.Task {
+                            let wrote = await model.select(choice, for: row)
+                            // "I run it" goes straight to whose agent and the steps, as on web (ADEV-1382).
+                            if wrote, choice == .user, model.mode(for: row) == .polling { onOpen() }
+                        }
+                    }
                 )) {
                     ForEach(row.availableOwnerships) { choice in
                         Text(choice.localizedLabel).tag(choice)

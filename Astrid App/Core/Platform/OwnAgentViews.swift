@@ -1,77 +1,105 @@
 //  OwnAgentViews.swift
-//  An agent of your own, "Jon's Claude" (ADEV-1382): choosing it beside the shared one, the lists it
-//  is on with who may give it work there, and its credentials, shown once.
+//  An agent of your own, "Jon's Claude" (ADEV-1382): choosing it beside the shared one, and putting
+//  it on a list with who may give it work there.
 //
-//  Written once for iOS and the Mac, like the hub screens that draw it (AITD-405). The rules and the
-//  words are astrid-core's; `CustomAgentsModel` makes the changes.
+//  Written once for iOS and the Mac, like the hub screens (AITD-405), in web's order and words
+//  (astrid-web `ConnectionFlows.tsx`, `MyListAgents.tsx`). The rules and the words are astrid-core's;
+//  `CustomAgentsModel` makes the changes.
 
 import SwiftUI
 
 // MARK: - Whose agent runs it
 
-/// What "I run it" asks first: the agent everyone here shares, or one that is just yours. Choosing
-/// yours makes it, so the setup steps follow at once.
+/// What "I run it" asks someone with no agent of their own: one that is just theirs, or the one
+/// everybody shares. Choosing theirs makes it, and the setup steps follow either way.
 struct OwnAgentChoice: View {
+    let row: AgentRuntimeRow
     let kind: String
     @ObservedObject var model: CustomAgentsModel
-    @Binding var justMine: Bool
+    let onShared: () -> Void
 
     var body: some View {
         Section {
-            choice("agents.personal.shared", isSelected: !justMine) { justMine = false }
-            choice("agents.personal.just_mine", isSelected: justMine) {
-                _Concurrency.Task {
-                    if await model.useOwn(kind: kind) != nil { justMine = true }
-                }
+            choice(title: NSLocalizedString("agents.personal.setup.mine", comment: ""),
+                   description: NSLocalizedString("agents.personal.setup.mine_hint", comment: ""),
+                   systemImage: "person", id: "ownAgent.mine") {
+                _Concurrency.Task { await model.useOwn(kind: kind) }
             }
-            .disabled(model.isRegistering || model.isLoading)
+            choice(title: String(format: NSLocalizedString("agents.personal.setup.shared", comment: ""), row.label),
+                   description: String(format: NSLocalizedString("agents.personal.setup.shared_hint", comment: ""),
+                                       row.label, ConnectionFlowCopy.address(row.pollMailbox)),
+                   systemImage: "person.2", id: "ownAgent.shared", action: onShared)
             if model.isRegistering { ProgressView().controlSize(.small) }
             if let message = model.errorMessage {
                 Text(message).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
             }
         }
+        .disabled(model.isRegistering)
     }
 
-    private func choice(_ key: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func choice(title: String, description: String, systemImage: String, id: String,
+                        action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
-                FlowChoiceLabel(title: NSLocalizedString(key, comment: ""),
-                                description: NSLocalizedString("\(key)_note", comment: ""))
-                Spacer()
-                if isSelected { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+            Label {
+                FlowChoiceLabel(title: title, description: description)
+            } icon: {
+                Image(systemName: systemImage).foregroundStyle(Theme.accent)
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier(key)
+        .accessibilityIdentifier(id)
     }
 }
 
-// MARK: - Where it works, and for whom
+// MARK: - Your agents on a list
 
-/// The rows for one of your agents: each list it is on with who may give it work there, then the
-/// lists you can still add it to. Nothing is drawn for a server that does not say which lists.
-struct OwnAgentListRows: View {
-    let agent: CustomAgent
+/// "Your agents" in a list's Members settings, for anyone who can edit the list: add or remove each
+/// of your own, and say who may give it work there. Nothing is drawn for someone with none.
+struct YourAgentsSection: View {
+    let list: TaskList
     @ObservedObject var model: CustomAgentsModel
-    @ObservedObject private var listService = ListService.shared
+    /// An agent of theirs joined or left, so the roster on screen is behind.
+    let onChange: (CustomAgent) -> Void
+
+    private var title: String { NSLocalizedString("agents.personal.your_agents", comment: "") }
 
     var body: some View {
-        if let seats = agent.lists {
-            if let title = AgentWorkFrom.setting(chosen: nil)?.titleKey, !seats.isEmpty {
-                Text(NSLocalizedString(title, comment: ""))
-                    .font(Theme.Typography.caption1())
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(seats) { seat in workFromPicker(seat) }
-            addMenu(besides: seats)
+        if !model.agents.isEmpty, ListPermissions.canAddOwnAgent(to: list, userId: AuthManager.shared.userId) {
+            #if os(macOS)
+            MacSettingsCard(systemImage: "person", title: title) { rows }
+            #else
+            Section(title) { rows }
+            #endif
         }
     }
 
-    @ViewBuilder private func workFromPicker(_ seat: CustomAgent.Seat) -> some View {
+    @ViewBuilder private var rows: some View {
+        ForEach(model.agents) { agent in
+            let seat = agent.lists?.first { $0.id == list.id }
+            HStack(spacing: Theme.spacing12) {
+                CustomAgentAvatar(agent: agent)
+                Text(agent.shownName)
+                Spacer(minLength: 0)
+                Button(NSLocalizedString(seat == nil ? "lists.add_ai_agent" : "lists.remove_ai_agent", comment: "")) {
+                    _Concurrency.Task {
+                        if await model.setSeat(agent, on: list, seated: seat == nil) { onChange(agent) }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityIdentifier("yourAgents.\(agent.id).\(seat == nil ? "add" : "remove")")
+            }
+            if let seat { workFrom(seat, of: agent) }
+        }
+        .disabled(model.changingSeat != nil)
+        if let message = model.errorMessage {
+            Text(message).font(Theme.Typography.caption1()).foregroundStyle(Theme.errorInk)
+        }
+    }
+
+    @ViewBuilder private func workFrom(_ seat: CustomAgent.Seat, of agent: CustomAgent) -> some View {
         if let setting = AgentWorkFrom.setting(chosen: seat.workFrom) {
-            Picker(seat.name, selection: Binding(
+            Picker(NSLocalizedString(setting.titleKey, comment: ""), selection: Binding(
                 get: { setting.selected ?? "" },
                 set: { choice in
                     _Concurrency.Task { await model.setWorkFrom(choice, for: agent.id, on: seat.id) }
@@ -82,78 +110,29 @@ struct OwnAgentListRows: View {
                 }
             }
             .pickerStyle(.menu)
-            .disabled(model.changingSeat != nil)
-        }
-    }
-
-    @ViewBuilder private func addMenu(besides seats: [CustomAgent.Seat]) -> some View {
-        let taken = Set(seats.map(\.id))
-        let userId = AuthManager.shared.userId
-        let open = listService.lists.filter {
-            !taken.contains($0.id) && ListPermissions.canAddOwnAgent(to: $0, userId: userId)
-        }
-        if !open.isEmpty {
-            Menu {
-                ForEach(open) { list in
-                    Button(list.name) { _Concurrency.Task { await model.add(agent, toList: list.id) } }
-                }
-            } label: {
-                Label(NSLocalizedString("agents.personal.add_to_list", comment: ""), systemImage: "plus")
-            }
-            .disabled(model.changingSeat != nil)
+            .accessibilityIdentifier("yourAgents.\(agent.id).workFrom")
         }
     }
 }
 
-// MARK: - Credentials (shown once)
-
-/// The sections with a new agent's credentials. The server never shows the secret again.
-struct AgentCredentialSections: View {
-    let result: CustomAgentRegistrationResult
-    @ThemedPalette private var palette
-    @State private var copiedField: String?
-
-    var body: some View {
-        Section {
-            Label(NSLocalizedString("settings.openclaw.credentials_warning", comment: ""), systemImage: "exclamationmark.triangle.fill")
-                .font(Theme.Typography.body())
-                .foregroundColor(.orange)
-        }
-        Section {
-            row(NSLocalizedString("settings.openclaw.credential.email", comment: ""), result.agent.email, "email")
-            row(NSLocalizedString("settings.openclaw.credential.client_id", comment: ""), result.oauth.clientId, "clientId")
-            row(NSLocalizedString("settings.openclaw.credential.client_secret", comment: ""), result.oauth.clientSecret, "clientSecret", isSecret: true)
-            row(NSLocalizedString("settings.openclaw.credential.token_endpoint", comment: ""), result.config.tokenEndpoint, "tokenEndpoint")
-            row(NSLocalizedString("settings.openclaw.credential.api_base", comment: ""), result.config.apiBase, "apiBase")
-            row(NSLocalizedString("settings.openclaw.credential.sse_endpoint", comment: ""), result.config.sseEndpoint, "sseEndpoint")
-        }
+extension View {
+    /// Reads the person's own agents for `YourAgentsSection`, where this server has them and this
+    /// list takes them. On the screen, not the section, which draws nothing until they are known.
+    func loadsOwnAgents(_ model: CustomAgentsModel, for list: TaskList) -> some View {
+        modifier(LoadsOwnAgents(model: model, list: list))
     }
+}
 
-    private func row(_ label: String, _ value: String, _ fieldId: String, isSecret: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spacing4) {
-            Text(label)
-                .font(Theme.Typography.caption2())
-                .foregroundColor(palette.textSecondary)
-            HStack {
-                Text(value)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(isSecret ? .orange : palette.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                Button {
-                    PlatformPasteboard.copy(value)
-                    copiedField = fieldId
-                    _Concurrency.Task {
-                        try? await _Concurrency.Task.sleep(for: .seconds(2))
-                        if copiedField == fieldId { copiedField = nil }
-                    }
-                } label: {
-                    Image(systemName: copiedField == fieldId ? "checkmark" : "doc.on.doc")
-                        .foregroundColor(copiedField == fieldId ? .green : Theme.accent)
-                }
-                .buttonStyle(.borderless)
-            }
+private struct LoadsOwnAgents: ViewModifier {
+    let model: CustomAgentsModel
+    let list: TaskList
+    @StateObject private var capabilities = ServerCapabilityService.shared
+
+    func body(content: Content) -> some View {
+        let takesThem = capabilities.capabilities.integrations.customAgents
+            && ListPermissions.canAddOwnAgent(to: list, userId: AuthManager.shared.userId)
+        content.task(id: takesThem) {
+            if takesThem { await model.load() }
         }
     }
 }

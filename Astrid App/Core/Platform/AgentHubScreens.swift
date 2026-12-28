@@ -322,6 +322,39 @@ struct CopilotCloudAgentScreen: View {
 
 // MARK: - Custom Agents
 
+/// One of your agents' pictures, here and on a list's Members tab (ADEV-1382).
+struct CustomAgentAvatar: View {
+    let agent: CustomAgent
+
+    var body: some View {
+        if let image = agent.image, !image.isEmpty, let url = resolvedImageURL(image) {
+            AsyncImage(url: url) { phase in
+                if case .success(let img) = phase {
+                    img.resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image("ai-openclaw").resizable().aspectRatio(contentMode: .fit)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(Circle())
+        } else {
+            Image("ai-openclaw")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 40, height: 40)
+                .clipShape(Circle())
+        }
+    }
+
+    private func resolvedImageURL(_ image: String) -> URL? {
+        var path = image
+        if path.hasSuffix(".svg") { path = path.replacingOccurrences(of: ".svg", with: ".png") }
+        if path.hasPrefix("http") { return URL(string: path) }
+        let base = Constants.API.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return URL(string: base + path)
+    }
+}
+
 /// Register (credentials shown once), list, re-photo and delete Custom Agents. A peer section of
 /// the Agent Hub, not a per-provider mode — a Custom Agent is its own identity over OAuth + REST +
 /// SSE. Formerly OpenClawSettingsView; the server still stores these as `openclaw_worker`, which is
@@ -335,6 +368,7 @@ struct CustomAgentsScreen: View {
     @State private var showRegisterSheet = false
     @State private var newAgentName = ""
     @State private var agentToDelete: CustomAgent?
+    @State private var copiedField: String?
     #if os(iOS)
     @State private var photoTarget: CustomAgent?
     @State private var photoSelection: PhotosPickerItem?
@@ -389,7 +423,6 @@ struct CustomAgentsScreen: View {
                 Section(NSLocalizedString("settings.openclaw.section", comment: "")) {
                     ForEach(model.agents) { agent in
                         agentRow(agent)
-                        OwnAgentListRows(agent: agent, model: model)
                     }
                 }
             }
@@ -460,7 +493,7 @@ struct CustomAgentsScreen: View {
                 selectPhoto(for: agent)
             } label: {
                 ZStack(alignment: .bottomTrailing) {
-                    agentAvatar(agent)
+                    CustomAgentAvatar(agent: agent)
                     Image(systemName: "camera.fill")
                         .font(.system(size: 9))
                         .padding(3)
@@ -472,13 +505,11 @@ struct CustomAgentsScreen: View {
             .disabled(model.updatingPhotoId == agent.id)
 
             VStack(alignment: .leading, spacing: 4) {
-                // One made by its kind has an address nobody chose, so its name says which it is.
-                if AgentKinds.kind(forMailbox: agent.kind ?? "") != nil {
-                    Text(agent.name).font(Theme.Typography.body()).foregroundColor(primaryColor)
-                }
+                // Name first: one made by its kind has an address nobody chose (ADEV-1382).
+                Text(agent.shownName).font(Theme.Typography.body()).foregroundColor(primaryColor)
                 Text(agent.email)
                     .font(.system(.subheadline, design: .monospaced))
-                    .foregroundColor(primaryColor)
+                    .foregroundColor(secondaryColor)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 HStack(spacing: Theme.spacing8) {
@@ -510,35 +541,6 @@ struct CustomAgentsScreen: View {
             }
         }
         .padding(.vertical, 4)
-    }
-
-    @ViewBuilder
-    private func agentAvatar(_ agent: CustomAgent) -> some View {
-        if let image = agent.image, !image.isEmpty, let url = resolvedImageURL(image) {
-            AsyncImage(url: url) { phase in
-                if case .success(let img) = phase {
-                    img.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Image("ai-openclaw").resizable().aspectRatio(contentMode: .fit)
-                }
-            }
-            .frame(width: 40, height: 40)
-            .clipShape(Circle())
-        } else {
-            Image("ai-openclaw")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 40, height: 40)
-                .clipShape(Circle())
-        }
-    }
-
-    private func resolvedImageURL(_ image: String) -> URL? {
-        var path = image
-        if path.hasSuffix(".svg") { path = path.replacingOccurrences(of: ".svg", with: ".png") }
-        if path.hasPrefix("http") { return URL(string: path) }
-        let base = Constants.API.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return URL(string: base + path)
     }
 
     private func statusBadge(_ status: String) -> (Color, String) {
@@ -662,7 +664,19 @@ struct CustomAgentsScreen: View {
     private func credentialsSheet(_ result: CustomAgentRegistrationResult) -> some View {
         NavigationStack {
             List {
-                AgentCredentialSections(result: result)
+                Section {
+                    Label(NSLocalizedString("settings.openclaw.credentials_warning", comment: ""), systemImage: "exclamationmark.triangle.fill")
+                        .font(Theme.Typography.body())
+                        .foregroundColor(.orange)
+                }
+                Section {
+                    credentialRow(NSLocalizedString("settings.openclaw.credential.email", comment: ""), result.agent.email, "email")
+                    credentialRow(NSLocalizedString("settings.openclaw.credential.client_id", comment: ""), result.oauth.clientId, "clientId")
+                    credentialRow(NSLocalizedString("settings.openclaw.credential.client_secret", comment: ""), result.oauth.clientSecret, "clientSecret", isSecret: true)
+                    credentialRow(NSLocalizedString("settings.openclaw.credential.token_endpoint", comment: ""), result.config.tokenEndpoint, "tokenEndpoint")
+                    credentialRow(NSLocalizedString("settings.openclaw.credential.api_base", comment: ""), result.config.apiBase, "apiBase")
+                    credentialRow(NSLocalizedString("settings.openclaw.credential.sse_endpoint", comment: ""), result.config.sseEndpoint, "sseEndpoint")
+                }
             }
             .agentHubScreenChrome(NSLocalizedString("settings.openclaw.credentials_title", comment: ""))
             .toolbar {
@@ -672,6 +686,34 @@ struct CustomAgentsScreen: View {
             }
         }
         .agentHubNestedSheetSize()
+    }
+
+    private func credentialRow(_ label: String, _ value: String, _ fieldId: String, isSecret: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(Theme.Typography.caption2())
+                .foregroundColor(secondaryColor)
+            HStack {
+                Text(value)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundColor(isSecret ? .orange : primaryColor)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button {
+                    PlatformPasteboard.copy(value)
+                    copiedField = fieldId
+                    _Concurrency.Task {
+                        try? await _Concurrency.Task.sleep(for: .seconds(2))
+                        if copiedField == fieldId { copiedField = nil }
+                    }
+                } label: {
+                    Image(systemName: copiedField == fieldId ? "checkmark" : "doc.on.doc")
+                        .foregroundColor(copiedField == fieldId ? .green : Theme.accent)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
     }
 
     // MARK: - Picking an agent photo

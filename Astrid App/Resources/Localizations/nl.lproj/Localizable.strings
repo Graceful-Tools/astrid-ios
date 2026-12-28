@@ -2037,10 +2037,7 @@
 "settings.agents_connections.api_description" = "Voor je eigen scripts en apps.";
 "settings.agents_connections.can_access_app" = "Heeft toegang tot %@";
 "settings.agents_connections.app_can_access" = "%@ heeft toegang tot";
-"agents.personal.add_to_list" = "Aan een lijst toevoegen";
 "agents.personal.cannot_edit_list" = "Je kunt taken in deze lijst niet wijzigen";
-"agents.personal.just_mine" = "Alleen van mij";
-"agents.personal.just_mine_note" = "Een eigen agent. Alleen jij kunt hem werk geven, tot je iets anders kiest.";
 "agents.personal.name" = "%2$@ van %1$@";
 "agents.personal.name_custom" = "Agent van %1$@";
 "agents.personal.name_custom_no_owner" = "Persoonlijke agent";
@@ -2048,11 +2045,15 @@
 "agents.personal.not_your_agent" = "Je kunt alleen je eigen agent toevoegen";
 "agents.personal.only_owner" = "Alleen %1$@ kan deze agent werk geven";
 "agents.personal.only_owner_no_name" = "Alleen de eigenaar kan deze agent werk geven";
-"agents.personal.shared" = "Gedeelde agent";
-"agents.personal.shared_note" = "Dezelfde agent die iedereen hier gebruikt.";
+"agents.personal.setup.add_to_list" = "Wil je hem in een lijst gebruiken, voeg hem dan toe in de instellingen van die lijst, onder Leden.";
+"agents.personal.setup.mine" = "Alleen van mij";
+"agents.personal.setup.mine_hint" = "Draagt jouw naam. Alleen jij geeft hem werk, tenzij je hem voor een lijst openstelt.";
+"agents.personal.setup.shared" = "Gedeelde %1$@";
+"agents.personal.setup.shared_hint" = "Eén %1$@ voor iedereen, als %2$@.";
 "agents.personal.work_from.everyone_on_list" = "Iedereen in deze lijst";
 "agents.personal.work_from.only_me" = "Alleen ik";
 "agents.personal.work_from.title" = "Wie het werk kan geven";
+"agents.personal.your_agents" = "Je agents";
 "agents.status.connected" = "Verbonden";
 "agents.status.not_connected" = "Niet verbonden";
 
