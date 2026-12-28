@@ -2056,6 +2056,15 @@
 "agents.personal.not_your_agent" = "Puoi aggiungere solo il tuo agente";
 "agents.personal.only_owner" = "Solo %1$@ può assegnare lavoro a questo agente";
 "agents.personal.only_owner_no_name" = "Solo il proprietario può assegnare lavoro a questo agente";
+"agents.personal.setup.add_to_list" = "Per usarlo in un elenco, aggiungilo nelle impostazioni di quell'elenco, in Membri.";
+"agents.personal.setup.mine" = "Solo mio";
+"agents.personal.setup.mine_hint" = "Porta il tuo nome. Solo tu gli assegni lavoro, a meno che tu non lo apra a un elenco.";
+"agents.personal.setup.shared" = "%1$@ condiviso";
+"agents.personal.setup.shared_hint" = "Un solo %1$@ per tutti, come %2$@.";
+"agents.personal.work_from.everyone_on_list" = "Tutti in questo elenco";
+"agents.personal.work_from.only_me" = "Solo io";
+"agents.personal.work_from.title" = "Chi può assegnargli lavoro";
+"agents.personal.your_agents" = "I tuoi agenti";
 "agents.status.connected" = "Collegato";
 "agents.status.not_connected" = "Non collegato";
 

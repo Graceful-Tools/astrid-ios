@@ -2064,6 +2064,15 @@
 "agents.personal.not_your_agent" = "You can only add your own agent";
 "agents.personal.only_owner" = "Only %1$@ can give work to this agent";
 "agents.personal.only_owner_no_name" = "Only its owner can give work to this agent";
+"agents.personal.setup.add_to_list" = "To use it on a list, add it in that list's settings, under Members.";
+"agents.personal.setup.mine" = "Just mine";
+"agents.personal.setup.mine_hint" = "Named after you. Only you give it work, unless you open it to a list.";
+"agents.personal.setup.shared" = "Shared %1$@";
+"agents.personal.setup.shared_hint" = "One %1$@ for everyone, as %2$@.";
+"agents.personal.work_from.everyone_on_list" = "Everyone on this list";
+"agents.personal.work_from.only_me" = "Only me";
+"agents.personal.work_from.title" = "Who can give it work";
+"agents.personal.your_agents" = "Your agents";
 "agents.status.connected" = "Connected";
 "agents.status.not_connected" = "Not connected";
 

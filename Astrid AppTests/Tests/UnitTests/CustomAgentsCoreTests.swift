@@ -102,6 +102,12 @@ private final class FakeCustomAgentsService: CustomAgentsServicing {
         )
     }
 
+    func registerOwnAgent(kind: String) async throws -> CustomAgentRegistrationResult {
+        try await registerCustomAgent(name: kind, listIds: nil)
+    }
+
+    func setCustomAgentWorkFrom(id: String, listId: String, workFrom: String) async throws {}
+
     func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse {
         CustomAgentUpdateResponse(success: true, image: image)
     }

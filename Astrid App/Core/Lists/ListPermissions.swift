@@ -84,6 +84,32 @@ enum ListPermissions {
         canEditSettings(list, userId: userId) && (list.supports?.membership ?? true)
     }
 
+    /// May this user put an agent of their own on the list? Core's `mayAddAgent`: anyone who can edit
+    /// it, admin or not (ADEV-1382). Not where the people are GitHub's, nor on a saved filter.
+    static func canAddOwnAgent(to list: TaskList, userId: String?) -> Bool {
+        guard let userId, list.isVirtual != true, list.supports?.membership ?? true else { return false }
+        let request = AddAgentRequest(agent: .init(ownerId: userId), list: AccessFields(list), actorId: userId)
+        do {
+            return try CoreRules.ask(request, as: AddAgentAnswer.self).allowed
+        } catch {
+            AppLog.debug("⚠️ [ListPermissions] core mayAddAgent failed: \(error)")
+            return false
+        }
+    }
+
+    private struct AddAgentRequest: Encodable {
+        struct Agent: Encodable {
+            let id = ""
+            let ownerId: String
+        }
+        let kind = "mayAddAgent"
+        let agent: Agent
+        let list: AccessFields
+        let actorId: String
+    }
+
+    private struct AddAgentAnswer: Decodable { let allowed: Bool }
+
     /// May this user delete the list? The owner only: deleting a shared list destroys other
     /// people's work, so it stays with the owner even though an admin may edit everything else.
     static func canDelete(_ list: TaskList, userId: String?) -> Bool {

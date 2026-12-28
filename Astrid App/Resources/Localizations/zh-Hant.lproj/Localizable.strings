@@ -2058,6 +2058,15 @@
 "agents.personal.not_your_agent" = "你只能新增自己的代理";
 "agents.personal.only_owner" = "只有 %1$@ 可以指派工作給此代理";
 "agents.personal.only_owner_no_name" = "只有擁有者可以指派工作給此代理";
+"agents.personal.setup.add_to_list" = "要在清單中使用它，請在該清單設定的「成員」中新增。";
+"agents.personal.setup.mine" = "僅供我用";
+"agents.personal.setup.mine_hint" = "以你的名字命名。除非你向某個清單開放，否則只有你能指派工作給它。";
+"agents.personal.setup.shared" = "共用的 %1$@";
+"agents.personal.setup.shared_hint" = "所有人共用一個 %1$@，身分為 %2$@。";
+"agents.personal.work_from.everyone_on_list" = "此清單中的所有人";
+"agents.personal.work_from.only_me" = "僅自己";
+"agents.personal.work_from.title" = "誰可以指派工作給它";
+"agents.personal.your_agents" = "你的代理";
 "agents.status.connected" = "已連接";
 "agents.status.not_connected" = "未連接";
 

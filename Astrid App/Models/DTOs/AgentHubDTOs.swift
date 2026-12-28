@@ -93,12 +93,31 @@ struct CustomAgent: Codable, Identifiable, Equatable {
     let id: String
     let email: String
     let name: String
-    let image: String?
+    var image: String?
     let agentName: String
     let status: String          // "active" or "idle"
     let registeredAt: String
     let lastActiveAt: String?
     let oauthClientId: String?
+
+    // Whose it is and where it works (ADEV-1382). A server from before kinds sends none of these.
+
+    var ownerId: String?
+    /// `claude`, `copilot`, `codex`, `gemini`, `muse` or `custom`.
+    var kind: String?
+    /// The name its owner gave it; nil when it goes by the usual one, which is in `name`.
+    var chosenName: String?
+    var lists: [Seat]?
+
+    /// What to call it: its name, or its address where it has none.
+    var shownName: String { name.isEmpty ? email : name }
+
+    /// A list it is on, and who may give it work there (`AgentWorkFrom`).
+    struct Seat: Codable, Identifiable, Equatable {
+        let id: String
+        let name: String
+        var workFrom: String?
+    }
 }
 
 struct CustomAgentRegistrationAgent: Codable {

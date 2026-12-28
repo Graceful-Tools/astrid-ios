@@ -2058,6 +2058,15 @@
 "agents.personal.not_your_agent" = "내 에이전트만 추가할 수 있습니다";
 "agents.personal.only_owner" = "이 에이전트에게 작업을 맡길 수 있는 사람: %1$@";
 "agents.personal.only_owner_no_name" = "소유자만 이 에이전트에게 작업을 맡길 수 있습니다";
+"agents.personal.setup.add_to_list" = "목록에서 사용하려면 해당 목록 설정의 멤버에서 추가하세요.";
+"agents.personal.setup.mine" = "나만 사용";
+"agents.personal.setup.mine_hint" = "내 이름이 붙습니다. 목록에 공개하지 않는 한 나만 작업을 맡길 수 있습니다.";
+"agents.personal.setup.shared" = "공유 %1$@";
+"agents.personal.setup.shared_hint" = "모두가 함께 쓰는 %1$@(%2$@)입니다.";
+"agents.personal.work_from.everyone_on_list" = "이 목록의 모든 사람";
+"agents.personal.work_from.only_me" = "나만";
+"agents.personal.work_from.title" = "작업을 맡길 수 있는 사람";
+"agents.personal.your_agents" = "내 에이전트";
 "agents.status.connected" = "연결됨";
 "agents.status.not_connected" = "연결 안 됨";
 
