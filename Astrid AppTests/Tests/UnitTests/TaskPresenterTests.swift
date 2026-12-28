@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 import SwiftUI
 @testable import Astrid_App
@@ -54,5 +55,23 @@ final class TaskPresenterTests: XCTestCase {
         // Then: The state should be cleared
         XCTAssertNil(presenter.taskToShow, "taskToShow should be nil after dismiss")
         XCTAssertFalse(presenter.isShowingTask, "isShowingTask should be false after dismiss")
+    }
+
+    /// ADEV-1407: the main view leaves Settings when a task is pushed. It hears of each push once;
+    /// subscribing again while a task still shows says nothing, or Settings would close itself.
+    func testADEV_1407PushIsSaidOnceAndNeverReplayed() {
+        let presenter = TaskPresenter.shared
+        let task = Task(id: "test-task-789", title: "Pushed", description: "", creatorId: "user-123",
+                        isAllDay: false, repeating: .never, priority: .none, isPrivate: false, completed: false)
+        presenter.showTask(task)
+        defer { presenter.dismiss() }
+
+        var heard = 0
+        let subscription = presenter.pushed.sink { heard += 1 }
+        defer { subscription.cancel() }
+        XCTAssertEqual(heard, 0, "an earlier push must not be replayed")
+
+        presenter.showTask(task)
+        XCTAssertEqual(heard, 1)
     }
 }

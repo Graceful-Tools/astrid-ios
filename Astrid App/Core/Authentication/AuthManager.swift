@@ -750,6 +750,7 @@ class AuthManager: ObservableObject {
         ProjectGoalsService.shared.clear()
         ListTradeoffPolicyService.shared.clear()
         OrchestrationPolicyService.shared.clear()
+        NotificationsModel.shared.clear()
 
         // Clear user preferences and settings
         MyTasksPreferencesService.shared.clearData()

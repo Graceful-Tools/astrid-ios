@@ -52,7 +52,14 @@ final class MacAppModel: ObservableObject {
     /// Navigate to a task within its list (from the command palette).
     @MainActor func openTask(listId: String?, taskId: String) {
         if let listId { requestedListId = listId }
-        requestedTaskId = taskId
+        guard TaskService.shared.tasksById[taskId] == nil else {
+            requestedTaskId = taskId
+            return
+        }
+        // Not on this Mac yet: the detail draws only what the service holds, so fetch it first.
+        _Concurrency.Task {
+            requestedTaskId = (try? await TaskService.shared.taskToOpen(id: taskId))?.id ?? taskId
+        }
     }
 
     /// Bare-key/menu actions the Mac app performs — the FULL shared table (9a60b697). Kept as an

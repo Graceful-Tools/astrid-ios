@@ -151,7 +151,8 @@ struct ListSidebarView: View {
             SidebarBrandHeader(
                 primary: palette.textPrimary,
                 muted: palette.textMuted,
-                isSearchActive: selectedListId == "search"
+                isSearchActive: selectedListId == "search",
+                onOpenedNotification: { onListTap?() }
             ) {
                 openSearch(.headerIcon)
             }

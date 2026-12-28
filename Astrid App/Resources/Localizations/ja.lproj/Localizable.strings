@@ -1056,6 +1056,17 @@
 "Color" = "色";
 "Language" = "言語";
 "Notifications" = "通知";
+"notificationBell.markAllRead" = "すべて既読にする";
+"notificationBell.allCaughtUp" = "すべて確認済みです。";
+"notificationBell.loadFailed" = "通知を読み込めませんでした";
+"notificationBell.updateFailed" = "通知を更新できませんでした";
+"notificationBell.taskUpdate" = "タスクの更新";
+"notificationBell.kinds.assigned" = "割り当て";
+"notificationBell.kinds.mentioned" = "メンション";
+"notificationBell.kinds.replied" = "返信";
+"notificationBell.kinds.commented" = "コメント";
+"notificationBell.kinds.statusChanged" = "ステータス変更";
+"notificationBell.kinds.agentQuiet" = "エージェントが応答しなくなりました";
 "Appearance" = "外観";
 "Connection" = "接続";
 "AI Assistant" = "AIアシスタント";

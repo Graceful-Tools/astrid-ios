@@ -1056,6 +1056,17 @@
 "Color" = "Цвет";
 "Language" = "Язык";
 "Notifications" = "Уведомления";
+"notificationBell.markAllRead" = "Отметить все как прочитанные";
+"notificationBell.allCaughtUp" = "Новых уведомлений нет.";
+"notificationBell.loadFailed" = "Не удалось загрузить уведомления";
+"notificationBell.updateFailed" = "Не удалось обновить уведомления";
+"notificationBell.taskUpdate" = "Обновление задачи";
+"notificationBell.kinds.assigned" = "Назначено";
+"notificationBell.kinds.mentioned" = "Упоминание";
+"notificationBell.kinds.replied" = "Ответ";
+"notificationBell.kinds.commented" = "Комментарий";
+"notificationBell.kinds.statusChanged" = "Статус изменён";
+"notificationBell.kinds.agentQuiet" = "Агент перестал отвечать";
 "Appearance" = "Оформление";
 "Connection" = "Соединение";
 "AI Assistant" = "ИИ-ассистент";

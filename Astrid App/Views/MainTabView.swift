@@ -122,6 +122,10 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .closeProfile)) { _ in
             selectedListId = "my-tasks"
         }
+        .onReceive(TaskPresenter.shared.pushed) { _ in
+            let selection = TaskPresenter.selection(toShowTaskFrom: selectedListId)
+            if selection != selectedListId { selectedListId = selection }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .taskDetailDidAppear)) { _ in
             isShowingTaskDetail = true
         }
