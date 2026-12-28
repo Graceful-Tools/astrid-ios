@@ -175,7 +175,7 @@ final class AppCore: ObservableObject {
 
     /// The services a change can concern.
     enum Audience: CaseIterable, Hashable {
-        case lists, tasks, comments, chat, projects, members, goalSignals
+        case lists, tasks, comments, chat, projects, members, goalSignals, notifications
     }
 
     /// Which services a change concerns (AITD-454).
@@ -217,7 +217,9 @@ final class AppCore: ObservableObject {
             return [.goalSignals]
         case .unknown:
             return Set(Audience.allCases)
-        case .remindersDue, .notifications, .stream, .sessionRefused:
+        case .notifications:
+            return [.notifications]
+        case .remindersDue, .stream, .sessionRefused:
             return []
         }
     }
@@ -232,6 +234,7 @@ final class AppCore: ObservableObject {
         if audiences.contains(.projects) { ProjectService.shared.coreDidChange(change) }
         if audiences.contains(.members) { ListMemberService.shared.coreDidChange(change) }
         if audiences.contains(.goalSignals) { GoalSignalsService.shared.coreDidChange(change) }
+        if audiences.contains(.notifications) { NotificationsModel.shared.coreDidChange(change) }
         switch change {
         case .delivered(let delivery) where !delivery.undescribed:
             // The journal's counts came with the change: one answer for every badge, rather than

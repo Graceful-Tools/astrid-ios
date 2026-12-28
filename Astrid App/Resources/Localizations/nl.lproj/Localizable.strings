@@ -1056,6 +1056,17 @@
 "Color" = "Kleur";
 "Language" = "Taal";
 "Notifications" = "Meldingen";
+"notificationBell.markAllRead" = "Alles als gelezen markeren";
+"notificationBell.allCaughtUp" = "Je bent helemaal bij.";
+"notificationBell.loadFailed" = "Meldingen laden mislukt";
+"notificationBell.updateFailed" = "Meldingen bijwerken mislukt";
+"notificationBell.taskUpdate" = "Taakupdate";
+"notificationBell.kinds.assigned" = "Toegewezen";
+"notificationBell.kinds.mentioned" = "Vermeld";
+"notificationBell.kinds.replied" = "Gereageerd";
+"notificationBell.kinds.commented" = "Opmerking";
+"notificationBell.kinds.statusChanged" = "Status gewijzigd";
+"notificationBell.kinds.agentQuiet" = "Agent reageert niet meer";
 "Appearance" = "Weergave";
 "Connection" = "Verbinding";
 "AI Assistant" = "AI-assistent";

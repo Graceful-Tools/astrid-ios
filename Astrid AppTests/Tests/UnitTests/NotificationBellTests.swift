@@ -1,0 +1,281 @@
+//  NotificationBellTests.swift
+//  ADEV-1407: the sidebar's bell and its list of recent notifications, as on web
+//  (`components/notification-bell.tsx`, `notification-bell-popover.tsx`).
+
+import AstridCore
+import SwiftUI
+import XCTest
+@testable import Astrid_App
+
+@MainActor
+final class NotificationBellTests: XCTestCase {
+
+    // MARK: - The badge
+
+    func testADEV_1407BadgeCountsToNineAndHidesAtZero() {
+        XCTAssertNil(NotificationsWording.badge(unread: 0))
+        XCTAssertEqual(NotificationsWording.badge(unread: 1), "1")
+        XCTAssertEqual(NotificationsWording.badge(unread: 9), "9")
+        XCTAssertEqual(NotificationsWording.badge(unread: 10), "9+")
+    }
+
+    /// VoiceOver hears the real count, not "9+", and no count when there is nothing unread.
+    func testADEV_1407AccessibilityLabelCarriesTheUnreadCount() {
+        let title = NSLocalizedString("Notifications", comment: "")
+        XCTAssertEqual(NotificationsWording.accessibilityLabel(unread: 0), title)
+        XCTAssertEqual(NotificationsWording.accessibilityLabel(unread: 12), "\(title), 12")
+    }
+
+    // MARK: - What a row says
+
+    func testADEV_1407EachKindHasItsWords() {
+        let keys = ["assigned": "notificationBell.kinds.assigned",
+                    "mentioned": "notificationBell.kinds.mentioned",
+                    "replied": "notificationBell.kinds.replied",
+                    "commented": "notificationBell.kinds.commented",
+                    "status_changed": "notificationBell.kinds.statusChanged",
+                    "completed": "tasks.completed",
+                    "agent_quiet": "notificationBell.kinds.agentQuiet"]
+        for (kind, key) in keys {
+            let words = NSLocalizedString(key, comment: "")
+            XCTAssertNotEqual(words, key, "\(key) has no string")
+            XCTAssertEqual(NotificationsWording.kind(kind), words)
+        }
+    }
+
+    /// A kind a newer server adds still draws, in words rather than as a key.
+    func testADEV_1407UnknownKindStillDraws() {
+        let words = NotificationsWording.kind("something_newer")
+        XCTAssertEqual(words, NSLocalizedString("notificationBell.taskUpdate", comment: ""))
+        XCTAssertFalse(words.contains("notificationBell"))
+    }
+
+    func testADEV_1407RowNamesTheTask() {
+        XCTAssertEqual(NotificationsWording.task(item(identifier: "AST-142", title: "Book flights")),
+                       "AST-142 · Book flights")
+        XCTAssertEqual(NotificationsWording.task(item(identifier: nil, title: "Book flights")), "Book flights")
+        XCTAssertEqual(NotificationsWording.task(item(identifier: nil, title: nil)),
+                       NSLocalizedString("notificationBell.taskUpdate", comment: ""))
+    }
+
+    // MARK: - What a tap opens
+
+    func testADEV_1407TapOpensTheTaskAndNothingWhenItIsGone() {
+        XCTAssertEqual(item(taskId: "t1", title: "Book flights").taskIdToOpen, "t1")
+        XCTAssertNil(item(taskId: "t1", title: nil).taskIdToOpen, "the task is gone")
+        XCTAssertNil(item(taskId: nil, title: nil).taskIdToOpen)
+    }
+
+    /// Settings and the profile have no task stack on iPhone, so a task opened over them would
+    /// never appear.
+    func testADEV_1407OpeningATaskLeavesSettingsAndTheProfile() {
+        XCTAssertEqual(TaskPresenter.selection(toShowTaskFrom: "settings"), "my-tasks")
+        XCTAssertEqual(TaskPresenter.selection(toShowTaskFrom: "profile"), "my-tasks")
+        XCTAssertEqual(TaskPresenter.selection(toShowTaskFrom: "list-1"), "list-1")
+        XCTAssertNil(TaskPresenter.selection(toShowTaskFrom: nil))
+    }
+
+    // MARK: - The core's answer
+
+    func testADEV_1407ReadsTheCoresInbox() throws {
+        let json = """
+        {"unreadCount": 2, "notifications": [
+          {"id": "n1", "kind": "assigned", "labelKey": "notification.assigned", "taskId": "t1",
+           "taskTitle": "Book flights", "taskIdentifier": "AST-142", "taskCompleted": false,
+           "isRead": false, "createdAt": "2026-09-07T11:00:00.000Z"},
+          {"id": "n2", "kind": "something_newer", "labelKey": "notification.something_newer",
+           "taskId": null, "taskTitle": null, "taskIdentifier": null, "taskCompleted": false,
+           "isRead": true, "createdAt": null}]}
+        """
+        let inbox = try JSONDecoder().decode(NotificationInbox.self, from: Data(json.utf8))
+        XCTAssertEqual(inbox.unreadCount, 2)
+        XCTAssertEqual(inbox.notifications.map(\.id), ["n1", "n2"])
+        XCTAssertEqual(inbox.notifications[0].taskIdentifier, "AST-142")
+        XCTAssertNotNil(NotificationsWording.when(inbox.notifications[0]))
+        XCTAssertNil(NotificationsWording.when(inbox.notifications[1]))
+    }
+
+    func testADEV_1407TheCoresChangeReachesTheBell() {
+        XCTAssertEqual(AppCore.audiences(for: .notifications), [.notifications])
+    }
+
+    // MARK: - The model
+
+    func testADEV_1407LoadsAndShowsTheLatestTwenty() async {
+        let source = FakeSource(inbox: inbox(unread: 30, rows: 50))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+        XCTAssertEqual(model.unreadCount, 30, "the server's count, not the rows'")
+        XCTAssertEqual(model.items.count, 20)
+        XCTAssertFalse(model.isLoading)
+    }
+
+    func testADEV_1407MarkAllReadClearsTheBadge() async {
+        let source = FakeSource(inbox: inbox(unread: 2, rows: 2))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+        await model.markAllRead()
+        XCTAssertEqual(source.marked, 1)
+        XCTAssertEqual(model.unreadCount, 0)
+        XCTAssertTrue(model.items.allSatisfy(\.isRead))
+    }
+
+    func testADEV_1407MarkAllReadWithNothingUnreadSendsNothing() async {
+        let source = FakeSource(inbox: inbox(unread: 0, rows: 1))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+        await model.markAllRead()
+        XCTAssertEqual(source.marked, 0)
+    }
+
+    /// The server did not take it: the badge comes back and the list says so.
+    func testADEV_1407RefusedMarkAllReadPutsTheBadgeBack() async {
+        let source = FakeSource(inbox: inbox(unread: 2, rows: 2))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+        source.fails = true
+        await model.markAllRead()
+        XCTAssertEqual(model.unreadCount, 2)
+        XCTAssertEqual(model.errorMessage, NSLocalizedString("notificationBell.updateFailed", comment: ""))
+    }
+
+    func testADEV_1407FailedLoadSaysSoOnlyWithNothingToShow() async {
+        let source = FakeSource(inbox: inbox(unread: 1, rows: 1))
+        source.fails = true
+        let empty = NotificationsModel(source: source.source)
+        await empty.load()
+        XCTAssertEqual(empty.errorMessage, NSLocalizedString("notificationBell.loadFailed", comment: ""))
+
+        // Offline, the last inbox the core kept is still worth reading.
+        source.cached = source.inbox
+        let kept = NotificationsModel(source: source.source)
+        await kept.load()
+        XCTAssertNil(kept.errorMessage)
+        XCTAssertEqual(kept.unreadCount, 1)
+    }
+
+    /// Signed out while a load was on its way: the last person's rows must not land.
+    func testADEV_1407SignOutClearsAndDropsALateAnswer() async {
+        let source = FakeSource(inbox: inbox(unread: 2, rows: 2))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+        model.clear()
+        XCTAssertEqual(model.unreadCount, 0)
+        XCTAssertTrue(model.items.isEmpty)
+
+        source.beforeAnswer = { model.clear() }
+        await model.load()
+        XCTAssertEqual(model.unreadCount, 0)
+        XCTAssertTrue(model.items.isEmpty)
+    }
+
+    /// Without a server there is nothing to notify about, so there is no bell.
+    func testADEV_1407NoBellSignedOutOrLocalOnly() {
+        XCTAssertTrue(NotificationsModel.isOffered(userId: "u1", isLocalOnly: false))
+        XCTAssertFalse(NotificationsModel.isOffered(userId: nil, isLocalOnly: false))
+        XCTAssertFalse(NotificationsModel.isOffered(userId: "u1", isLocalOnly: true))
+    }
+
+    // MARK: - What is drawn
+
+    /// The bell is the same size as the search button beside it, whatever each symbol measures.
+    func testADEV_1407BellAndSearchAreTheSameSize() throws {
+        let bell = try XCTUnwrap(ImageRenderer(content: SidebarHeaderIcon(systemName: "bell", color: .black)).uiImage)
+        let search = try XCTUnwrap(ImageRenderer(
+            content: SidebarHeaderIcon(systemName: "magnifyingglass", color: .black)).uiImage)
+        XCTAssertEqual(bell.size, search.size)
+    }
+
+    /// Pictures of the header and the list, kept with the run.
+    func testADEV_1407Pictures() async throws {
+        let previous = AuthManager.shared.currentUser
+        AuthManager.shared.currentUser = User(id: "u1", email: "a@example.com")
+        defer { AuthManager.shared.currentUser = previous }
+
+        let palette = AstridTokens.light
+        for unread in [0, 3, 12] {
+            let model = NotificationsModel(source: FakeSource(inbox: inbox(unread: unread, rows: 1)).source)
+            await model.load()
+            attach(SidebarBrandHeader(primary: palette.textPrimary, muted: palette.textMuted,
+                                      isSearchActive: false, notifications: model, onSearch: {})
+                .frame(width: 320).padding().background(palette.bgPrimary), name: "header-\(unread)")
+        }
+
+        let rows = NotificationInbox(unreadCount: 2, notifications: [
+            item(id: "n1", kind: "assigned", identifier: "AST-142", title: "Book flights"),
+            item(id: "n2", kind: "agent_quiet", identifier: "AST-9",
+                 title: "A title long enough that it has to end in an ellipsis on one line"),
+            item(id: "n3", kind: "something_newer", isRead: true, taskId: nil, title: nil),
+        ])
+        for (name, inbox) in [("list", rows), ("empty", NotificationInbox())] {
+            let model = NotificationsModel(source: FakeSource(inbox: inbox).source)
+            await model.load()
+            attach(NotificationListContent(model: model, onOpen: { _ in })
+                .frame(width: NotificationListContent.width).background(palette.bgPrimary), name: name)
+        }
+    }
+
+    private func attach(_ view: some View, name: String) {
+        // Hosted, not ImageRenderer, which leaves a scroll view's rows out.
+        let host = UIHostingController(rootView: view.ignoresSafeArea())
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 360, height: 400))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let image = UIGraphicsImageRenderer(bounds: host.view.bounds).image { _ in
+            host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
+        }
+        let picture = XCTAttachment(image: image)
+        picture.name = "ADEV-1407-\(name)"
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    // MARK: - Fixtures
+
+    private func item(id: String = "n", kind: String = "assigned", isRead: Bool = false, taskId: String? = "t1",
+                      identifier: String? = nil, title: String?) -> InboxNotification {
+        InboxNotification(id: id, kind: kind, taskId: taskId, taskTitle: title, taskIdentifier: identifier,
+                          isRead: isRead, createdAt: "2026-09-07T11:00:00Z")
+    }
+
+    private func inbox(unread: Int, rows: Int) -> NotificationInbox {
+        NotificationInbox(unreadCount: unread, notifications: (0..<rows).map {
+            item(id: "n\($0)", isRead: $0 >= unread, title: "Task \($0)")
+        })
+    }
+}
+
+/// Stands in for astrid-core.
+@MainActor
+private final class FakeSource {
+    var inbox: NotificationInbox
+    var cached = NotificationInbox()
+    var fails = false
+    var marked = 0
+    var beforeAnswer: () -> Void = {}
+
+    init(inbox: NotificationInbox) { self.inbox = inbox }
+
+    var source: NotificationsModel.Source {
+        NotificationsModel.Source(
+            cached: { self.cached },
+            refresh: {
+                self.beforeAnswer()
+                if self.fails { throw URLError(.notConnectedToInternet) }
+                return self.inbox
+            },
+            markAllRead: {
+                self.marked += 1
+                if self.fails { throw URLError(.notConnectedToInternet) }
+                self.inbox = NotificationInbox(unreadCount: 0, notifications: self.inbox.notifications.map {
+                    var read = $0
+                    read.isRead = true
+                    return read
+                })
+                return self.inbox
+            })
+    }
+}

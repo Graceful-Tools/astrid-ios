@@ -1331,7 +1331,7 @@ struct MacRootView: View {
             if let id { selectedListId = id; appModel.requestedListId = nil }
         }
         .onChange(of: appModel.requestedTaskId) { _, tid in
-            if let tid { selectedTaskIds = [tid]; appModel.requestedTaskId = nil }
+            if let tid { contentMode = MacDetailPresentation.mode(toShowTaskFrom: contentMode); selectedTaskIds = [tid]; appModel.requestedTaskId = nil }
         }
         // Bare-key shortcut requests that need view state (9a60b697). Data mutations are applied in
         // MacAppModel; field-focus is handled by MacTaskDetailView — here we do selection/navigation.

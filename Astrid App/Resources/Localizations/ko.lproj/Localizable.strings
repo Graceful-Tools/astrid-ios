@@ -1058,6 +1058,17 @@
 "Color" = "색상";
 "Language" = "언어";
 "Notifications" = "알림";
+"notificationBell.markAllRead" = "모두 읽음으로 표시";
+"notificationBell.allCaughtUp" = "모두 확인했습니다.";
+"notificationBell.loadFailed" = "알림을 불러오지 못했습니다";
+"notificationBell.updateFailed" = "알림을 업데이트하지 못했습니다";
+"notificationBell.taskUpdate" = "작업 업데이트";
+"notificationBell.kinds.assigned" = "할당됨";
+"notificationBell.kinds.mentioned" = "멘션됨";
+"notificationBell.kinds.replied" = "답글";
+"notificationBell.kinds.commented" = "댓글";
+"notificationBell.kinds.statusChanged" = "상태 변경됨";
+"notificationBell.kinds.agentQuiet" = "에이전트가 응답하지 않습니다";
 "Appearance" = "화면 표시";
 "Connection" = "연결";
 "AI Assistant" = "AI 어시스턴트";

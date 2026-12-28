@@ -1056,6 +1056,17 @@
 "Color" = "颜色";
 "Language" = "语言";
 "Notifications" = "通知";
+"notificationBell.markAllRead" = "全部标为已读";
+"notificationBell.allCaughtUp" = "你已全部看完。";
+"notificationBell.loadFailed" = "无法加载通知";
+"notificationBell.updateFailed" = "无法更新通知";
+"notificationBell.taskUpdate" = "任务更新";
+"notificationBell.kinds.assigned" = "已分配";
+"notificationBell.kinds.mentioned" = "被提及";
+"notificationBell.kinds.replied" = "已回复";
+"notificationBell.kinds.commented" = "已评论";
+"notificationBell.kinds.statusChanged" = "状态已更改";
+"notificationBell.kinds.agentQuiet" = "智能体已失去响应";
 "Appearance" = "外观";
 "Connection" = "连接";
 "AI Assistant" = "AI 助手";

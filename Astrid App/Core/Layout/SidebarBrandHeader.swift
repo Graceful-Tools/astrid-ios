@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The sidebar's brand header: logo and wordmark left, search far right (AITD-494).
+/// The sidebar's brand header: logo and wordmark left, the bell and search far right (AITD-494).
 ///
 /// Web's sidebar opens with this row (AWTD-1180), and Jon asked for it "across interfaces", so
 /// iPhone, iPad and Mac draw the one view rather than three that agree today. The colours are
@@ -18,6 +18,9 @@ struct SidebarBrandHeader: View {
     let muted: Color
     /// Search is what the main pane is showing, so the icon reads as current, as web's does.
     let isSearchActive: Bool
+    var notifications: NotificationsModel = .shared
+    /// A row in the bell's list opened its task: a drawer closes.
+    var onOpenedNotification: () -> Void = {}
     let onSearch: () -> Void
 
     @ObservedObject private var serverCapabilities = ServerCapabilityService.shared
@@ -37,20 +40,36 @@ struct SidebarBrandHeader: View {
                 .foregroundColor(primary)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            Button(action: onSearch) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16))
-                    .foregroundColor(isSearchActive ? primary : muted)
-                    .padding(6)
-                    .contentShape(Rectangle())
+            // The bell, then search, as web's sidebar has them (ADEV-1407).
+            HStack(spacing: Theme.spacing4) {
+                NotificationBell(muted: muted, model: notifications, onOpened: onOpenedNotification)
+                Button(action: onSearch) {
+                    SidebarHeaderIcon(systemName: "magnifyingglass", color: isSearchActive ? primary : muted)
+                }
+                .buttonStyle(.plain)
+                #if os(macOS)
+                .macPointingHand()
+                .help(NSLocalizedString("actions.search", comment: ""))
+                #endif
+                .accessibilityLabel(NSLocalizedString("actions.search", comment: ""))
+                .accessibilityIdentifier("sidebar.headerSearch")
             }
-            .buttonStyle(.plain)
-            #if os(macOS)
-            .macPointingHand()
-            .help(NSLocalizedString("actions.search", comment: ""))
-            #endif
-            .accessibilityLabel(NSLocalizedString("actions.search", comment: ""))
-            .accessibilityIdentifier("sidebar.headerSearch")
         }
+    }
+}
+
+/// One of the header's icons. The symbols differ in size, so each stands centred in the same
+/// square and the buttons line up.
+struct SidebarHeaderIcon: View {
+    let systemName: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: 16))
+            .foregroundColor(color)
+            .frame(width: Theme.spacing20, height: Theme.spacing20)
+            .padding(6)
+            .contentShape(Rectangle())
     }
 }

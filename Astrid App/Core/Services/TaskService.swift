@@ -271,6 +271,13 @@ class TaskService: ObservableObject {
         return task
     }
 
+    /// A task someone asked to open, which may be newer than anything this device has synced
+    /// (ADEV-1407): when it is not here, sync once and look again.
+    func taskToOpen(id: String) async throws -> Task {
+        if let task = try? await fetchTask(id: id) { return task }
+        return try await fetchTask(id: id, forceRefresh: true)
+    }
+
     func createTask(
         listIds: [String],
         title: String,
