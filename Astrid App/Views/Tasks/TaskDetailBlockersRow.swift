@@ -40,7 +40,7 @@ struct TaskDetailBlockersRow: View {
         .task(id: "\(task.id)|\(isInProject)") { await load() }
         .sheet(isPresented: $showingPicker) {
             TaskBlockerPickerSheet(task: task,
-                                   excludedIds: blockedBy.map(\.id) + dependentIds,
+                                   excludedIds: TaskBlockers.excludedIds(blockedBy: blockedBy, dependentIds: dependentIds),
                                    onBlockersChanged: { blockedBy = $0 })
         }
     }
@@ -144,17 +144,20 @@ struct TaskDetailBlockersRow: View {
 /// once is common.
 private struct TaskBlockerPickerSheet: View {
     let task: Task
-    let excludedIds: [String]
     let onBlockersChanged: ([TaskBlocker]) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @ThemedPalette private var palette
-    @State private var query = ""
-    @State private var hits: [BlockerSearchHit] = []
-    @State private var added: [String] = []
+    @StateObject private var search: BlockerSearch
     @State private var errorMessage: String?
 
     private let service = TaskBlockerService.shared
+
+    init(task: Task, excludedIds: [String], onBlockersChanged: @escaping ([TaskBlocker]) -> Void) {
+        self.task = task
+        self.onBlockersChanged = onBlockersChanged
+        _search = StateObject(wrappedValue: BlockerSearch(task: task, excludedIds: excludedIds))
+    }
 
     var body: some View {
         NavigationStack {
@@ -164,21 +167,22 @@ private struct TaskBlockerPickerSheet: View {
                         .font(Theme.Typography.caption1())
                         .foregroundColor(palette.errorInk)
                 }
-                if TaskBlockers.shouldSearch(query) && hits.isEmpty {
+                if search.hasNoResults {
                     Text(NSLocalizedString("tasks.waitingOn.noResults", comment: ""))
                         .foregroundColor(Theme.textSecondary)
                 }
-                ForEach(hits) { hit in
+                ForEach(search.hits) { hit in
                     Button { add(hit) } label: {
-                        Text(hit.title)
+                        Text(TaskBlockers.resultLabel(for: hit))
                             .strikethrough(hit.completed == true)
                     }
                 }
                 .listRowBackground(palette.bgSecondary)
             }
-            .searchable(text: $query,
+            .searchable(text: $search.query,
                         placement: .navigationBarDrawer(displayMode: .always),
                         prompt: NSLocalizedString("tasks.waitingOn.searchPlaceholder", comment: ""))
+            .blockerSearchField()
             .navigationTitle(NSLocalizedString("tasks.waitingOn.label", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -186,31 +190,20 @@ private struct TaskBlockerPickerSheet: View {
                     Button(NSLocalizedString("actions.done", comment: "")) { dismiss() }
                 }
             }
-            .task(id: query) { await search() }
+            .task(id: search.query) { await search.search() }
             .scrollContentBackground(.hidden)
         }
         .pickerSheetGround()
     }
 
-    private func search() async {
-        // Debounce: `.task(id:)` cancels this when the query changes again.
-        try? await _Concurrency.Task.sleep(nanoseconds: 200_000_000)
-        guard !_Concurrency.Task.isCancelled else { return }
-        let found = (try? await service.candidates(query: query, task: task,
-                                                   excludedIds: excludedIds + added)) ?? []
-        guard !_Concurrency.Task.isCancelled else { return }
-        hits = found
-    }
-
     private func add(_ hit: BlockerSearchHit) {
         errorMessage = nil
-        hits.removeAll { $0.id == hit.id }
-        added.append(hit.id)
+        search.setAdded(true, hit)
         _Concurrency.Task {
             do {
                 onBlockersChanged(try await service.addBlocker(taskId: task.id, blockingTaskId: hit.id))
             } catch {
-                added.removeAll { $0 == hit.id }
+                search.setAdded(false, hit)
                 errorMessage = NSLocalizedString(TaskBlockers.isCycleRefusal(error)
                                                  ? "tasks.waitingOn.cycleError" : "tasks.waitingOn.addError",
                                                  comment: "")

@@ -48,6 +48,7 @@ struct BlockerSearchHit: Codable, Identifiable, Equatable {
 
     let id: String
     let title: String
+    var identifier: String?
     let completed: Bool?
     let lists: [ListRef]?
 }
@@ -85,6 +86,19 @@ enum TaskBlockers {
         if blocker.isHidden { return NSLocalizedString("tasks.waitingOn.hidden", comment: "") }
         if let identifier = blocker.identifier, !identifier.isEmpty { return identifier }
         return blocker.title ?? ""
+    }
+
+    /// What a search result says: its id, then its title (web's `WaitingConditionPrompt.tsx`), so a
+    /// task found by its id can be told from its neighbours (ADEV-1449).
+    static func resultLabel(for hit: BlockerSearchHit) -> String {
+        guard let identifier = hit.identifier, !identifier.isEmpty else { return hit.title }
+        return "\(identifier) · \(hit.title)"
+    }
+
+    /// Which tasks a search must not offer, beyond what the core already leaves out (the task
+    /// itself): what already blocks it, and what waits on it, which would make a cycle.
+    static func excludedIds(blockedBy: [TaskBlocker], dependentIds: [String]) -> [String] {
+        blockedBy.map(\.id) + dependentIds
     }
 
     /// Is this the 409 `dependency_cycle` refusal — the two tasks would wait on each other?

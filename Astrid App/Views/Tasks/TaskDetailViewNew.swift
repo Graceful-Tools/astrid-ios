@@ -446,6 +446,7 @@ struct TaskDetailViewNew: View {
                     }
                 }
                 TaskDetailRelatedTasksRows(task: task, isReadOnly: isReadOnly) // 7b. WAITING ON, OCCURRENCES
+                    .followsStoredLane($task, in: taskService)
 
                 Divider()
                     .background(palette.border)

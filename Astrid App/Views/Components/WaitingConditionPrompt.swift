@@ -21,12 +21,17 @@ struct WaitingConditionPrompt: View {
     @ThemedPalette private var palette
     @State private var mode: Mode = .until
     @State private var day: Date = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-    @State private var query = ""
-    @State private var hits: [BlockerSearchHit] = []
+    @StateObject private var search: BlockerSearch
     @State private var picked: BlockerSearchHit?
     @State private var keepAssignee = false
     @State private var sending = false
     @State private var errorMessage: String?
+
+    init(request: WaitingPromptPresenter.Request, presenter: WaitingPromptPresenter) {
+        self.request = request
+        self.presenter = presenter
+        _search = StateObject(wrappedValue: BlockerSearch(task: request.task))
+    }
 
     private var task: Task { request.task }
 
@@ -122,24 +127,26 @@ struct WaitingConditionPrompt: View {
     private var onSection: some View {
         VStack(alignment: .leading, spacing: Theme.spacing8) {
             if let picked {
-                Text(String(format: NSLocalizedString("waiting.prompt.picked", comment: ""), picked.title))
+                Text(String(format: NSLocalizedString("waiting.prompt.picked", comment: ""),
+                            TaskBlockers.resultLabel(for: picked)))
                     .font(Theme.Typography.subheadline())
                     .foregroundColor(palette.textPrimary)
             }
-            TextField(NSLocalizedString("waiting.prompt.taskLabel", comment: ""), text: $query)
+            TextField(NSLocalizedString("waiting.prompt.taskLabel", comment: ""), text: $search.query)
                 .textFieldStyle(.roundedBorder)
+                .blockerSearchField()
                 .accessibilityIdentifier("waiting.prompt.search")
-            if TaskBlockers.shouldSearch(query) && hits.isEmpty {
+            if search.hasNoResults {
                 Text(NSLocalizedString("tasks.waitingOn.noResults", comment: ""))
                     .font(Theme.Typography.caption1())
                     .foregroundColor(palette.textSecondary)
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.spacing4) {
-                    ForEach(hits) { hit in
+                LazyVStack(alignment: .leading, spacing: Theme.spacing4) {
+                    ForEach(search.hits) { hit in
                         Button { picked = hit } label: {
                             HStack {
-                                Text(hit.title)
+                                Text(TaskBlockers.resultLabel(for: hit))
                                     .strikethrough(hit.completed == true)
                                     .foregroundColor(palette.textPrimary)
                                 Spacer()
@@ -147,26 +154,19 @@ struct WaitingConditionPrompt: View {
                                     Image(systemName: "checkmark").foregroundColor(palette.accentInk)
                                 }
                             }
+                            // Inside the button, so the whole row takes the tap.
+                            .padding(.vertical, Theme.spacing8)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .padding(.vertical, Theme.spacing4)
                     }
                 }
             }
-            .frame(maxHeight: 220)
+            // A scroll view gives up all its height in a tight sheet; keep a result in sight.
+            .frame(minHeight: search.hits.isEmpty ? nil : Theme.spacing24 * 2, maxHeight: 220)
         }
-        .task(id: query) { await search() }
-    }
-
-    private func search() async {
-        // Debounce: `.task(id:)` cancels this when the query changes again.
-        try? await _Concurrency.Task.sleep(nanoseconds: 200_000_000)
-        guard !_Concurrency.Task.isCancelled else { return }
-        let found = (try? await TaskBlockerService.shared.candidates(query: query, task: task,
-                                                                     excludedIds: [task.id])) ?? []
-        guard !_Concurrency.Task.isCancelled else { return }
-        hits = found
+        .task(id: search.query) { await search.search() }
+        .task { await search.excludeLinkedTasks() }
     }
 
     private func confirm() {
