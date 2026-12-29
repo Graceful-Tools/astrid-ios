@@ -927,6 +927,7 @@
 "chat.computer.choice" = "メッセージに答えるのは";
 "chat.computer.connected" = "接続済みです。あなたのコンピュータがメッセージに答えます。";
 "chat.computer.install_agent" = "コンピュータに%1$@をインストールし、自分のプランでサインインします。";
+"chat.computer.install_copilot" = "コンピュータにGitHubのコマンドライン (gh) をインストールします。次に gh auth login を実行し、Copilotを利用できるアカウントでサインインします。";
 "chat.computer.model_note" = "Claude Opusを使います。別のモデルを使うには、コマンドの末尾に --model sonnet を追加します。";
 "chat.computer.not_seen" = "コンピュータからの応答がありません。コマンドが動いていることを確かめて、もう一度テストしてください。";
 "chat.computer.offline" = "あなたのコンピュータはオフラインのようです。復帰したらお答えします。";
