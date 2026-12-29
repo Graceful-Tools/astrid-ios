@@ -80,7 +80,7 @@ enum ProjectViewRule {
     /// filters (ADEV-1440). `sortBy` is the sort in force on this screen.
     static func savedView(_ saved: ProjectBoardRowsService.ProjectView?, sortBy: String?) -> TaskList {
         var view = TaskList(id: "project-view", name: "")
-        for field in SortFilterField.onAList { view[field] = saved?[field] }
+        for (field, value) in saved?.fields ?? [:] { view[field] = value }
         view.sortBy = sortBy
         return view
     }

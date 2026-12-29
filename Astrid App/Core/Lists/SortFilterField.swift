@@ -18,7 +18,7 @@ nonisolated struct SortFilterField: RawRepresentable, Hashable, Sendable {
     static let filterRepeating = Self(rawValue: "filterRepeating")
     static let filterInLists = Self(rawValue: "filterInLists")
 
-    /// The fields `TaskList` holds.
+    /// The fields `TaskList` has a property for.
     static let onAList: [Self] = [.sortBy, .filterCompletion, .filterAssignee, .filterDueDate, .filterPriority,
                                   .filterAssignedBy, .filterHiddenStatuses, .filterRepeating, .filterInLists]
 
@@ -33,7 +33,7 @@ nonisolated struct SortFilterField: RawRepresentable, Hashable, Sendable {
         }
     }
 
-    /// The list field it is; nil for one `TaskList` does not hold.
+    /// The list property it is; nil for one `TaskList` has none for.
     var path: WritableKeyPath<TaskList, String?>? {
         switch self {
         case .sortBy: return \.sortBy
@@ -54,9 +54,20 @@ nonisolated struct SortFilterField: RawRepresentable, Hashable, Sendable {
 typealias SortFilterPatch = [SortFilterField: String?]
 
 nonisolated extension TaskList {
+    /// A filter with no property of its own is in `otherFilters` (ADEV-1444); a field that is
+    /// neither, like a project's view mode, is not the list's and is dropped.
     subscript(field: SortFilterField) -> String? {
-        get { field.path.flatMap { self[keyPath: $0] } }
-        set { if let path = field.path { self[keyPath: path] = newValue } }
+        get {
+            guard let path = field.path else { return otherFilters[field.rawValue] }
+            return self[keyPath: path]
+        }
+        set {
+            if let path = field.path {
+                self[keyPath: path] = newValue
+            } else if field.isFilter {
+                otherFilters[field.rawValue] = newValue
+            }
+        }
     }
 
     /// This list with `patch` written over its sort and filters.
@@ -70,6 +81,7 @@ nonisolated extension TaskList {
     var sortAndFilters: TaskList {
         var view = TaskList(id: id, name: name)
         for field in SortFilterField.onAList { view[field] = self[field] }
+        view.otherFilters = otherFilters
         return view
     }
 }
