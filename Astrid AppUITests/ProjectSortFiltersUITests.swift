@@ -98,10 +98,14 @@ final class ProjectSortFiltersUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(ready.exists && ready.isHittable, "the menu closed after one pick")
 
-        // A tap outside closes the menu.
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+        // A tap outside closes the menu, which takes every tap until it has gone. On the sheet's
+        // title: the status bar's taps never reach the app.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.115)).tap()
+        XCTAssertTrue(UITestLaunch.waitForDisappearance(ready), "a tap outside did not close the menu")
         let done = app.buttons["projectSortFilters.done"].firstMatch
-        if done.waitForExistence(timeout: 5) { done.tap() }
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "closing the menu closed the sheet too")
+        done.tap()
+        XCTAssertTrue(UITestLaunch.waitForDisappearance(done), "Done did not close the sheet")
         XCTAssertTrue(UITestLaunch.waitForDisappearance(text("Quiet web task")), "hiding Inbox hid nothing")
         attach("ADEV-1451 Inbox hidden")
 
