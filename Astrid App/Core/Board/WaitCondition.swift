@@ -27,6 +27,9 @@ struct WaitCondition: Equatable {
     /// The core's refusal code: the cue to ask.
     static let refusalCode = "WAITING_NEEDS_CONDITION"
 
+    /// The id quick add gives the task it has not made yet, so the prompt can name it.
+    static let draftTaskId = "new-task"
+
     /// Fold the answer into a move command (`moveTaskToColumn`, `setTaskStatus`, `dropBoardCard`…).
     func apply(to command: inout CoreCommand, calendar: Calendar = .current) {
         switch kind {

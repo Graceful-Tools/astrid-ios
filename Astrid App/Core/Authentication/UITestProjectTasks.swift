@@ -15,6 +15,8 @@ enum UITestProjectTasks {
     nonisolated static let argument = "-uiTestProjectTasks"
     nonisolated static let listName = "Project list"
     nonisolated static let titles = ["Project task 1", "Project task 2", "Project task 3"]
+    nonisolated static let waitedOnTitle = "Order the paint"
+    nonisolated static let waitedOnIdentifier = "ADEV-42"
 
     /// The view named, only under the UI-test flag and with the stand-in project open.
     nonisolated static func viewMode(arguments: [String]) -> String? {
@@ -47,6 +49,9 @@ enum UITestProjectTasks {
             var command = CoreCommand(kind: "seedCache")
             command.set("lists", placed([list]))
             command.set("projects", [Project(id: UITestSession.projectBoardId, name: "Project")])
+            // On no list, so no board draws it: something to wait on that has an id, which only the
+            // server gives a task (ADEV-1449).
+            command.set("tasks", [Task(id: "ui-test-waited-on", title: waitedOnTitle, identifier: waitedOnIdentifier)])
             struct Seeded: Decodable { let seeded: Bool }
             _ = try await AppCore.shared.session.run(command, as: Seeded.self)
             for title in titles {

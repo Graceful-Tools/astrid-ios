@@ -54,7 +54,7 @@ struct MacTaskBlockersRow<Chrome: View>: View {
                     .macFont(MacTypography.label)
                     .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
                         MacTaskBlockerPicker(task: task,
-                                             excludedIds: MacTaskBlockers.excludedIds(blockedBy: blockedBy, dependentIds: dependentIds),
+                                             excludedIds: TaskBlockers.excludedIds(blockedBy: blockedBy, dependentIds: dependentIds),
                                              onBlockersChanged: { blockedBy = $0 })
                     }
             }
@@ -124,23 +124,28 @@ struct MacTaskBlockersRow<Chrome: View>: View {
 /// Stays open between picks — adding two or three at once is common.
 private struct MacTaskBlockerPicker: View {
     let task: Task
-    let excludedIds: [String]
     let onBlockersChanged: ([TaskBlocker]) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    @State private var hits: [BlockerSearchHit] = []
-    @State private var added: [String] = []
+    @StateObject private var search: BlockerSearch
     @State private var highlighted = 0
     @State private var errorMessage: String?
     @FocusState private var fieldFocused: Bool
 
     private let service = TaskBlockerService.shared
+    private var hits: [BlockerSearchHit] { search.hits }
+
+    init(task: Task, excludedIds: [String], onBlockersChanged: @escaping ([TaskBlocker]) -> Void) {
+        self.task = task
+        self.onBlockersChanged = onBlockersChanged
+        _search = StateObject(wrappedValue: BlockerSearch(task: task, excludedIds: excludedIds))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(NSLocalizedString("tasks.waitingOn.searchPlaceholder", comment: ""), text: $query)
+            TextField(NSLocalizedString("tasks.waitingOn.searchPlaceholder", comment: ""), text: $search.query)
                 .textFieldStyle(.roundedBorder)
+                .blockerSearchField()
                 .focused($fieldFocused)
                 .onSubmit { if hits.indices.contains(highlighted) { add(hits[highlighted]) } }
                 .onKeyPress(.downArrow) { move(1); return .handled }
@@ -149,12 +154,12 @@ private struct MacTaskBlockerPicker: View {
             if let errorMessage {
                 Text(errorMessage).macFont(MacTypography.label).foregroundStyle(Theme.errorInk)
             }
-            if TaskBlockers.shouldSearch(query) && hits.isEmpty {
+            if search.hasNoResults {
                 Text(NSLocalizedString("tasks.waitingOn.noResults", comment: ""))
                     .macFont(MacTypography.label).foregroundStyle(Theme.textMuted)
             }
             ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
-                Text(hit.title)
+                Text(TaskBlockers.resultLabel(for: hit))
                     .strikethrough(hit.completed == true)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,7 +173,10 @@ private struct MacTaskBlockerPicker: View {
         .padding(10)
         .frame(width: 300)
         .onAppear { fieldFocused = true }
-        .task(id: query) { await search() }
+        .task(id: search.query) {
+            await search.search()
+            if !_Concurrency.Task.isCancelled { highlighted = 0 }
+        }
     }
 
     private func move(_ delta: Int) {
@@ -176,46 +184,20 @@ private struct MacTaskBlockerPicker: View {
         highlighted = min(max(highlighted + delta, 0), hits.count - 1)
     }
 
-    private func search() async {
-        // Debounce: `.task(id:)` cancels this when the query changes again.
-        try? await _Concurrency.Task.sleep(nanoseconds: 200_000_000)
-        guard !_Concurrency.Task.isCancelled else { return }
-        let found = (try? await service.candidates(query: query, task: task,
-                                                   excludedIds: MacTaskBlockers.excludedIds(
-                                                       base: excludedIds, added: added))) ?? []
-        guard !_Concurrency.Task.isCancelled else { return }
-        hits = found
-        highlighted = 0
-    }
-
     private func add(_ hit: BlockerSearchHit) {
         errorMessage = nil
-        hits.removeAll { $0.id == hit.id }
+        search.setAdded(true, hit)
         highlighted = min(highlighted, max(hits.count - 1, 0))
-        added.append(hit.id)
         _Concurrency.Task {
             do {
                 onBlockersChanged(try await service.addBlocker(taskId: task.id, blockingTaskId: hit.id))
             } catch {
-                added.removeAll { $0 == hit.id }
+                search.setAdded(false, hit)
                 errorMessage = NSLocalizedString(TaskBlockers.isCycleRefusal(error)
                                                  ? "tasks.waitingOn.cycleError" : "tasks.waitingOn.addError",
                                                  comment: "")
             }
         }
-    }
-}
-/// Which tasks the blocker search must not offer, beyond what the core already leaves out (the
-/// task itself, completed tasks): what already blocks it, what it already blocks — offering one of
-/// those would make a cycle — and what was added a moment ago and the core has not seen yet
-/// (AITD-540).
-enum MacTaskBlockers {
-    static func excludedIds(blockedBy: [TaskBlocker], dependentIds: [String]) -> [String] {
-        blockedBy.map(\.id) + dependentIds
-    }
-
-    static func excludedIds(base: [String], added: [String]) -> [String] {
-        base + added
     }
 }
 #endif
