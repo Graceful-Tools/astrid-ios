@@ -943,6 +943,7 @@
 "chat.computer.choice" = "Quién responde los mensajes";
 "chat.computer.connected" = "Conectado. Tu ordenador responde los mensajes.";
 "chat.computer.install_agent" = "En tu ordenador, instala %1$@ e inicia sesión con tu propio plan.";
+"chat.computer.install_copilot" = "En tu ordenador, instala la línea de comandos de GitHub (gh). Después ejecuta gh auth login e inicia sesión con la cuenta que tiene Copilot.";
 "chat.computer.model_note" = "Usa Claude Opus. Para usar otro modelo, añade --model sonnet al final del comando.";
 "chat.computer.not_seen" = "Tu ordenador no ha dado señales. Asegúrate de que el comando está en marcha y vuelve a probar.";
 "chat.computer.offline" = "Parece que tu ordenador está desconectado. Responderé cuando vuelva.";

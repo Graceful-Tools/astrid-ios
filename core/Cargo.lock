@@ -85,7 +85,7 @@ dependencies = [
 [[package]]
 name = "astrid-core"
 version = "0.1.0"
-source = "git+https://github.com/Graceful-Tools/astrid-core.git?rev=8edd3eea73ccc7598e284693322788c185bfff6b#8edd3eea73ccc7598e284693322788c185bfff6b"
+source = "git+https://github.com/Graceful-Tools/astrid-core.git?rev=4e1e01225db4d89fadad00163929e886299a8cf4#4e1e01225db4d89fadad00163929e886299a8cf4"
 dependencies = [
  "astrid-rules",
  "async-trait",
@@ -113,7 +113,7 @@ dependencies = [
 [[package]]
 name = "astrid-rules"
 version = "0.1.0"
-source = "git+https://github.com/Graceful-Tools/astrid-core.git?rev=8edd3eea73ccc7598e284693322788c185bfff6b#8edd3eea73ccc7598e284693322788c185bfff6b"
+source = "git+https://github.com/Graceful-Tools/astrid-core.git?rev=4e1e01225db4d89fadad00163929e886299a8cf4#4e1e01225db4d89fadad00163929e886299a8cf4"
 dependencies = [
  "jiff",
  "pulldown-cmark",
@@ -125,7 +125,7 @@ dependencies = [
 [[package]]
 name = "astrid-uniffi"
 version = "0.1.0"
-source = "git+https://github.com/Graceful-Tools/astrid-core.git?rev=8edd3eea73ccc7598e284693322788c185bfff6b#8edd3eea73ccc7598e284693322788c185bfff6b"
+source = "git+https://github.com/Graceful-Tools/astrid-core.git?rev=4e1e01225db4d89fadad00163929e886299a8cf4#4e1e01225db4d89fadad00163929e886299a8cf4"
 dependencies = [
  "astrid-core",
  "async-trait",

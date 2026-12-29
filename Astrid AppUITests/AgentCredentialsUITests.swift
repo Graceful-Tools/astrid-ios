@@ -42,8 +42,9 @@ final class AgentCredentialsUITests: XCTestCase {
         XCTAssertTrue(agents.waitForExistence(timeout: 10), "nothing asks which agent")
         XCTAssertTrue(agents.buttons["Claude Code"].firstMatch.isSelected, "Claude Code is the default")
         try tap(agents.buttons["GitHub Copilot"].firstMatch, "GitHub Copilot", in: app)
-        let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "install GitHub Copilot")).firstMatch
-        XCTAssertTrue(step.waitForExistence(timeout: 5), "the install step names another agent")
+        // Copilot signs in through GitHub's command line (ADEV-1437).
+        let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "gh auth login")).firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 5), "the first step is not Copilot's sign-in")
         capture(app, "messages-copilot")
         // Selectable text is a text view, which holds its words as its value.
         let command = app.descendants(matching: .any).matching(NSPredicate(

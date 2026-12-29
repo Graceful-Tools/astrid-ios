@@ -927,6 +927,7 @@
 "chat.computer.choice" = "Wie berichten beantwoordt";
 "chat.computer.connected" = "Verbonden. Je computer beantwoordt berichten.";
 "chat.computer.install_agent" = "Installeer %1$@ op je computer en log in met je eigen abonnement.";
+"chat.computer.install_copilot" = "Installeer de opdrachtregel van GitHub (gh) op je computer. Voer daarna gh auth login uit en log in met het account dat Copilot heeft.";
 "chat.computer.model_note" = "Gebruikt Claude Opus. Voeg --model sonnet toe aan het einde van de opdracht om een ander model te gebruiken.";
 "chat.computer.not_seen" = "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw.";
 "chat.computer.offline" = "Je computer lijkt offline. Ik antwoord zodra hij terug is.";
