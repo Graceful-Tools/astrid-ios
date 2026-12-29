@@ -10,30 +10,34 @@
 import SwiftUI
 
 /// An agent that can answer Messages from the person's computer (ADEV-1396). The setup steps, the
-/// command and the notes all come from here; with two of them the screen asks which.
+/// command and the notes all come from here.
 nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
     /// Its name in the command's `--harness`, and the agent the computer answers as.
     let harness: String
     /// The program's own name. Not translated.
     let name: String
+    /// Whose plan pays for it. Not translated.
+    let plan: String
     /// The key of the line about its model, when it has one.
     var modelNoteKey: String?
 
     /// Those the runner accepts: web's `CHAT_HARNESSES` (`packages/astrid-sdk/src/chat-harness.ts`).
     /// An agent is added there only once it is proven to use Astrid's tools and nothing else.
-    static let all = [MessagesAgent(harness: "claude", name: "Claude Code", modelNoteKey: "chat.computer.model_note")]
+    static let all = [
+        MessagesAgent(harness: "claude", name: "Claude Code", plan: "Claude", modelNoteKey: "chat.computer.model_note"),
+        MessagesAgent(harness: "copilot", name: "GitHub Copilot", plan: "GitHub Copilot"),
+    ]
 
     var id: String { harness }
 
     /// Answers Messages from the person's computer and starts again at sign-in, as web gives it
-    /// (ADEV-1316). The runner's own default agent needs no `--harness`.
+    /// (ADEV-1316). It always names the agent: a computer keeps the one it was set up with.
     var command: String {
-        let install = "npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install"
-        return self == Self.all[0] ? install : "\(install) --harness \(harness)"
+        "npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install --harness \(harness)"
     }
 
-    var installStep: String { named("chat.computer.install_agent") }
-    var note: String { named("chat.computer.agent_note") }
+    var installStep: String { filled("chat.computer.install_agent", with: name) }
+    var note: String { filled("chat.computer.agent_note", with: plan) }
 
     /// The option in it stays in one piece: a line may otherwise break after its hyphens.
     var modelNote: String? {
@@ -42,8 +46,8 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
         }
     }
 
-    private func named(_ key: String) -> String {
-        String(format: NSLocalizedString(key, comment: ""), name)
+    private func filled(_ key: String, with value: String) -> String {
+        String(format: NSLocalizedString(key, comment: ""), value)
     }
 }
 
@@ -90,17 +94,22 @@ struct MessagesRunnerSection: View {
                     .disabled(model.savingRowID != nil)
                     .accessibilityIdentifier("agentRow.astrid.ownership")
 
+                    if model.ownComputerAnswersMessages {
+                        // Not saved: the command carries it, and that computer remembers it.
+                        Text(Self.text("which_agent"))
+                        Picker(Self.text("which_agent"), selection: $agent) {
+                            ForEach(MessagesAgent.all) { Text($0.name).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .accessibilityIdentifier("agentRow.astrid.agent")
+                    }
+
                     Text(model.ownComputerAnswersMessages ? agent.note : Self.text("server_note"))
                         .font(Theme.Typography.caption1())
                         .foregroundStyle(.secondary)
                 }
                 if model.ownComputerAnswersMessages {
-                    if MessagesAgent.all.count > 1 {
-                        Picker(Self.text("which_agent"), selection: $agent) {
-                            ForEach(MessagesAgent.all) { Text($0.name).tag($0) }
-                        }
-                        .accessibilityIdentifier("agentRow.astrid.agent")
-                    }
                     OwnComputerSetup(model: model, agent: agent)
                 }
             } header: {

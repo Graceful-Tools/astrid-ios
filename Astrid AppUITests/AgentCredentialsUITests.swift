@@ -24,10 +24,7 @@ final class AgentCredentialsUITests: XCTestCase {
     @MainActor
     func testADEV1315_theMessagesSetupCreatesCredentials() throws {
         let app = try openAgents()
-        let choice = app.descendants(matching: .any).matching(identifier: "agentRow.astrid.ownership").firstMatch
-        for _ in 0..<8 where !choice.exists { app.swipeUp() }
-        guard choice.exists else { throw XCTSkip("The server does not offer this account the Messages choice") }
-        try tap(choice.buttons["I run it"].firstMatch, "I run it", in: app)
+        try chooseWhoAnswers("I run it", in: app)
         let create = app.buttons["credentials.create.ownComputer"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 10), "step 2 has no way to create credentials")
         try scrollTo(create, "Create client credentials", in: app)
@@ -36,10 +33,33 @@ final class AgentCredentialsUITests: XCTestCase {
         assertCredentialsShown(app)
     }
 
+    /// Choosing Copilot changes the install step and the command. Needs the same server choice.
+    @MainActor
+    func testADEV1396_choosingAnAgentChangesTheMessagesSetup() throws {
+        let app = try openAgents()
+        try chooseWhoAnswers("I run it", in: app)
+        let agents = app.descendants(matching: .any).matching(identifier: "agentRow.astrid.agent").firstMatch
+        XCTAssertTrue(agents.waitForExistence(timeout: 10), "nothing asks which agent")
+        XCTAssertTrue(agents.buttons["Claude Code"].firstMatch.isSelected, "Claude Code is the default")
+        try tap(agents.buttons["GitHub Copilot"].firstMatch, "GitHub Copilot", in: app)
+        let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "install GitHub Copilot")).firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 5), "the install step names another agent")
+        capture(app, "messages-copilot")
+        // Selectable text is a text view, which holds its words as its value.
+        let command = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@", "--harness copilot", "--harness copilot")).firstMatch
+        if !command.waitForExistence(timeout: 5) {
+            add(XCTAttachment(string: app.debugDescription))
+            XCTFail("the command runs another agent")
+        }
+    }
+
     /// The row drew Astrid's picture at its full size, behind the words.
     @MainActor
     func testADEV1320_theModelRowsPictureIsAnIcon() throws {
         let app = try openAgents()
+        // "I run it" hides the row, and a test before this one may have chosen it.
+        try chooseWhoAnswers("Astrid runs it", in: app)
         let row = button(app, "Astrid's model")
         try scrollTo(row, "Astrid's model", in: app)
         capture(app, "model-row")
@@ -95,12 +115,31 @@ final class AgentCredentialsUITests: XCTestCase {
 
     @MainActor
     private func scrollTo(_ element: XCUIElement, _ name: String, in app: XCUIApplication) throws {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<20 where !(element.exists && element.isHittable) { nudgeUp(app) }
         guard element.exists, element.isHittable else {
             capture(app, "unreached")
             throw UITestFailure("\(name) never came on screen")
         }
         Thread.sleep(forTimeInterval: 1)  // a tap on a page still scrolling only stops it
+    }
+
+    /// Under half a page and no coasting: a swipe went past the Messages section, whose rows then
+    /// leave the tree.
+    @MainActor
+    private func nudgeUp(_ app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    /// Who answers Messages, on a server that offers the choice. The tests share one account, so
+    /// each picks the one it needs.
+    @MainActor
+    private func chooseWhoAnswers(_ label: String, in app: XCUIApplication) throws {
+        let choice = app.descendants(matching: .any).matching(identifier: "agentRow.astrid.ownership").firstMatch
+        for _ in 0..<12 where !choice.exists { nudgeUp(app) }
+        guard choice.exists else { throw XCTSkip("The server does not offer this account the Messages choice") }
+        try tap(choice.buttons[label].firstMatch, label, in: app)
     }
 
     @MainActor

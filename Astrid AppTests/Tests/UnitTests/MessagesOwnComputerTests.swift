@@ -255,26 +255,33 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
 
     // MARK: - The settings row
 
-    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.4 asks for Opus and keeps the
-    /// model a person chose, and a plain @1 could run an older copy already on the computer.
-    func testTheSetupCommandIsWebs_ADEV1316() {
-        XCTAssertEqual(MessagesAgent.all[0].command,
-                       "npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install")
+    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.5 is the first with Copilot, and
+    /// a plain @1 could run an older copy already on the computer. Claude is named too: without
+    /// `--harness` a computer set up with Copilot would keep it.
+    func testTheSetupCommandIsWebs_ADEV1396() {
+        let install = "npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install"
+        XCTAssertEqual(MessagesAgent.all.map(\.command),
+                       ["\(install) --harness claude", "\(install) --harness copilot"])
     }
 
-    /// Only the agents web's runner accepts, Claude Code first.
+    /// Only the agents web's runner accepts, Claude Code first and so chosen by default.
     func testTheAgentsAreTheRunnersOwn_ADEV1396() {
-        XCTAssertEqual(MessagesAgent.all.map(\.harness), ["claude"])
+        XCTAssertEqual(MessagesAgent.all.map(\.harness), ["claude", "copilot"])
+        XCTAssertEqual(MessagesAgent.all.map(\.name), ["Claude Code", "GitHub Copilot"])
     }
 
-    func testTheSetupNamesTheChosenAgent_ADEV1396() {
-        let other = MessagesAgent(harness: "other", name: "Other Agent")
-        XCTAssertTrue(other.command.hasSuffix("astrid-agent chat --install --harness other"))
-        XCTAssertTrue(other.installStep.contains("Other Agent"))
-        XCTAssertTrue(other.note.contains("Other Agent"))
-        XCTAssertNil(other.modelNote, "the line about Opus is Claude's")
-        XCTAssertTrue(MessagesAgent.all[0].installStep.contains("Claude Code"))
-        XCTAssertEqual(MessagesAgent.all[0].modelNote?.contains("Opus"), true)
+    func testTheSetupNamesTheChosenAgent_ADEV1396() throws {
+        let claude = try XCTUnwrap(MessagesAgent.all.first)
+        let copilot = try XCTUnwrap(MessagesAgent.all.last)
+        XCTAssertTrue(claude.installStep.contains("Claude Code"))
+        XCTAssertFalse(claude.note.contains("Claude Code"), "the plan is Claude's, as web says")
+        XCTAssertTrue(claude.note.contains("Claude"))
+        XCTAssertEqual(claude.modelNote?.contains("Opus"), true)
+        for words in [copilot.installStep, copilot.note] {
+            XCTAssertTrue(words.contains("GitHub Copilot"), words)
+            XCTAssertFalse(words.contains("Claude"), words)
+        }
+        XCTAssertNil(copilot.modelNote, "the line about Opus is Claude's")
     }
 
     /// In every language the words take the name, and none has one agent's name written in.
