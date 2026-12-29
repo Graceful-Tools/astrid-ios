@@ -78,9 +78,10 @@ struct NotificationBell: View {
 
 /// What the bell opens: the title and Mark all read, then the latest notifications.
 struct NotificationListContent: View {
-    /// Web's `--popover-wide-width` and `max-h-96`, for the popover. A sheet fills its width.
+    /// Web's `--popover-wide-width`, and taller than its `max-h-96` for the larger rows. For the
+    /// popover: a sheet fills its width.
     static let width: CGFloat = 352
-    static let popoverHeight: CGFloat = 384
+    static let popoverHeight: CGFloat = 520
 
     @ObservedObject var model: NotificationsModel
     let onOpen: (String) -> Void
@@ -94,7 +95,8 @@ struct NotificationListContent: View {
                 Text(error)
                     .foregroundColor(palette.errorInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Theme.spacing12)
+                    .padding(.horizontal, Theme.spacing20)
+                    .padding(.vertical, Theme.spacing16)
             }
             if !model.items.isEmpty {
                 ScrollView { rows }
@@ -110,7 +112,7 @@ struct NotificationListContent: View {
             }
             Spacer(minLength: 0)
         }
-        .font(Self.rowFont)
+        .font(Theme.Typography.body())
         .frame(idealWidth: Self.width, maxWidth: .infinity, idealHeight: model.items.isEmpty ? nil : Self.popoverHeight,
                maxHeight: .infinity, alignment: .top)
         .background(palette.surface)
@@ -127,23 +129,30 @@ struct NotificationListContent: View {
     private var header: some View {
         HStack {
             Text(NotificationsWording.title)
-                .fontWeight(.medium)
+                .font(Theme.Typography.headline())
                 .foregroundColor(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Theme.spacing8)
             Button {
                 _Concurrency.Task { await model.markAllRead() }
             } label: {
-                Label(NSLocalizedString("notificationBell.markAllRead", comment: ""), systemImage: "checkmark")
-                    .font(Theme.Typography.caption1())
-                    .foregroundColor(model.unreadCount == 0 ? palette.textMuted : palette.textPrimary)
-                    .contentShape(Rectangle())
+                // Not a Label, which sets its icon far from its words here.
+                HStack(spacing: Theme.spacing4) {
+                    Image(systemName: "checkmark").accessibilityHidden(true)
+                    Text(NSLocalizedString("notificationBell.markAllRead", comment: ""))
+                }
+                .font(Theme.Typography.subheadline())
+                .foregroundColor(model.unreadCount == 0 ? palette.textMuted : palette.textPrimary)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(model.unreadCount == 0)
             .accessibilityIdentifier("notifications.markAllRead")
         }
-        .padding(Theme.spacing12)
+        .padding(.horizontal, Theme.spacing20)
+        // Clear of the sheet's grabber and rounded corners.
+        .padding(.top, Theme.spacing24)
+        .padding(.bottom, Theme.spacing16)
     }
 
     private var rows: some View {
@@ -163,15 +172,6 @@ struct NotificationListContent: View {
         }
     }
 
-    /// Web's `text-sm`: the Mac's body, a step under it on a phone.
-    private static var rowFont: Font {
-        #if os(macOS)
-        Theme.Typography.body()
-        #else
-        Theme.Typography.subheadline()
-        #endif
-    }
-
     private struct Notice: ViewModifier {
         let color: Color
 
@@ -181,36 +181,35 @@ struct NotificationListContent: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Theme.spacing32)
-                .padding(.horizontal, Theme.spacing12)
+                .padding(.horizontal, Theme.spacing20)
         }
     }
 }
 
-/// What happened, to which task, and when. Unread stands on a faint ground.
-private struct NotificationRow: View {
+/// What happened, to which task, and when, in a comment's text sizes with the time underneath as
+/// a comment has it. Unread stands on a faint ground.
+struct NotificationRow: View {
     let item: InboxNotification
     @ThemedPalette private var palette
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spacing12) {
-            VStack(alignment: .leading, spacing: Theme.spacing2) {
-                Text(NotificationsWording.kind(item.kind))
-                    .fontWeight(.medium)
-                    .foregroundColor(palette.textPrimary)
-                Text(verbatim: NotificationsWording.task(item))
-                    .foregroundColor(palette.textMuted)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: Theme.spacing4) {
+            Text(NotificationsWording.kind(item.kind))
+                .fontWeight(.medium)
+                .foregroundColor(palette.textPrimary)
+            Text(verbatim: NotificationsWording.task(item))
+                .foregroundColor(palette.textMuted)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
             if let when = NotificationsWording.when(item) {
                 Text(verbatim: when)
                     .font(Theme.Typography.caption1())
                     .foregroundColor(palette.textMuted)
-                    .fixedSize()
             }
         }
-        .padding(Theme.spacing12)
+        .font(Theme.Typography.body())
+        .padding(.horizontal, Theme.spacing20)
+        .padding(.vertical, Theme.spacing16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(item.isRead ? palette.surface : palette.bgTertiary)
         .contentShape(Rectangle())

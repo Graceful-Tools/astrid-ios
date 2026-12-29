@@ -198,6 +198,22 @@ final class NotificationBellTests: XCTestCase {
         XCTAssertEqual(bell.size, search.size)
     }
 
+    /// Read like a comment on a task: its text size, the time on a line of its own, room around
+    /// them, and a long title given a second line instead of being cut off beside the time.
+    func testADEV_1407RowsHaveACommentsTextAndRoom() throws {
+        func height(_ view: some View) throws -> CGFloat {
+            try XCTUnwrap(ImageRenderer(content: view.frame(width: NotificationListContent.width)).uiImage).size.height
+        }
+        let line = try height(Text(verbatim: "Commented").font(Theme.Typography.body()))
+        let small = try height(Text(verbatim: "Commented").font(Theme.Typography.caption1()))
+        let short = try height(NotificationRow(item: item(identifier: "AST-1", title: "Book flights")))
+        XCTAssertGreaterThanOrEqual(short, 2 * line + small + 2 * Theme.spacing16)
+
+        let long = try height(NotificationRow(item: item(
+            identifier: "AST-9", title: "A title long enough that it does not fit on one line of the list")))
+        XCTAssertEqual(long, short + line, accuracy: 2)
+    }
+
     /// Pictures of the header and the list, kept with the run.
     func testADEV_1407Pictures() async throws {
         let previous = AuthManager.shared.currentUser
