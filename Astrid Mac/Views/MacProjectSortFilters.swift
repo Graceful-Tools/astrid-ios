@@ -37,7 +37,7 @@ struct MacProjectFilterButton: View {
 struct MacProjectSortFilters: View {
     let projectId: String
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss; @ThemedPalette private var palette
     @StateObject private var rows = ProjectBoardRowsService.shared
     @StateObject private var listService = ListService.shared
 
@@ -53,7 +53,7 @@ struct MacProjectSortFilters: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AstridTokens.Space.s16) {
             Text(verbatim: ProjectService.shared.project(id: projectId)?.name ?? "")
-                .macFont(.headline).foregroundStyle(Theme.textPrimary)
+                .macFont(.headline).foregroundStyle(palette.textPrimary)
 
             MacFilterGrid {
                 MacSortFilterRows(values: Binding(get: { values }, set: { save($0) }),
@@ -76,7 +76,7 @@ struct MacProjectSortFilters: View {
         .padding(Theme.spacing20)
         .frame(width: MacListChrome.filterPopoverWidth(
             screenWidth: NSScreen.main?.visibleFrame.width ?? 1440))
-        .background(Theme.bgPrimary)
+        .background(palette.bgPrimary)
         .accessibilityIdentifier("projectSortFilters")
     }
 

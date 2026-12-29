@@ -128,7 +128,7 @@ struct ProjectStatusBoardView: View {
                 touch: touch
             )
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { TouchSelectionFooter(scope: touch) { EmptyView() } }
+        .safeAreaInset(edge: .bottom, spacing: .zero) { TouchSelectionFooter(scope: touch) { EmptyView() } }
         .touchSelectionHost(touch)
         .task(id: doneSinceKey) {
             doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId)

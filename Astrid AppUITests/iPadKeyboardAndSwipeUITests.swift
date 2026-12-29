@@ -175,14 +175,26 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         try checkSearchFieldStaysPut(.portrait)
     }
 
+    /// Every element's frame, so a failure says what moved.
+    @MainActor
+    private func note(_ name: String) {
+        let text = XCTAttachment(string: app.debugDescription)
+        text.name = name
+        text.lifetime = .keepAlways
+        add(text)
+    }
+
     @MainActor
     private func checkSearchFieldStaysPut(_ orientation: UIDeviceOrientation) throws {
         launchLocal(orientation, extraArguments: UITestLaunch.onScreenKeyboardArguments)
         let restingMidY = listTitle.frame.midY
         let headerSearch = app.descendants(matching: .any).matching(identifier: "sidebar.headerSearch").firstMatch
-        if !headerSearch.waitForExistence(timeout: 3) || !headerSearch.isHittable { menu.tap() }
+        // Portrait keeps the picker in a drawer, whose closed content still reads as hittable.
+        if orientation == .portrait || !headerSearch.waitForExistence(timeout: 3) { menu.tap() }
         XCTAssertTrue(headerSearch.waitForExistence(timeout: 5), "no search button")
         Thread.sleep(forTimeInterval: 1)
+        note("ADEV-1441 frames at rest")
+        let sidebarMidY = headerSearch.frame.midY
         UITestLaunch.tapCenter(headerSearch)
         let search = app.descendants(matching: .any).matching(identifier: "search.field").firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no search field")
@@ -191,8 +203,12 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         let keyboard = try dockKeyboard()
         Thread.sleep(forTimeInterval: 2)
         attach("ADEV-1441 keyboard up")
+        note("ADEV-1441 frames keyboard up")
         XCTAssertTrue(keyboard.exists)
         XCTAssertEqual(search.frame.midY, restingMidY, accuracy: 6, "the keyboard moved the search field")
+        if orientation != .portrait {
+            XCTAssertEqual(headerSearch.frame.midY, sidebarMidY, accuracy: 6, "the keyboard moved the sidebar")
+        }
         tapKeys("ab")
         Thread.sleep(forTimeInterval: 1)
         attach("ADEV-1441 typed")

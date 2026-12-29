@@ -35,7 +35,7 @@ struct ProjectSortFiltersSheet: View {
                     Button(NSLocalizedString("lists.clear_all_filters", comment: "")) {
                         _Concurrency.Task { await boardRows.clearFilters(projectId: projectId, keepingSort: false) }
                     }
-                    .foregroundColor(Theme.accent)
+                    .foregroundColor(palette.accent)
                     .accessibilityIdentifier("projectSortFilters.clear")
                 }
             }
