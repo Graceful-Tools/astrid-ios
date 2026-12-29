@@ -2150,3 +2150,7 @@
 "lists.board_state.all" = "Все состояния";
 "lists.board_state.shown" = "%1$d из %2$d состояний";
 "lists.board_state.show_all" = "Показать все состояния";
+"notification_bell.from.assigned" = "%1$@ назначил(а) вам задачу";
+"notification_bell.from.commented" = "Комментарий: %1$@";
+"notification_bell.from.mentioned" = "%1$@ упомянул(а) вас";
+"notification_bell.from.replied" = "Ответ: %1$@";

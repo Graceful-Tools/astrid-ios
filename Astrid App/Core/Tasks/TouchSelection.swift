@@ -65,6 +65,14 @@ struct TouchSelection {
         rows.filter { ids.contains($0.id) }
     }
 
+    /// What a surface shows as the bar acts on it (ADEV-1439): each task once, in the order shown,
+    /// and the cached task rather than the copy drawn. A project's rows carry only the chips to draw
+    /// as their lists, and sorted by List one task can be in two sections.
+    static func rows(shown: [Task], held: [String: Task]) -> [Task] {
+        var seen = Set<String>()
+        return shown.compactMap { seen.insert($0.id).inserted ? held[$0.id] ?? $0 : nil }
+    }
+
     // MARK: delete — always asked first: the bar's button is one tap away from the rows
 
     /// The tasks a Delete is asking about, until it is confirmed or cancelled.

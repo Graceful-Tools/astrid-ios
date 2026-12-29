@@ -2152,3 +2152,7 @@
 "lists.board_state.all" = "所有狀態";
 "lists.board_state.shown" = "%2$d 個狀態中的 %1$d 個";
 "lists.board_state.show_all" = "顯示所有狀態";
+"notification_bell.from.assigned" = "由%1$@指派";
+"notification_bell.from.commented" = "%1$@的留言";
+"notification_bell.from.mentioned" = "%1$@提及了你";
+"notification_bell.from.replied" = "%1$@的回覆";

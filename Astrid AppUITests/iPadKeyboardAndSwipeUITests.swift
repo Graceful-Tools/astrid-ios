@@ -163,6 +163,61 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
                        "the add-task bar moved up for a floating keyboard")
     }
 
+    /// ADEV-1441: search is the header's own field at the top of the screen, so the keyboard leaves
+    /// it where the header rests. It was pushed up and out of the header's place.
+    @MainActor
+    func test_ADEV1441_theKeyboardLeavesTheSearchFieldAtTheTop_landscape() throws {
+        try checkSearchFieldStaysPut(.landscapeLeft)
+    }
+
+    @MainActor
+    func test_ADEV1441_theKeyboardLeavesTheSearchFieldAtTheTop_portrait() throws {
+        try checkSearchFieldStaysPut(.portrait)
+    }
+
+    /// Every element's frame, so a failure says what moved.
+    @MainActor
+    private func note(_ name: String) {
+        let text = XCTAttachment(string: app.debugDescription)
+        text.name = name
+        text.lifetime = .keepAlways
+        add(text)
+    }
+
+    @MainActor
+    private func checkSearchFieldStaysPut(_ orientation: UIDeviceOrientation) throws {
+        launchLocal(orientation, extraArguments: UITestLaunch.onScreenKeyboardArguments)
+        let restingMidY = listTitle.frame.midY
+        let headerSearch = app.descendants(matching: .any).matching(identifier: "sidebar.headerSearch").firstMatch
+        // Portrait keeps the picker in a drawer, whose closed content still reads as hittable.
+        if orientation == .portrait || !headerSearch.waitForExistence(timeout: 3) { menu.tap() }
+        XCTAssertTrue(headerSearch.waitForExistence(timeout: 5), "no search button")
+        Thread.sleep(forTimeInterval: 1)
+        note("ADEV-1441 frames at rest")
+        let sidebarMidY = headerSearch.frame.midY
+        UITestLaunch.tapCenter(headerSearch)
+        let search = app.descendants(matching: .any).matching(identifier: "search.field").firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "no search field")
+        try waitForKeyboard()
+        try requireOnScreenKeyboard()
+        let keyboard = try dockKeyboard()
+        Thread.sleep(forTimeInterval: 2)
+        attach("ADEV-1441 keyboard up")
+        note("ADEV-1441 frames keyboard up")
+        XCTAssertTrue(keyboard.exists)
+        XCTAssertEqual(search.frame.midY, restingMidY, accuracy: 6, "the keyboard moved the search field")
+        let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Search tasks'")).firstMatch
+        XCTAssertTrue(hint.exists, "no hint under the search field")
+        XCTAssertLessThanOrEqual(hint.frame.maxY, keyboard.frame.minY, "the search hint is behind the keyboard")
+        if orientation != .portrait {
+            XCTAssertEqual(headerSearch.frame.midY, sidebarMidY, accuracy: 6, "the keyboard moved the sidebar")
+        }
+        tapKeys("ab")
+        Thread.sleep(forTimeInterval: 1)
+        attach("ADEV-1441 typed")
+        XCTAssertEqual(search.frame.midY, restingMidY, accuracy: 6, "typing moved the search field")
+    }
+
     /// ADEV-963, Jon on builds 1756/1757: "keyboard doesn't raise for list messages". The iPad's
     /// messages pane sits beside the list's navigation stack, not in one, so when the app took the
     /// keyboard's room over from SwiftUI the pane was left with none: its input stayed under the

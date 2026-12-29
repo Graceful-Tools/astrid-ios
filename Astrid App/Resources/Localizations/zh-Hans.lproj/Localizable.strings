@@ -2150,3 +2150,7 @@
 "lists.board_state.all" = "所有状态";
 "lists.board_state.shown" = "%2$d 个状态中的 %1$d 个";
 "lists.board_state.show_all" = "显示所有状态";
+"notification_bell.from.assigned" = "由%1$@分配";
+"notification_bell.from.commented" = "%1$@的评论";
+"notification_bell.from.mentioned" = "%1$@提到了你";
+"notification_bell.from.replied" = "%1$@的回复";

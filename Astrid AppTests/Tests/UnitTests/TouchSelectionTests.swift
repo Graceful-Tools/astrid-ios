@@ -1,4 +1,5 @@
 import AstridCore
+import SwiftUI
 import XCTest
 @testable import Astrid_App
 
@@ -74,6 +75,53 @@ final class TouchSelectionTests: XCTestCase {
         XCTAssertFalse(TouchSelection.deleteTitle(count: 1).contains("tasks.delete"))
         XCTAssertTrue(TouchSelection.deleteTitle(count: 2).contains("2"))
         XCTAssertTrue(TouchSelection.countLabel(3).contains("3"))
+    }
+
+    // MARK: one wiring for lists, projects and boards (ADEV-1439)
+
+    func testADEV1439_aTaskShownTwiceCountsOnce_andTheBarGetsTheCachedTask() {
+        // A project's row carries its chips as its lists; sorted by List a task can be in two sections.
+        let drawn = ["b", "a", "b", "c"].map { TestHelpers.createTestTask(id: $0, listIds: []) }
+        let held = ["a", "b"].map { TestHelpers.createTestTask(id: $0, priority: .high, listIds: ["l1", "l2"]) }
+        let rows = TouchSelection.rows(shown: drawn, held: Dictionary(uniqueKeysWithValues: held.map { ($0.id, $0) }))
+        XCTAssertEqual(rows.map(\.id), ["b", "a", "c"], "in the order first shown")
+        XCTAssertEqual(rows[0].listIds, ["l1", "l2"], "the cached task, not the copy drawn")
+        XCTAssertEqual(rows[1].priority, .high)
+        XCTAssertEqual(rows[2].listIds, [], "a task the cache does not hold is still there")
+    }
+
+    func testADEV1439_aScopeReadsAndWritesTheSurfacesOwnSelection() {
+        var stored = TouchSelection()
+        let binding = Binding(get: { stored }, set: { stored = $0 })
+        let drawn = ["a", "b", "a"].map { TestHelpers.createTestTask(id: $0) }
+        let scope = TouchSelectionScope(binding, shown: drawn, held: [:])
+        XCTAssertEqual(scope.displayed, ["a", "b"])
+        XCTAssertFalse(scope.isActive)
+        scope.selection.select("a", displayed: scope.displayed)
+        XCTAssertEqual(stored.ids, ["a"])
+        XCTAssertTrue(scope.isActive && scope.contains("a") && !scope.contains("b"))
+    }
+
+    func testADEV1439_aCardOutsideDonesWindowIsNotSelectable() {
+        let now = Date()
+        var recent = TestHelpers.createTestTask(id: "new"), old = TestHelpers.createTestTask(id: "old")
+        recent.completed = true; recent.completedAt = now
+        old.completed = true; old.completedAt = Calendar.current.date(byAdding: .day, value: -90, to: now)
+        let done = ProjectBoardColumn(id: "done", name: "Done", description: "", kind: .done)
+        let ready = ProjectBoardColumn(id: "ready", name: "Ready", description: "", kind: .status)
+        XCTAssertEqual(BoardColumnView.kept([recent, old], in: done, since: .thisWeek).map(\.id), ["new"])
+        XCTAssertEqual(BoardColumnView.kept([recent, old], in: ready, since: .thisWeek).map(\.id), ["new", "old"])
+    }
+
+    @MainActor
+    func testADEV1439_theStandInTasksAreForUITestsOnly() {
+        let on = ["-uiTesting", "-uiTestProjectBoard", "-uiTestProjectTasks", "list"]
+        XCTAssertEqual(UITestProjectTasks.viewMode(arguments: on), "list")
+        XCTAssertNil(UITestProjectTasks.viewMode(arguments: Array(on.dropFirst())))
+        XCTAssertNil(UITestProjectTasks.viewMode(arguments: ["-uiTesting", "-uiTestProjectTasks", "list"]))
+        XCTAssertNil(UITestProjectTasks.viewMode(arguments: ["-uiTesting", "-uiTestProjectBoard", "-uiTestProjectTasks"]))
+        let list = TaskList(id: "l", name: UITestProjectTasks.listName)
+        XCTAssertNil(UITestProjectTasks.placed([list]).first?.projectId, "no other run's list moves")
     }
 
     // MARK: the quick set's rules

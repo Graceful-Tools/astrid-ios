@@ -2150,3 +2150,7 @@
 "lists.board_state.all" = "Alle statussen";
 "lists.board_state.shown" = "%1$d van %2$d statussen";
 "lists.board_state.show_all" = "Alle statussen tonen";
+"notification_bell.from.assigned" = "Toegewezen door %1$@";
+"notification_bell.from.commented" = "Opmerking van %1$@";
+"notification_bell.from.mentioned" = "%1$@ heeft je vermeld";
+"notification_bell.from.replied" = "Reactie van %1$@";

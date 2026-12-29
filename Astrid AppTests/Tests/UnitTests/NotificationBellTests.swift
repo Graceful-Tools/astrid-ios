@@ -50,6 +50,46 @@ final class NotificationBellTests: XCTestCase {
         XCTAssertFalse(words.contains("notificationBell"))
     }
 
+    /// "Comment from Claude", not "Commented".
+    func testADEV_1407RowSaysWhoDidIt() {
+        let keys = ["assigned": "notification_bell.from.assigned",
+                    "mentioned": "notification_bell.from.mentioned",
+                    "replied": "notification_bell.from.replied",
+                    "commented": "notification_bell.from.commented"]
+        for (kind, key) in keys {
+            let words = NotificationsWording.headline(item(kind: kind, actorName: "Jon Paris", title: "Book flights"))
+            XCTAssertEqual(words, String(format: NSLocalizedString(key, comment: ""), "Jon Paris"))
+            XCTAssertTrue(words.contains("Jon Paris"), "\(kind): \(words)")
+        }
+    }
+
+    /// Nobody to name, or a kind that does not say who: the plain words stay.
+    func testADEV_1407RowKeepsItsPlainWordsWithoutAName() {
+        for kind in ["assigned", "mentioned", "replied", "commented"] {
+            for name in [nil, ""] {
+                XCTAssertEqual(NotificationsWording.headline(item(kind: kind, actorName: name, title: "Book flights")),
+                               NotificationsWording.kind(kind))
+            }
+        }
+        for kind in ["status_changed", "completed", "agent_quiet", "something_newer"] {
+            XCTAssertEqual(NotificationsWording.headline(item(kind: kind, actorName: "Claude", title: "Book flights")),
+                           NotificationsWording.kind(kind))
+        }
+    }
+
+    func testADEV_1407EveryLanguageNamesWhoDidIt() throws {
+        let languages = Bundle.main.localizations.filter { $0 != "Base" }
+        XCTAssertGreaterThanOrEqual(languages.count, 12)
+        for language in languages {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for kind in ["assigned", "mentioned", "replied", "commented"] {
+                let words = bundle.localizedString(forKey: "notification_bell.from.\(kind)", value: nil, table: nil)
+                XCTAssertTrue(String(format: words, "Claude").contains("Claude"), "\(language) \(kind): \(words)")
+            }
+        }
+    }
+
     func testADEV_1407RowNamesTheTask() {
         XCTAssertEqual(NotificationsWording.task(item(identifier: "AST-142", title: "Book flights")),
                        "AST-142 · Book flights")
@@ -80,17 +120,18 @@ final class NotificationBellTests: XCTestCase {
     func testADEV_1407ReadsTheCoresInbox() throws {
         let json = """
         {"unreadCount": 2, "notifications": [
-          {"id": "n1", "kind": "assigned", "labelKey": "notification.assigned", "taskId": "t1",
+          {"id": "n1", "kind": "assigned", "labelKey": "notification.assigned", "actorName": "Claude", "taskId": "t1",
            "taskTitle": "Book flights", "taskIdentifier": "AST-142", "taskCompleted": false,
            "isRead": false, "createdAt": "2026-09-07T11:00:00.000Z"},
           {"id": "n2", "kind": "something_newer", "labelKey": "notification.something_newer",
-           "taskId": null, "taskTitle": null, "taskIdentifier": null, "taskCompleted": false,
+           "actorName": null, "taskId": null, "taskTitle": null, "taskIdentifier": null, "taskCompleted": false,
            "isRead": true, "createdAt": null}]}
         """
         let inbox = try JSONDecoder().decode(NotificationInbox.self, from: Data(json.utf8))
         XCTAssertEqual(inbox.unreadCount, 2)
         XCTAssertEqual(inbox.notifications.map(\.id), ["n1", "n2"])
         XCTAssertEqual(inbox.notifications[0].taskIdentifier, "AST-142")
+        XCTAssertEqual(inbox.notifications.map(\.actorName), ["Claude", nil])
         XCTAssertNotNil(NotificationsWording.when(inbox.notifications[0]))
         XCTAssertNil(NotificationsWording.when(inbox.notifications[1]))
     }
@@ -230,7 +271,9 @@ final class NotificationBellTests: XCTestCase {
         }
 
         let rows = NotificationInbox(unreadCount: 2, notifications: [
-            item(id: "n1", kind: "assigned", identifier: "AST-142", title: "Book flights"),
+            item(id: "n1", kind: "commented", actorName: "Claude", identifier: "AST-142", title: "Book flights"),
+            item(id: "n4", kind: "mentioned", actorName: "Someone Whose Name Is Long Enough To Wrap",
+                 title: "Book flights"),
             item(id: "n2", kind: "agent_quiet", identifier: "AST-9",
                  title: "A title long enough that it has to end in an ellipsis on one line"),
             item(id: "n3", kind: "something_newer", isRead: true, taskId: nil, title: nil),
@@ -263,9 +306,9 @@ final class NotificationBellTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    private func item(id: String = "n", kind: String = "assigned", isRead: Bool = false, taskId: String? = "t1",
-                      identifier: String? = nil, title: String?) -> InboxNotification {
-        InboxNotification(id: id, kind: kind, taskId: taskId, taskTitle: title, taskIdentifier: identifier,
+    private func item(id: String = "n", kind: String = "assigned", actorName: String? = nil, isRead: Bool = false,
+                      taskId: String? = "t1", identifier: String? = nil, title: String?) -> InboxNotification {
+        InboxNotification(id: id, kind: kind, actorName: actorName, taskId: taskId, taskTitle: title, taskIdentifier: identifier,
                           isRead: isRead, createdAt: "2026-09-07T11:00:00Z")
     }
 

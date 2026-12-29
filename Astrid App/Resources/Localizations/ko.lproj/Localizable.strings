@@ -2152,3 +2152,7 @@
 "lists.board_state.all" = "모든 상태";
 "lists.board_state.shown" = "상태 %2$d개 중 %1$d개";
 "lists.board_state.show_all" = "모든 상태 표시";
+"notification_bell.from.assigned" = "%1$@님이 할당했습니다";
+"notification_bell.from.commented" = "%1$@님의 댓글";
+"notification_bell.from.mentioned" = "%1$@님이 회원님을 멘션했습니다";
+"notification_bell.from.replied" = "%1$@님의 답글";

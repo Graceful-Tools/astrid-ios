@@ -29,6 +29,9 @@ final class AppCore: ObservableObject {
         // while the app was not running, that session belongs to the old one (ADEV-122).
         let serverChanged = Self.wipeSignInIfServerChanged()
         let session = Self.makeSession()
+        #if DEBUG
+        UITestProject.seed(session)
+        #endif
         current.replace(with: session)
         session.subscribe(relay)
         // The one answer to the network coming back: writes that waited for it go now, delivery

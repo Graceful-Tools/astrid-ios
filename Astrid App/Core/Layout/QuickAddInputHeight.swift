@@ -174,6 +174,12 @@ private struct IgnoresFloatingKeyboard: ViewModifier {
         content
             .safeAreaPadding(.bottom, isPad && keepsRoom
                              ? max(KeyboardLayoutObserver.windowBottomInset, keyboard.bottomRoom) : 0)
+            // Pinned to the top: a scrolling view that reaches the bottom counts the keyboard's room
+            // in its smallest height, so in landscape a page and that room are taller than the
+            // window. Centred, that pushed the header, search's field in it, off the top (ADEV-1441).
+            // Outside the padding, which is part of the overflow.
+            .frame(minHeight: isPad && keepsRoom ? .zero : nil,
+                   maxHeight: isPad && keepsRoom ? .infinity : nil, alignment: .top)
             // The window root keeps its container inset: it pads nothing back.
             .ignoresSafeArea(isPad ? (keepsRoom ? .all : .keyboard) : [], edges: .bottom)
     }

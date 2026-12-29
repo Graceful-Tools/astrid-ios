@@ -76,6 +76,44 @@ enum ProjectViewRule {
         return arrange(answer, lists: lists, tasks: tasks)
     }
 
+    /// The person's saved project view in a list's shape, which is how the core reads its sort and
+    /// filters (ADEV-1440). `sortBy` is the sort in force on this screen.
+    static func savedView(_ saved: ProjectBoardRowsService.ProjectView?, sortBy: String?) -> TaskList {
+        var view = TaskList(id: "project-view", name: "")
+        view.sortBy = sortBy
+        view.filterPriority = saved?.filterPriority
+        view.filterAssignee = saved?.filterAssignee
+        view.filterDueDate = saved?.filterDueDate
+        view.filterCompletion = saved?.filterCompletion
+        view.filterRepeating = saved?.filterRepeating
+        view.filterAssignedBy = saved?.filterAssignedBy
+        view.filterInLists = saved?.filterInLists
+        return view
+    }
+
+    /// Which of `listId`'s top-level tasks the project's filters keep on its lane (ADEV-1440), or
+    /// nil when no filter is on, or the core could not answer: the lane draws every card. A lane's
+    /// cards are the core's `projectBoardRow`, which takes no view, so the same core's `projectView`
+    /// says which of them stay. Done and its period are the lane's own, so completion is not asked.
+    static func laneKeeps(projectId: String, listId: String, view: TaskList, lists: [TaskList],
+                          tasks: [Task], currentUserId: String?, now: Date) -> Set<String>? {
+        guard ListViewFilters.hidesTasksOnBoard(view) else { return nil }
+        var filters = view
+        filters.sortBy = "auto"
+        filters.filterCompletion = "all"
+        do {
+            let answer = try build(
+                projectId: projectId, savedListIds: [listId], lists: lists,
+                tasks: tasks.filter { taskListMembershipIdsInOrder($0).contains(listId) },
+                view: filters, viewMode: ProjectViewMode.list, customStates: nil,
+                currentUserId: currentUserId, wide: true, now: now)
+            return Set(answer.sections.flatMap(\.tasks).map(\.id))
+        } catch {
+            AppLog.debug("❌ [ProjectViewRule] a lane's filters failed: \(error)")
+            return nil
+        }
+    }
+
     /// Where a new task goes (spec rule 7, ADEV-765): the section it was added in, else the one list
     /// the view is filtered to (`list:<id>`), else the person's default list while it is still one
     /// of the project's, else the first. The core's `projectViewNewTask` decides; nil for a project

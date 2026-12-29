@@ -71,6 +71,32 @@ final class MacBoardSelectionTests: XCTestCase {
                        .moveToColumn(waiting: false, namesCondition: false))
     }
 
+    /// ADEV-1439: a project's list view and flat board click through the same door as a list's board.
+    @MainActor
+    func testADEV1439_aModifiedClickSelects_aPlainOneOpens_andNoSelectionMeansOpen() {
+        var current = TaskSelection(ids: ["r1"], anchor: "r1", focus: "r1")
+        var opened = 0
+        func press(_ id: String, _ flags: NSEvent.ModifierFlags, selects: Bool = true) {
+            MacBoardSelection.click(id, selection: Set(current.ids), ends: current, column: ready, board: board,
+                                    flags: flags, onSelectionChange: selects ? { current = $0 } : nil) { opened += 1 }
+        }
+        press("r3", .shift)
+        XCTAssertEqual(Set(current.ids), ["r1", "r2", "r3"])
+        press("r2", .command)
+        XCTAssertEqual(Set(current.ids), ["r1", "r3"])
+        XCTAssertEqual(opened, 0)
+        press("r1", [])
+        XCTAssertEqual(opened, 1)
+        press("r2", .command, selects: false)
+        XCTAssertEqual(opened, 2, "a project's lanes keep one open card")
+    }
+
+    @MainActor
+    func testADEV1439_theCardMenuActsOnTheSelectionOnlyWhenThereAreSeveral() {
+        XCTAssertNil(MacBoardCard.selectionActions(on: ["r1"]) {})
+        XCTAssertNotNil(MacBoardCard.selectionActions(on: ["r1", "d1"]) {})
+    }
+
     func testADEV749_cardsShowSelectedForEveryMember() {
         XCTAssertTrue(MacBoardSelection.isSelected("r2", selection: ["r1", "r2"]))
         XCTAssertFalse(MacBoardSelection.isSelected("r3", selection: ["r1", "r2"]))

@@ -25,7 +25,7 @@ final class MacNotificationBellTests: XCTestCase {
         defer { AuthManager.shared.currentUser = previous }
 
         let inbox = NotificationInbox(unreadCount: 12, notifications: [
-            InboxNotification(id: "n1", kind: "assigned", taskId: "t1", taskTitle: "Book flights",
+            InboxNotification(id: "n1", kind: "commented", actorName: "Claude", taskId: "t1", taskTitle: "Book flights",
                               taskIdentifier: "AST-142", isRead: false, createdAt: "2026-09-07T11:00:00Z"),
             InboxNotification(id: "n2", kind: "agent_quiet", taskId: "t2",
                               taskTitle: "A title long enough that it has to end in an ellipsis on one line",

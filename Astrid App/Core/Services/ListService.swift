@@ -65,6 +65,9 @@ class ListService: ObservableObject {
 
     /// Publish a new set in the one sidebar order, only when something changed.
     private func publish(_ next: [TaskList]) {
+        #if DEBUG
+        let next = UITestProjectTasks.placed(next)
+        #endif
         let sorted = SelfProfileOverride.shared.apply(to: next).sorted(by: ListOrdering.isOrderedBefore)
         // `@Published` fires on every assignment, equal or not — and every list row observes this.
         let pending = sorted.filter { $0.id.hasPrefix("temp_") }.count
