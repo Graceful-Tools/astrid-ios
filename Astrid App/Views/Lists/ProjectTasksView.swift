@@ -30,6 +30,7 @@ struct ProjectTasksView: View {
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
     @State private var showingSettings = false
+    @State private var showingSortFilters = false
     /// The list picked in the quick-add sheet (ADEV-927); nil follows the project's default list.
     @State private var pickedListId: String?
 
@@ -37,6 +38,8 @@ struct ProjectTasksView: View {
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
     private var viewMode: String { boardRows.viewMode(projectId: projectId) }
     private var sortBy: String? { boardRows.sortBy(projectId: projectId) }
+    /// The saved sort and filters, in the list's shape the core reads them from (ADEV-1440).
+    private var savedView: TaskList { boardRows.savedView(projectId: projectId, sortBy: sortBy) }
     private var viewSegment: HeaderToggleSegment { viewMode == ProjectViewMode.board ? .board : .list }
 
     var body: some View {
@@ -122,7 +125,7 @@ struct ProjectTasksView: View {
                 set: { chooseMode($0 == .board ? ProjectViewMode.board : ProjectViewMode.list) }),
                 hasBoard: true, includesMessages: false)
         case .sort:
-            sortMenu
+            sortFiltersButton
         case .settings:
             Button {
                 showingSettings = true
@@ -137,23 +140,23 @@ struct ProjectTasksView: View {
         }
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
-                get: { sortBy ?? ProjectViewSort.automatic },
-                set: { choose($0) })) {
-                ForEach(ProjectViewSort.options, id: \.value) { option in
-                    Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
-                }
-            }
+    /// Opens the project's Sort & Filters (ADEV-1440). It says "Filtered" to VoiceOver while filters
+    /// hide tasks, and looks the same either way, as a list's settings button does (ADEV-1165).
+    private var sortFiltersButton: some View {
+        Button {
+            showingSortFilters = true
         } label: {
             // Drawn like the list header's buttons (ADEV-869).
             Image(systemName: "arrow.up.arrow.down")
                 .font(Theme.Typography.headline())
                 .foregroundColor(palette.textPrimary)
         }
-        .accessibilityLabel(NSLocalizedString("lists.sort_by", comment: ""))
+        .buttonStyle(.plain)
+        .accessibilityLabel(NSLocalizedString("lists.sort_and_filters", comment: ""))
+        .accessibilityValue(ListViewFilters.accessibilityValue(
+            filtered: ListViewFilters.hidesTasks(savedView, onBoard: viewSegment == .board)))
         .accessibilityIdentifier("projectView.sort")
+        .sheet(isPresented: $showingSortFilters) { ProjectSortFiltersSheet(projectId: projectId) }
     }
 
     @ViewBuilder
@@ -323,13 +326,11 @@ struct ProjectTasksView: View {
 
     /// The core's arrangement of the project, or nil when it could not answer.
     private var arranged: ProjectViewRule.View? {
-        var view = TaskList(id: "project-view", name: "")
-        view.sortBy = sortBy
         do {
             return try ProjectViewRule.build(
                 projectId: projectId,
                 savedListIds: boardRows.answers[projectId]?.savedListIds,
-                lists: listService.lists, tasks: taskService.tasks, view: view, viewMode: viewMode,
+                lists: listService.lists, tasks: taskService.tasks, view: savedView, viewMode: viewMode,
                 defaultListId: boardRows.defaultListId(projectId: projectId),
                 customStates: BoardColumnStates.of(projectId: projectId, projects: ProjectService.shared.projects,
                                                    lists: listService.lists),
@@ -360,10 +361,6 @@ struct ProjectTasksView: View {
 
     private func chooseMode(_ mode: String) {
         _Concurrency.Task { await boardRows.saveViewMode(mode, projectId: projectId) }
-    }
-
-    private func choose(_ value: String) {
-        _Concurrency.Task { await boardRows.saveSort(value, projectId: projectId) }
     }
 
     private func toggle(_ task: Task) {

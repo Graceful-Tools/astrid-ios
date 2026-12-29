@@ -84,6 +84,16 @@ class ListMemberService: ObservableObject {
         return people + invited
     }
 
+    /// The people on any of `lists`, each once: who a project's Who and Assigned By filters name
+    /// (ADEV-1440). From the cached rosters, in the lists' order, their owners included.
+    static func people(on lists: [TaskList]) -> [User] {
+        var seen = Set<String>()
+        return lists.flatMap { list in
+            [list.owner].compactMap { $0 } + rows(for: list).filter { !isInvitation($0.id) }.compactMap(\.user)
+        }
+        .filter { seen.insert($0.id).inserted }
+    }
+
     private static func isInvitation(_ id: String) -> Bool {
         id.hasPrefix("invite_") || ListMemberOptimistic.isPlaceholder(id)
     }
