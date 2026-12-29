@@ -627,7 +627,7 @@ struct QuickAddTaskView: View {
                 // creates nothing.
                 let customRepeat = repeating == "custom" ? parsedRepeatingData : nil
                 let repeatRule = repeating != "never" ? repeating : nil
-                let draft = Task(id: "new-task", title: title, assigneeId: assigneeId)
+                let draft = Task(id: WaitCondition.draftTaskId, title: title, assigneeId: assigneeId)
                 let navigate = navigateToDetails && opensNewTask
                 let onTaskCreated = onTaskCreated
                 let role = statusRole

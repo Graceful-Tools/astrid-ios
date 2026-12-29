@@ -471,7 +471,7 @@ struct MacQuickAddBar: View {
         AppActions.perform(column == nil ? "Add task" : "Add card") {
             // Typed into the Waiting column, the core asks what it waits for (AITD-631): the
             // prompt creates it with the answer, and Cancel creates nothing.
-            try await WaitingPromptPresenter.shared.move(Task(id: "new-task", title: args.title, assigneeId: assigneeId)) { wait in
+            try await WaitingPromptPresenter.shared.move(Task(id: WaitCondition.draftTaskId, title: args.title, assigneeId: assigneeId)) { wait in
                 let created = try await TaskService.shared.createTask(
                     listIds: args.listIds, title: args.title, priority: args.priority,
                     whenDate: args.whenDate, whenTime: args.whenTime,
