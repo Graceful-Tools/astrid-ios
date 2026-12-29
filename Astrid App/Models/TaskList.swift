@@ -74,6 +74,9 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// hidden column ids, comma-separated, `__inbox__` and `__done__` among them; nil shows all.
     /// The core filters by it, and answers what its picker offers (`ListSortFilterChoices`).
     var filterHiddenStatuses: String?
+    /// The filters the server sent that this build has no property for, by name (ADEV-1444), so one
+    /// the core adds works here at once. Read and written through `subscript(field:)`.
+    var otherFilters: [String: String] = [:]
 
     // ── Project status board (added 2026-05-12 for board parity) ─────
     //
@@ -100,7 +103,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         case PRIVATE, SHARED, PUBLIC
     }
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case id, name, color, imageUrl, coverImageUrl, privacy, publicListType
         case ownerId, owner, admins, members, listMembers, invitations
         case defaultAssigneeId, defaultAssignee, defaultPriority, defaultRepeating

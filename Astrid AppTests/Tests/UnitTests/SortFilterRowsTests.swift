@@ -131,6 +131,85 @@ final class SortFilterRowsTests: XCTestCase {
         XCTAssertFalse(Rows.isFiltered(list("l1", hiding: "waiting").applying(clearing)))
     }
 
+    // MARK: - A filter this build has no name for (ADEV-1444)
+
+    private let mood = SortFilterField(rawValue: "filterMood")
+
+    private func decodedList(_ fields: String) throws -> TaskList {
+        try JSONDecoder().decode(TaskList.self, from: Data("{\"id\":\"l1\",\"name\":\"L\",\(fields)}".utf8))
+    }
+
+    private func encoded(_ list: TaskList) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(list)) as? [String: Any])
+    }
+
+    /// It is kept from the server's answer to what the core is asked, and shown as picked.
+    func testADEV1444_aListKeepsAFilterThisBuildHasNoNameFor() throws {
+        let list = try decodedList(#""filterMood":"calm","filterPriority":"3""#)
+        XCTAssertEqual(list[mood], "calm")
+        XCTAssertEqual(try encoded(list)["filterMood"] as? String, "calm", "the core reads the list as encoded")
+        XCTAssertEqual(try encoded(list.sortAndFilters)["filterMood"] as? String, "calm")
+        XCTAssertNotNil(list.applying([.filterPriority: nil])[mood], "another change leaves it")
+        XCTAssertTrue(Rows.isFiltered(list), "a core that does not know it still answers")
+
+        let json = #"""
+        {"isFiltered":true,"groups":[{"field":"filterMood","titleKey":"lists.all","kind":"single","picks":[
+          {"field":"filterMood","value":"all","titleKey":"lists.all","isSelected":true},
+          {"field":"filterMood","value":"calm","titleKey":"lists.me","isSelected":false}]}]}
+        """#
+        let rows = Rows.rows(try JSONDecoder().decode(ListFilterOptions.self, from: Data(json.utf8)), view: list)
+        guard case .single(_, _, let selected)? = rows.first?.control else { return XCTFail("no row") }
+        XCTAssertEqual(selected, "calm")
+        XCTAssertNil(try encoded(list.applying([mood: nil]))["filterMood"], "cleared")
+    }
+
+    func testADEV1444_aProjectViewKeepsAFilterThisBuildHasNoNameFor() throws {
+        let saved = ProjectBoardRowsService.ProjectView().applying([mood: "calm", .viewMode: "board"])
+        let view = ProjectViewRule.savedView(saved, sortBy: nil)
+        XCTAssertEqual(view[mood], "calm")
+        let sent = try encoded(view)
+        XCTAssertEqual(sent["filterMood"] as? String, "calm")
+        XCTAssertNil(sent["viewMode"], "only a filter is carried")
+    }
+
+    /// The list settings sheet sends it when it changed, and only then.
+    func testADEV1444_listSettingsSendTheFilterOnlyWhenItChanged() throws {
+        let list = try decodedList(#""filterMood":"calm""#)
+        XCTAssertTrue(ListSettingsPayload.updates(original: list, updated: list).isEmpty)
+        let changed = ListSettingsPayload.updates(original: list, updated: list.applying([mood: "busy"]))
+        XCTAssertEqual(changed as? [String: String], ["filterMood": "busy"])
+        XCTAssertTrue(ListSettingsPayload.updates(original: list, updated: list.applying([mood: nil]))["filterMood"] is NSNull)
+    }
+
+    /// One odd value never costs the account its lists (2026-08-29).
+    func testADEV1444_aFilterThatIsNotTextIsLeftOut() throws {
+        let list = try decodedList(#""filterMood":{"a":1},"filterEffort":3,"filterTone":null,"mood":"calm""#)
+        XCTAssertTrue(list.otherFilters.isEmpty)
+        XCTAssertEqual(Set(try encoded(list).keys), ["id", "name"])
+    }
+
+    /// `encode(to:)` is written out, so a field added to the list and forgotten there fails here.
+    func testADEV1444_everyFieldOfAListIsEncoded() throws {
+        let user = #"{"id":"u"}"#
+        let list = try decodedList(#"""
+        "color":"c","imageUrl":"i","coverImageUrl":"i","privacy":"SHARED","publicListType":"p","ownerId":"u",
+        "owner":\#(user),"admins":[],"members":[],"listMembers":[],"invitations":[],"defaultAssigneeId":"u",
+        "defaultAssignee":\#(user),"defaultPriority":1,"defaultRepeating":"never","defaultIsPrivate":true,
+        "defaultDueDate":"none","defaultDueTime":"9","mcpEnabled":true,"mcpAccessLevel":"x","aiAstridEnabled":true,
+        "preferredAiProvider":"x","fallbackAiProvider":"x","githubRepositoryId":"x","aiAgentsEnabled":["a"],
+        "aiAgentConfig":{"enabledTypes":["a"]},"aiAgentConfiguredBy":"u","copyCount":1,"createdAt":1,"updatedAt":1,
+        "description":"d","tasks":[],"taskCount":1,"isFavorite":true,"favoriteOrder":1,"isVirtual":true,
+        "virtualListType":"x","sortBy":"auto","manualSortOrder":[],"showSubtasks":true,"supports":{},
+        "backend":"x","followsDefaultView":true,"filterCompletion":"all","filterDueDate":"all",
+        "filterAssignee":"all","filterAssignedBy":"all","filterRepeating":"all","filterPriority":"all",
+        "filterInLists":"x","filterHiddenStatuses":"x","projectId":"p","listType":"regular","statusRole":"x",
+        "statusOrder":1,"statusDescription":"x","statusCompleted":true,
+        "recentlyCompletedWindow":{"kind":"since-weekday","weekday":1},"boardStates":[]
+        """#)
+        XCTAssertEqual(Set(try encoded(list).keys), Set(TaskList.CodingKeys.allCases.map(\.rawValue)))
+        XCTAssertEqual(try JSONDecoder().decode(TaskList.self, from: JSONEncoder().encode(list)), list)
+    }
+
     // MARK: - A list's saves
 
     private final class Saves {
