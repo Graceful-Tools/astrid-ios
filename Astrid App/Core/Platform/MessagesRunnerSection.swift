@@ -18,6 +18,8 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
     let name: String
     /// Whose plan pays for it. Not translated.
     let plan: String
+    /// The key of its first step. The shared one takes the agent's name.
+    var installKey = "chat.computer.install_agent"
     /// The key of the line about its model, when it has one.
     var modelNoteKey: String?
 
@@ -25,7 +27,9 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
     /// An agent is added there only once it is proven to use Astrid's tools and nothing else.
     static let all = [
         MessagesAgent(harness: "claude", name: "Claude Code", plan: "Claude", modelNoteKey: "chat.computer.model_note"),
-        MessagesAgent(harness: "copilot", name: "GitHub Copilot", plan: "GitHub Copilot"),
+        // It signs in through GitHub's command line, not Copilot's own program (ADEV-1437).
+        MessagesAgent(harness: "copilot", name: "GitHub Copilot", plan: "GitHub Copilot",
+                      installKey: "chat.computer.install_copilot"),
     ]
 
     var id: String { harness }
@@ -36,7 +40,7 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
         "npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install --harness \(harness)"
     }
 
-    var installStep: String { filled("chat.computer.install_agent", with: name) }
+    var installStep: String { filled(installKey, with: name) }
     var note: String { filled("chat.computer.agent_note", with: plan) }
 
     /// The option in it stays in one piece: a line may otherwise break after its hyphens.

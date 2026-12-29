@@ -284,6 +284,23 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
         XCTAssertNil(copilot.modelNote, "the line about Opus is Claude's")
     }
 
+    /// Copilot's helper signs in through GitHub's command line, not through Copilot's own program.
+    func testCopilotsFirstStepIsGitHubsSignIn_ADEV1437() throws {
+        let steps = Dictionary(uniqueKeysWithValues: MessagesAgent.all.map { ($0.harness, $0.installStep) })
+        XCTAssertEqual(steps["copilot"], NSLocalizedString("chat.computer.install_copilot", comment: ""))
+        XCTAssertEqual(steps["copilot"]?.contains("gh auth login"), true)
+        XCTAssertEqual(steps["claude"]?.contains("gh auth login"), false, "Claude Code keeps the shared step")
+        XCTAssertEqual(steps["claude"], String(format: NSLocalizedString("chat.computer.install_agent", comment: ""), "Claude Code"))
+
+        for language in Bundle.main.localizations where language != "Base" {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let step = try XCTUnwrap(Bundle(path: path))
+                .localizedString(forKey: "chat.computer.install_copilot", value: "missing", table: nil)
+            XCTAssertTrue(step.contains("gh auth login"), "\(language): \(step)")
+            XCTAssertFalse(step.contains("%"), "\(language) takes no name")
+        }
+    }
+
     /// In every language the words take the name, and none has one agent's name written in.
     func testNoLanguageFixesTheAgent_ADEV1396() throws {
         for language in Bundle.main.localizations where language != "Base" {
