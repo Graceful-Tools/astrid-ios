@@ -56,6 +56,33 @@ final class NotificationsModel: ObservableObject {
             refresh: { try await run("refreshNotifications") },
             markAllRead: { try await run("markAllNotificationsRead") })
 
+        #if DEBUG
+        /// A UI test's inbox, more rows than fit, all about one task.
+        static func standIn(taskId: String) -> Source {
+            let inbox = NotificationInbox(unreadCount: 12, notifications: (1...20).map {
+                InboxNotification(id: "ui-test-\($0)", kind: "assigned", taskId: taskId, taskTitle: "Task \($0)",
+                                  taskIdentifier: nil, isRead: $0 > 12, createdAt: "2026-09-07T11:00:00Z")
+            })
+            return Source(cached: { inbox }, refresh: { inbox }, markAllRead: {
+                NotificationInbox(unreadCount: 0, notifications: inbox.notifications.map {
+                    var read = $0
+                    read.isRead = true
+                    return read
+                })
+            })
+        }
+        #endif
+
+        /// What the app itself uses: the core, except in a UI test that asked for a stand-in.
+        static var live: Source {
+            #if DEBUG
+            if let taskId = UITestSession.notificationsTaskId(arguments: ProcessInfo.processInfo.arguments) {
+                return standIn(taskId: taskId)
+            }
+            #endif
+            return core
+        }
+
         private static func run(_ kind: String) async throws -> NotificationInbox {
             try await AppCore.shared.session.run(CoreCommand(kind: kind), as: NotificationInbox.self)
         }
@@ -67,7 +94,7 @@ final class NotificationsModel: ObservableObject {
     private var isMarking = false
 
     init(source: Source? = nil) {
-        self.source = source ?? .core
+        self.source = source ?? .live
     }
 
     /// No account, or no server: nothing to be told about, so no bell.

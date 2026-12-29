@@ -234,6 +234,19 @@ enum UITestSession {
         isUITesting(arguments: arguments) && arguments.contains(micArgument)
     }
 
+    /// The launch argument that fills the bell's list, followed by the id of the task its rows open
+    /// (ADEV-1407): a fresh test account has been told about nothing.
+    static let notificationsArgument = "-uiTestNotifications"
+
+    /// The task id, only under the UI-test flag.
+    nonisolated static func notificationsTaskId(arguments: [String]) -> String? {
+        guard isUITesting(arguments: arguments),
+              let index = arguments.firstIndex(of: notificationsArgument),
+              index + 1 < arguments.count, !arguments[index + 1].isEmpty
+        else { return nil }
+        return arguments[index + 1]
+    }
+
     /// The stand-in lists, empty in every other run.
     static let standInSidebarLists: [TaskList] = fillsSidebar(arguments: ProcessInfo.processInfo.arguments)
         ? (1...40).map { TaskList(id: "ui-test-list-\($0)", name: "List \($0)") } : []
