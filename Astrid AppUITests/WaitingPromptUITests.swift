@@ -36,7 +36,7 @@ final class WaitingPromptUITests: XCTestCase {
     @MainActor
     private func checkPrompt(_ orientation: UIDeviceOrientation) throws {
         let name = orientation == .portrait ? "portrait" : "landscape"
-        try openPrompt(orientation)
+        app = try UITestLaunch.openWaitingPrompt(orientation)
         let search = app.textFields["waiting.prompt.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5), "no search field in the prompt")
         search.tap()
@@ -93,41 +93,6 @@ final class WaitingPromptUITests: XCTestCase {
         guard delete.waitForExistence(timeout: 3) else { return false }
         for _ in 0..<((field.value as? String) ?? "").count { delete.tap() }
         return true
-    }
-
-    /// Project task 1, moved to Waiting from its card's quick changer, and the prompt that asks why.
-    @MainActor
-    private func openPrompt(_ orientation: UIDeviceOrientation) throws {
-        XCUIDevice.shared.orientation = orientation
-        app = UITestLaunch.makeApp(offline: true)
-        app.launchArguments += [UITestLaunch.projectBoardArgument, UITestLaunch.projectTasksArgument, "board"]
-            + UITestLaunch.onScreenKeyboardArguments
-        app.launch()
-        let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
-        if local.waitForExistence(timeout: 10) { local.tap() }
-        let title = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@",
-                                                         UITestLaunch.taskRowIdentifier, "Project task 1")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "the project never drew its tasks")
-        Thread.sleep(forTimeInterval: 2)
-        // The board can rest on Waiting, with the card's column under the messages beside it.
-        let messages = app.buttons["messages.togglePane"], menu = app.buttons["taskList.menu"].firstMatch
-        XCTAssertTrue(messages.waitForExistence(timeout: 5) && menu.exists, "no board header")
-        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.6))
-        for _ in 0..<3 where title.frame.midX > messages.frame.minX {
-            origin.withOffset(CGVector(dx: messages.frame.minX - 40, dy: 0))
-                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: menu.frame.minX + 40, dy: 0)))
-            Thread.sleep(forTimeInterval: 1.5)
-        }
-        picture("board")
-        let control = app.buttons.matching(identifier: UITestLaunch.taskRowIdentifier).allElementsBoundByIndex
-            .first { abs($0.frame.midY - title.frame.midY) < 30 && $0.frame.maxX <= title.frame.minX }
-        UITestLaunch.tapCenter(try XCTUnwrap(control, "the card has no leading control beside its title"))
-        let waiting = app.buttons["projectState.waiting"]
-        XCTAssertTrue(waiting.waitForExistence(timeout: 5), "the quick changer has no Waiting")
-        waiting.tap()
-        let mode = app.segmentedControls["waiting.prompt.mode"]
-        XCTAssertTrue(mode.waitForExistence(timeout: 10), "the prompt did not open")
-        mode.buttons.element(boundBy: 1).tap()
     }
 
     @MainActor

@@ -46,13 +46,13 @@ extension View {
     }
 
     /// Sheets nested inside a hub screen (register, credentials). macOS needs an explicit size;
-    /// iOS sizes itself.
+    /// iOS sizes itself, around an iPad's keyboard (ADEV-1446).
     @ViewBuilder
     func agentHubNestedSheetSize() -> some View {
         #if os(macOS)
         self.frame(width: 480, height: 420)
         #else
-        self
+        self.keyboardAwareModal()
         #endif
     }
 }

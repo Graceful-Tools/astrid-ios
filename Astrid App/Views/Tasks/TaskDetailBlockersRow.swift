@@ -193,6 +193,7 @@ private struct TaskBlockerPickerSheet: View {
             .task(id: search.query) { await search.search() }
             .scrollContentBackground(.hidden)
         }
+        .keyboardAwareModal()
         .pickerSheetGround()
     }
 

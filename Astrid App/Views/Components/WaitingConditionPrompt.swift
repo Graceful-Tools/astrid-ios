@@ -162,8 +162,9 @@ struct WaitingConditionPrompt: View {
                     }
                 }
             }
-            // A scroll view gives up all its height in a tight sheet; keep a result in sight.
-            .frame(minHeight: search.hits.isEmpty ? nil : Theme.spacing24 * 2, maxHeight: 220)
+            // A scroll view gives up all its height in a tight sheet; keep a result in sight until
+            // one is picked. Then the line above names it, and the buttons need the room (ADEV-1446).
+            .frame(minHeight: search.hits.isEmpty || picked != nil ? nil : Theme.spacing24 * 2, maxHeight: 220)
         }
         .task(id: search.query) { await search.search() }
         .task { await search.excludeLinkedTasks() }
@@ -206,9 +207,7 @@ private struct WaitingConditionPromptHost: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(item: Binding(get: { presenter.pending }, set: { if $0 == nil { presenter.cancel() } })) { request in
             WaitingConditionPrompt(request: request, presenter: presenter)
-                #if os(iOS)
-                .presentationDetents([.medium, .large])
-                #endif
+                .keyboardAwareModal(detents: [.medium, .large], fitsContent: true)
         }
     }
 }

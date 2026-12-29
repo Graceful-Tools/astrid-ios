@@ -176,6 +176,7 @@ struct AssigneeEditor<Face: View>: View {
                     }
                 }
         }
+        .keyboardAwareModal()
         // Back from connecting one: the rows should say so.
         .onDisappear { _Concurrency.Task { await AssignableAgents.shared.refresh() } }
     }

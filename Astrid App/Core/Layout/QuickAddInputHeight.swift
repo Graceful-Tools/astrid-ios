@@ -52,6 +52,9 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// area, which kept a docked keyboard's room after the keyboard floated, and the window root
     /// pads by this instead (`keepsKeyboardRoom()`).
     @Published private(set) var bottomRoom: CGFloat = 0
+    /// The tallest an iPad modal may be over the keyboard that is up, nil with none docked
+    /// (ADEV-1446, `keyboardAwareModal`).
+    @Published private(set) var modalHeightLimit: CGFloat?
 
     private var observers: [NSObjectProtocol] = []
 
@@ -144,9 +147,14 @@ final class KeyboardLayoutObserver: ObservableObject {
         let inWindow = keyboardFrame.map { frame in
             window.map { $0.convert(frame, from: $0.screen.coordinateSpace) } ?? frame
         }
+        let bounds = window?.bounds ?? screen
+        let bottomInset = window?.safeAreaInsets.bottom ?? 0
         let room = iPadPaneLayout.keyboardBottomRoom(
-            keyboardFrame: inWindow, window: window?.bounds ?? screen, screen: screen,
-            windowBottomInset: window?.safeAreaInsets.bottom ?? 0)
+            keyboardFrame: inWindow, window: bounds, screen: screen, windowBottomInset: bottomInset)
+        let limit = iPadPaneLayout.modalHeightAboveKeyboard(
+            windowHeight: bounds.height, topInset: topSafeAreaInset,
+            keyboardRoom: room, windowBottomInset: bottomInset)
+        if limit != modalHeightLimit { modalHeightLimit = limit }
         guard room != bottomRoom else { return }
         withAnimation(.easeOut(duration: duration ?? 0)) { bottomRoom = room }
     }

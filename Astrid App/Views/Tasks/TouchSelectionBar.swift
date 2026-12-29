@@ -118,7 +118,7 @@ struct BulkQuickSetSheet: View {
             }
             .padding(.vertical, Theme.spacing16)
         }
-        .presentationDetents([.fraction(QuickAddSheetRows.openHeightFraction), .large])
+        .keyboardAwareModal(detents: [.fraction(QuickAddSheetRows.openHeightFraction), .large])
         .presentationDragIndicator(.visible)
         // The tasks changed, here or on another device: show what they share now.
         .onChange(of: common) { _, now in

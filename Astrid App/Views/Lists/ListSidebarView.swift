@@ -94,6 +94,7 @@ struct ListSidebarView: View {
             NavigationStack {
                 ListEditView()
             }
+            .keyboardAwareModal()
         }
         // The saved filters' badges come from the core, off the main thread (AITD-460).
         .task(id: badgesKey) {

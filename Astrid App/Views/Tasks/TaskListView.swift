@@ -555,7 +555,7 @@ struct TaskListView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarHidden(true)
             .sheet(isPresented: $showingListSettings) {
-                listSettingsSheet
+                listSettingsSheet.keyboardAwareModal()
             }
             .sheet(isPresented: $showingMyTasksFilter) {
                 MyTasksFilterSheet()
@@ -570,6 +570,7 @@ struct TaskListView: View {
                 NavigationStack {
                     getTaskDetailView(for: task)
                 }
+                .keyboardAwareModal()
             }
         }
         .task {
