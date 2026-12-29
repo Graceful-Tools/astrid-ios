@@ -35,7 +35,15 @@ private struct KeyboardAwareModal: ViewModifier {
     @ObservedObject private var keyboard = KeyboardLayoutObserver.shared
 
     func body(content: Content) -> some View {
-        content.presentationSizing(KeyboardAwareSizing(limit: keyboard.modalHeightLimit, fitsContent: fitsContent))
+        content
+            // The modal clears the keyboard itself. SwiftUI's own room for it, kept after the keyboard
+            // floated (ADEV-963), made a modal sized to its content taller than its content.
+            .ignoresSafeArea(.keyboard, edges: keyboard.modalHeightLimit == nil ? [] : .bottom)
+            .presentationSizing(KeyboardAwareSizing(limit: keyboard.modalHeightLimit, fitsContent: fitsContent))
+            .onChange(of: keyboard.modalHeightLimit) {
+                // After this pass, so UIKit reads the size SwiftUI has just set.
+                DispatchQueue.main.async { KeyboardLayoutObserver.placeModalAgain() }
+            }
     }
 }
 

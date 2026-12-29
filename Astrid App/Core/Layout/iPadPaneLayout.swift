@@ -142,16 +142,15 @@ enum iPadPaneLayout {
     /// there is no room to stand in, and UIKit places the modal as it always has.
     private static let smallestModalHeight: CGFloat = 200
 
-    /// The tallest a modal may be while a docked keyboard is up, or nil when nothing holds it back
-    /// (ADEV-1446). UIKit moves a form sheet to the middle of the room above the keyboard, but only
+    /// The tallest a modal may be over the keyboard as it is now, or nil in a window with no room for
+    /// one (ADEV-1446). With no docked keyboard that is the window, taller than any form sheet. UIKit moves a form sheet to the middle of the room above the keyboard, but only
     /// one that fits there: a taller one keeps its height and runs behind the keys. The same gap is
     /// left under the sheet as the status bar takes above it, so it stands in the middle.
     ///
     /// `keyboardRoom` is `keyboardBottomRoom`, which is the window's own bottom inset for a floating
     /// or missing keyboard.
     static func modalHeightAboveKeyboard(windowHeight: CGFloat, topInset: CGFloat,
-                                         keyboardRoom: CGFloat, windowBottomInset: CGFloat) -> CGFloat? {
-        guard keyboardRoom > windowBottomInset else { return nil }
+                                         keyboardRoom: CGFloat) -> CGFloat? {
         let height = windowHeight - keyboardRoom - 2 * topInset
         return height >= smallestModalHeight ? height : nil
     }

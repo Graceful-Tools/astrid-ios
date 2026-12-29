@@ -91,7 +91,7 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
 
     private func modalHeight(window: CGFloat, keyboardRoom: CGFloat) -> CGFloat? {
         iPadPaneLayout.modalHeightAboveKeyboard(windowHeight: window, topInset: 32,
-                                                keyboardRoom: keyboardRoom, windowBottomInset: 20)
+                                                keyboardRoom: keyboardRoom)
     }
 
     /// Landscape 11" iPad: New List is 660pt tall and the keys start at 398, so it ran behind them.
@@ -105,9 +105,8 @@ final class iPadKeyboardAndSwipeTests: XCTestCase {
     }
 
     /// `keyboardBottomRoom` answers the home indicator's inset for a floating or missing keyboard.
-    func test_ADEV1446_aFloatingOrMissingKeyboardHoldsNothingBack() {
-        XCTAssertNil(modalHeight(window: 820, keyboardRoom: 20))
-        XCTAssertNil(modalHeight(window: 820, keyboardRoom: 0))
+    func test_ADEV1446_aFloatingOrMissingKeyboardLeavesAFormSheetItsHeight() throws {
+        XCTAssertGreaterThan(try XCTUnwrap(modalHeight(window: 820, keyboardRoom: 20)), 660)
     }
 
     func test_ADEV1446_aWindowTooShortForAModalIsLeftToUIKit() {
