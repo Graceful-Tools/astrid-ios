@@ -142,7 +142,7 @@ struct WaitingConditionPrompt: View {
                     .foregroundColor(palette.textSecondary)
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: Theme.spacing4) {
                     ForEach(search.hits) { hit in
                         Button { picked = hit } label: {
                             HStack {
