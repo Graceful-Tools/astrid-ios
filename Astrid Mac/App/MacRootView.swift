@@ -1142,7 +1142,8 @@ struct MacRootView: View {
                     if let projectId = MacProjectSelection.projectId(from: listId) {
                         MacProjectBoardView(projectId: projectId,
                                             selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
-                                            onOpenTask: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
+                                            onOpenTask: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove,
+                                            selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection)
                     } else if listId == Self.searchId {
                         searchView
                     } else if chatColumnVisible, let chatSource {

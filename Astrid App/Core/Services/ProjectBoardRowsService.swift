@@ -71,6 +71,11 @@ final class ProjectBoardRowsService: ObservableObject {
         // A UI test's stand-in project opens on its board (ADEV-1145).
         if UITestSession.opensProjectBoard {
             views[UITestSession.projectBoardId] = ProjectView(viewMode: ProjectViewMode.board)
+            #if DEBUG
+            if let mode = UITestProjectTasks.viewMode {
+                views[UITestSession.projectBoardId] = ProjectView(viewMode: mode)
+            }
+            #endif
         }
     }
 
@@ -126,6 +131,9 @@ final class ProjectBoardRowsService: ObservableObject {
 
     /// Read the rows. Failure leaves what was there.
     func load(projectId: String) async {
+        #if DEBUG
+        await UITestProjectTasks.seedOnce()
+        #endif
         var command = CoreCommand(kind: "projectBoardRows")
         command.set("projectId", projectId)
         do {

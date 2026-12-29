@@ -20,6 +20,7 @@
 //  project view (ADEV-766); `MacProjectViewPlan` decides.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 
 struct MacProjectBoardView: View {
@@ -31,6 +32,11 @@ struct MacProjectBoardView: View {
     /// The open card changing column closes the pop-out and opens it beside the card again, in
     /// whichever lane it is in (ADEV-833).
     var cardMove = MacBoardCardMove()
+    /// Several tasks selected with Shift and ⌘, in list view and on the flat board, as in a list
+    /// (ADEV-1439). The lanes keep one open card.
+    var selectedTaskIds: Set<String> = []
+    var selectionEnds = TaskSelection()
+    var onSelectionChange: ((TaskSelection) -> Void)? = nil
 
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     @StateObject private var listService = ListService.shared
@@ -112,6 +118,8 @@ struct MacProjectBoardView: View {
     /// in sections when sorted by List. The arrangement is the core's `projectView`.
     private func listView(sortBy: String) -> some View {
         let sections = arranged(sortBy: sortBy)?.sections ?? []
+        // Each task once: sorted by List it can be in two sections.
+        let shown = TouchSelection.rows(shown: sections.flatMap(\.tasks), held: [:]).map(\.id)
         return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: .zero) {
                 if sections.allSatisfy({ $0.tasks.isEmpty }) {
@@ -129,9 +137,13 @@ struct MacProjectBoardView: View {
                     ForEach(section.tasks) { task in
                         MacTaskRow(task: task, viewingProjectId: projectId,
                                    isEditing: false, editingTitle: .constant(""),
-                                   isSelected: task.id == selectedTaskId,
+                                   isSelected: task.id == selectedTaskId || selectedTaskIds.contains(task.id),
                                    onToggle: { toggle(task) }, onCommitEdit: {}, onCancelEdit: {},
-                                   onSelect: { onOpenTask(task.id, nil) })
+                                   onSelect: {
+                                       MacBoardSelection.click(task.id, selection: selectedTaskIds, ends: selectionEnds,
+                                                               column: shown, board: shown,
+                                                               onSelectionChange: onSelectionChange) { onOpenTask(task.id, nil) }
+                                   })
                     }
                 }
             }
@@ -180,7 +192,9 @@ struct MacProjectBoardView: View {
                                     onOpenTask: onOpenTask, newTaskList: newTaskList,
                                     listChoices: listRow,
                                     onChooseList: { pickedListId = $0 },
-                                    artKey: "project:\(projectId)")
+                                    artKey: "project:\(projectId)",
+                                    selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds,
+                                    onSelectionChange: onSelectionChange)
         } else {
             Spacer()
         }

@@ -169,9 +169,18 @@ struct BoardColumnView: View {
     var listChoices: [TaskList] = []
     var onChooseList: ((String) -> Void)? = nil
 
+    /// The board's selection by long press (ADEV-1439), shared by all its columns. nil: a card's
+    /// long press only drags it, and its menu stays.
+    var touch: TouchSelectionScope? = nil
+
     /// Done keeps only what finished since `doneSince`.
     private func keepForColumn(_ tasks: [Task]) -> [Task] {
-        column.kind == .done ? doneSince.filter(tasks) : tasks
+        Self.kept(tasks, in: column, since: doneSince)
+    }
+
+    /// The cards a column draws of the ones it was given: the board's selection asks too.
+    static func kept(_ tasks: [Task], in column: ProjectBoardColumn, since: DoneSince) -> [Task] {
+        column.kind == .done ? since.filter(tasks) : tasks
     }
 
     /// The sections' cards and where each section starts, after Done's window.
@@ -323,7 +332,8 @@ struct BoardColumnView: View {
             // The token is 0; kept so the drawing and `BoardColumnGeometry`'s sums agree.
             .padding(.horizontal, BoardColumnGeometry.wall)
 
-            if shouldShowFooter {
+            // The selection bar at the foot of the board takes the composers' place (ADEV-1439).
+            if shouldShowFooter, touch?.isActive != true {
                 footer
             }
         }
@@ -437,14 +447,15 @@ struct BoardColumnView: View {
         // card's meta row (`BoardCardMeta`) or inside `BoardTaskCardView`, never under it. The Pending
         // results column's experiment lines draw inside the card (ADEV-323).
         BoardTaskCardView(task: task, hiddenListIds: rowHiddenListIds,
-                          isSelected: task.id == selectedTaskId,
-                          showsResults: column.id == GoalSignalsWording.resultsColumnRole)
+                          isSelected: task.id == selectedTaskId || touch?.contains(task.id) == true,
+                          showsResults: column.id == GoalSignalsWording.resultsColumnRole,
+                          longPressSelects: touch != nil)
             // A tap opens the details the way a list row does — the panel beside the card on
             // iPad, the push on iPhone — never inline in the column (AITD-679). The leading control
             // inside the card intercepts its own taps first, so picking a status doesn't also open
             // the card.
             .modifier(BoardCardCalloutAnchor(taskId: task.id,
-                                             isSelected: task.id == selectedTaskId) {
+                                             isSelected: task.id == selectedTaskId, touch: touch) {
                 // A Doing card an agent is on opens at its pickup comment (ADEV-723).
                 TaskCommentFocus.request(for: task)
                 if let onOpenCard {
@@ -626,6 +637,7 @@ struct BoardColumnView: View {
 private struct BoardCardCalloutAnchor: ViewModifier {
     let taskId: String
     let isSelected: Bool
+    let touch: TouchSelectionScope?
     let onTap: () -> Void
     @Environment(\.selectedRowReporter) private var reporter
     @State private var frame: CGRect = .zero
@@ -644,7 +656,7 @@ private struct BoardCardCalloutAnchor: ViewModifier {
                 if selected { reporter?.reportCard(taskId: taskId, frame: frame, source: source) }
             }
             .onDisappear { reporter?.clear(taskId: taskId, source: source) }
-            .onTapGesture {
+            .touchSelectable(taskId, in: touch) {
                 reporter?.openCard(taskId: taskId, frame: frame, source: source)
                 onTap()
             }

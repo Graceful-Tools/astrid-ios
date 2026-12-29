@@ -92,8 +92,18 @@ struct ProjectStatusBoardView: View {
         return BoardModel.cards(answered, in: taskService.tasksById)
     }
 
+    /// Several cards selected by touch (ADEV-1439), as a list's rows are.
+    @State private var touchSelection = TouchSelection()
+
+    private var touchScope: TouchSelectionScope {
+        TouchSelectionScope($touchSelection, rows: columns.flatMap {
+            BoardColumnView.kept(tasksFor($0), in: $0, since: doneSince)
+        })
+    }
+
     var body: some View {
-        PagedBoard(columns: columns, selectedTaskId: selectedTaskId,
+        let touch = touchScope
+        return PagedBoard(columns: columns, selectedTaskId: selectedTaskId,
                    columnOf: { board.columnId(of: $0) }, onOpenSidebar: onOpenSidebar) { column, onDragMoved in
             BoardColumnView(
                 column: column,
@@ -114,9 +124,12 @@ struct ProjectStatusBoardView: View {
                 selectedTaskId: selectedTaskId,
                 onDragMoved: onDragMoved,
                 onRefresh: onRefresh,
-                doneSince: $doneSince
+                doneSince: $doneSince,
+                touch: touch
             )
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TouchSelectionFooter(scope: touch) { EmptyView() } }
+        .touchSelectionHost(touch)
         .task(id: doneSinceKey) {
             doneSince = DoneSince.load(listId: doneSinceKey, userId: AuthManager.shared.userId)
         }

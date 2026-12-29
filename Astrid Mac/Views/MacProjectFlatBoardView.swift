@@ -11,6 +11,7 @@
 //  (`MacProjectBoardView`), so this never sees sections.
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 
 struct MacProjectFlatBoardView: View {
@@ -28,6 +29,19 @@ struct MacProjectFlatBoardView: View {
     var onChooseList: ((String) -> Void)? = nil
     /// What picks the empty columns' art for the day, as a list's id does on its board; nil draws none.
     var artKey: String? = nil
+    /// Several cards selected, as on a list's board (ADEV-1439, `MacBoardSelection`).
+    var selectedTaskIds: Set<String> = []
+    var selectionEnds = TaskSelection()
+    var onSelectionChange: ((TaskSelection) -> Void)? = nil
+
+    /// What the cards draw as selected: the whole selection, or the one open card.
+    private var selection: Set<String> { selectedTaskIds.union(selectedTaskId.map { [$0] } ?? []) }
+    /// Every card drawn, in board order.
+    private var boardIds: [String] { view.columns.flatMap(cards).map(\.id) }
+
+    private func cards(of column: ProjectViewRule.BoardColumn) -> [Task] {
+        column.column.kind == .done ? doneSince.filter(column.tasks) : column.tasks
+    }
 
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     /// Each card's list members, for its assignee picker, as the list board has them.
@@ -41,7 +55,8 @@ struct MacProjectFlatBoardView: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: MacLayout.boardColumnSpacing) {
-                ForEach(view.columns) { column in columnView(column).id(column.id) }
+                let boardIds = boardIds
+                ForEach(view.columns) { column in columnView(column, boardIds: boardIds).id(column.id) }
             }
             .background(MacBoardPaging(stride: columnWidth + MacLayout.boardColumnSpacing,
                                        columnCount: view.columns.count, arrowsPage: selectedTaskId == nil))
@@ -68,13 +83,18 @@ struct MacProjectFlatBoardView: View {
 
     /// The list board's own column (`MacBoardColumn`, ADEV-955): header, scrolling cards, the empty
     /// column's art, the add field (ADEV-828), the panel and the drop target.
-    private func columnView(_ column: ProjectViewRule.BoardColumn) -> some View {
+    private func columnView(_ column: ProjectViewRule.BoardColumn, boardIds: [String]) -> some View {
         let col = column.column
-        let cards = col.kind == .done ? doneSince.filter(column.tasks) : column.tasks
+        let cards = cards(of: column)
+        let columnIds = cards.map(\.id)
         return MacBoardColumn(
             column: col, count: cards.count, doneSince: $doneSince, width: columnWidth, artKey: artKey,
-            onDrop: { drop($0, onto: column) },
-            cards: { ForEach(cards) { task in card(task, in: col) } },
+            onDrop: { taskId in
+                // Dragging one card of a multi-selection moves all of it, as on a list's board.
+                let targets = MacBoardSelection.targets(of: taskId, selection: selection, board: boardIds)
+                return targets.count > 1 ? drop(all: targets, onto: column) : drop(taskId, onto: column)
+            },
+            cards: { ForEach(cards) { task in card(task, in: col, columnIds: columnIds, boardIds: boardIds) } },
             footer: {
                 // Only where the composer's gate lets this person add (ADEV-962).
                 if let list = newTaskList, MacAddTaskBar.mayAdd(to: list, choosingFrom: listChoices) {
@@ -90,12 +110,34 @@ struct MacProjectFlatBoardView: View {
     /// The list board's own card (`MacBoardCard`, ADEV-876): its surface and border, the leading
     /// control, hover, the right-click menu and drag. It drew a list row, which is a card of its own,
     /// so each card sat in a second tile and had none of the board card's interactions.
-    private func card(_ task: Task, in col: ProjectBoardColumn) -> some View {
+    private func card(_ task: Task, in col: ProjectBoardColumn, columnIds: [String],
+                      boardIds: [String]) -> some View {
         let listId = MacProjectViewPlan.cardListId(task)
+        let targets = MacBoardSelection.targets(of: task.id, selection: selection, board: boardIds)
         return MacBoardCard(task: task, column: col, listId: listId,
                             members: memberService.membersByList[listId] ?? [],
-                            isSelected: task.id == selectedTaskId, isOpen: task.id == selectedTaskId,
-                            onOpen: onOpenTask, onClick: { onOpenTask(task.id, $0) })
+                            isSelected: MacBoardSelection.isSelected(task.id, selection: selection),
+                            isOpen: task.id == selectedTaskId,
+                            selectionActions: MacBoardCard.selectionActions(on: targets) { onSelectionChange?(TaskSelection()) },
+                            onOpen: onOpenTask,
+                            onClick: { frame in
+                                MacBoardSelection.click(task.id, selection: selection, ends: selectionEnds,
+                                                        column: columnIds, board: boardIds,
+                                                        onSelectionChange: onSelectionChange) { onOpenTask(task.id, frame) }
+                            })
+    }
+
+    /// Several cards dropped on a column: the core's plan says which it reaches (a card with nothing
+    /// to wait on is skipped from Waiting, and the banner says so), and each moves as one would.
+    private func drop(all ids: [String], onto column: ProjectViewRule.BoardColumn) -> Bool {
+        let tasks = ids.compactMap { TaskService.shared.tasksById[$0] }
+        for task in MacAppModel.reachable(tasks, MacBoardSelection.moveAction(columnId: column.id)) {
+            guard case .status(let columnId) = MacProjectViewPlan.drop(task, onto: column, in: view) else { continue }
+            AppActions.perform("Move task") {
+                try await TaskService.shared.moveToBoardColumn(taskId: task.id, columnId: columnId)
+            }
+        }
+        return true
     }
 
     /// What a drop writes (spec rule 6). Into Waiting the core may ask what the task waits for; the

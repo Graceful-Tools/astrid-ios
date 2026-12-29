@@ -202,19 +202,14 @@ struct MacBoardView: View {
             task: t, column: col, listId: listId, members: members,
             isSelected: MacBoardSelection.isSelected(t.id, selection: selection),
             isOpen: selectedTaskId == t.id,
-            selectionActions: targets.count > 1 ? { selectionActions($0, targets) } : nil,
+            selectionActions: MacBoardCard.selectionActions(on: targets) { onSelectionChange?(TaskSelection()) },
             onOpen: onOpenCard,
             onClick: { frame in
                 // Shift+click extends within this column and ⌘-click toggles across the board, through
                 // the core's selection rule, as a list row does (ADEV-749).
-                let flags = NSEvent.modifierFlags
-                guard let onSelectionChange else { return onOpenCard(t.id, frame) }
-                switch MacBoardSelection.click(current: selection, ends: selectionEnds, tapped: t.id,
-                                               shift: flags.contains(.shift), command: flags.contains(.command),
-                                               column: columnIds, board: boardIds) {
-                case .open: onOpenCard(t.id, frame)
-                case .select(let next): onSelectionChange(next)
-                }
+                MacBoardSelection.click(t.id, selection: selection, ends: selectionEnds,
+                                        column: columnIds, board: boardIds,
+                                        onSelectionChange: onSelectionChange) { onOpenCard(t.id, frame) }
             })
     }
 
@@ -245,21 +240,6 @@ struct MacBoardView: View {
                 try await TaskService.shared.moveToBoardColumn(taskId: t.id, columnId: col.id, listId: listId)
             }
         }
-    }
-
-    /// The card menu on a card inside a multi-selection acts on all of it (ADEV-749) — the same
-    /// selection actions a list row's menu uses (ADEV-706), skips and banner included.
-    private func selectionActions(_ single: MacTaskRowMenuActions, _ ids: [String]) -> MacTaskRowMenuActions {
-        let tasks = { ids.compactMap { taskService.tasksById[$0] } }
-        var actions = single
-        actions.toggleComplete = {
-            MacAppModel.complete(tasks())
-            onSelectionChange?(TaskSelection())
-        }
-        actions.setPriority = { MacAppModel.setPriority($0.rawValue, on: tasks()) }
-        actions.move = { target in for task in MacAppModel.reachable(tasks(), .addToList) { MacBoardCard.moveToList(task, target) } }
-        actions.delete = { if MacAppModel.delete(tasks()) { onSelectionChange?(TaskSelection()) } }
-        return actions
     }
 
     /// Members of the list this board belongs to, for the assignee picker. Empty until the fetch
@@ -443,6 +423,23 @@ struct MacBoardCard: View {
                                                              to: !t.completed))
         AppActions.perform("Complete task") {
             _ = try await TaskService.shared.completeTask(id: t.id, completed: !t.completed, task: t)
+        }
+    }
+
+    /// The card menu on a card inside a multi-selection acts on all of it (ADEV-749) — the same
+    /// selection actions a list row's menu uses (ADEV-706), skips and banner included. nil for one
+    /// card, whose menu is its own. A list's board and a project's flat board share it (ADEV-1439).
+    static func selectionActions(on ids: [String],
+                                 onEnd: @escaping () -> Void) -> ((MacTaskRowMenuActions) -> MacTaskRowMenuActions)? {
+        guard ids.count > 1 else { return nil }
+        let tasks = { ids.compactMap { TaskService.shared.tasksById[$0] } }
+        return { single in
+            var actions = single
+            actions.toggleComplete = { MacAppModel.complete(tasks()); onEnd() }
+            actions.setPriority = { MacAppModel.setPriority($0.rawValue, on: tasks()) }
+            actions.move = { target in for task in MacAppModel.reachable(tasks(), .addToList) { moveToList(task, target) } }
+            actions.delete = { if MacAppModel.delete(tasks()) { onEnd() } }
+            return actions
         }
     }
 
