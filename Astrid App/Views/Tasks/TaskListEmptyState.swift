@@ -12,6 +12,7 @@ struct TaskListEmptyState: View {
     let onRefresh: () async -> Void
 
     @ObservedObject private var sync = SyncManager.shared
+    @ObservedObject private var keyboard = KeyboardLayoutObserver.shared
     @ObservedObject private var connection = ConnectionModeManager.shared  // no account: nothing to load
 
     private var state: FirstLoad { load ?? sync.firstLoad }
@@ -19,7 +20,9 @@ struct TaskListEmptyState: View {
     var body: some View {
         ScrollView {
             content
-                .frame(minHeight: UIScreen.main.bounds.height - 200) // Ensure scrollable for pull-to-refresh
+                // Ensure scrollable for pull-to-refresh. Measured to the keyboard's top, the screen's
+                // height without one, so search's hint is not behind the keyboard (ADEV-1441).
+                .frame(minHeight: max(.zero, keyboard.keyboardTopY - 200))
         }
         .refreshable { await onRefresh() }
         .task(id: state) { if load == nil { await sync.watchFirstLoad() } }

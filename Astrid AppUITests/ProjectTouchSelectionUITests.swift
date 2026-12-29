@@ -78,7 +78,13 @@ final class ProjectTouchSelectionUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(UITestLaunch.waitForTaskList(app))
         XCTAssertTrue(title(1).waitForExistence(timeout: 10))
-        if columnTitles.isEmpty { app.buttons["Board"].firstMatch.tap() }
+        if columnTitles.isEmpty {
+            // List, messages and board: with three views the switch is a menu.
+            app.buttons["taskList.viewModeRotator"].firstMatch.tap()
+            let board = app.buttons["Board"].firstMatch
+            XCTAssertTrue(board.waitForExistence(timeout: 5), "no Board among the list's views")
+            board.tap()
+        }
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         picture("list-board")
         XCTAssertFalse(columnTitles.isEmpty, "the list shows its board")

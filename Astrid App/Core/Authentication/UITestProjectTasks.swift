@@ -5,6 +5,7 @@
 //  of the stand-in project's: only the server can put a list in a project. Debug only.
 
 #if DEBUG
+import AstridCore
 import Foundation
 
 @MainActor
@@ -42,6 +43,12 @@ enum UITestProjectTasks {
         isSeeded = true
         do {
             let list = try await ListService.shared.createList(name: listName)
+            // The core too, which answers the cards of the list's own board.
+            var command = CoreCommand(kind: "seedCache")
+            command.set("lists", placed([list]))
+            command.set("projects", [Project(id: UITestSession.projectBoardId, name: "Project")])
+            struct Seeded: Decodable { let seeded: Bool }
+            _ = try await AppCore.shared.session.run(command, as: Seeded.self)
             for title in titles {
                 _ = try await TaskService.shared.createTask(listIds: [list.id], title: title)
             }

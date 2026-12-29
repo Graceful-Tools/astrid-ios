@@ -206,6 +206,9 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         note("ADEV-1441 frames keyboard up")
         XCTAssertTrue(keyboard.exists)
         XCTAssertEqual(search.frame.midY, restingMidY, accuracy: 6, "the keyboard moved the search field")
+        let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Search tasks'")).firstMatch
+        XCTAssertTrue(hint.exists, "no hint under the search field")
+        XCTAssertLessThanOrEqual(hint.frame.maxY, keyboard.frame.minY, "the search hint is behind the keyboard")
         if orientation != .portrait {
             XCTAssertEqual(headerSearch.frame.midY, sidebarMidY, accuracy: 6, "the keyboard moved the sidebar")
         }

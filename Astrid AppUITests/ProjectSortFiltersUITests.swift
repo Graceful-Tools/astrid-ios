@@ -62,8 +62,10 @@ final class ProjectSortFiltersUITests: XCTestCase {
         // Clear brings them back.
         sort.tap()
         let clear = app.buttons["projectSortFilters.clear"].firstMatch
-        XCTAssertTrue(clear.waitForExistence(timeout: 5))
-        if !clear.isHittable { app.swipeUp() }
+        // The last row: at the sheet's half height it is not drawn until the form is scrolled.
+        XCTAssertTrue(priority.waitForExistence(timeout: 5), "the sheet did not open again")
+        for _ in 0..<3 where !(clear.exists && clear.isHittable) { app.swipeUp() }
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "no Clear in the sheet")
         clear.tap()
         app.buttons["projectSortFilters.done"].firstMatch.tap()
         XCTAssertTrue(text("Quiet web task").waitForExistence(timeout: 5), "Clear did not bring the tasks back")
