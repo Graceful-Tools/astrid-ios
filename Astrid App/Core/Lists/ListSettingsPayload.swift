@@ -84,6 +84,11 @@ enum ListSettingsPayload {
         if updated.filterHiddenStatuses != original.filterHiddenStatuses {
             updates["filterHiddenStatuses"] = updated.filterHiddenStatuses ?? NSNull()
         }
+        // A filter this build has no property for (ADEV-1444).
+        for name in Set(original.otherFilters.keys).union(updated.otherFilters.keys)
+        where updated.otherFilters[name] != original.otherFilters[name] {
+            updates[name] = updated.otherFilters[name] ?? NSNull()
+        }
 
         if updated.privacy != original.privacy {
             updates["privacy"] = updated.privacy?.rawValue ?? "PRIVATE"

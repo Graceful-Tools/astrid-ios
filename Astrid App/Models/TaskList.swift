@@ -74,6 +74,9 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// hidden column ids, comma-separated, `__inbox__` and `__done__` among them; nil shows all.
     /// The core filters by it, and answers what its picker offers (`ListSortFilterChoices`).
     var filterHiddenStatuses: String?
+    /// The filters the server sent that this build has no property for, by name (ADEV-1444), so one
+    /// the core adds works here at once. Read and written through `subscript(field:)`.
+    var otherFilters: [String: String] = [:]
 
     // ── Project status board (added 2026-05-12 for board parity) ─────
     //
@@ -100,7 +103,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         case PRIVATE, SHARED, PUBLIC
     }
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case id, name, color, imageUrl, coverImageUrl, privacy, publicListType
         case ownerId, owner, admins, members, listMembers, invitations
         case defaultAssigneeId, defaultAssignee, defaultPriority, defaultRepeating
@@ -271,8 +274,8 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// the server's stored object form `{ enabledTypes, defaultAgentId }` threw a typeMismatch
     /// at `lists[10].aiAgentsEnabled`, and because the array decodes as a unit, every list in
     /// the account vanished ("offline mode, 0 lists"). Everything else is decoded exactly as the
-    /// synthesized init would; `encode(to:)` stays synthesized so PUT bodies keep sending the
-    /// plain array the server has always accepted.
+    /// synthesized init would; `encode(to:)` keeps sending the plain array the server has always
+    /// accepted.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -350,6 +353,96 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         recentlyCompletedWindow = try c.decodeIfPresent(RecentlyCompletedWindow.self, forKey: .recentlyCompletedWindow)
         // Free-form on the server, like `Project.customStates`: junk must not fail the list.
         boardStates = (try? c.decodeIfPresent([ProjectCustomState].self, forKey: .boardStates)) ?? nil
+
+        // Text only: anything else under a name this build does not know is not its to read.
+        let named = try decoder.container(keyedBy: FilterName.self)
+        for name in named.allKeys where CodingKeys(stringValue: name.stringValue) == nil
+            && SortFilterField(rawValue: name.stringValue).isFilter {
+            otherFilters[name.stringValue] = try? named.decode(String.self, forKey: name)
+        }
+    }
+
+    // MARK: - Encoding
+
+    /// The name of one of `otherFilters` as a key.
+    private struct FilterName: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
+
+    /// What the synthesized one would write, and `otherFilters` beside it under their own names,
+    /// which it cannot do (ADEV-1444). `testADEV1444_everyFieldOfAListIsEncoded` holds it to
+    /// `CodingKeys`.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(color, forKey: .color)
+        try c.encodeIfPresent(imageUrl, forKey: .imageUrl)
+        try c.encodeIfPresent(coverImageUrl, forKey: .coverImageUrl)
+        try c.encodeIfPresent(privacy, forKey: .privacy)
+        try c.encodeIfPresent(publicListType, forKey: .publicListType)
+        try c.encodeIfPresent(ownerId, forKey: .ownerId)
+        try c.encodeIfPresent(owner, forKey: .owner)
+        try c.encodeIfPresent(admins, forKey: .admins)
+        try c.encodeIfPresent(members, forKey: .members)
+        try c.encodeIfPresent(listMembers, forKey: .listMembers)
+        try c.encodeIfPresent(invitations, forKey: .invitations)
+        try c.encodeIfPresent(defaultAssigneeId, forKey: .defaultAssigneeId)
+        try c.encodeIfPresent(defaultAssignee, forKey: .defaultAssignee)
+        try c.encodeIfPresent(defaultPriority, forKey: .defaultPriority)
+        try c.encodeIfPresent(defaultRepeating, forKey: .defaultRepeating)
+        try c.encodeIfPresent(defaultIsPrivate, forKey: .defaultIsPrivate)
+        try c.encodeIfPresent(defaultDueDate, forKey: .defaultDueDate)
+        try c.encodeIfPresent(defaultDueTime, forKey: .defaultDueTime)
+        try c.encodeIfPresent(mcpEnabled, forKey: .mcpEnabled)
+        try c.encodeIfPresent(mcpAccessLevel, forKey: .mcpAccessLevel)
+        try c.encodeIfPresent(aiAstridEnabled, forKey: .aiAstridEnabled)
+        try c.encodeIfPresent(preferredAiProvider, forKey: .preferredAiProvider)
+        try c.encodeIfPresent(fallbackAiProvider, forKey: .fallbackAiProvider)
+        try c.encodeIfPresent(githubRepositoryId, forKey: .githubRepositoryId)
+        try c.encodeIfPresent(aiAgentsEnabled, forKey: .aiAgentsEnabled)
+        try c.encodeIfPresent(aiAgentConfig, forKey: .aiAgentConfig)
+        try c.encodeIfPresent(aiAgentConfiguredBy, forKey: .aiAgentConfiguredBy)
+        try c.encodeIfPresent(copyCount, forKey: .copyCount)
+        try c.encodeIfPresent(createdAt, forKey: .createdAt)
+        try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try c.encodeIfPresent(description, forKey: .description)
+        try c.encodeIfPresent(tasks, forKey: .tasks)
+        try c.encodeIfPresent(taskCount, forKey: .taskCount)
+        try c.encodeIfPresent(isFavorite, forKey: .isFavorite)
+        try c.encodeIfPresent(favoriteOrder, forKey: .favoriteOrder)
+        try c.encodeIfPresent(isVirtual, forKey: .isVirtual)
+        try c.encodeIfPresent(virtualListType, forKey: .virtualListType)
+        try c.encodeIfPresent(sortBy, forKey: .sortBy)
+        try c.encodeIfPresent(manualSortOrder, forKey: .manualSortOrder)
+        try c.encodeIfPresent(showSubtasks, forKey: .showSubtasks)
+        try c.encodeIfPresent(supports, forKey: .supports)
+        try c.encodeIfPresent(backend, forKey: .backend)
+        try c.encodeIfPresent(followsDefaultView, forKey: .followsDefaultView)
+        try c.encodeIfPresent(filterCompletion, forKey: .filterCompletion)
+        try c.encodeIfPresent(filterDueDate, forKey: .filterDueDate)
+        try c.encodeIfPresent(filterAssignee, forKey: .filterAssignee)
+        try c.encodeIfPresent(filterAssignedBy, forKey: .filterAssignedBy)
+        try c.encodeIfPresent(filterRepeating, forKey: .filterRepeating)
+        try c.encodeIfPresent(filterPriority, forKey: .filterPriority)
+        try c.encodeIfPresent(filterInLists, forKey: .filterInLists)
+        try c.encodeIfPresent(filterHiddenStatuses, forKey: .filterHiddenStatuses)
+        try c.encodeIfPresent(projectId, forKey: .projectId)
+        try c.encodeIfPresent(listType, forKey: .listType)
+        try c.encodeIfPresent(statusRole, forKey: .statusRole)
+        try c.encodeIfPresent(statusOrder, forKey: .statusOrder)
+        try c.encodeIfPresent(statusDescription, forKey: .statusDescription)
+        try c.encodeIfPresent(statusCompleted, forKey: .statusCompleted)
+        try c.encodeIfPresent(recentlyCompletedWindow, forKey: .recentlyCompletedWindow)
+        try c.encodeIfPresent(boardStates, forKey: .boardStates)
+
+        guard !otherFilters.isEmpty else { return }
+        var named = encoder.container(keyedBy: FilterName.self)
+        for (name, value) in otherFilters { try named.encode(value, forKey: FilterName(stringValue: name)) }
     }
 }
 
