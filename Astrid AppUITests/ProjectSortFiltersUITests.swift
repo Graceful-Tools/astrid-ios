@@ -70,4 +70,47 @@ final class ProjectSortFiltersUITests: XCTestCase {
         app.buttons["projectSortFilters.done"].firstMatch.tap()
         XCTAssertTrue(text("Quiet web task").waitForExistence(timeout: 5), "Clear did not bring the tasks back")
     }
+
+    /// ADEV-1451: Board State is a row of a project's sheet too. The stand-in tasks have no status,
+    /// so they are all in Inbox: unticking it hides them, and the menu stays open for a second pick.
+    @MainActor
+    func test_ADEV1451_hidingABoardStateInTheProjectsSheetHidesItsTasks() throws {
+        app = UITestLaunch.makeApp(offline: true)
+        app.launchArguments += [UITestLaunch.projectBoardArgument, UITestLaunch.projectFiltersArgument]
+        app.launch()
+        let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
+        if local.waitForExistence(timeout: 10) { local.tap() }
+        let sort = app.buttons["projectView.sort"].firstMatch
+        XCTAssertTrue(sort.waitForExistence(timeout: 20), "no sort button in the project's header")
+        app.buttons["taskList.viewModeRotator"].firstMatch.tap()
+        XCTAssertTrue(text("Quiet web task").waitForExistence(timeout: 10), "the project drew no tasks")
+
+        sort.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sortFilter.filterPriority"].firstMatch.waitForExistence(timeout: 5))
+        let state = app.descendants(matching: .any)["boardStateFilter"].firstMatch
+        for _ in 0..<3 where !(state.exists && state.isHittable) { app.swipeUp() }
+        XCTAssertTrue(state.waitForExistence(timeout: 5), "no Board State in the project's sheet")
+        state.tap()
+        let inbox = app.buttons["Ideas/Inbox"].firstMatch, ready = app.buttons["Ready"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: 5), "Inbox is not among the board states")
+        inbox.tap()
+        attach("ADEV-1451 Inbox unticked")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(ready.exists && ready.isHittable, "the menu closed after one pick")
+
+        // A tap outside closes the menu.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+        let done = app.buttons["projectSortFilters.done"].firstMatch
+        if done.waitForExistence(timeout: 5) { done.tap() }
+        XCTAssertTrue(UITestLaunch.waitForDisappearance(text("Quiet web task")), "hiding Inbox hid nothing")
+        attach("ADEV-1451 Inbox hidden")
+
+        sort.tap()
+        let clear = app.buttons["projectSortFilters.clear"].firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["sortFilter.filterPriority"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !(clear.exists && clear.isHittable) { app.swipeUp() }
+        clear.tap()
+        app.buttons["projectSortFilters.done"].firstMatch.tap()
+        XCTAssertTrue(text("Quiet web task").waitForExistence(timeout: 5), "Clear did not show the state again")
+    }
 }
