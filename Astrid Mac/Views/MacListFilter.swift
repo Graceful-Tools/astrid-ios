@@ -6,7 +6,6 @@
 //  as iOS/web. Pure + testable; the sheet is just presentation over this.
 
 #if os(macOS)
-import AstridCore
 import Foundation
 
 enum MacListFilter {
@@ -22,8 +21,8 @@ enum MacListFilter {
     // contract), same order, same keys, so both apps read identically in every language. Mac once
     // invented its own wording ("Show", "Active only", "Any priority") and then kept a copy of iOS's
     // table; neither app keeps a table now.
-    private static func options(_ field: ListSortFilterChoices.Field, policyStated: Bool = false) -> [Option] {
-        ListSortFilterChoices.choices(field, for: ListFilterSettings(id: ""), policyStated: policyStated)
+    private static func options(_ field: SortFilterField, policyStated: Bool = false) -> [Option] {
+        ListSortFilterChoices.choices(field, for: TaskList(id: "", name: ""), policyStated: policyStated)
             .map { Option($0.value, $0.label) }
     }
 

@@ -11,22 +11,18 @@ import Foundation
 
 enum ListViewFilters {
 
-    /// The filters both views apply: priority, due date, assignee, assigned-by, repeating, in
-    /// lists and board state (ADEV-993: the core hides those states' cards on the board too). A
-    /// missing value and each filter's "everything" value mean off.
+    /// The filters both views apply: every one but completion, board state included (ADEV-993: the
+    /// core hides those states' cards on the board too).
     static func hidesTasksOnBoard(_ list: TaskList) -> Bool {
-        isOn(list.filterPriority, off: "all")
-            || isOn(list.filterDueDate, off: "all")
-            || isOn(list.filterAssignee, off: "all")
-            || isOn(list.filterAssignedBy, off: "all")
-            || isOn(list.filterRepeating, off: "all")
-            || isOn(list.filterInLists, off: "dont_filter")
-            || !ListStatusFilter.hidden(in: list).isEmpty
+        var list = list
+        list.filterCompletion = nil
+        return hidesTasksInList(list)
     }
 
-    /// The list view also hides by completion.
+    /// The list view also hides by completion. Which filters are on is the core's answer, for a
+    /// list and a project's saved view alike (ADEV-1451).
     static func hidesTasksInList(_ list: TaskList) -> Bool {
-        hidesTasksOnBoard(list) || isOn(list.filterCompletion, off: "default")
+        ListSortFilterChoices.isFiltered(list)
     }
 
     /// Which applies to the view on screen.

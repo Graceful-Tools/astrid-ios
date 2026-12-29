@@ -28,11 +28,10 @@ final class ListStatusFilterTests: XCTestCase {
         [task("ideas"), task("ready", role: "ready"), task("doing", role: "doing"),
          task("waiting", role: "waiting"), task("done", role: "doing", completed: true)]
     }
-    private let columns = ListStatusFilter.columns()
 
     /// Hide every column but `shown` — what unticking the rest in the picker leaves.
     private func showOnly(_ shown: [String]) -> [String] {
-        columns.map(\.id).filter { !shown.contains($0) }
+        ["__inbox__", "ready", "doing", "waiting", "__done__"].filter { !shown.contains($0) }
     }
 
     private func list(hiding hidden: [String], completion: String = "all") -> TaskList {
@@ -55,14 +54,14 @@ final class ListStatusFilterTests: XCTestCase {
     /// Done can show.
     func testADEV993_theCoreShowsOnlyThePickedStates() async throws {
         let session = try CoreSearchFixture.session(seeding: all)
-        let waitingAndIdeas = await rows(list(hiding: showOnly(["waiting", ListStatusFilter.inboxColumnId])),
+        let waitingAndIdeas = await rows(list(hiding: showOnly(["waiting", "__inbox__"])),
                                          session: session)
         XCTAssertEqual(waitingAndIdeas, ["ideas", "waiting"], "Waiting and Ideas")
-        let onlyDone = await rows(list(hiding: showOnly([ListStatusFilter.doneColumnId])), session: session)
+        let onlyDone = await rows(list(hiding: showOnly(["__done__"])), session: session)
         XCTAssertEqual(onlyDone, ["done"], "a completed task is Done whatever its role")
         let everything = await rows(list(hiding: []), session: session)
         XCTAssertEqual(everything, ["ideas", "ready", "doing", "waiting", "done"])
-        let narrowed = await rows(list(hiding: showOnly([ListStatusFilter.doneColumnId]), completion: "incomplete"),
+        let narrowed = await rows(list(hiding: showOnly(["__done__"]), completion: "incomplete"),
                                   session: session)
         XCTAssertEqual(narrowed, [], "only Done, but the list hides completed tasks: nothing")
     }
@@ -122,8 +121,6 @@ final class ListStatusFilterTests: XCTestCase {
         let json = #"{"id":"l1","name":"Work","filterHiddenStatuses":"waiting, __done__,,"}"#
         let list = try JSONDecoder().decode(TaskList.self, from: Data(json.utf8))
         XCTAssertEqual(list.filterHiddenStatuses, "waiting, __done__,,")
-        XCTAssertEqual(ListStatusFilter.hidden(in: list), ["waiting", "__done__"])
-        XCTAssertEqual(ListStatusFilter.hidden(in: TaskList(id: "l2", name: "Home")), [])
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(list)) as? [String: Any]
         XCTAssertEqual(encoded?["filterHiddenStatuses"] as? String, "waiting, __done__,,",
                        "the list handed to the core carries it")
@@ -154,16 +151,7 @@ final class ListStatusFilterTests: XCTestCase {
         XCTAssertEqual(ListStatusFilterDeviceValues(defaults: defaults, userId: nil).takeMoves(lists: lists), [:])
     }
 
-    // MARK: - The choices
-
-    /// Unticking the last state shown is an empty selection, and an empty selection is all.
-    func testADEV969_anEmptySelectionIsAllStates() {
-        var hidden: [String] = []
-        for column in columns { hidden = ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns) }
-        XCTAssertEqual(hidden, [], "unticking everything shows everything, never an empty list")
-        XCTAssertEqual(ListStatusFilter.toggle("waiting", hidden: [], columns: columns), ["waiting"])
-        XCTAssertEqual(ListStatusFilter.toggle("waiting", hidden: ["waiting", "doing"], columns: columns), ["doing"])
-    }
+    // MARK: - The stored value (the picker's choices are `SortFilterRowsTests`, ADEV-1451)
 
     /// The stored value is web's: comma-separated hidden ids, nil for none; junk hides nothing.
     func testADEV969_theStoredValueIsWebs() {
@@ -171,30 +159,6 @@ final class ListStatusFilterTests: XCTestCase {
         XCTAssertNil(ListStatusFilter.format([]))
         XCTAssertEqual(ListStatusFilter.parse("waiting, __done__,,"), ["waiting", "__done__"])
         XCTAssertEqual(ListStatusFilter.parse(nil), [])
-        XCTAssertEqual(ListStatusFilter.inboxColumnId, "__inbox__")
-        XCTAssertEqual(ListStatusFilter.doneColumnId, "__done__")
-    }
-
-    func testADEV969_theChoicesAreTheBoardsColumnsInTheBoardsWords() {
-        XCTAssertEqual(columns.map(\.id), ["__inbox__", "ready", "doing", "waiting", "__done__"])
-        XCTAssertEqual(columns.map(\.name), ["board.status.inbox", "board.status.ready", "board.status.doing",
-                                             "board.status.waiting", "board.status.done"]
-            .map { NSLocalizedString($0, comment: "") })
-        let board = ListStatusFilter.columns(customStates: [
-            ProjectCustomState(role: "waiting", name: "Blocked"),
-            ProjectCustomState(role: "custom-review", name: "Review", order: 5),
-        ])
-        XCTAssertEqual(board.map(\.id), ["__inbox__", "ready", "doing", "waiting", "custom-review", "__done__"])
-        XCTAssertEqual(board.first { $0.id == "waiting" }?.name, "Blocked", "a board's rename wins")
-    }
-
-    func testADEV969_theSummarySaysWhatIsShown() {
-        XCTAssertEqual(ListStatusFilter.summary(hidden: [], columns: columns),
-                       NSLocalizedString("lists.board_state.all", comment: ""))
-        XCTAssertEqual(ListStatusFilter.summary(hidden: showOnly(["waiting"]), columns: columns),
-                       NSLocalizedString("board.status.waiting", comment: ""))
-        XCTAssertEqual(ListStatusFilter.summary(hidden: showOnly(["waiting", "__inbox__"]), columns: columns),
-                       String(format: NSLocalizedString("lists.board_state.shown", comment: ""), 2, 5))
     }
 
     // MARK: - The filter button
