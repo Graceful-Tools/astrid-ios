@@ -1309,7 +1309,7 @@ struct CommentRowViewEnhanced: View {
                     }
                 }
                 .pickerSheetGround()
-                .presentationDetents([.medium])
+                .keyboardAwareModal(detents: [.medium])
             }
         }
     }

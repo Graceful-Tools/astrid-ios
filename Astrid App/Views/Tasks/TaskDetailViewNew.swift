@@ -594,6 +594,7 @@ struct TaskDetailViewNew: View {
                     )
                         .sheet(isPresented: $showingDecisionComposer) {
                             DecisionComposerView { md, to in _Concurrency.Task { await addDecision(md, to: to) } }
+                                .keyboardAwareModal()
                         }
                   }
                         .frame(height: hideCommentBar ? 0 : nil)

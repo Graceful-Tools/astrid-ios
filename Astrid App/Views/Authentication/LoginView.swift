@@ -200,7 +200,7 @@ struct LoginView: View {
             #endif
             .sheet(isPresented: $showServerPicker) {
                 ServerPickerSheet { showServerPicker = false }
-                    .presentationDetents([.medium])
+                    .keyboardAwareModal(detents: [.medium], fitsContent: true)
                     .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showPasskeyEmailSheet) {
@@ -219,7 +219,7 @@ struct LoginView: View {
                         _Concurrency.Task { await signInWithPasskey() }
                     }
                 )
-                .presentationDetents([.height(380)])
+                .keyboardAwareModal(detents: [.height(380)], fitsContent: true)
                 .presentationDragIndicator(.visible)
             }
             // Ask the connected deployment who it is. /api/v1/capabilities is

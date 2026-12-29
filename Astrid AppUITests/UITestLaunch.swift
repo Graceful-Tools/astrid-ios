@@ -462,6 +462,42 @@ enum UITestLaunch {
         return isThere()
     }
 
+    /// An app on the stand-in project's board with no account, and the move-to-Waiting prompt open on
+    /// its "Waiting on…" side: Project task 1, moved to Waiting from its card's quick changer
+    /// (ADEV-1449, ADEV-1446).
+    @MainActor
+    static func openWaitingPrompt(_ orientation: UIDeviceOrientation) throws -> XCUIApplication {
+        XCUIDevice.shared.orientation = orientation
+        let app = makeApp(offline: true)
+        app.launchArguments += [projectBoardArgument, projectTasksArgument, "board"] + onScreenKeyboardArguments
+        app.launch()
+        let local = app.buttons[useWithoutAccountIdentifier]
+        if local.waitForExistence(timeout: 10) { local.tap() }
+        let title = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                                                         taskRowIdentifier, "Project task 1")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "the project never drew its tasks")
+        Thread.sleep(forTimeInterval: 2)
+        // The board can rest on Waiting, with the card's column under the messages beside it.
+        let messages = app.buttons["messages.togglePane"], menu = app.buttons["taskList.menu"].firstMatch
+        XCTAssertTrue(messages.waitForExistence(timeout: 5) && menu.exists, "no board header")
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.6))
+        for _ in 0..<3 where title.frame.midX > messages.frame.minX {
+            origin.withOffset(CGVector(dx: messages.frame.minX - 40, dy: 0))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: menu.frame.minX + 40, dy: 0)))
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        let control = app.buttons.matching(identifier: taskRowIdentifier).allElementsBoundByIndex
+            .first { abs($0.frame.midY - title.frame.midY) < 30 && $0.frame.maxX <= title.frame.minX }
+        tapCenter(try XCTUnwrap(control, "the card has no leading control beside its title"))
+        let waiting = app.buttons["projectState.waiting"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5), "the quick changer has no Waiting")
+        waiting.tap()
+        let mode = app.segmentedControls["waiting.prompt.mode"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 10), "the prompt did not open")
+        mode.buttons.element(boundBy: 1).tap()
+        return app
+    }
+
     /// Put the keyboard away the way a person can: Return in an empty quick add drops its focus
     /// (`QuickAddTaskView`). Swiping does not — and on the way back from a task, quick add takes
     /// focus again and the keyboard rises over the bottom of the list, where a task created a

@@ -68,7 +68,7 @@ struct SignInPromptView: View {
                     _Concurrency.Task { await signInWithPasskey() }
                 }
             )
-            .presentationDetents([.height(380)])
+            .keyboardAwareModal(detents: [.height(380)], fitsContent: true)
             .presentationDragIndicator(.visible)
         }
     }

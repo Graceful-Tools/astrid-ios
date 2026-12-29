@@ -138,6 +138,33 @@ enum iPadPaneLayout {
         return max(window.maxY - keyboardFrame.minY, windowBottomInset)
     }
 
+    /// The smallest a modal is made to clear the keyboard. Under this (a short Stage Manager window)
+    /// there is no room to stand in, and UIKit places the modal as it always has.
+    private static let smallestModalHeight: CGFloat = 200
+
+    /// The tallest a modal may be over the keyboard as it is now, or nil in a window with no room for
+    /// one (ADEV-1446). With no docked keyboard that is the window, taller than any form sheet.
+    /// UIKit moves a form sheet to the middle of the room above the keyboard, but only one that fits
+    /// there: a taller one keeps its height and runs behind the keys. The same gap is left under the
+    /// sheet as the status bar takes above it, so it stands in the middle.
+    ///
+    /// `keyboardRoom` is `keyboardBottomRoom`, which is the window's own bottom inset for a floating
+    /// or missing keyboard.
+    static func modalHeightAboveKeyboard(windowHeight: CGFloat, topInset: CGFloat,
+                                         keyboardRoom: CGFloat) -> CGFloat? {
+        let height = windowHeight - keyboardRoom - 2 * topInset
+        return height >= smallestModalHeight ? height : nil
+    }
+
+    /// The content of a form sheet with room to spare: iPadOS makes the sheet 660 tall, and adds the
+    /// home indicator's 20 under the content (measured, 27.2).
+    private static let formSheetHeight: CGFloat = 640
+
+    /// How tall a full form is: a form sheet's own height, or what `modalHeightAboveKeyboard` leaves.
+    static func formSheetHeight(limit: CGFloat?) -> CGFloat {
+        min(formSheetHeight, limit ?? formSheetHeight)
+    }
+
     /// What a left-to-right swipe on the list reveals (ADEV-967). The list picker, wherever it is
     /// out of sight: the drawer where it has no pane, or the hidden 3-column pane. In 2-column
     /// landscape with a task open the swipe closes the task instead, as it always has there.

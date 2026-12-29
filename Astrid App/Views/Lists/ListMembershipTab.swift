@@ -551,6 +551,7 @@ struct ListMembershipTab: View {
                 showRolePicker: true,
                 autoDismiss: true
             )
+            .keyboardAwareModal()
         }
     }
 
