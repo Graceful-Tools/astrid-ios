@@ -2150,3 +2150,7 @@
 "lists.board_state.all" = "Todos os estados";
 "lists.board_state.shown" = "%1$d de %2$d estados";
 "lists.board_state.show_all" = "Mostrar todos os estados";
+"notification_bell.from.assigned" = "Atribuída por %1$@";
+"notification_bell.from.commented" = "Comentário de %1$@";
+"notification_bell.from.mentioned" = "%1$@ mencionou você";
+"notification_bell.from.replied" = "Resposta de %1$@";

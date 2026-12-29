@@ -194,9 +194,10 @@ struct NotificationRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing4) {
-            Text(NotificationsWording.kind(item.kind))
+            Text(verbatim: NotificationsWording.headline(item))
                 .fontWeight(.medium)
                 .foregroundColor(palette.textPrimary)
+                .multilineTextAlignment(.leading)
             Text(verbatim: NotificationsWording.task(item))
                 .foregroundColor(palette.textMuted)
                 .lineLimit(2)

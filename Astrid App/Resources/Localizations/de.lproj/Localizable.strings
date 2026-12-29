@@ -2150,3 +2150,7 @@
 "lists.board_state.all" = "Alle Status";
 "lists.board_state.shown" = "%1$d von %2$d Status";
 "lists.board_state.show_all" = "Alle Status anzeigen";
+"notification_bell.from.assigned" = "Zugewiesen von %1$@";
+"notification_bell.from.commented" = "Kommentar von %1$@";
+"notification_bell.from.mentioned" = "%1$@ hat dich erwähnt";
+"notification_bell.from.replied" = "Antwort von %1$@";
