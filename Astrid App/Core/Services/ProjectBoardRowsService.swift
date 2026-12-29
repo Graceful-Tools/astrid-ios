@@ -33,57 +33,42 @@ final class ProjectBoardRowsService: ObservableObject {
         let fromCache: Bool
     }
 
-    /// The person's project view as the server keeps it (ADEV-766): each field nil when unset. Saved
-    /// beside the rows so every device opens the project the same way.
+    /// The person's project view as the server keeps it (ADEV-766): a field it leaves out is unset.
+    /// Saved beside the rows so every device opens the project the same way. Every text field is
+    /// kept under the server's own name, so a filter added there needs nothing here (ADEV-1451).
     nonisolated struct ProjectView: Equatable, Decodable, Sendable {
-        var viewMode: String?
-        var sortBy: String?
-        var filterPriority: String?
-        var filterAssignee: String?
-        var filterDueDate: String?
-        var filterCompletion: String?
-        var filterRepeating: String?
-        var filterAssignedBy: String?
-        var filterInLists: String?
-        var defaultListId: String?
+        private(set) var fields: [SortFilterField: String] = [:]
 
         init(viewMode: String? = nil, sortBy: String? = nil) {
-            self.viewMode = viewMode
-            self.sortBy = sortBy
+            self[.viewMode] = viewMode
+            self[.sortBy] = sortBy
+        }
+
+        init(from decoder: Decoder) throws {
+            for (name, value) in try decoder.singleValueContainer().decode([String: JSONValue].self) {
+                if case .string(let text) = value { self[SortFilterField(rawValue: name)] = text }
+            }
+        }
+
+        subscript(field: SortFilterField) -> String? {
+            get { fields[field] }
+            set { fields[field] = newValue }
+        }
+
+        var viewMode: String? { self[.viewMode] }
+        var sortBy: String? { self[.sortBy] }
+        var defaultListId: String? {
+            get { self[.defaultListId] }
+            set { self[.defaultListId] = newValue }
         }
 
         /// This view with `patch` written over it.
-        func applying(_ patch: ViewPatch) -> ProjectView {
+        func applying(_ patch: SortFilterPatch) -> ProjectView {
             var view = self
-            for (field, value) in patch { view[keyPath: field.path] = value }
+            for (field, value) in patch { view[field] = value }
             return view
         }
     }
-
-    /// One field of the project view, as the server names it (ADEV-1440).
-    nonisolated enum ViewField: String, Sendable {
-        case viewMode, sortBy, defaultListId
-        case filterPriority, filterAssignee, filterDueDate, filterCompletion
-        case filterRepeating, filterAssignedBy, filterInLists
-
-        var path: WritableKeyPath<ProjectView, String?> {
-            switch self {
-            case .viewMode: return \.viewMode
-            case .sortBy: return \.sortBy
-            case .defaultListId: return \.defaultListId
-            case .filterPriority: return \.filterPriority
-            case .filterAssignee: return \.filterAssignee
-            case .filterDueDate: return \.filterDueDate
-            case .filterCompletion: return \.filterCompletion
-            case .filterRepeating: return \.filterRepeating
-            case .filterAssignedBy: return \.filterAssignedBy
-            case .filterInLists: return \.filterInLists
-            }
-        }
-    }
-
-    /// The fields one save writes; nil clears one, and a field left out stays as saved.
-    typealias ViewPatch = [ViewField: String?]
 
     /// Each project's last answer. A missing key means not loaded yet.
     @Published private(set) var answers: [String: Answer] = [:]
@@ -93,14 +78,11 @@ final class ProjectBoardRowsService: ObservableObject {
     /// The project whose last save failed, so its board can show the error.
     @Published var saveFailed: String?
 
-    /// What each project's Sort & Filters offers (ADEV-1440); a missing key means not asked yet.
-    @Published private(set) var filterChoices: [String: [ListSortFilterChoices.Field: [ListSortFilterChoices.Choice]]] = [:]
-
     /// Each project's view as the server last had it, and the changes not saved yet, oldest first
     /// (ADEV-1440). `views` is the one with the other written over it, so an answer or a refusal
     /// about one change never undoes another.
     private var confirmedViews: [String: ProjectView] = [:]
-    private var pendingPatches: [String: [(id: UUID, patch: ViewPatch)]] = [:]
+    private var pendingPatches: [String: [(id: UUID, patch: SortFilterPatch)]] = [:]
     /// Each project's last view save: the next waits for it, so they reach the server in order.
     private var viewSaves: [String: _Concurrency.Task<Void, Never>] = [:]
     /// How many view saves each project has finished, to tell an answer asked for before one.
@@ -159,7 +141,7 @@ final class ProjectBoardRowsService: ObservableObject {
     func defaultListId(projectId: String) -> String? { views[projectId]?.defaultListId }
 
     /// The project view's saved list filter (`list:<id>`), for where a new task goes.
-    func filterInLists(projectId: String) -> String? { views[projectId]?.filterInLists }
+    func filterInLists(projectId: String) -> String? { views[projectId]?[.filterInLists] }
 
     func saveDefaultList(_ listId: String, projectId: String) async {
         await saveView([.defaultListId: listId], projectId: projectId)
@@ -180,36 +162,34 @@ final class ProjectBoardRowsService: ObservableObject {
         ProjectViewRule.savedView(views[projectId], sortBy: sortBy)
     }
 
-    /// Save one of the form's fields. A filter set to its "off" value is cleared, which is how web
-    /// saves it; the sort is saved as chosen, because each screen's default sort differs.
-    func save(_ field: ListSortFilterChoices.Field, _ value: String, projectId: String) async {
-        guard let viewField = ViewField(rawValue: field.rawValue) else { return }
-        let off = field != .sortBy && value == SortFilterValues.off(field)
-        await saveView([viewField: off ? nil : value], projectId: projectId)
+    /// The rows of the project's Sort & Filters, set as the view is saved now (ADEV-1451). `lists`
+    /// and `projects` are the ones the person can see.
+    func sortFilterRows(projectId: String, lists: [TaskList], projects: [Project], wide: Bool) -> [ListSortFilterChoices.Row] {
+        let rowIds = Set(rowIds(projectId: projectId))
+        return ListSortFilterChoices.projectRows(
+            projectId: projectId, savedListIds: answers[projectId]?.savedListIds,
+            view: savedView(projectId: projectId, sortBy: sortBy(projectId: projectId)),
+            lists: lists, projects: projects,
+            people: ListMemberService.people(on: lists.filter { rowIds.contains($0.id) }), wide: wide)
     }
 
-    /// Clear every filter in one write, and the sort unless `keepingSort`.
+    /// Save one of the form's fields; nil clears it. A filter set to its "off" value is cleared too,
+    /// which is how web saves it; the sort is saved as chosen, because each screen's default sort
+    /// differs.
+    func save(_ field: SortFilterField, _ value: String?, projectId: String) async {
+        let off = field != .sortBy && value == field.off
+        await saveView([field: off ? nil : value], projectId: projectId)
+    }
+
+    /// Clear every filter in one write, one this build has no name for included, and the sort unless
+    /// `keepingSort`.
     func clearFilters(projectId: String, keepingSort: Bool) async {
-        var patch: ViewPatch = [:]
-        for field in ListSortFilterChoices.Field.allCases where !(keepingSort && field == .sortBy) {
-            guard let viewField = ViewField(rawValue: field.rawValue) else { continue }
-            patch.updateValue(nil, forKey: viewField)
+        let saved = (views[projectId]?.fields.keys).map(Array.init) ?? []
+        var patch: SortFilterPatch = [:]
+        for field in SortFilterField.onAList + saved.filter(\.isFilter) where !(keepingSort && field == .sortBy) {
+            patch.updateValue(nil, forKey: field)
         }
         await saveView(patch, projectId: projectId)
-    }
-
-    /// Ask the core what the project's Sort & Filters offers. It reads its cache, so this answers
-    /// offline too.
-    func loadFilterChoices(projectId: String, wide: Bool) async {
-        var command = CoreCommand(kind: "projectViewFilterOptions")
-        command.set("projectId", projectId)
-        command.set("wide", wide)
-        do {
-            let answer = try await AppCore.shared.session.run(command, as: ListFilterOptions.self)
-            filterChoices[projectId] = ListSortFilterChoices.projectChoices(answer)
-        } catch {
-            AppLog.debug("❌ [ProjectBoardRows] filter options failed: \((error as NSError).localizedDescription)")
-        }
     }
 
     /// Read the rows. Failure leaves what was there.
@@ -279,7 +259,7 @@ final class ProjectBoardRowsService: ObservableObject {
     /// Save part of the project view (ADEV-766): shows it at once, sends only `patch` as the core's
     /// `view` patch so the rows are left alone, and drops the patch if the save fails. One save at a
     /// time per project, in the order the changes were made.
-    private func saveView(_ patch: ViewPatch, projectId: String) async {
+    private func saveView(_ patch: SortFilterPatch, projectId: String) async {
         let id = UUID()
         pendingPatches[projectId, default: []].append((id, patch))
         showView(projectId)
@@ -295,7 +275,7 @@ final class ProjectBoardRowsService: ObservableObject {
         await save.value
     }
 
-    private func sendView(_ patch: ViewPatch, id: UUID, projectId: String) async {
+    private func sendView(_ patch: SortFilterPatch, id: UUID, projectId: String) async {
         let generation = self.generation
         var command = CoreCommand(kind: "saveProjectBoardRows")
         command.set("projectId", projectId)
@@ -348,7 +328,15 @@ final class ProjectBoardRowsService: ObservableObject {
         pendingPatches = [:]
         viewSaves = [:]
         generation += 1
-        filterChoices = [:]
         saveFailed = nil
     }
+}
+
+/// The fields of a project view that are not a form's.
+nonisolated extension SortFilterField {
+    static let viewMode = Self(rawValue: "viewMode")
+    static let defaultListId = Self(rawValue: "defaultListId")
+
+    /// Whether it narrows the view, by the server's naming.
+    var isFilter: Bool { rawValue.hasPrefix("filter") }
 }

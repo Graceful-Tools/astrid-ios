@@ -33,6 +33,38 @@ final class MacProjectSortFiltersTests: XCTestCase {
         XCTAssertNil(unfiltered.board.keeps, "no filter draws every card")
     }
 
+    /// Board State on the Mac (ADEV-1451): a list and a project offer it as one row, with the
+    /// board's own columns, and a lane drops the cards of a state the project hides.
+    func testAListAndAProjectOfferBoardStateAndALaneFollowsIt_ADEV1451() throws {
+        let projects = [Project(id: "p", name: "P", customStates: [ProjectCustomState(role: "custom-qa", name: "QA")])]
+        let saved = ProjectBoardRowsService.ProjectView().applying([.filterHiddenStatuses: "custom-qa"])
+        let view = ProjectViewRule.savedView(saved, sortBy: ProjectViewRule.listSort)
+        var hiding = list("web")
+        hiding.filterHiddenStatuses = "custom-qa"
+        let ofAProject = ListSortFilterChoices.projectRows(
+            projectId: "p", savedListIds: nil, view: view, lists: [list("web"), list("ios")],
+            projects: projects, people: [], wide: true)
+        let ofAList = ListSortFilterChoices.listRows(
+            hiding, lists: [], projects: projects, people: [], policyStated: false)
+        XCTAssertEqual(ofAProject.map(\.field), ofAList.map(\.field), "one set of rows, in one order")
+        for rows in [ofAProject, ofAList] {
+            let row = try XCTUnwrap(rows.first { $0.field == .filterHiddenStatuses })
+            guard case .multi(let states) = row.control else { return XCTFail("Board state is a multi-select") }
+            let qa = try XCTUnwrap(states.toggles.first { $0.id == "custom-qa" })
+            XCTAssertEqual(qa.label, "QA")
+            XCTAssertFalse(qa.isShown)
+            XCTAssertNil(qa.value, "showing the only hidden state shows everything")
+        }
+
+        var checking = Task(id: "checking", title: "checking"), idea = Task(id: "idea", title: "idea")
+        checking.statusRole = "custom-qa"
+        checking.listIds = ["web"]
+        idea.listIds = ["web"]
+        XCTAssertEqual(ProjectViewRule.laneKeeps(
+            projectId: "p", listId: "web", view: view, lists: [list("web"), list("ios")],
+            tasks: [checking, idea], currentUserId: "me", now: Date()), ["idea"])
+    }
+
     /// List Settings and the project draw one set of rows.
     func testTheListAndTheProjectShareTheFilterRows_ADEV1440() throws {
         for file in ["MacFilterSheet", "MacProjectSortFilters"] {

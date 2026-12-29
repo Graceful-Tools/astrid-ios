@@ -593,7 +593,7 @@ struct TaskDetailViewNew: View {
                         handBack: .init(taskId: task.id, post: submitCommentFromRichInput) { task = $0; editedAssigneeId = $0.assigneeId } // ADEV-360
                     )
                         .sheet(isPresented: $showingDecisionComposer) {
-                            DecisionComposerView { md, to in _Concurrency.Task { await addDecision(md, to: to) } }
+                            DecisionComposerView { md, to in _Concurrency.Task { await addDecision(md, to: to) } }.keyboardAwareModal()
                         }
                   }
                         .frame(height: hideCommentBar ? 0 : nil)

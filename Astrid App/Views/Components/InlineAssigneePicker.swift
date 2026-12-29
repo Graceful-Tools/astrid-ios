@@ -173,7 +173,7 @@ struct InlineAssigneePicker: View {
             PickerSheet(title: label, onClose: { isEditing = false }) {
                 editor.padding(Theme.spacing16)
             }
-            .presentationDetents([.medium, .large])
+            .keyboardAwareModal(detents: [.medium, .large])
         }
         .task { await fetchAgents() }
         .task { await fetchPeople() }

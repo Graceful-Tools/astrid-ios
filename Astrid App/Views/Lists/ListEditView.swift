@@ -186,7 +186,7 @@ struct ListEditView: View {
                     showRolePicker: true,
                     autoDismiss: false // We handle dismiss in onAdd
                 )
-                .presentationDetents([.large])
+                .keyboardAwareModal(detents: [.large])
             }
         }
     }

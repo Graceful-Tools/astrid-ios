@@ -58,6 +58,7 @@ struct UserProfileView: View {
                     EditProfileView(accountData: accountData)
                         .environmentObject(authManager)
                 }
+                .keyboardAwareModal()
             }
         }
         .swipeToDismiss()

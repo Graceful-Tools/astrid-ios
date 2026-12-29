@@ -1,9 +1,9 @@
 //  MacProjectSortFilters.swift
 //  Astrid for Mac — a project's filters (ADEV-1440), beside its sort menu in the title bar where My
-//  Tasks has its filter button. The rows are List Settings' own (`MacSortFilterRows`); what they
-//  offer is the core's `projectViewFilterOptions`, and each change is saved on the person's project
-//  view through `ProjectBoardRowsService`, as iPhone and iPad's sheet saves it. Board State is a
-//  list's own field and a project's view has none.
+//  Tasks has its filter button. The rows are List Settings' own (`MacSortFilterRows`), Board State
+//  included (ADEV-1451); what they offer is the core's `projectViewFilterOptions`, and each change
+//  is saved on the person's project view through `ProjectBoardRowsService`, as iPhone and iPad's
+//  sheet saves it.
 
 #if os(macOS)
 import SwiftUI
@@ -39,26 +39,26 @@ struct MacProjectSortFilters: View {
 
     @Environment(\.dismiss) private var dismiss; @ThemedPalette private var palette
     @StateObject private var rows = ProjectBoardRowsService.shared
+    // What the rows name: the project's lists and people, and its board's columns.
     @StateObject private var listService = ListService.shared
+    @StateObject private var projectService = ProjectService.shared
 
-    private var values: SortFilterValues {
-        SortFilterValues(rows.savedView(projectId: projectId, sortBy: rows.sortBy(projectId: projectId)))
-    }
-
-    private var people: [User] {
-        let rowIds = Set(rows.rowIds(projectId: projectId))
-        return ListMemberService.people(on: listService.lists.filter { rowIds.contains($0.id) })
+    private var isFiltered: Bool {
+        ListViewFilters.hidesTasksInList(
+            rows.savedView(projectId: projectId, sortBy: rows.sortBy(projectId: projectId)))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AstridTokens.Space.s16) {
-            Text(verbatim: ProjectService.shared.project(id: projectId)?.name ?? "")
+            Text(verbatim: projectService.project(id: projectId)?.name ?? "")
                 .macFont(.headline).foregroundStyle(palette.textPrimary)
 
             MacFilterGrid {
-                MacSortFilterRows(values: Binding(get: { values }, set: { save($0) }),
-                                  choices: rows.filterChoices[projectId] ?? [:],
-                                  showsSort: false, showsInLists: true, members: people)
+                MacSortFilterRows(rows: rows.sortFilterRows(
+                    projectId: projectId, lists: listService.lists, projects: projectService.projects, wide: true),
+                    showsSort: false) { field, value in
+                    _Concurrency.Task { await rows.save(field, value, projectId: projectId) }
+                }
             }
 
             HStack {
@@ -66,7 +66,7 @@ struct MacProjectSortFilters: View {
                 Button(NSLocalizedString("mac.clear_filters", comment: "")) {
                     _Concurrency.Task { await rows.clearFilters(projectId: projectId, keepingSort: true) }
                 }
-                .disabled(!values.isFiltering)
+                .disabled(!isFiltered)
                 .accessibilityIdentifier("projectSortFilters.clear")
                 Spacer()
                 Button(NSLocalizedString("actions.done", comment: "")) { dismiss() }
@@ -78,13 +78,6 @@ struct MacProjectSortFilters: View {
             screenWidth: NSScreen.main?.visibleFrame.width ?? 1440))
         .background(palette.bgPrimary)
         .accessibilityIdentifier("projectSortFilters")
-    }
-
-    /// Each field that changed, as its own write.
-    private func save(_ next: SortFilterValues) {
-        for field in next.changes(from: values) {
-            _Concurrency.Task { await rows.save(field, next[field], projectId: projectId) }
-        }
     }
 }
 #endif

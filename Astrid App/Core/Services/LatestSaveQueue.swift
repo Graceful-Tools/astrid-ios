@@ -1,11 +1,11 @@
 //  LatestSaveQueue.swift
 //  Astrid — one save at a time, the latest change never lost (ADEV-1037).
 //
-//  List Settings' Sort & Filters tab sends every filter field on each change. It used to skip a
-//  save while one was in flight, so a second change made during the first save was never sent:
-//  the picker showed it, the server never had it. The queue runs one save at a time and, when
-//  changes arrive meanwhile, keeps only the newest and runs it once the current save finishes.
-//  Each save carries the whole state, so the newest supersedes anything submitted before it.
+//  List Settings' Sort & Filters tab used to skip a save while one was in flight, so a second
+//  change made during the first save was never sent: the picker showed it, the server never had it.
+//  The queue runs one save at a time and, when changes arrive meanwhile, keeps only the newest and
+//  runs it once the current save finishes. Each save carries everything not saved yet
+//  (`ListViewEditor`), so the newest supersedes anything submitted before it.
 
 import Foundation
 

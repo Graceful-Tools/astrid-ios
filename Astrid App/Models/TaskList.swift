@@ -72,7 +72,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     var filterInLists: String?
     /// The board states this person's view of the list hides (web ADEV-397, Apple ADEV-993): the
     /// hidden column ids, comma-separated, `__inbox__` and `__done__` among them; nil shows all.
-    /// The core filters by it; `ListStatusFilter` reads and writes it.
+    /// The core filters by it, and answers what its picker offers (`ListSortFilterChoices`).
     var filterHiddenStatuses: String?
 
     // ── Project status board (added 2026-05-12 for board parity) ─────

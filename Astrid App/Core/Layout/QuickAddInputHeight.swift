@@ -144,9 +144,13 @@ final class KeyboardLayoutObserver: ObservableObject {
         let inWindow = keyboardFrame.map { frame in
             window.map { $0.convert(frame, from: $0.screen.coordinateSpace) } ?? frame
         }
+        let bounds = window?.bounds ?? screen
+        let bottomInset = window?.safeAreaInsets.bottom ?? 0
         let room = iPadPaneLayout.keyboardBottomRoom(
-            keyboardFrame: inWindow, window: window?.bounds ?? screen, screen: screen,
-            windowBottomInset: window?.safeAreaInsets.bottom ?? 0)
+            keyboardFrame: inWindow, window: bounds, screen: screen, windowBottomInset: bottomInset)
+        let limit = iPadPaneLayout.modalHeightAboveKeyboard(
+            windowHeight: bounds.height, topInset: topSafeAreaInset, keyboardRoom: room)
+        ModalKeyboardRoom.shared.keyboardMoves(limit: limit)
         guard room != bottomRoom else { return }
         withAnimation(.easeOut(duration: duration ?? 0)) { bottomRoom = room }
     }

@@ -76,7 +76,7 @@ struct EditProjectSheet: View {
             .onAppear { nameFocused = true }
             .task(id: project.id) { await loadGoals() }
         }
-        .presentationDetents([.medium, .large])
+        .keyboardAwareModal(detents: [.medium, .large])
         .pickerSheetGround()
     }
     #else

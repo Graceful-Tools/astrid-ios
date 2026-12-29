@@ -50,7 +50,7 @@
       "what": "task details: the Blocked by row",
       "ios": ["Astrid App/Views/Tasks/TaskDetailBlockersRow.swift"],
       "mac": ["Astrid Mac/Views/MacTaskBlockersRow.swift"],
-      "platform": ["ADEV-1049: MacTaskBlockersRow takes isReadOnly and asks TaskBlockers.showsRow once its blockers load, as TaskDetailBlockersRow already did: a reader gets the chips without add or remove, and no row while there are none; the Mac catching up to iOS, nothing changes on iOS", "ADEV-1149: the iOS blocker search is a sheet and takes the theme's ground (pickerSheetGround); the Mac's is a popover, which macOS draws on its own material"]
+      "platform": ["ADEV-1049: MacTaskBlockersRow takes isReadOnly and asks TaskBlockers.showsRow once its blockers load, as TaskDetailBlockersRow already did: a reader gets the chips without add or remove, and no row while there are none; the Mac catching up to iOS, nothing changes on iOS", "ADEV-1149: the iOS blocker search is a sheet and takes the theme's ground (pickerSheetGround); the Mac's is a popover, which macOS draws on its own material", "ADEV-1446: the iOS blocker search is a sheet held above an iPad's on-screen keyboard (keyboardAwareModal); a Mac has no on-screen keyboard to clear"]
     },
     {
       "pattern": "detail-goal-signals-rows",

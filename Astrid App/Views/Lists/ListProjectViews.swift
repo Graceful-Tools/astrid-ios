@@ -110,7 +110,7 @@ struct NewListInProjectSheet: View {
             }
             .onAppear { focused = true }
         }
-        .presentationDetents([.medium])
+        .keyboardAwareModal(detents: [.medium])
         .pickerSheetGround()
     }
 
