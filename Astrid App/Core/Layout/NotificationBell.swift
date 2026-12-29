@@ -17,6 +17,15 @@ struct NotificationBell: View {
     @ObservedObject private var connection = ConnectionModeManager.shared
     @State private var isOpen = false
 
+    /// Below the bell, which sits at the top of the window. The Mac names the edge of the bell the
+    /// popover leaves from, iOS the edge of the popover its arrow is on (`QuickPickerGeometry`):
+    /// the Mac's `.bottom` on an iPad opened it above, in a strip 50pt tall.
+    #if os(macOS)
+    static let opensBelow: Edge = .bottom
+    #else
+    static let opensBelow: Edge = .top
+    #endif
+
     var body: some View {
         if NotificationsModel.isOffered(userId: auth.userId, isLocalOnly: connection.currentMode == .offlineOnly) {
             Button {
@@ -32,7 +41,7 @@ struct NotificationBell: View {
             #endif
             .accessibilityLabel(NotificationsWording.accessibilityLabel(unread: model.unreadCount))
             .accessibilityIdentifier("sidebar.notifications")
-            .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+            .popover(isPresented: $isOpen, arrowEdge: Self.opensBelow) {
                 NotificationListContent(model: model, onOpen: open)
                     // Read only where a popover becomes a sheet, which is the phone.
                     .presentationDetents([.medium, .large])
@@ -110,6 +119,8 @@ struct NotificationListContent: View {
         #else
         .presentationBackground(palette.surface)
         #endif
+        // A container, or its identifier replaces the ones inside it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notifications.list")
     }
 

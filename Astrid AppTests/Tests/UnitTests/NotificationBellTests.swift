@@ -176,6 +176,18 @@ final class NotificationBellTests: XCTestCase {
         XCTAssertFalse(NotificationsModel.isOffered(userId: "u1", isLocalOnly: true))
     }
 
+    /// The bell is at the top of the window, so the list goes below it. On iOS the edge is the
+    /// popover's own, the one its arrow is on.
+    func testADEV_1407ListOpensBelowTheBell() {
+        XCTAssertEqual(NotificationBell.opensBelow, .top)
+    }
+
+    func testADEV_1407StandInRowsAreForUITestsOnly() {
+        XCTAssertEqual(UITestSession.notificationsTaskId(arguments: ["-uiTesting", "-uiTestNotifications", "t1"]), "t1")
+        XCTAssertNil(UITestSession.notificationsTaskId(arguments: ["-uiTestNotifications", "t1"]))
+        XCTAssertNil(UITestSession.notificationsTaskId(arguments: ["-uiTesting", "-uiTestNotifications"]))
+    }
+
     // MARK: - What is drawn
 
     /// The bell is the same size as the search button beside it, whatever each symbol measures.

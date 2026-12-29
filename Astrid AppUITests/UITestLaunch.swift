@@ -77,6 +77,8 @@ enum UITestLaunch {
     static let standInProjectId = "ui-test-board"
     /// Draws the voice mics, which a simulator has no speech for. Must match `UITestSession.micArgument`.
     static let micArgument = "-uiTestMic"
+    /// Fills the bell's list with rows that open one task. Must match `UITestSession.notificationsArgument`.
+    static let notificationsArgument = "-uiTestNotifications"
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.
     static let sharePayloadArgument = "-uiTestSharePayload"
 
