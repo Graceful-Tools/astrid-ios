@@ -2150,3 +2150,7 @@
 "lists.board_state.all" = "すべての状態";
 "lists.board_state.shown" = "%2$d件中%1$d件の状態";
 "lists.board_state.show_all" = "すべての状態を表示";
+"notification_bell.from.assigned" = "%1$@さんが割り当てました";
+"notification_bell.from.commented" = "%1$@さんからのコメント";
+"notification_bell.from.mentioned" = "%1$@さんがあなたをメンションしました";
+"notification_bell.from.replied" = "%1$@さんからの返信";

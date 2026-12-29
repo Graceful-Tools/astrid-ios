@@ -21,6 +21,8 @@ nonisolated struct InboxNotification: Decodable, Equatable, Identifiable, Sendab
     let id: String
     /// Text, not an enum: a kind a newer server adds still draws.
     let kind: String
+    /// Who did it, as the server names them for this reader. Nil when it cannot say.
+    var actorName: String?
     let taskId: String?
     /// Nil when the task is gone.
     let taskTitle: String?
@@ -197,6 +199,20 @@ enum NotificationsWording {
         case "agent_quiet": return NSLocalizedString("notificationBell.kinds.agentQuiet", comment: "")
         default: return NSLocalizedString("notificationBell.taskUpdate", comment: "")
         }
+    }
+
+    /// What happened and who did it: "Comment from Claude". The kind's plain words without a name.
+    static func headline(_ item: InboxNotification) -> String {
+        guard let name = item.actorName, !name.isEmpty else { return kind(item.kind) }
+        let from: String
+        switch item.kind {
+        case "assigned": from = NSLocalizedString("notification_bell.from.assigned", comment: "")
+        case "mentioned": from = NSLocalizedString("notification_bell.from.mentioned", comment: "")
+        case "replied": from = NSLocalizedString("notification_bell.from.replied", comment: "")
+        case "commented": from = NSLocalizedString("notification_bell.from.commented", comment: "")
+        default: return kind(item.kind)
+        }
+        return String(format: from, name)
     }
 
     /// "AST-142 · Book flights", or "Task update" when the task is gone.
