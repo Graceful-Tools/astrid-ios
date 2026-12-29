@@ -32,6 +32,8 @@ struct ProjectTasksView: View {
     @State private var showingSettings = false
     /// The list picked in the quick-add sheet (ADEV-927); nil follows the project's default list.
     @State private var pickedListId: String?
+    /// Several tasks selected by touch, one selection for the list view and the board (ADEV-1439).
+    @State private var touchSelection = TouchSelection()
 
     private var project: Project? { projectService.projects.first { $0.id == projectId } }
     /// The person's saved mode and sort, kept on the server with the board rows (ADEV-766).
@@ -41,13 +43,19 @@ struct ProjectTasksView: View {
 
     var body: some View {
         NavigationStack {
-            content
+            let view = arranged
+            let touch = touchScope(view)
+            content(view, touch: touch)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top) { header }
-                // List view's composer (ADEV-765); the board adds from each column's footer.
+                // List view's composer (ADEV-765); the board adds from each column's footer. The
+                // selection bar takes the place of either (ADEV-1439).
                 .safeAreaInset(edge: .bottom) {
-                    if viewMode != ProjectViewMode.board { composer }
+                    TouchSelectionFooter(scope: touch) {
+                        if viewMode != ProjectViewMode.board { composer }
+                    }
                 }
+                .touchSelectionHost(touch)
                 .background(palette.bgPrimary)
                 // A list's swipe to open the sidebar (ADEV-931); the board has its own.
                 .listSidebarSwipe(isBoardMode: viewMode == ProjectViewMode.board, onOpenSidebar: onMenuTap)
@@ -84,6 +92,8 @@ struct ProjectTasksView: View {
         .sheet(isPresented: $showingSettings) {
             if let project { ProjectSettingsSheet(project: project) }
         }
+        // A container, so the identifier is its own and not written over every control inside it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("projectView.\(projectId)")
     }
 
@@ -156,11 +166,18 @@ struct ProjectTasksView: View {
         .accessibilityIdentifier("projectView.sort")
     }
 
+    /// What the view is showing, as the selection bar acts on it.
+    private func touchScope(_ view: ProjectViewRule.View?) -> TouchSelectionScope {
+        let shown = view?.viewMode == ProjectViewMode.board
+            ? view?.columns.flatMap { BoardColumnView.kept($0.tasks, in: $0.column, since: doneSince) }
+            : view?.sections.flatMap(\.tasks)
+        return TouchSelectionScope($touchSelection, shown: shown ?? [], held: taskService.tasksById)
+    }
+
     @ViewBuilder
-    private var content: some View {
-        let view = arranged
+    private func content(_ view: ProjectViewRule.View?, touch: TouchSelectionScope) -> some View {
         if let view, view.viewMode == ProjectViewMode.board {
-            boardContent(view)
+            boardContent(view, touch: touch)
         } else if let view, view.sections.allSatisfy({ $0.tasks.isEmpty }) {
             // A scroll so the empty project can still be pulled, as a list's empty state (ADEV-935).
             GeometryReader { proxy in
@@ -176,7 +193,7 @@ struct ProjectTasksView: View {
                 ForEach(view.sections) { section in
                     Section {
                         ForEach(Array(section.tasks.enumerated()), id: \.element.id) { index, task in
-                            row(task)
+                            row(task, touch: touch)
                                 // A list view's row, inset and backed as a list's (ADEV-900).
                                 .taskListRowChrome(isFirst: index == 0, background: palette.bgPrimary)
                         }
@@ -196,15 +213,16 @@ struct ProjectTasksView: View {
     /// A list-view row, as a list's (ADEV-900): on iPad it opens the side panel, outlined while its
     /// task is open; on iPhone the same tap pushes the detail. No NavigationLink, whose disclosure
     /// chevron a list's rows never have.
-    private func row(_ task: Task) -> some View {
+    private func row(_ task: Task, touch: TouchSelectionScope) -> some View {
         TaskRowView(task: task, onToggle: { toggle(task) },
-                    isSelected: DetailPanelChrome.rowIsOutlined(
+                    isSelected: touch.contains(task.id) || DetailPanelChrome.rowIsOutlined(
                         taskId: task.id, panelSelectionId: selectedTaskForPanel.wrappedValue?.id,
                         returningTaskId: nil),
                     compactMode: usesSplitLayout,  // Truncate in the split layout, as a list does
-                    viewingProjectId: projectId)
+                    viewingProjectId: projectId,
+                    longPressSelects: true)
             .contentShape(Rectangle())
-            .onTapGesture { open(task) }
+            .touchSelectable(task.id, in: touch) { open(task) }
     }
 
     /// What a row or card tap does: the one rule a list's rows and cards use (ADEV-861).
@@ -227,7 +245,7 @@ struct ProjectTasksView: View {
     /// The list board's own scroller (ADEV-874): the haptic on each column snap, opening on Inbox,
     /// the scroll to the open task's column, the room beside the iPad panel, the drag auto-advance
     /// and the sidebar swipe at the first column (ADEV-872).
-    private func boardContent(_ view: ProjectViewRule.View) -> some View {
+    private func boardContent(_ view: ProjectViewRule.View, touch: TouchSelectionScope) -> some View {
         let byId = Dictionary(view.columns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // The same answer the list composer reads (ADEV-927, ADEV-933): one pick holds across both views.
         let quickAdd = quickAdd
@@ -253,7 +271,8 @@ struct ProjectTasksView: View {
                     // Sorted by List, a section per list inside the column (ADEV-763).
                     sections: BoardColumnSections.sections(of: column),
                     listChoices: quickAdd?.listRow(lists: lists) ?? [],
-                    onChooseList: { pickedListId = $0 })
+                    onChooseList: { pickedListId = $0 },
+                    touch: touch)
             }
         }
         .accessibilityIdentifier("projectView.board")

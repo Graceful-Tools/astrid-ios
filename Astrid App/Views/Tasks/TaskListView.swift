@@ -526,27 +526,12 @@ struct TaskListView: View {
                     // when looking at the list view. Suppressed in board
                     // mode (each column has its own inline footer) and
                     // messages mode (chat has its own input).
-                    if touchSelection.isActive && taskViewMode == .list {
-                        TouchSelectionBar(selection: $touchSelection, rows: filteredTasks)  // ADEV-1327
-                    } else if shouldShowQuickAdd && taskViewMode == .list {
-                        QuickAddTaskView(
-                            selectedList: selectedList,
-                            onTaskCreated: { task in
-                                // iPad: Show in side panel (replacing any existing), iPhone/forcePush: Push navigation
-                                if usesSplitLayout && !forcePushNavigation {
-                                    withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) {
-                                        selectedTaskForPanel = task
-                                    }
-                                } else {
-                                    taskToNavigateTo = task
-                                }
-                            }
-                        )
+                    if taskViewMode == .list {
+                        TouchSelectionFooter(scope: touchScope) { composer }
                     }
                 }
             }
-            // Around the whole list, so the last task leaving it leaves the selection too.
-            .modifier(TouchSelectionDeleteAlert(selection: $touchSelection, displayed: filteredTasks.map(\.id)))
+            .touchSelectionHost(touchScope)
             .ignoresFloatingKeyboard()  // Inside the stack, and in each pushed screen (ADEV-963).
             // Swipe opens the sidebar; the board's carousel owns its pans (ADEV-931, shared).
             .listSidebarSwipe(isBoardMode: taskViewMode == .board, onOpenSidebar: onMenuTap)
@@ -718,8 +703,31 @@ struct TaskListView: View {
 
     // MARK: - Task List
 
+    private var touchScope: TouchSelectionScope { TouchSelectionScope($touchSelection, rows: filteredTasks) }
+
+    @ViewBuilder
+    private var composer: some View {
+        if shouldShowQuickAdd {
+            QuickAddTaskView(
+                selectedList: selectedList,
+                onTaskCreated: { task in
+                    // iPad: Show in side panel (replacing any existing), iPhone/forcePush: Push navigation
+                    if usesSplitLayout && !forcePushNavigation {
+                        withAnimation(.easeInOut(duration: AstridTokens.Motion.mediumDuration)) {
+                            selectedTaskForPanel = task
+                        }
+                    } else {
+                        taskToNavigateTo = task
+                    }
+                }
+            )
+        }
+    }
+
     private func taskList(rows: [Task]) -> some View {
-        List {
+        // Someone else's public list has nothing to act on, so its rows do not select.
+        let touch = isViewingFromFeatured ? nil : touchScope
+        return List {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, task in
                 TaskRowView(
                     task: task,
@@ -741,7 +749,7 @@ struct TaskListView: View {
                         taskId: task.id, panelSelectionId: selectedTaskForPanel?.id, returningTaskId: returningTaskId),
                     compactMode: usesSplitLayout,  // Always truncate in the split layout
                     hiddenListIds: rowHiddenListIds,
-                    longPressSelects: !isViewingFromFeatured
+                    longPressSelects: touch != nil
                 )
                 // The nesting indent is PADDING INSIDE the row, not a row inset (task 4eb92ce1).
                 // It looks identical — the card still starts at the indent — but the row view
@@ -750,17 +758,7 @@ struct TaskListView: View {
                 // gutter is exactly where you drag a subtask to pull it out of its parent.
                 .padding(.leading, rowIndent(for: task))
                 .taskListRowChrome(isFirst: index == 0, background: getPrimaryBackground())  // ADEV-900
-                // A long press selects, with no menu (ADEV-1327).
-                .modifier(TaskRowTouch(
-                    onTap: { tapRow(task, displayed: rows.map(\.id)) },
-                    onLongPress: isViewingFromFeatured ? nil : {
-                        Haptics.impact(.medium)
-                        touchSelection.select(task.id, displayed: rows.map(\.id))
-                    },
-                    onDrag: { touchSelection.dropped(task.id) }))
-                .accessibilityAction(named: Text(NSLocalizedString("selection.touch.select", comment: ""))) {
-                    touchSelection.select(task.id, displayed: rows.map(\.id))
-                }
+                .touchSelectable(task.id, in: touch) { openRow(task) }
                 .matchedTransitionSource(id: task.id, in: detailZoomNamespace)
                 // Re-nesting by drag. Extracted into one modifier because inlining it here
                 // pushed the row body past what the type-checker will solve.
@@ -783,8 +781,7 @@ struct TaskListView: View {
         .animation(nil, value: selectedTaskForPanel?.id)
     }
 
-    private func tapRow(_ task: Task, displayed: [String]) {
-        if touchSelection.tap(task.id, displayed: displayed) == .toggled { return }
+    private func openRow(_ task: Task) {
         // iPad: toggle the side panel (tap the same task to close). Set instantly so the row's
         // selected state changes immediately; the panel's slide is animated by the container.
         // iPhone / forced-push: push to navigation.

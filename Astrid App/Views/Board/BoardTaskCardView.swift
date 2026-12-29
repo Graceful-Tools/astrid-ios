@@ -30,6 +30,8 @@ struct BoardTaskCardView: View {
     var isSelected: Bool = false
     /// The Pending results column's experiment lines, drawn inside the card (ADEV-752; ADEV-323).
     var showsResults: Bool = false
+    /// The board selects the card on a long press (ADEV-1439), so the card has no menu of its own.
+    var longPressSelects = false
 
     private var effectiveTheme: String {
         ThemeMode.resolvedName(themeMode, colorScheme: colorScheme)
@@ -64,6 +66,8 @@ struct BoardTaskCardView: View {
         // Selection highlight is instant even though the board's scroll room
         // animates when the container animates on selection.
         .animation(nil, value: isSelected)
+        // VoiceOver says "selected", as a list's row does (ADEV-750).
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var row: some View {
@@ -92,7 +96,8 @@ struct BoardTaskCardView: View {
             embeddedInCard: true,
             // A card, not a row: the leading control picks the task's board status rather
             // than completing it outright (task f9d7ed42).
-            surface: .boardCard
+            surface: .boardCard,
+            longPressSelects: longPressSelects
         )
     }
 }
