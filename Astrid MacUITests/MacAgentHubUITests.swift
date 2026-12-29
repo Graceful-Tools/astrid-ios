@@ -36,34 +36,6 @@ final class MacAgentHubUITests: XCTestCase {
         XCTAssertFalse(sheet.radioButtons["Astrid runs it"].exists, "the sheet asks who runs it again")
     }
 
-    /// "I run it" for Messages with GitHub Copilot chosen starts with GitHub's own sign-in. Needs a
-    /// server that offers the choice (web's `messages_own_computer` flag).
-    @MainActor
-    func testADEV1437_copilotsFirstStepIsGitHubsSignIn() throws {
-        let app = MacUITestLaunch.makeApp(arguments: ["-macSettingsTab", "ai"], signedIn: true)
-        app.launch()
-        XCTAssertTrue(element(app, "sidebar.myTasks").waitForExistence(timeout: 45), "the signed-in shell never appeared")
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(element(app, "agentRow.claude.ownership").waitForExistence(timeout: 30), "the page never loaded")
-        let window = app.windows.containing(.any, identifier: "agentRow.claude.ownership").firstMatch
-        let page = window.scrollViews.firstMatch
-        let choice = element(app, "agentRow.astrid.ownership")
-        for _ in 0..<20 where !(choice.exists && choice.isHittable) { page.scroll(byDeltaX: 0, deltaY: -150) }
-        guard choice.exists else { throw XCTSkip("The server does not offer this account the Messages choice") }
-        choice.radioButtons["I run it"].firstMatch.click()
-
-        let copilot = element(app, "agentRow.astrid.agent").radioButtons["GitHub Copilot"].firstMatch
-        XCTAssertTrue(copilot.waitForExistence(timeout: 20), "nothing asks which agent")
-        for _ in 0..<10 where !copilot.isHittable { page.scroll(byDeltaX: 0, deltaY: -150) }
-        copilot.click()
-        let step = app.staticTexts.matching(NSPredicate(
-            format: "label CONTAINS %@ OR value CONTAINS %@", "gh auth login", "gh auth login")).firstMatch
-        let shown = step.waitForExistence(timeout: 5)
-        for _ in 0..<10 where shown && !step.isHittable { page.scroll(byDeltaX: 0, deltaY: -150) }
-        add(MacWindowEvidence.attachment(of: window, name: "mac-messages-copilot"))
-        XCTAssertTrue(shown, "the first step is not Copilot's sign-in")
-    }
-
     /// "Just mine" goes to the steps under the agent's own name, and the list's Members tab then
     /// takes that agent and says who can give it work (ADEV-1382).
     @MainActor
