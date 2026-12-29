@@ -98,7 +98,7 @@ final class KeyboardLayoutObserver: ObservableObject {
         activeScene?.keyWindow?.safeAreaInsets.bottom ?? 0
     }
 
-    static var activeScene: UIWindowScene? {
+    private static var activeScene: UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
@@ -150,7 +150,7 @@ final class KeyboardLayoutObserver: ObservableObject {
             keyboardFrame: inWindow, window: bounds, screen: screen, windowBottomInset: bottomInset)
         let limit = iPadPaneLayout.modalHeightAboveKeyboard(
             windowHeight: bounds.height, topInset: topSafeAreaInset, keyboardRoom: room)
-        ModalKeyboardRoom.shared.keyboardMoves(limit: limit, duration: duration)
+        ModalKeyboardRoom.shared.keyboardMoves(limit: limit)
         guard room != bottomRoom else { return }
         withAnimation(.easeOut(duration: duration ?? 0)) { bottomRoom = room }
     }

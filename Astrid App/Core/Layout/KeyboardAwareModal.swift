@@ -7,7 +7,6 @@ import SwiftUI
 /// fits there. Two kinds did not move: a sheet taller than that room (every full form in landscape),
 /// and a sheet with detents, which iPadOS pins to the bottom of the window. So on iPad a modal with a
 /// text field is a form sheet with no detents, held to the room above the keyboard while it is up.
-/// The keyboard gone or floating, it has its usual size and place again.
 extension View {
     /// Put this on the content of every sheet with a text field in it.
     ///
@@ -31,6 +30,9 @@ extension View {
 }
 
 #if os(iOS)
+/// The content sets the height, and the sheet fits it. A sheet follows its content both ways;
+/// a `PresentationSizing` with a changing height shrank a sheet and never grew it back, and the
+/// sheet's `preferredContentSize` did nothing (both measured, iPadOS 27.2).
 private struct KeyboardAwareModal: ViewModifier {
     let fitsContent: Bool
     @ObservedObject private var room = ModalKeyboardRoom.shared
@@ -42,67 +44,68 @@ private struct KeyboardAwareModal: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .presentationSizing(KeyboardAwareSizing(limit: room.limit, settled: room.settled, fitsContent: fitsContent))
-            .onChange(of: room.settled) {
-                // After this pass, so UIKit reads the size SwiftUI has just set.
-                DispatchQueue.main.async { ModalKeyboardRoom.placeModalAgain() }
-            }
+            // The height the sheet asks for; the content then fills the sheet, which is a little taller.
+            .frame(idealHeight: fitsContent ? nil : iPadPaneLayout.formSheetHeight(limit: room.limit),
+                   maxHeight: fitsContent ? nil : .infinity)
+            // The modal is wholly above the keyboard, so its content makes no room for one.
+            .ignoresSafeArea(room.limit == nil ? [] : .keyboard, edges: .bottom)
+            .background(SheetKeyboardRegion(limit: room.limit))
+            .presentationSizing(.form.fitted(horizontal: false, vertical: true))
     }
 }
 
-/// How tall a modal may be over the keyboard, and when to place it again.
+/// Stops the sheet's hosting controller making room for the keyboard. It added the part of the sheet
+/// a floating keyboard covers to the content's height, so the sheet grew by it (New List, 680pt to
+/// 878pt), and `ignoresSafeArea` inside the sheet does not reach it.
 ///
-/// Measured on iPadOS 27.2: a modal shrinks well while the keyboard rises, but one resized while the
-/// keyboard floats or goes away kept the size and place it had above the docked one. So a smaller
-/// limit counts at once, and a larger one when the keyboard has stopped.
+/// A sheet that fitted above the docked keyboard can stay at that place when the keyboard floats.
+/// That is UIKit's own (it does so with no modifier here), and laying the sheet out again does not
+/// move it.
+private struct SheetKeyboardRegion: UIViewControllerRepresentable {
+    /// `ModalKeyboardRoom.limit`; nil leaves the sheet to UIKit and SwiftUI.
+    let limit: CGFloat?
+
+    func makeUIViewController(context: Context) -> Finder { Finder() }
+
+    func updateUIViewController(_ finder: Finder, context: Context) {
+        finder.limit = limit
+        finder.apply()
+    }
+
+    final class Finder: UIViewController {
+        var limit: CGFloat?
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        /// The sheet's controller is the outermost one this is inside.
+        func apply() {
+            var outermost: UIViewController = self
+            while let parent = outermost.parent { outermost = parent }
+            guard outermost.presentingViewController != nil,
+                  let host = outermost as? UIHostingController<AnyView> else { return }
+            host.safeAreaRegions = limit == nil ? .all : .container
+        }    }
+}
+
+/// How tall a modal may be over the keyboard.
 @MainActor
 final class ModalKeyboardRoom: ObservableObject {
     static let shared = ModalKeyboardRoom()
 
     /// Nil until a keyboard has shown, and in a window with no room for a modal above one.
     @Published private(set) var limit: CGFloat?
-    /// Counts the times the keyboard stopped moving.
-    @Published private(set) var settled = 0
-    private var settling: DispatchWorkItem?
 
-    func keyboardMoves(limit newLimit: CGFloat?, duration: Double?) {
-        if let newLimit, newLimit < limit ?? .infinity { limit = newLimit }
-        settling?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                self?.limit = newLimit
-                self?.settled += 1
-            }
-        }
-        settling = work
-        let wait = max(duration ?? 0, UINavigationController.hideShowBarDuration)
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
-    }
-
-    /// Have UIKit place the modal on screen again.
-    static func placeModalAgain() {
-        var top = KeyboardLayoutObserver.activeScene?.keyWindow?.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        guard let sheet = top?.sheetPresentationController else { return }
-        sheet.animateChanges { sheet.invalidateDetents() }
-        sheet.containerView?.setNeedsLayout()
-    }
-}
-
-/// A form sheet, no taller than `limit`.
-private struct KeyboardAwareSizing: PresentationSizing {
-    let limit: CGFloat?
-    /// Only here so SwiftUI asks for the size again once the keyboard has stopped.
-    let settled: Int
-    let fitsContent: Bool
-
-    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
-        let form = FormPresentationSizing.form
-        var size = fitsContent
-            ? form.fitted(horizontal: false, vertical: true).proposedSize(for: root, context: context)
-            : form.proposedSize(for: root, context: context)
-        if let limit { size.height = min(size.height ?? limit, limit) }
-        return size
+    func keyboardMoves(limit newLimit: CGFloat?) {
+        if limit != newLimit { limit = newLimit }
     }
 }
 #endif

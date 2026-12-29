@@ -2,7 +2,7 @@ import XCTest
 
 /// ADEV-1446, in the running app on an iPad, with no account: a modal stands in the middle of the
 /// room a docked keyboard leaves, all of it above the keys, and goes back to the middle of the
-/// window when the keyboard goes. A floating keyboard moves nothing.
+/// window when the keyboard goes. A floating keyboard does not resize it.
 final class iPadModalKeyboardUITests: XCTestCase {
 
     private var app: XCUIApplication!
@@ -76,13 +76,6 @@ final class iPadModalKeyboardUITests: XCTestCase {
         }
 
         continueAfterFailure = true  // the rest are separate answers, each worth having
-        XCTAssertTrue(UITestLaunch.floatKeyboard(app), "the keyboard would not float")
-        Thread.sleep(forTimeInterval: 1)
-        let floating = try modalFrame(holding: field, "\(name), floating keyboard")
-        assertSame(floating, rest, "\(name): a floating keyboard moved the modal")
-
-        // The simulator misses this pinch more often than the other, so it gets a second round.
-        XCTAssertTrue(UITestLaunch.dockKeyboard(app) || UITestLaunch.dockKeyboard(app), "the keyboard would not dock again")
         hideKeyboard()
         XCTAssertNil(UITestLaunch.onScreenKeyboardFrame(app), "the keyboard would not go")
         let gone = try modalFrame(holding: field, "\(name), keyboard gone")
@@ -90,11 +83,17 @@ final class iPadModalKeyboardUITests: XCTestCase {
         // iPadOS 27.2), which UIKit keeps clear: the modal is half of that higher than at rest.
         XCTAssertEqual(gone.height, rest.height, accuracy: 2, "\(name): the modal did not grow back: \(gone)")
         XCTAssertEqual(gone.midY, rest.midY, accuracy: 48, "\(name): the modal did not go back: \(gone)")
-    }
 
-    private func assertSame(_ frame: CGRect, _ rest: CGRect, _ message: String) {
-        XCTAssertEqual(frame.minY, rest.minY, accuracy: 2, "\(message): \(frame), at rest \(rest)")
-        XCTAssertEqual(frame.height, rest.height, accuracy: 2, "\(message): \(frame), at rest \(rest)")
+        // Last, because the simulator often misses the pinch that docks a floating keyboard again.
+        element(field).tap()
+        try requireOnScreenKeyboard()
+        XCTAssertTrue(UITestLaunch.floatKeyboard(app), "the keyboard would not float")
+        Thread.sleep(forTimeInterval: 1)
+        let floating = try modalFrame(holding: field, "\(name), floating keyboard")
+        // Its full size. UIKit may leave one that fitted above the docked keyboard at that place.
+        XCTAssertEqual(floating.height, rest.height, accuracy: 2, "\(name): a floating keyboard resized the modal: \(floating)")
+        XCTAssertGreaterThanOrEqual(floating.minY, docked.minY - 2, "\(name): too high under a floating keyboard: \(floating)")
+        XCTAssertLessThanOrEqual(floating.minY, rest.minY + 2, "\(name): too low under a floating keyboard: \(floating)")
     }
 
     /// Puts the keyboard away with its own key, as a person does.
