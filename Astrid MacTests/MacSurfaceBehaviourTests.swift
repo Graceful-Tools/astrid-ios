@@ -172,12 +172,20 @@ final class GlobalHotKeyTests: XCTestCase {
 
 // MARK: - Blockers row
 
+/// ADEV-1449: the Mac's picker asks the search iOS asks (`BlockerSearch`).
+@MainActor
 final class MacTaskBlockersTests: XCTestCase {
-    func testTheSearchLeavesOutBothDirectionsAndWhatWasJustAdded() {
-        let blockedBy = [TaskBlocker(id: "b1", title: "B1", identifier: nil, completed: false, hidden: nil)]
-        let base = MacTaskBlockers.excludedIds(blockedBy: blockedBy, dependentIds: ["d1"])
-        XCTAssertEqual(base, ["b1", "d1"], "what blocks it and what it blocks — either would make a cycle")
-        XCTAssertEqual(MacTaskBlockers.excludedIds(base: base, added: ["n1"]), ["b1", "d1", "n1"])
+    func testTheSearchLeavesOutWhatIsLinkedAndWhatWasJustAdded() async throws {
+        let me = Task(id: "me", title: "Alpha me")
+        let core = try CoreSearchFixture.session(seeding: [
+            me, Task(id: "b1", title: "Alpha held"), Task(id: "n1", title: "Alpha new", identifier: "ADEV-42")])
+        let search = BlockerSearch(task: me, excludedIds: ["b1"],
+                                   service: TaskBlockerService(core: { core }), debounce: .zero)
+        search.query = "alpha"
+        await search.search()
+        XCTAssertEqual(search.hits.map(TaskBlockers.resultLabel), ["ADEV-42 · Alpha new"])
+        search.setAdded(true, try XCTUnwrap(search.hits.first))
+        XCTAssertTrue(search.hits.isEmpty)
     }
 }
 
