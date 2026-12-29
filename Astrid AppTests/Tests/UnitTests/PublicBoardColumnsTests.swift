@@ -44,7 +44,12 @@ final class PublicBoardColumnsTests: XCTestCase {
     }
 
     func testADEV1349_theStatusesFilterOffersTheColumns() {
-        let names = ListStatusFilter.columns(for: publicList(states: states), projects: []).map(\.name)
+        let rows = ListSortFilterChoices.listRows(publicList(states: states), lists: [], projects: [], people: [],
+                                                  policyStated: false)
+        guard case .multi(let picker)? = rows.first(where: { $0.field == .filterHiddenStatuses })?.control else {
+            return XCTFail("no Board State row")
+        }
+        let names = picker.toggles.map(\.label)
         XCTAssertTrue(names.contains("Up next"), "\(names)")
         XCTAssertTrue(names.contains("Review"), "\(names)")
     }

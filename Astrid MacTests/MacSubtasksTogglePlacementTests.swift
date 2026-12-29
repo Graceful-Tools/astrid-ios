@@ -7,9 +7,8 @@
 //  to move to the Filter sheet. Both times the reason is the same one web states in
 //  list-sort-and-filters.tsx — it decides what the list VIEW renders.
 //
-//  The second test is the one that matters long-term: the Mac filter sheet has a `save()` that
-//  posts every filter field at once, so showSubtasks must NOT be folded into it, or an unrelated
-//  sort change would carry a value and reset someone's toggle.
+//  The third test is the one that matters long-term: showSubtasks must NOT be folded into a
+//  filter's save, or an unrelated sort change would carry a value and reset someone's toggle.
 
 #if os(macOS)
 import XCTest
@@ -32,12 +31,13 @@ final class MacSubtasksTogglePlacementTests: XCTestCase {
                        "The edit sheet is the Mac's admin surface; this is a display setting")
     }
 
-    /// It writes on its own, guarded — never as part of the bulk filter payload.
-    func testItIsNotFoldedIntoTheBulkFilterSave() throws {
-        let sheet = try macSource("Views/MacFilterSheet.swift")
-        let save = try SourceSlice.after("private func save()", in: sheet)
-        XCTAssertFalse(save.contains("showSubtasks"),
-                       "save() posts every filter field; including this would reset the toggle")
+    /// It writes on its own, guarded — never as part of a filter's save, which sends only the
+    /// fields that changed (`ListViewEditor`, ADEV-1451).
+    @MainActor
+    func testItIsNotFoldedIntoAFilterSave() {
+        XCTAssertEqual(Set(ListViewEditor.updates([.sortBy: "when", .filterPriority: "3"]).keys),
+                       ["sortBy", "filterPriority"])
+        XCTAssertFalse(SortFilterField.onAList.contains { $0.rawValue == "showSubtasks" })
     }
 
     func testTheWriteUsesTheSharedPayloadGuard() throws {

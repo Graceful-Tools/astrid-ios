@@ -1,15 +1,48 @@
 import Foundation
 
-/// A list's Sort & Filters sheet — astrid-core's `listFilterOptions` rule (core ADEV-1053,
-/// CONTRACTS D81): every sort and filter choice in iOS's order, under iOS's keys, with the saved
-/// one ticked. Recently completed is a sort, and Policy is offered last only when a trade-off
-/// policy is stated or it is already the saved sort.
+/// A Sort & Filters sheet, a list's or a project's — astrid-core's `listFilterOptions` and
+/// `projectViewFilterOptions` rules (core ADEV-1053 and ADEV-1448, CONTRACTS D81): every sort and
+/// filter in iOS's order, under iOS's keys, with the saved choice ticked. Recently completed is a
+/// sort, and Policy is offered last only when a trade-off policy is stated or it is already the
+/// saved sort.
 ///
-/// Synchronous and pure, so a sheet can ask from a view body as it draws.
+/// Both rules are synchronous and pure, so a sheet can ask from a view body as it draws.
 
-/// One choice in a group.
+/// What either rule answers.
+public struct ListFilterOptions: Decodable, Equatable, Sendable {
+    /// Whether any filter narrows the view.
+    public let isFiltered: Bool
+    public let groups: [FilterGroup]
+}
+
+/// One filter, or the sort: the field it writes and its choices.
+public struct FilterGroup: Decodable, Equatable, Sendable {
+    /// The field the group writes, as the API spells it (`sortBy`, `filterPriority`…).
+    public let field: String
+    public let titleKey: String
+    public let kind: FilterKind
+    /// A `single` group's choices; empty for any other kind.
+    public let picks: [FilterPick]
+    /// A `multi` group's choices, and only one of those has them.
+    public let multi: FilterToggles?
+}
+
+/// How a group is chosen.
+public enum FilterKind: String, Decodable, Sendable {
+    /// One of `picks`.
+    case single
+    /// Any number of `multi.toggles`, each on or off.
+    case multi
+    /// A kind this build does not know, from a newer core. The group is left out.
+    case unknown
+
+    public init(from decoder: Decoder) throws {
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+/// One choice in a `single` group.
 public struct FilterPick: Decodable, Equatable, Sendable {
-    /// The list field the choice writes, as the API spells it (`sortBy`, `filterPriority`…).
     public let field: String
     /// The value to write, exactly as the core's filters match it.
     public let value: String
@@ -17,75 +50,34 @@ public struct FilterPick: Decodable, Equatable, Sendable {
     /// The argument `titleKey` interpolates, when it has one: a list's name for "Also in {list}".
     public let title: String?
     public let isSelected: Bool
-
-    public init(field: String, value: String, titleKey: String, title: String? = nil, isSelected: Bool) {
-        self.field = field
-        self.value = value
-        self.titleKey = titleKey
-        self.title = title
-        self.isSelected = isSelected
-    }
 }
 
-/// One filter, or the sort: the field it writes and its choices.
-public struct FilterGroup: Decodable, Equatable, Sendable {
-    public let field: String
+/// A `multi` group's switches, its closed control's words and its way back to everything.
+public struct FilterToggles: Decodable, Equatable, Sendable {
+    public let toggles: [FilterToggle]
+    public let summary: FilterSummary
+    /// Offered only while something is hidden.
+    public let showAll: FilterShowAll?
+}
+
+public struct FilterToggle: Decodable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let isShown: Bool
+    /// What a tap writes to the group's field: the whole new value, nil to show everything.
+    public let value: String?
+}
+
+/// What the closed control says: `title` as it is, or else `titleKey` with `shown` and `total`.
+public struct FilterSummary: Decodable, Equatable, Sendable {
+    public let titleKey: String?
+    public let title: String?
+    public let shown: Int
+    public let total: Int
+}
+
+/// The row that clears a `multi` group, and what it writes.
+public struct FilterShowAll: Decodable, Equatable, Sendable {
     public let titleKey: String
-    public let picks: [FilterPick]
-}
-
-/// What the `listFilterOptions` rule answers.
-public struct ListFilterOptions: Decodable, Equatable, Sendable {
-    public let isFiltered: Bool
-    public let groups: [FilterGroup]
-
-    /// The group that writes `field`, if the core offers one.
-    public func group(_ field: String) -> FilterGroup? {
-        groups.first { $0.field == field }
-    }
-}
-
-/// The list fields the sheet reads, in the API's wire shape. Absent is unset.
-public struct ListFilterSettings: Encodable, Equatable, Sendable {
-    public var id: String
-    public var name: String
-    public var sortBy: String?
-    public var filterCompletion: String?
-    public var filterPriority: String?
-    public var filterDueDate: String?
-    public var filterAssignee: String?
-    public var filterAssignedBy: String?
-    public var filterRepeating: String?
-    public var filterInLists: String?
-
-    public init(
-        id: String, name: String = "", sortBy: String? = nil, filterCompletion: String? = nil,
-        filterPriority: String? = nil, filterDueDate: String? = nil, filterAssignee: String? = nil,
-        filterAssignedBy: String? = nil, filterRepeating: String? = nil, filterInLists: String? = nil
-    ) {
-        self.id = id
-        self.name = name
-        self.sortBy = sortBy
-        self.filterCompletion = filterCompletion
-        self.filterPriority = filterPriority
-        self.filterDueDate = filterDueDate
-        self.filterAssignee = filterAssignee
-        self.filterAssignedBy = filterAssignedBy
-        self.filterRepeating = filterRepeating
-        self.filterInLists = filterInLists
-    }
-}
-
-extension CoreRules {
-    /// The Sort & Filters sheet for `list`, offering the Policy sort when `policyStated`. "Also in"
-    /// picks are left to the shell, which names its lists itself.
-    public static func listFilterOptions(_ list: ListFilterSettings, policyStated: Bool = false) throws -> ListFilterOptions {
-        try ask(ListFilterOptionsRequest(list: list, policyStated: policyStated), as: ListFilterOptions.self)
-    }
-}
-
-private struct ListFilterOptionsRequest: Encodable {
-    let kind = "listFilterOptions"
-    let list: ListFilterSettings
-    let policyStated: Bool
+    public let value: String?
 }

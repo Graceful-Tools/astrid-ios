@@ -18,18 +18,15 @@ import SwiftUI
 
 /// The sort and filter controls for one list.
 ///
-/// Sort and the six filters are the VIEWER's own (AITD-394); "saved filter" and "show subtasks"
+/// Sort and the filters are the VIEWER's own (AITD-394); "saved filter" and "show subtasks"
 /// are columns of the shared list row. An owner or admin can, on purpose, make their view the
 /// list's default for everyone without one of their own, and Clear returns a person to that
 /// default (ADEV-698, core ADEV-694, `ListDefaultView`).
 struct MacListSortFiltersContent: View {
     let list: TaskList
-    /// Whether the form has its Sort section. The List Settings window keeps it (the header's
-    /// sort menu is the quick way, AITD-522).
-    private let showsSort: Bool
 
-    /// The sort and the filters, as the shared rows set them (ADEV-1440).
-    @State private var values: SortFilterValues
+    /// The sort and the filters while they are changed here, as iOS's tab keeps them (ADEV-1451).
+    @StateObject private var editor = ListViewEditor()
     /// Whether this list decides membership by filter rather than by what is in it.
     @State private var isVirtual: Bool
     /// Per-list inline subtasks (ba1deb9d). HERE, not in the edit sheet: it decides what the
@@ -40,15 +37,21 @@ struct MacListSortFiltersContent: View {
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
     /// For `followsDefaultView`, which the sheet's controls depend on (ADEV-698).
     @ObservedObject private var listService = ListService.shared
-    /// For the board-state row's columns (ADEV-969).
+    /// For the board state's columns (ADEV-969).
     @ObservedObject private var projectService = ProjectService.shared
 
-    init(list: TaskList, showsSort: Bool = true) {
+    init(list: TaskList) {
         self.list = list
-        self.showsSort = showsSort
-        _values     = State(initialValue: SortFilterValues(list))
         _isVirtual = State(initialValue: list.isVirtual ?? false)
         _showSubtasks = State(initialValue: ListSubtaskVisibility.listShowsSubtasks(list.showSubtasks))
+    }
+
+    /// The core's `listFilterOptions` for the list as it is set now.
+    private var rows: [ListSortFilterChoices.Row] {
+        ListSortFilterChoices.listRows(
+            view, lists: listService.lists, projects: projectService.projects,
+            people: ListMemberService.people(on: [currentList]),
+            policyStated: tradeoffPolicy.isStated(listId: list.id))
     }
 
     var body: some View {
@@ -60,15 +63,10 @@ struct MacListSortFiltersContent: View {
                 // Sort lives WITH the filters and persists, exactly like iOS — the old Mac sort
                 // was a window-local override that never persisted or synced (2b886104). It is
                 // saved per-user against the list, not as a column of it (AITD-394).
-                MacSortFilterRows(
-                    values: $values,
-                    choices: ListSortFilterChoices.choices(
-                        for: ListSortFilterChoices.settings(TaskList(id: "", name: "")),
-                        policyStated: tradeoffPolicy.isStated(listId: list.id)),
-                    showsSort: showsSort)
-                boardStateRow
+                MacSortFilterRows(rows: rows) { field, value in
+                    editor.write([field: value], listId: list.id)
+                }
             }
-            .onChange(of: values) { save() }
 
             // Saved filter: converts THIS list, exactly as web's checkbox and iOS's toggle do.
             // It used to create a NEW list and copy the filters over, pre-filled with this list's
@@ -90,7 +88,7 @@ struct MacListSortFiltersContent: View {
                 }
             }
             .onChange(of: showSubtasks) { _, on in saveShowSubtasks(on) }
-            .task(id: list.id) { if showsSort { await tradeoffPolicy.load(listId: list.id) } }
+            .task(id: list.id) { await tradeoffPolicy.load(listId: list.id) }
 
             HStack {
                 Button(NSLocalizedString("mac.clear_filters", comment: "")) { clearFilters() }
@@ -109,53 +107,19 @@ struct MacListSortFiltersContent: View {
         }
     }
 
-    /// Board state (ADEV-969): the board's columns with checkmarks, every one ticked until you
-    /// untick it. The menu is iOS's; unticking the last one shows all. The list's own
-    /// `filterHiddenStatuses`, saved like the other filters (ADEV-993).
-    private var boardStateRow: some View {
-        let columns = ListStatusFilter.columns(for: list, projects: projectService.projects)
-        let hidden = ListStatusFilter.hidden(in: currentList)
-        return GridRow {
-            MacFilterRows.label(NSLocalizedString("lists.board_state", comment: ""))
-            Menu(ListStatusFilter.summary(hidden: hidden, columns: columns)) {
-                ForEach(columns) { column in
-                    Toggle(column.name, isOn: Binding(
-                        get: { !hidden.contains(column.id) },
-                        set: { _ in
-                            saveHiddenStatuses(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns))
-                        }))
-                }
-                if !hidden.isEmpty {
-                    Divider()
-                    Button(NSLocalizedString("lists.board_state.show_all", comment: "")) {
-                        saveHiddenStatuses([])
-                    }
-                }
-            }
-            .fixedSize()
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityIdentifier("boardStateFilter")
-        }
-    }
-
-    /// How many of the SIX controls this sheet offers are set. Gates the save link and Clear,
-    /// so all three agree about what "has a filter" means (task 70d849f8).
-    private var activeFilters: Int {
-        MacListFilter.activeCount(completion: values[.filterCompletion], priority: values[.filterPriority],
-                                  dueDate: values[.filterDueDate], assignee: values[.filterAssignee],
-                                  repeating: values[.filterRepeating], assignedBy: values[.filterAssignedBy])
-    }
-
     /// The list as the cache holds it now: `followsDefaultView` changes under this sheet as the
     /// person edits a filter or an admin's default arrives.
     private var currentList: TaskList {
         listService.lists.first { $0.id == list.id } ?? list
     }
 
+    /// The list with the changes still being saved over it.
+    private var view: TaskList { editor.view(of: currentList) }
+
     /// Clear is offered with something to clear — or, on a list with a default, while the person
     /// has a view of their own to leave.
     private var canClear: Bool {
-        activeFilters > 0 || !ListStatusFilter.hidden(in: currentList).isEmpty
+        ListViewFilters.hidesTasksInList(view)
             || (ListDefaultView.clearAction(for: currentList) == .returnToDefault
                 && currentList.followsDefaultView == false)
     }
@@ -167,20 +131,9 @@ struct MacListSortFiltersContent: View {
                 _ = try await ListService.shared.returnToListDefaultView(listId: list.id)
             }
         case .clearFilters:
-            // Clears every dimension the sheet offers — leaving repeating and assigned-by
-            // behind made "Clear filters" a half-truth (task 70d849f8).
-            values.clear(keepingSort: true)
-            save()
-            // The board-state filter is the list's too (ADEV-993); returning to the default
-            // drops it with the rest.
-            saveHiddenStatuses([])
-        }
-    }
-
-    /// The board-state filter, through the list service (ADEV-993).
-    private func saveHiddenStatuses(_ hidden: [String]) {
-        AppActions.perform("Update board state filter") {
-            _ = try await ListService.shared.setHiddenStatuses(hidden, listId: list.id)
+            // Clears every row the sheet draws — leaving repeating and assigned-by behind made
+            // "Clear filters" a half-truth (task 70d849f8). The sort hides nothing, so it stays.
+            editor.write(ListSortFilterChoices.clearing(rows, keepingSort: true), listId: list.id)
         }
     }
 
@@ -201,27 +154,15 @@ struct MacListSortFiltersContent: View {
     /// membership is DECIDED, not what belongs to the list. Reverting leaves the filters in
     /// place rather than wiping a setup the user might be about to switch straight back on.
     private func setSavedFilter(_ on: Bool) {
+        let view = view
+        func value(_ field: SortFilterField) -> String { view[field] ?? field.off ?? "" }
         let updates = on
             ? MacListFilter.smartListUpdates(
-                completion: values[.filterCompletion], priority: values[.filterPriority],
-                dueDate: values[.filterDueDate], assignee: values[.filterAssignee], sortBy: values[.sortBy],
-                repeating: values[.filterRepeating], assignedBy: values[.filterAssignedBy])
+                completion: value(.filterCompletion), priority: value(.filterPriority),
+                dueDate: value(.filterDueDate), assignee: value(.filterAssignee), sortBy: value(.sortBy),
+                repeating: value(.filterRepeating), assignedBy: value(.filterAssignedBy))
             : MacListFilter.revertToNormalListUpdates()
         AppActions.perform(on ? "Save as Smart List" : "Convert to normal list") {
-            _ = try await ListService.shared.updateListAdvanced(listId: list.id, updates: updates)
-        }
-    }
-
-    /// Persist sort + every filter field through the canonical service (offline-first + server),
-    /// so a Mac change syncs to iOS/web exactly like an iOS change does.
-    private func save() {
-        var updates: [String: Any] = values.updates
-        // This form has no List Membership row, so it never writes that filter.
-        updates["filterInLists"] = nil
-        // Without its Sort section this form's `sortBy` is only the value it opened with, and the
-        // header menu may have changed it since — so it must not write it back (AITD-522).
-        if !showsSort { updates["sortBy"] = nil }
-        AppActions.perform("Update filters") {
             _ = try await ListService.shared.updateListAdvanced(listId: list.id, updates: updates)
         }
     }
@@ -244,37 +185,53 @@ struct MacFilterGrid<Content: View>: View {
     }
 }
 
-/// The sort and filter rows of a `MacFilterGrid` (ADEV-1440), in the Mac's order: List Settings'
-/// Filters tab and a project's Sort & Filters (`MacProjectSortFilters`) both draw these; what a
-/// change saves is theirs, through the binding. iOS's are `SortFilterPickers`.
+/// The sort and filter rows of a `MacFilterGrid` (ADEV-1440, ADEV-1451), in the core's order: List
+/// Settings' Filters tab and a project's Sort & Filters (`MacProjectSortFilters`) both draw these;
+/// what a change saves is theirs. iOS's are `SortFilterPickers`.
 struct MacSortFilterRows: View {
-    @Binding var values: SortFilterValues
-    let choices: [ListSortFilterChoices.Field: [ListSortFilterChoices.Choice]]
+    let rows: [ListSortFilterChoices.Row]
     var showsSort = true
-    /// The List Membership row, which a project has and List Settings on the Mac does not.
-    var showsInLists = false
-    /// The people Who and Assigned By offer after the core's choices.
-    var members: [User] = []
+    /// Saves one field; nil clears it.
+    let write: (SortFilterField, String?) -> Void
 
     var body: some View {
         if showsSort {
             MacFilterRows.header(NSLocalizedString("actions.sort", comment: ""))
-            row(.sortBy, "lists.sort_order")
+            ForEach(rows.filter { $0.field == .sortBy }) { row($0) }
         }
         MacFilterRows.header(NSLocalizedString("lists.filters", comment: ""))
-        row(.filterCompletion, "lists.task_completion")
-        row(.filterPriority, "tasks.priority")
-        row(.filterDueDate, "tasks.due_date")
-        row(.filterAssignee, "tasks.assignee", people: members)
-        row(.filterAssignedBy, "lists.assigned_by", people: members)
-        row(.filterRepeating, "lists.repeating")
-        if showsInLists { row(.filterInLists, "lists.list_membership") }
+        ForEach(rows.filter { $0.field != .sortBy }) { row($0) }
     }
 
-    private func row(_ field: ListSortFilterChoices.Field, _ titleKey: String, people: [User] = []) -> some View {
-        MacFilterRows.row(NSLocalizedString(titleKey, comment: ""), selection: $values[field],
-                          options: (choices[field] ?? []).map { .init($0.value, $0.label) }
-                              + people.map { .init($0.id, $0.displayName) })
+    @ViewBuilder
+    private func row(_ row: ListSortFilterChoices.Row) -> some View {
+        switch row.control {
+        case .single(let choices, let people, let selected):
+            MacFilterRows.row(row.title, selection: Binding(get: { selected }, set: { write(row.field, $0) }),
+                              options: (choices + people).map { .init($0.value, $0.label) })
+        case .multi(let multi):
+            multiSelect(row, multi)
+        }
+    }
+
+    /// Board state (ADEV-969): the board's columns with checkmarks, every one ticked until you
+    /// untick it, as iOS's menu.
+    private func multiSelect(_ row: ListSortFilterChoices.Row, _ multi: ListSortFilterChoices.Multi) -> some View {
+        GridRow {
+            MacFilterRows.label(row.title)
+            Menu(multi.summary) {
+                ForEach(multi.toggles) { toggle in
+                    Toggle(toggle.label, isOn: Binding(get: { toggle.isShown }, set: { _ in write(row.field, toggle.value) }))
+                }
+                if let showAll = multi.showAll {
+                    Divider()
+                    Button(showAll.label) { write(row.field, showAll.value) }
+                }
+            }
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityIdentifier(row.accessibilityId)
+        }
     }
 }
 

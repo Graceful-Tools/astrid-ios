@@ -8,51 +8,42 @@ struct ListSortFiltersTab: View {
     @ObservedObject private var memberService = ListMemberService.shared
     /// Whether a trade-off policy applies, which offers the Policy sort (ADEV-321).
     @ObservedObject private var tradeoffPolicy = ListTradeoffPolicyService.shared
-    /// For the board-state picker's columns (ADEV-969).
+    /// For the board-state row's columns (ADEV-969).
     @ObservedObject private var projectService = ProjectService.shared
+    /// The sort and the filters: shows a change at once and saves one at a time (ADEV-1451).
+    @StateObject private var editor = ListViewEditor()
 
     let list: TaskList
     let onUpdate: (TaskList) -> Void
 
-    /// The sort and the filters, as the shared pickers set them (ADEV-1440).
-    @State private var values: SortFilterValues
     @State private var isFavorite: Bool
     /// Per-list inline subtasks (ba1deb9d). Lives here rather than in Admin because it is a
     /// question about what this list RENDERS, same as every other control on this tab.
     @State private var showSubtasks: Bool
     @State private var isVirtual: Bool
-    /// One filter save at a time; a change made during a save is saved after it (ADEV-1037).
-    @State private var saveQueue = LatestSaveQueue()
 
     init(list: TaskList, onUpdate: @escaping (TaskList) -> Void) {
         self.list = list
         self.onUpdate = onUpdate
-        _values = State(initialValue: SortFilterValues(list))
         _isFavorite = State(initialValue: list.isFavorite ?? false)
         // Seeded through the shared rule, so "absent means SHOW" is stated in one place.
         _showSubtasks = State(initialValue: ListSubtaskVisibility.listShowsSubtasks(list.showSubtasks))
         _isVirtual = State(initialValue: list.isVirtual ?? false)
     }
 
-    /// What each picker offers: astrid-core's `listFilterOptions` for the sheet as it is set now
-    /// (ADEV-1048, core ADEV-1053). Policy comes last where a trade-off policy is stated or it is
-    /// the saved sort; "In a public list" only while it is saved.
-    private var choices: [ListSortFilterChoices.Field: [ListSortFilterChoices.Choice]] {
-        var choices = ListSortFilterChoices.choices(
-            for: ListSortFilterChoices.settings(values.applied(to: list)),
-            policyStated: tradeoffPolicy.isStated(listId: list.id))
-        // Also in one named list or label (ADEV-702, core D76): filters the list, and the board, by
-        // another list. Names are the lists' own, not copy.
-        choices[.filterInLists, default: []] += ListViewFilters.inListChoices(listService.lists, for: list.id)
-            .map { ListSortFilterChoices.Choice(value: $0.value, titleKey: "", name: $0.name) }
-        return choices
+    /// The rows as the list is set now: astrid-core's `listFilterOptions` (ADEV-1048, ADEV-1451).
+    /// Policy comes last among the sorts where a trade-off policy is stated or it is the saved sort.
+    private var rows: [ListSortFilterChoices.Row] {
+        ListSortFilterChoices.listRows(
+            editor.view(of: currentList), lists: listService.lists, projects: projectService.projects,
+            people: memberService.members, policyStated: tradeoffPolicy.isStated(listId: list.id))
     }
 
     var body: some View {
         Form {
-            // The pickers a project's sheet draws too (ADEV-1440); board state is a list's alone.
-            SortFilterPickers(values: $values, choices: choices, members: memberService.members) {
-                boardStatePicker
+            // The rows a project's sheet draws too (ADEV-1440), Board State included (ADEV-1451).
+            SortFilterPickers(rows: rows) { field, value in
+                editor.write([field: value], listId: list.id, saved: onUpdate)
             }
 
             // Clear Filters — and, on a list whose server knows about a shared default view, the
@@ -160,45 +151,10 @@ struct ListSortFiltersTab: View {
         }
         .scrollContentBackground(.hidden)
         .background(palette.bgPrimary)
-        .onChange(of: values) { saveSettings() }
         .task {
             await loadMembers()
         }
         .task(id: list.id) { await tradeoffPolicy.load(listId: list.id) }
-    }
-
-    /// Board state (ADEV-969): a multi-select over the board's columns, every one ticked until
-    /// you untick it — "only Ideas", or "Waiting and Ideas". Unticking the last one shows all.
-    /// The list's own `filterHiddenStatuses`, saved like the other filters (ADEV-993).
-    private var boardStatePicker: some View {
-        let columns = ListStatusFilter.columns(for: list, projects: projectService.projects)
-        let hidden = ListStatusFilter.hidden(in: currentList)
-        return Menu {
-            ForEach(columns) { column in
-                Toggle(column.name, isOn: Binding(
-                    get: { !hidden.contains(column.id) },
-                    set: { _ in
-                        saveHiddenStatuses(ListStatusFilter.toggle(column.id, hidden: hidden, columns: columns))
-                    }))
-            }
-            if !hidden.isEmpty {
-                Divider()
-                Button(NSLocalizedString("lists.board_state.show_all", comment: "")) {
-                    saveHiddenStatuses([])
-                }
-            }
-        } label: {
-            HStack {
-                Text(NSLocalizedString("lists.board_state", comment: ""))
-                    .foregroundColor(palette.textPrimary)
-                Spacer()
-                Text(ListStatusFilter.summary(hidden: hidden, columns: columns))
-                    .foregroundColor(palette.textMuted)
-            }
-        }
-        // Several taps to pick "Waiting and Ideas": the menu stays open between them.
-        .menuActionDismissBehavior(.disabled)
-        .accessibilityIdentifier("boardStateFilter")
     }
 
     /// The list as the cache holds it now: `followsDefaultView` changes under this view as the
@@ -219,12 +175,8 @@ struct ListSortFiltersTab: View {
                 }
             }
         case .clearFilters:
-            values.clear()
-            // Keep favorite status (user intent to favorite should persist)
-            saveSettings()
-            // The board-state filter is the list's too (ADEV-993); returning to the default
-            // drops it with the rest.
-            saveHiddenStatuses([])
+            // Every row, Board State included; favorite is not one, so it stays.
+            editor.write(ListSortFilterChoices.clearing(rows, keepingSort: false), listId: list.id, saved: onUpdate)
         }
     }
 
@@ -247,10 +199,9 @@ struct ListSortFiltersTab: View {
         }
     }
 
-    /// Written on its own, NOT through saveSettings(): that builds a payload of every filter
-    /// field each time, so folding this in would send showSubtasks on every unrelated change —
-    /// exactly what ListSubtaskVisibility.payloadValue exists to prevent. Same shape as the
-    /// Favorite toggle, which also writes directly.
+    /// Written on its own, NOT through `editor`, whose fields are the core's sort and filters:
+    /// showSubtasks is sent only when it changes, which is what ListSubtaskVisibility.payloadValue
+    /// is for. Same shape as the Favorite toggle, which also writes directly.
     private func saveShowSubtasks(_ newValue: Bool) {
         guard let value = ListSubtaskVisibility.payloadValue(original: list.showSubtasks,
                                                              edited: newValue) else { return }
@@ -262,64 +213,6 @@ struct ListSortFiltersTab: View {
             } catch {
                 AppLog.debug("❌ [ListSortFiltersTab] Failed to save showSubtasks: \(error)")
                 showSubtasks = !newValue   // revert, as the favorite toggle does
-            }
-        }
-    }
-
-    /// The board-state filter, through the list service (ADEV-993).
-    private func saveHiddenStatuses(_ hidden: [String]) {
-        _Concurrency.Task {
-            do {
-                try await listService.setHiddenStatuses(hidden, listId: list.id)
-            } catch {
-                AppLog.debug("❌ [ListSortFiltersTab] Failed to save the board-state filter: \(error)")
-            }
-        }
-    }
-
-    private func saveSettings() {
-        AppLog.debug("🔧🔧🔧 [ListSortFiltersTab] saveSettings() CALLED")
-        AppLog.debug("  - list.id: \(list.id)")
-        AppLog.debug("  - list.name: \(list.name)")
-        AppLog.debug("  - values: \(values.updates)")
-        AppLog.debug("  - isSaving: \(saveQueue.isSaving)")
-
-        // Save filter settings directly to backend (like isFavorite and isVirtual do).
-        // The state is captured now; a save already in flight runs first and this one after it
-        // (ADEV-1037 — skipping it here used to drop the change).
-        let updates: [String: Any] = values.updates
-
-        // Notify parent of the update for UI refresh, with the state this save sends.
-        var updated = values.applied(to: list)
-        updated.isFavorite = isFavorite
-        updated.isVirtual = isVirtual
-
-        let listService = listService
-        let listId = list.id
-        let onUpdate = onUpdate
-
-        saveQueue.submit {
-            AppLog.debug("📤 [ListSortFiltersTab] Calling listService.updateListAdvanced...")
-            do {
-                let result = try await listService.updateListAdvanced(
-                    listId: listId,
-                    updates: updates
-                )
-                AppLog.debug("✅✅✅ [ListSortFiltersTab] API SAVE SUCCEEDED")
-                AppLog.debug("  - Returned filterCompletion: \(result.filterCompletion ?? "nil")")
-                AppLog.debug("  - Returned sortBy: \(result.sortBy ?? "nil")")
-
-                // Also verify local listService state
-                if let localList = listService.lists.first(where: { $0.id == listId }) {
-                    AppLog.debug("  - Local list filterCompletion: \(localList.filterCompletion ?? "nil")")
-                }
-
-                onUpdate(updated)
-            } catch {
-                // Local 404 only — updateListAdvanced swallows a server refusal and returns
-                // the optimistic list, so the sort and filters really can be lost with this
-                // catch never running. That is AITD-410, not something to report here.
-                AppLog.debug("❌ [ListSortFiltersTab] SAVE FAILED: \(type(of: error)) \(error)")
             }
         }
     }

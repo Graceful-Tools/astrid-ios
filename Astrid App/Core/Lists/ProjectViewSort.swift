@@ -1,6 +1,6 @@
 //  ProjectViewSort.swift
 //  The project view's automatic sort (ADEV-711). Which sorts a project offers is the core's
-//  `projectViewFilterOptions` (ADEV-1440, `ListSortFilterChoices.projectChoices`): a list's, plus
+//  `projectViewFilterOptions` (ADEV-1440, `ListSortFilterChoices.projectRows`): a list's, plus
 //  List, which groups by list. The person's choice is saved on the server with the board rows
 //  (ADEV-766): `ProjectBoardRowsService.sortBy` / `saveSort`.
 

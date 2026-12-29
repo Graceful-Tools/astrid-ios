@@ -325,7 +325,7 @@ struct MacProjectViewControls: View {
                 Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
                     get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
                     set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
-                    ForEach(rows.filterChoices[projectId]?[.sortBy] ?? []) { choice in
+                    ForEach(sorts) { choice in
                         Text(choice.label).tag(choice.value)
                     }
                 }
@@ -338,11 +338,12 @@ struct MacProjectViewControls: View {
             MacProjectFilterButton(projectId: projectId, onBoard: plan.viewMode == ProjectViewMode.board)
         }
         .labelStyle(.iconOnly)
-        // What the sort and the filters offer (ADEV-1440); "in lists" names the project's lists, so
-        // it is asked again when they change.
-        .task(id: [projectId] + rows.rowIds(projectId: projectId)) {
-            await rows.loadFilterChoices(projectId: projectId, wide: true)
-        }
+    }
+
+    /// The core's sorts for a project (ADEV-1440); they name no list, so none is handed over.
+    private var sorts: [ListSortFilterChoices.Choice] {
+        ListSortFilterChoices.choices(.sortBy, in: rows.sortFilterRows(
+            projectId: projectId, lists: [], projects: [], wide: true))
     }
 }
 
