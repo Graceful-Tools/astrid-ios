@@ -106,7 +106,8 @@ struct MacProjectBoardView: View {
                     }
                     ForEach(rowLists) { list in
                         MacProjectBoardRow(projectId: projectId, list: list, selectedTaskId: selectedTaskId,
-                                           onRemove: { remove(list) }, onOpenTask: onOpenTask, cardMove: cardMove)
+                                           onRemove: { remove(list) }, onOpenTask: onOpenTask, cardMove: cardMove,
+                                           keeps: laneKeeps(list))
                     }
                 }
             }
@@ -200,14 +201,22 @@ struct MacProjectBoardView: View {
         }
     }
 
+    /// The cards the project's filters leave on `list`'s lane; nil draws them all (ADEV-1440).
+    private func laneKeeps(_ list: TaskList) -> Set<String>? {
+        ProjectViewRule.laneKeeps(
+            projectId: projectId, listId: list.id,
+            view: rows.savedView(projectId: projectId, sortBy: rows.sortBy(projectId: projectId)),
+            lists: listService.lists, tasks: taskService.tasks,
+            currentUserId: AuthManager.shared.userId, now: Date())
+    }
+
     /// The core's view of the project, or nil when it could not answer.
     private func arranged(sortBy: String, viewMode: String = ProjectViewMode.list) -> ProjectViewRule.View? {
-        var view = TaskList(id: "project-view", name: "")
-        view.sortBy = sortBy
         do {
             return try ProjectViewRule.build(
                 projectId: projectId, savedListIds: rows.answers[projectId]?.savedListIds,
-                lists: listService.lists, tasks: taskService.tasks, view: view,
+                lists: listService.lists, tasks: taskService.tasks,
+                view: rows.savedView(projectId: projectId, sortBy: sortBy),
                 viewMode: viewMode,
                 customStates: BoardColumnStates.of(projectId: projectId, projects: ProjectService.shared.projects,
                                                    lists: listService.lists),
@@ -316,8 +325,8 @@ struct MacProjectViewControls: View {
                 Picker(NSLocalizedString("lists.sort_by", comment: ""), selection: Binding(
                     get: { MacProjectViewPlan.menuSort(savedSort: rows.views[projectId]?.sortBy) },
                     set: { sort in _Concurrency.Task { await rows.saveSort(sort, projectId: projectId) } })) {
-                    ForEach(ProjectViewSort.options, id: \.value) { option in
-                        Text(NSLocalizedString(option.labelKey, comment: "")).tag(option.value)
+                    ForEach(rows.filterChoices[projectId]?[.sortBy] ?? []) { choice in
+                        Text(choice.label).tag(choice.value)
                     }
                 }
                 .pickerStyle(.inline)
@@ -326,8 +335,14 @@ struct MacProjectViewControls: View {
             }
             .help(NSLocalizedString("mac.sort_tasks", comment: ""))
             .accessibilityIdentifier("projectView.sort")
+            MacProjectFilterButton(projectId: projectId, onBoard: plan.viewMode == ProjectViewMode.board)
         }
         .labelStyle(.iconOnly)
+        // What the sort and the filters offer (ADEV-1440); "in lists" names the project's lists, so
+        // it is asked again when they change.
+        .task(id: [projectId] + rows.rowIds(projectId: projectId)) {
+            await rows.loadFilterChoices(projectId: projectId, wide: true)
+        }
     }
 }
 
@@ -339,11 +354,13 @@ struct MacProjectBoardRow: View {
     let onRemove: () -> Void
     let onOpenTask: (String, CGRect?) -> Void
     var cardMove = MacBoardCardMove()
+    /// The cards the project's filters leave here; nil is every card (ADEV-1440).
+    var keeps: Set<String>?
 
     /// The list's own board, under the project's columns, told about the open card's moves (ADEV-833).
     var board: MacBoardView {
         MacBoardView(listId: list.id, selectedTaskId: selectedTaskId, onOpenCard: onOpenTask, cardMove: cardMove,
-                     rowOfProjectId: projectId, columnHeight: MacLayout.projectBoardRowHeight)
+                     rowOfProjectId: projectId, columnHeight: MacLayout.projectBoardRowHeight, keeps: keeps)
     }
 
     var body: some View {

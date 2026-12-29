@@ -34,6 +34,9 @@ struct MacBoardView: View {
     /// A fixed height for the columns — a project board's row shows three or four cards and
     /// scrolls inside each column. Nil fills the window, as the list's own board does (ADEV-59).
     var columnHeight: CGFloat? = nil
+    /// On a project's row, the cards the project's filters leave (`ProjectViewRule.laneKeeps`,
+    /// ADEV-1440): the core's `projectBoardRow` takes no filters. Nil draws every card.
+    var keeps: Set<String>? = nil
     @AppStorage(MacScrollBars.defaultsKey) private var showScrollBars = false
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
@@ -53,7 +56,8 @@ struct MacBoardView: View {
 
     /// The open task and the column its card is in (ADEV-175).
     private var selectedSpot: BoardCardCallout.Spot? {
-        guard let selectedTaskId, let columnId = board.columnId(of: selectedTaskId) else { return nil }
+        guard let selectedTaskId, keeps?.contains(selectedTaskId) != false,
+              let columnId = board.columnId(of: selectedTaskId) else { return nil }
         return .init(taskId: selectedTaskId, columnId: columnId)
     }
 
@@ -92,7 +96,7 @@ struct MacBoardView: View {
     /// Each column's cards, from the core's ids: the service's own tasks.
     private func cardsByColumn() -> [String: [Task]] {
         Dictionary(board.columns.map { col -> (String, [Task]) in
-            let cards = BoardModel.cards(col, in: taskService.tasksById)
+            let cards = BoardModel.cards(col, in: taskService.tasksById).filter { keeps?.contains($0.id) != false }
             return (col.id, col.kind == .done ? doneSince.filter(cards) : cards)
         }, uniquingKeysWith: { first, _ in first })
     }

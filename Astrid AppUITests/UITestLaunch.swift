@@ -66,6 +66,8 @@ enum UITestLaunch {
     static let projectBoardArgument = "-uiTestProjectBoard"
     /// Puts a list and three tasks in that project. Must match `UITestProjectTasks`.
     static let projectTasksArgument = "-uiTestProjectTasks"
+    /// Gives that project two lists, three tasks and a view that saves. Must match `UITestProject.argument`.
+    static let projectFiltersArgument = "-uiTestProjectFilters"
     /// Records the sidebar's opening, frame by frame (ADEV-1161). Must match `SidebarMotionTrace`.
     static let sidebarTraceArgument = "-uiTestSidebarTrace"
     static let sidebarTraceIdentifier = "uitest.sidebarTrace"

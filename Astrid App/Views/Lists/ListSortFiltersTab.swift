@@ -14,14 +14,8 @@ struct ListSortFiltersTab: View {
     let list: TaskList
     let onUpdate: (TaskList) -> Void
 
-    @State private var sortBy: String
-    @State private var filterPriority: String
-    @State private var filterAssignee: String
-    @State private var filterDueDate: String
-    @State private var filterCompletion: String
-    @State private var filterAssignedBy: String
-    @State private var filterRepeating: String
-    @State private var filterInLists: String
+    /// The sort and the filters, as the shared pickers set them (ADEV-1440).
+    @State private var values: SortFilterValues
     @State private var isFavorite: Bool
     /// Per-list inline subtasks (ba1deb9d). Lives here rather than in Admin because it is a
     /// question about what this list RENDERS, same as every other control on this tab.
@@ -33,14 +27,7 @@ struct ListSortFiltersTab: View {
     init(list: TaskList, onUpdate: @escaping (TaskList) -> Void) {
         self.list = list
         self.onUpdate = onUpdate
-        _sortBy = State(initialValue: list.sortBy ?? "auto")
-        _filterPriority = State(initialValue: list.filterPriority ?? "all")
-        _filterAssignee = State(initialValue: list.filterAssignee ?? "all")
-        _filterDueDate = State(initialValue: list.filterDueDate ?? "all")
-        _filterCompletion = State(initialValue: list.filterCompletion ?? "default")
-        _filterAssignedBy = State(initialValue: list.filterAssignedBy ?? "all")
-        _filterRepeating = State(initialValue: list.filterRepeating ?? "all")
-        _filterInLists = State(initialValue: list.filterInLists ?? "dont_filter")
+        _values = State(initialValue: SortFilterValues(list))
         _isFavorite = State(initialValue: list.isFavorite ?? false)
         // Seeded through the shared rule, so "absent means SHOW" is stated in one place.
         _showSubtasks = State(initialValue: ListSubtaskVisibility.listShowsSubtasks(list.showSubtasks))
@@ -51,99 +38,20 @@ struct ListSortFiltersTab: View {
     /// (ADEV-1048, core ADEV-1053). Policy comes last where a trade-off policy is stated or it is
     /// the saved sort; "In a public list" only while it is saved.
     private var choices: [ListSortFilterChoices.Field: [ListSortFilterChoices.Choice]] {
-        ListSortFilterChoices.choices(
-            for: ListFilterSettings(
-                id: list.id, name: list.name, sortBy: sortBy, filterCompletion: filterCompletion,
-                filterPriority: filterPriority, filterDueDate: filterDueDate, filterAssignee: filterAssignee,
-                filterAssignedBy: filterAssignedBy, filterRepeating: filterRepeating, filterInLists: filterInLists),
+        var choices = ListSortFilterChoices.choices(
+            for: ListSortFilterChoices.settings(values.applied(to: list)),
             policyStated: tradeoffPolicy.isStated(listId: list.id))
-    }
-
-    private func options(_ field: ListSortFilterChoices.Field) -> some View {
-        ForEach(choices[field] ?? []) { choice in
-            Text(choice.label).tag(choice.value)
-        }
+        // Also in one named list or label (ADEV-702, core D76): filters the list, and the board, by
+        // another list. Names are the lists' own, not copy.
+        choices[.filterInLists, default: []] += ListViewFilters.inListChoices(listService.lists, for: list.id)
+            .map { ListSortFilterChoices.Choice(value: $0.value, titleKey: "", name: $0.name) }
+        return choices
     }
 
     var body: some View {
         Form {
-            // Sort By
-            Section(NSLocalizedString("lists.sort_by", comment: "")) {
-                Picker(NSLocalizedString("lists.sort_order", comment: ""), selection: $sortBy) {
-                    options(.sortBy)
-                }
-                .onChange(of: sortBy) { oldValue, newValue in
-                    AppLog.debug("🔄 [ListSortFiltersTab] sortBy changed: \(oldValue) → \(newValue)")
-                    saveSettings()
-                }
-            }
-
-            // Filters (consolidated section)
-            Section(NSLocalizedString("lists.filters", comment: "")) {
-                // Task Completion
-                Picker(NSLocalizedString("lists.task_completion", comment: ""), selection: $filterCompletion) {
-                    options(.filterCompletion)
-                }
-                .onChange(of: filterCompletion) { oldValue, newValue in
-                    AppLog.debug("🔄 [ListSortFiltersTab] filterCompletion changed: \(oldValue) → \(newValue)")
-                    saveSettings()
-                }
-
-                // Assignee
-                Picker(NSLocalizedString("tasks.assignee", comment: ""), selection: $filterAssignee) {
-                    options(.filterAssignee)
-
-                    if !memberService.members.isEmpty {
-                        Divider()
-                        ForEach(memberService.members) { member in
-                            Text(member.displayName).tag(member.id)
-                        }
-                    }
-                }
-                .onChange(of: filterAssignee) { saveSettings() }
-
-                // Due Date
-                Picker(NSLocalizedString("tasks.due_date", comment: ""), selection: $filterDueDate) {
-                    options(.filterDueDate)
-                }
-                .onChange(of: filterDueDate) { saveSettings() }
-
-                // Priority
-                Picker(NSLocalizedString("tasks.priority", comment: ""), selection: $filterPriority) {
-                    options(.filterPriority)
-                }
-                .onChange(of: filterPriority) { saveSettings() }
-
-                // Assigned By (Task Creator)
-                Picker(NSLocalizedString("lists.assigned_by", comment: ""), selection: $filterAssignedBy) {
-                    options(.filterAssignedBy)
-
-                    if !memberService.members.isEmpty {
-                        Divider()
-                        ForEach(memberService.members) { member in
-                            Text(member.displayName).tag(member.id)
-                        }
-                    }
-                }
-                .onChange(of: filterAssignedBy) { saveSettings() }
-
-                // Repeating Status
-                Picker(NSLocalizedString("lists.repeating", comment: ""), selection: $filterRepeating) {
-                    options(.filterRepeating)
-                }
-                .onChange(of: filterRepeating) { saveSettings() }
-
-                // List Membership
-                Picker(NSLocalizedString("lists.list_membership", comment: ""), selection: $filterInLists) {
-                    options(.filterInLists)
-                    // Also in one named list or label (ADEV-702, core D76): filters the list, and
-                    // the board, by another list. Names are the lists' own, not copy.
-                    ForEach(ListViewFilters.inListChoices(listService.lists, for: list.id)) { choice in
-                        Text(verbatim: choice.name).tag(choice.value)
-                    }
-                }
-                .onChange(of: filterInLists) { saveSettings() }
-
+            // The pickers a project's sheet draws too (ADEV-1440); board state is a list's alone.
+            SortFilterPickers(values: $values, choices: choices, members: memberService.members) {
                 boardStatePicker
             }
 
@@ -252,6 +160,7 @@ struct ListSortFiltersTab: View {
         }
         .scrollContentBackground(.hidden)
         .background(palette.bgPrimary)
+        .onChange(of: values) { saveSettings() }
         .task {
             await loadMembers()
         }
@@ -292,18 +201,6 @@ struct ListSortFiltersTab: View {
         .accessibilityIdentifier("boardStateFilter")
     }
 
-    private var hasActiveFilters: Bool {
-        return sortBy != "auto"
-            || filterCompletion != "default"
-            || filterPriority != "all"
-            || filterDueDate != "all"
-            || filterAssignee != "all"
-            || filterAssignedBy != "all"
-            || filterRepeating != "all"
-            || filterInLists != "dont_filter"
-            || !ListStatusFilter.hidden(in: currentList).isEmpty
-    }
-
     /// The list as the cache holds it now: `followsDefaultView` changes under this view as the
     /// person edits a filter or an admin's default arrives.
     private var currentList: TaskList {
@@ -322,14 +219,7 @@ struct ListSortFiltersTab: View {
                 }
             }
         case .clearFilters:
-            sortBy = "auto"
-            filterPriority = "all"
-            filterAssignee = "all"
-            filterDueDate = "all"
-            filterCompletion = "default"
-            filterAssignedBy = "all"
-            filterRepeating = "all"
-            filterInLists = "dont_filter"
+            values.clear()
             // Keep favorite status (user intent to favorite should persist)
             saveSettings()
             // The board-state filter is the list's too (ADEV-993); returning to the default
@@ -391,34 +281,16 @@ struct ListSortFiltersTab: View {
         AppLog.debug("🔧🔧🔧 [ListSortFiltersTab] saveSettings() CALLED")
         AppLog.debug("  - list.id: \(list.id)")
         AppLog.debug("  - list.name: \(list.name)")
-        AppLog.debug("  - filterCompletion: \(filterCompletion)")
-        AppLog.debug("  - sortBy: \(sortBy)")
+        AppLog.debug("  - values: \(values.updates)")
         AppLog.debug("  - isSaving: \(saveQueue.isSaving)")
 
         // Save filter settings directly to backend (like isFavorite and isVirtual do).
         // The state is captured now; a save already in flight runs first and this one after it
         // (ADEV-1037 — skipping it here used to drop the change).
-        let updates: [String: Any] = [
-            "sortBy": sortBy,
-            "filterPriority": filterPriority,
-            "filterAssignee": filterAssignee,
-            "filterDueDate": filterDueDate,
-            "filterCompletion": filterCompletion,
-            "filterAssignedBy": filterAssignedBy,
-            "filterRepeating": filterRepeating,
-            "filterInLists": filterInLists
-        ]
+        let updates: [String: Any] = values.updates
 
         // Notify parent of the update for UI refresh, with the state this save sends.
-        var updated = list
-        updated.sortBy = sortBy
-        updated.filterPriority = filterPriority
-        updated.filterAssignee = filterAssignee
-        updated.filterDueDate = filterDueDate
-        updated.filterCompletion = filterCompletion
-        updated.filterAssignedBy = filterAssignedBy
-        updated.filterRepeating = filterRepeating
-        updated.filterInLists = filterInLists
+        var updated = values.applied(to: list)
         updated.isFavorite = isFavorite
         updated.isVirtual = isVirtual
 

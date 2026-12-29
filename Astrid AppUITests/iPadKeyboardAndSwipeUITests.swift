@@ -163,6 +163,42 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
                        "the add-task bar moved up for a floating keyboard")
     }
 
+    /// ADEV-1441: search is the header's own field at the top of the screen, so the keyboard leaves
+    /// it where the header rests. It was pushed up and out of the header's place.
+    @MainActor
+    func test_ADEV1441_theKeyboardLeavesTheSearchFieldAtTheTop_landscape() throws {
+        try checkSearchFieldStaysPut(.landscapeLeft)
+    }
+
+    @MainActor
+    func test_ADEV1441_theKeyboardLeavesTheSearchFieldAtTheTop_portrait() throws {
+        try checkSearchFieldStaysPut(.portrait)
+    }
+
+    @MainActor
+    private func checkSearchFieldStaysPut(_ orientation: UIDeviceOrientation) throws {
+        launchLocal(orientation, extraArguments: UITestLaunch.onScreenKeyboardArguments)
+        let restingMidY = listTitle.frame.midY
+        let headerSearch = app.descendants(matching: .any).matching(identifier: "sidebar.headerSearch").firstMatch
+        if !headerSearch.waitForExistence(timeout: 3) || !headerSearch.isHittable { menu.tap() }
+        XCTAssertTrue(headerSearch.waitForExistence(timeout: 5), "no search button")
+        Thread.sleep(forTimeInterval: 1)
+        UITestLaunch.tapCenter(headerSearch)
+        let search = app.descendants(matching: .any).matching(identifier: "search.field").firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "no search field")
+        try waitForKeyboard()
+        try requireOnScreenKeyboard()
+        let keyboard = try dockKeyboard()
+        Thread.sleep(forTimeInterval: 2)
+        attach("ADEV-1441 keyboard up")
+        XCTAssertTrue(keyboard.exists)
+        XCTAssertEqual(search.frame.midY, restingMidY, accuracy: 6, "the keyboard moved the search field")
+        tapKeys("ab")
+        Thread.sleep(forTimeInterval: 1)
+        attach("ADEV-1441 typed")
+        XCTAssertEqual(search.frame.midY, restingMidY, accuracy: 6, "typing moved the search field")
+    }
+
     /// ADEV-963, Jon on builds 1756/1757: "keyboard doesn't raise for list messages". The iPad's
     /// messages pane sits beside the list's navigation stack, not in one, so when the app took the
     /// keyboard's room over from SwiftUI the pane was left with none: its input stayed under the
