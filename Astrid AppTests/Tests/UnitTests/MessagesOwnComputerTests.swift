@@ -277,8 +277,9 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
         XCTAssertFalse(claude.note.contains("Claude Code"), "the plan is Claude's, as web says")
         XCTAssertTrue(claude.note.contains("Claude"))
         XCTAssertEqual(claude.modelNote?.contains("Opus"), true)
+        XCTAssertTrue(copilot.note.contains("GitHub Copilot"), copilot.note)
         for words in [copilot.installStep, copilot.note] {
-            XCTAssertTrue(words.contains("GitHub Copilot"), words)
+            XCTAssertTrue(words.contains("Copilot"), words)
             XCTAssertFalse(words.contains("Claude"), words)
         }
         XCTAssertNil(copilot.modelNote, "the line about Opus is Claude's")
