@@ -32,24 +32,67 @@ extension View {
 #if os(iOS)
 private struct KeyboardAwareModal: ViewModifier {
     let fitsContent: Bool
-    @ObservedObject private var keyboard = KeyboardLayoutObserver.shared
+    @ObservedObject private var room = ModalKeyboardRoom.shared
+
+    init(fitsContent: Bool) {
+        self.fitsContent = fitsContent
+        _ = KeyboardLayoutObserver.shared  // listening before the modal's field takes focus
+    }
 
     func body(content: Content) -> some View {
         content
-            // The modal clears the keyboard itself. SwiftUI's own room for it, kept after the keyboard
-            // floated (ADEV-963), made a modal sized to its content taller than its content.
-            .ignoresSafeArea(.keyboard, edges: keyboard.modalHeightLimit == nil ? [] : .bottom)
-            .presentationSizing(KeyboardAwareSizing(limit: keyboard.modalHeightLimit, fitsContent: fitsContent))
-            .onChange(of: keyboard.modalHeightLimit) {
+            .presentationSizing(KeyboardAwareSizing(limit: room.limit, settled: room.settled, fitsContent: fitsContent))
+            .onChange(of: room.settled) {
                 // After this pass, so UIKit reads the size SwiftUI has just set.
-                DispatchQueue.main.async { KeyboardLayoutObserver.placeModalAgain() }
+                DispatchQueue.main.async { ModalKeyboardRoom.placeModalAgain() }
             }
+    }
+}
+
+/// How tall a modal may be over the keyboard, and when to place it again.
+///
+/// Measured on iPadOS 27.2: a modal shrinks well while the keyboard rises, but one resized while the
+/// keyboard floats or goes away kept the size and place it had above the docked one. So a smaller
+/// limit counts at once, and a larger one when the keyboard has stopped.
+@MainActor
+final class ModalKeyboardRoom: ObservableObject {
+    static let shared = ModalKeyboardRoom()
+
+    /// Nil until a keyboard has shown, and in a window with no room for a modal above one.
+    @Published private(set) var limit: CGFloat?
+    /// Counts the times the keyboard stopped moving.
+    @Published private(set) var settled = 0
+    private var settling: DispatchWorkItem?
+
+    func keyboardMoves(limit newLimit: CGFloat?, duration: Double?) {
+        if let newLimit, newLimit < limit ?? .infinity { limit = newLimit }
+        settling?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.limit = newLimit
+                self?.settled += 1
+            }
+        }
+        settling = work
+        let wait = max(duration ?? 0, UINavigationController.hideShowBarDuration)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
+    /// Have UIKit place the modal on screen again.
+    static func placeModalAgain() {
+        var top = KeyboardLayoutObserver.activeScene?.keyWindow?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        guard let sheet = top?.sheetPresentationController else { return }
+        sheet.animateChanges { sheet.invalidateDetents() }
+        sheet.containerView?.setNeedsLayout()
     }
 }
 
 /// A form sheet, no taller than `limit`.
 private struct KeyboardAwareSizing: PresentationSizing {
     let limit: CGFloat?
+    /// Only here so SwiftUI asks for the size again once the keyboard has stopped.
+    let settled: Int
     let fitsContent: Bool
 
     func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {

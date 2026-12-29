@@ -52,19 +52,6 @@ final class KeyboardLayoutObserver: ObservableObject {
     /// area, which kept a docked keyboard's room after the keyboard floated, and the window root
     /// pads by this instead (`keepsKeyboardRoom()`).
     @Published private(set) var bottomRoom: CGFloat = 0
-    /// The tallest an iPad modal may be over the keyboard as it is now (ADEV-1446,
-    /// `keyboardAwareModal`). Nil until a keyboard has shown, and in a window with no room.
-    @Published private(set) var modalHeightLimit: CGFloat?
-
-    /// Have UIKit place the modal on screen again. Resized by SwiftUI as the keyboard moved, a form
-    /// sheet kept its place above a docked keyboard after it floated (ADEV-1446, iPadOS 27.2).
-    static func placeModalAgain() {
-        var top = activeScene?.keyWindow?.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        guard let sheet = top?.sheetPresentationController else { return }
-        sheet.animateChanges { sheet.invalidateDetents() }
-        sheet.containerView?.setNeedsLayout()
-    }
 
     private var observers: [NSObjectProtocol] = []
 
@@ -111,7 +98,7 @@ final class KeyboardLayoutObserver: ObservableObject {
         activeScene?.keyWindow?.safeAreaInsets.bottom ?? 0
     }
 
-    private static var activeScene: UIWindowScene? {
+    static var activeScene: UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
@@ -163,7 +150,7 @@ final class KeyboardLayoutObserver: ObservableObject {
             keyboardFrame: inWindow, window: bounds, screen: screen, windowBottomInset: bottomInset)
         let limit = iPadPaneLayout.modalHeightAboveKeyboard(
             windowHeight: bounds.height, topInset: topSafeAreaInset, keyboardRoom: room)
-        if limit != modalHeightLimit { modalHeightLimit = limit }
+        ModalKeyboardRoom.shared.keyboardMoves(limit: limit, duration: duration)
         guard room != bottomRoom else { return }
         withAnimation(.easeOut(duration: duration ?? 0)) { bottomRoom = room }
     }

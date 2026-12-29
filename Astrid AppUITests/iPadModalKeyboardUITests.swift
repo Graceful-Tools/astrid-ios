@@ -81,7 +81,8 @@ final class iPadModalKeyboardUITests: XCTestCase {
         let floating = try modalFrame(holding: field, "\(name), floating keyboard")
         assertSame(floating, rest, "\(name): a floating keyboard moved the modal")
 
-        XCTAssertTrue(UITestLaunch.dockKeyboard(app), "the keyboard would not dock again")
+        // The simulator misses this pinch more often than the other, so it gets a second round.
+        XCTAssertTrue(UITestLaunch.dockKeyboard(app) || UITestLaunch.dockKeyboard(app), "the keyboard would not dock again")
         hideKeyboard()
         XCTAssertNil(UITestLaunch.onScreenKeyboardFrame(app), "the keyboard would not go")
         let gone = try modalFrame(holding: field, "\(name), keyboard gone")
