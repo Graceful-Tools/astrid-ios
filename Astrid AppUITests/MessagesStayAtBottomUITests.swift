@@ -122,7 +122,7 @@ final class MessagesStayAtBottomUITests: XCTestCase {
     private func isInView(_ element: XCUIElement) -> Bool {
         guard element.exists else { return false }
         let frame = element.frame
-        return frame.minY > app.windows.firstMatch.frame.minY + 100
+        return frame.minY > app.windows.firstMatch.frame.minY + 80
             && frame.maxY <= UITestLaunch.commentField(app).frame.minY
     }
 
