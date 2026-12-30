@@ -605,12 +605,12 @@ struct MacRootView: View {
     private func completeSelected() { bulkComplete(selectedTaskIds) }
 
     @ViewBuilder private var taskTable: some View {
-        // Compute the row pipeline ONCE per body eval (4e0ce183) — previously displayedTasks/
-        // tasksForSelection/renderedTasks were each re-run per reference (3–5 full passes).
-        let answered = answeredRows, rows = answered ?? []
+        let answered = answeredRows, rows = answered ?? []  // once per body eval, not per reference (4e0ce183)
+        // A public list being browsed is not one of yours, and its gate counts too (ADEV-1535).
+        let opened = MacAddTaskBar.openList(selectedListId, lists: listService.lists, publicLists: publicLists)
+        let mayAdd = MacAddTaskBar.mayAdd(to: opened)
         let showsQuickAdd = MacAddTaskBar.isVisible(isVirtualSelection: selectionIsVirtual, hasSelection: selectedListId != nil,
-                                                    isMyTasks: selectedListId == Self.myTasksId,
-                                                    mayAdd: MacAddTaskBar.mayAdd(to: currentRealList))
+                                                    isMyTasks: selectedListId == Self.myTasksId, mayAdd: mayAdd)
         VStack(spacing: 0) {
             // The quick-add FLOATS as a lifted card, no divider — at the TOP of the list, where
             // the rule says (AITD-300); it used to trail the rows, the iPhone placement.
@@ -619,7 +619,7 @@ struct MacRootView: View {
             }
             if answered?.isEmpty == true {
                 // Branded Astrid empty states (1c3562e9) — for an empty ANSWER only (AITD-460).
-                MacTaskListEmptyState(copy: .list(selectedListId, in: listService.lists, myTasksId: Self.myTasksId),
+                MacTaskListEmptyState(copy: .list(selectedListId, list: opened, myTasksId: Self.myTasksId, canAdd: mayAdd),
                                       reloadPublicList: failedPublicList.map { id in { await loadPublicListTasksIfNeeded(id) } })
             } else {
                 taskTableBody(rows)

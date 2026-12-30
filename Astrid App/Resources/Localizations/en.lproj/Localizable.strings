@@ -312,7 +312,8 @@
 "empty.personal" = "Ready to capture your thoughts? Tap add a task to create your first task!";
 "empty.project" = "Nothing in this project yet! Add a task to get it going.";
 "empty.public" = "Share your ideas with the world! Add tasks - anyone can see this public list.";
-"empty.shared" = "Start collaborating! Add a task to get this shared list going.";
+"empty.read_only" = "No tasks here yet! When someone adds one, it will show up here.";
+"empty.shared" ="Start collaborating! Add a task to get this shared list going.";
 "empty.today" = "Nothing scheduled for today! Enjoy the free time, or add something new.";
 "empty_state.board.inbox" = "Nothing new to sort! Tasks without a status land here.";
 "empty_state.board.ready" = "Nothing queued up! Move a task here when it's ready to start.";

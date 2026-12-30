@@ -21,6 +21,12 @@ enum MacAddTaskBar {
         return isMyTasks || !isVirtualSelection
     }
 
+    /// The list the column is showing: one of yours, else a public list being browsed (ADEV-1535),
+    /// which the gate used to see as no list at all and so let anyone add to. Nil on My Tasks.
+    static func openList(_ id: String?, lists: [TaskList], publicLists: [TaskList]) -> TaskList? {
+        lists.first { $0.id == id } ?? publicLists.first { $0.id == id }
+    }
+
     /// The composer's gate for the list column's selection (ADEV-962), asked as iOS's list page
     /// asks it: nil (My Tasks) always adds. A board column's bar and a project's ask it too, with
     /// the List row's lists when there is one (any of them takes the task).
