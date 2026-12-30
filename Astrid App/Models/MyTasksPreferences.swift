@@ -12,6 +12,12 @@ nonisolated struct MyTasksPreferences: Codable, Equatable {
     var filterCompletion: String?
     var sortBy: String?
     var manualSortOrder: [String]?
+    // A list's other filters, in a list's own values (ADEV-1556). Nil from an account that never
+    // set one.
+    var filterAssignedBy: String?
+    var filterHiddenStatuses: String?
+    var filterRepeating: String?
+    var filterInLists: String?
 
     init(
         filterPriority: [Int]? = [],
@@ -19,8 +25,16 @@ nonisolated struct MyTasksPreferences: Codable, Equatable {
         filterDueDate: String? = "all",
         filterCompletion: String? = "default",
         sortBy: String? = "auto",
-        manualSortOrder: [String]? = nil
+        manualSortOrder: [String]? = nil,
+        filterAssignedBy: String? = nil,
+        filterHiddenStatuses: String? = nil,
+        filterRepeating: String? = nil,
+        filterInLists: String? = nil
     ) {
+        self.filterAssignedBy = filterAssignedBy
+        self.filterHiddenStatuses = filterHiddenStatuses
+        self.filterRepeating = filterRepeating
+        self.filterInLists = filterInLists
         self.filterPriority = filterPriority
         self.filterAssignee = filterAssignee
         self.filterDueDate = filterDueDate
@@ -96,6 +110,10 @@ class MyTasksPreferencesService: ObservableObject {
             command.set("filterCompletion", updates.filterCompletion)
             command.set("sortBy", updates.sortBy)
             command.set("manualSortOrder", updates.manualSortOrder)
+            command.set("filterAssignedBy", updates.filterAssignedBy)
+            command.set("filterHiddenStatuses", updates.filterHiddenStatuses)
+            command.set("filterRepeating", updates.filterRepeating)
+            command.set("filterInLists", updates.filterInLists)
             do {
                 try await core().run(command)
             } catch {

@@ -30,14 +30,10 @@ enum ListViewFilters {
         onBoard ? hidesTasksOnBoard(list) : hidesTasksInList(list)
     }
 
-    /// My Tasks hides tasks (ADEV-740): a priority subset (all four is everything), a due date, an
-    /// assignee or a completion filter. The sort hides nothing.
+    /// My Tasks hides tasks (ADEV-740): the core's answer, as for a list (ADEV-1556), or a saved
+    /// assignee, which has no row in My Tasks' form. The sort hides nothing.
     static func hidesTasks(_ prefs: MyTasksPreferences) -> Bool {
-        let priorities = Set(prefs.filterPriority ?? [])
-        return (!priorities.isEmpty && priorities != [0, 1, 2, 3])
-            || isOn(prefs.filterDueDate, off: "all")
-            || !(prefs.filterAssignee ?? []).isEmpty
-            || isOn(prefs.filterCompletion, off: "default")
+        !(prefs.filterAssignee ?? []).isEmpty || hidesTasksInList(prefs.asList)
     }
 
     /// The list settings button's glyph, on iOS and the Mac: always the gear, as a list, a board
@@ -68,10 +64,5 @@ enum ListViewFilters {
             .filter { $0.id != listId && $0.isVirtual != true && $0.listType != "status" && !$0.id.hasPrefix("virtual:") }
             .map { InListChoice(listId: $0.id, name: $0.name) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    private static func isOn(_ value: String?, off: String) -> Bool {
-        guard let value, !value.isEmpty else { return false }
-        return value != off
     }
 }

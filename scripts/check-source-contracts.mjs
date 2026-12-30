@@ -271,19 +271,21 @@ export const rules = [
   },
   {
     id: 'settings-gear-one-colour',
-    why: 'ADEV-1165: the settings gear is one colour within a theme, in every view of a list. "Hide completed" is a filter on the list and not on the board, so a gear tinted while filters are on turned from blue to white with the view. VoiceOver says "Filtered"; the gear does not change.',
+    why: 'ADEV-1165: the settings gear is one colour within a theme, in every view of a list. "Hide completed" is a filter on the list and not on the board, so a gear tinted while filters are on turned from blue to white with the view. VoiceOver says "Filtered"; the gear does not change. ADEV-1556: nor does a filter button (My Tasks, a project), which sits in the same header.',
     run(ctx) {
       const dirs = ['Astrid App/Views', 'Astrid Mac/App', 'Astrid Mac/Views']
       const violations = []
       for (const file of ctx.files(dirs)) {
         const lines = ctx.read(file).split('\n').map((l) => l.replace(/\/\/.*$/, ''))
         lines.forEach((line, i) => {
-          if (!/"gearshape"|\bsettingsSymbol\b|systemImage: Self\.symbol\b/.test(line)) return
-          // The gear's own modifiers, up to the next view.
+          const gear = /"gearshape"|\bsettingsSymbol\b|systemImage: Self\.symbol\b/.test(line)
+          // A saved filter's sidebar icon is this glyph in plain accent, so only a tint by state counts.
+          if (!gear && !/"line\.3\.horizontal\.decrease\.circle/.test(line)) return
+          // The icon's own modifiers, up to the next view.
           for (let j = i; j < lines.length && (j === i || lines[j].trim().startsWith('.')); j++) {
             const colour = lines[j].match(/\.(?:foregroundColor|foregroundStyle|tint)\((.*)$/)
-            if (colour && /\?|accent/i.test(colour[1])) {
-              violations.push({ file, line: j + 1, message: 'tints the settings gear by state — draw it in the theme\'s text colour, always' })
+            if (colour && (gear ? /\?|accent/i : /\?/).test(colour[1])) {
+              violations.push({ file, line: j + 1, message: `tints the ${gear ? 'settings gear' : 'filter button'} by state — draw it in the theme's text colour, always` })
             }
           }
         })

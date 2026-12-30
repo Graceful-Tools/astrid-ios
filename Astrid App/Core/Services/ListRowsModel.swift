@@ -42,7 +42,10 @@ final class ListRowsModel: ObservableObject {
             if let list, list.isVirtual == true, EmptyListCopy.system(list.virtualListType) != nil { return nil }
             var open = self
             open.list = list?.withoutFilters
-            open.myTasks = myTasks.map { MyTasksPreferences(sortBy: $0.sortBy, manualSortOrder: $0.manualSortOrder) }
+            open.myTasks = myTasks.map {
+                ListViewFilters.hidesTasks($0)
+                    ? MyTasksPreferences(sortBy: $0.sortBy, manualSortOrder: $0.manualSortOrder) : $0
+            }
             return open == self ? nil : open
         }
     }
