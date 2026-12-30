@@ -255,24 +255,32 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
 
     // MARK: - The settings row
 
-    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.5 is the first with Copilot, and
+    /// The whole command, as web's `MessagesRunner.tsx` gives it. 1.6 is the first with Codex, and
     /// a plain @1 could run an older copy already on the computer. Claude is named too: without
     /// `--harness` a computer set up with Copilot would keep it.
-    func testTheSetupCommandIsWebs_ADEV1396() {
-        let install = "npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install"
+    func testTheSetupCommandIsWebs_ADEV1396_ADEV1546() {
+        let install = "npx --yes --package=@gracefultools/astrid-sdk@1.6 astrid-agent chat --install"
         XCTAssertEqual(MessagesAgent.all.map(\.command),
-                       ["\(install) --harness claude", "\(install) --harness copilot"])
+                       ["\(install) --harness claude", "\(install) --harness copilot", "\(install) --harness codex"])
     }
 
     /// Only the agents web's runner accepts, Claude Code first and so chosen by default.
-    func testTheAgentsAreTheRunnersOwn_ADEV1396() {
-        XCTAssertEqual(MessagesAgent.all.map(\.harness), ["claude", "copilot"])
-        XCTAssertEqual(MessagesAgent.all.map(\.name), ["Claude Code", "GitHub Copilot"])
+    func testTheAgentsAreTheRunnersOwn_ADEV1396_ADEV1546() {
+        XCTAssertEqual(MessagesAgent.all.map(\.harness), ["claude", "copilot", "codex"])
+        XCTAssertEqual(MessagesAgent.all.map(\.name), ["Claude Code", "GitHub Copilot", "Codex"])
+    }
+
+    /// Codex takes the shared first step and is paid for by the person's ChatGPT plan.
+    func testCodexsStepsNameCodexAndChatGPT_ADEV1546() throws {
+        let codex = try XCTUnwrap(MessagesAgent.all.first { $0.harness == "codex" })
+        XCTAssertEqual(codex.installStep, String(format: NSLocalizedString("chat.computer.install_agent", comment: ""), "Codex"))
+        XCTAssertTrue(codex.note.contains("ChatGPT"), codex.note)
+        XCTAssertNil(codex.modelNote, "the line about Opus is Claude's")
     }
 
     func testTheSetupNamesTheChosenAgent_ADEV1396() throws {
         let claude = try XCTUnwrap(MessagesAgent.all.first)
-        let copilot = try XCTUnwrap(MessagesAgent.all.last)
+        let copilot = try XCTUnwrap(MessagesAgent.all.first { $0.harness == "copilot" })
         XCTAssertTrue(claude.installStep.contains("Claude Code"))
         XCTAssertFalse(claude.note.contains("Claude Code"), "the plan is Claude's, as web says")
         XCTAssertTrue(claude.note.contains("Claude"))

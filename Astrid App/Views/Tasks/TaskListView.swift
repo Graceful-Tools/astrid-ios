@@ -437,14 +437,14 @@ struct TaskListView: View {
                 includesMessages: hasMessages && !messagesArePinnedBeside
             )
         case .myTasksFilter:
-            // Filtered = accent ink + "Filtered" (ADEV-740); reads published state, so it follows settings.
+            // "Filtered" is for VoiceOver (ADEV-740); the icon keeps the other icons' colour, as the gear (ADEV-1556).
             let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
             Button {
                 showingMyTasksFilter = true
             } label: {
                 Image(systemName: "line.3.horizontal.decrease.circle")
                     .font(Theme.Typography.headline())
-                    .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)
+                    .foregroundColor(palette.textPrimary)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("myTasksFilterButton")

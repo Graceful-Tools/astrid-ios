@@ -14,8 +14,8 @@
 import Foundation
 import PackageDescription
 
-let releasedURL = "https://github.com/Graceful-Tools/astrid-ios/releases/download/core-500289f/AstridCoreFFI.xcframework.zip"
-let releasedChecksum = "1bfd009ddd1eef1c76db8a7ff32aa2974e08ebce8d665e2b9b0abfb289b7b240"
+let releasedURL = "https://github.com/Graceful-Tools/astrid-ios/releases/download/core-c0d5afd/AstridCoreFFI.xcframework.zip"
+let releasedChecksum = "b8604127af3a3cf9bc785ecc9ad9b6a36263a570ec2164fbf87baed1615d9ec2"
 
 let localFramework = Context.packageDirectory + "/AstridCoreFFI.xcframework"
 let framework: Target = FileManager.default.fileExists(atPath: localFramework)

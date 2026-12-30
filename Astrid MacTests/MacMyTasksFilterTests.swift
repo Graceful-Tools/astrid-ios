@@ -52,13 +52,13 @@ final class MacMyTasksFilterTests: XCTestCase {
                       "and a sheet to open")
     }
 
-    /// The sheet must offer the same three iOS offers, read from the same synced preferences.
-    func testTheSheetOffersTheSameThreeFiltersAsIOS() throws {
+    /// The sheet draws a list's rows, with none of its own, from the same synced preferences
+    /// (ADEV-1556). Which rows those are is `MyTasksSortFiltersTests`.
+    func testADEV1556_theSheetDrawsTheSharedRows() throws {
         let sheet = try String(contentsOf: RepositoryLocator.root
             .appendingPathComponent("Astrid Mac/Views/MacMyTasksFilterSheet.swift"), encoding: .utf8)
-        XCTAssertTrue(sheet.contains("MacListFilter.completion"))
-        XCTAssertTrue(sheet.contains("MacListFilter.priority"))
-        XCTAssertTrue(sheet.contains("MacListFilter.dueDate"))
+        XCTAssertTrue(sheet.contains("MacSortFilterRows("))
+        XCTAssertFalse(sheet.contains("MacFilterRows.row("), "no filter row of its own")
         XCTAssertTrue(sheet.contains("MyTasksPreferencesService.shared"),
                       "must read and write the SYNCED preferences, not a local copy")
     }
