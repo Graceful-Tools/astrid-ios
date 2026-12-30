@@ -305,6 +305,12 @@ question still goes to the server, which calls no provider. The line under a con
 `ChatService.statusLine(channelId:)`, drawn by `ChatStatusLineView` on every platform: set when a
 message is sent, then the server's saved state (`chatComputer`), then typing events.
 
+**Whether a message is hers is decided once, by the core, as it is sent (ADEV-1562):** a mention,
+My Tasks, a list with one person in it, or the message right after a question of hers.
+`ChatService.sendMessage(askAstrid:)` returns that decision (`Sent.astridReply`), and
+`OnDeviceAstrid.answerIfChosen` acts on it. Never ask the `astridReply` rule from Swift: it needs
+accounts only the core holds, and a second answer that differs is two replies, or none.
+
 **API endpoints** (all `/api/v1/…`):
 
 | Endpoint | Method | Purpose |

@@ -253,10 +253,8 @@ class ChatService: ObservableObject {
 
     /// A message Astrid will answer was just sent: say so now, rather than when the server does.
     /// Not while offline, when nobody has it yet.
-    private func expectAnswer(channelId: String, content: String, device: OnDeviceAstrid.Device) {
-        guard isOnline(), let source = channelForList.first(where: { $0.value == channelId })?.key else { return }
-        let listId = source.hasPrefix("virtual-chat:") ? nil : source
-        guard OnDeviceAstrid.reply(to: content, listId: listId, device: device).responder != .nobody else { return }
+    private func expectAnswer(channelId: String) {
+        guard isOnline() else { return }
         if !answersHaveState {
             typingAgent[channelId] = Brand.appName
         } else if computerStatus[channelId] == nil {
@@ -288,6 +286,21 @@ class ChatService: ObservableObject {
 
     // MARK: - Writing
 
+    /// A message just sent and, when it was sent with `askAstrid`, who the core said answers it.
+    nonisolated struct Sent: Decodable, Sendable {
+        let message: ChatMessage
+        let astridReply: OnDeviceAstrid.Reply?
+
+        private enum CodingKeys: String, CodingKey { case astridReply }
+
+        /// The core answers with the message itself, the decision one more field of it.
+        init(from decoder: Decoder) throws {
+            message = try ChatMessage(from: decoder)
+            astridReply = try decoder.container(keyedBy: CodingKeys.self)
+                .decodeIfPresent(OnDeviceAstrid.Reply.self, forKey: .astridReply)
+        }
+    }
+
     /// Send a message — at once in the transcript, to the server when it can.
     ///
     /// - Parameter fileId: a file to carry. A temporary one is a file the person just picked,
@@ -295,7 +308,8 @@ class ChatService: ObservableObject {
     ///   the upload answers, all through its journal.
     /// - Parameter askAstrid: what this device can do about answering as Astrid. The core then
     ///   queues the question for the server with the message, when the server is the one to answer,
-    ///   so it outlives the app being closed (ADEV-1303). Nil asks nobody.
+    ///   so it outlives the app being closed (ADEV-1303), and says who answers in what this
+    ///   returns, for `OnDeviceAstrid.answerIfChosen`. Nil asks nobody.
     func sendMessage(
         channelId: String,
         content: String,
@@ -304,7 +318,7 @@ class ChatService: ObservableObject {
         replyToId: String? = nil,
         authorId: String? = nil,
         askAstrid: OnDeviceAstrid.Device? = nil
-    ) async throws -> ChatMessage {
+    ) async throws -> Sent {
         var command = CoreCommand(kind: "sendChatMessage", [
             "channelId": .value(channelId), "content": .value(content), "type": .value(type.rawValue),
         ])
@@ -317,14 +331,14 @@ class ChatService: ObservableObject {
             command.set("name", staged.fileName)
             command.set("mimeType", staged.mimeType)
         }
-        let message = try await core.run(command, as: ChatMessage.self)
+        let sent = try await core.run(command, as: Sent.self)
         var bucket = cachedMessages[channelId] ?? []
-        bucket.removeAll { $0.id == message.id }
-        bucket.append(message)
+        bucket.removeAll { $0.id == sent.message.id }
+        bucket.append(sent.message)
         cachedMessages[channelId] = bucket
-        if let askAstrid { expectAnswer(channelId: channelId, content: content, device: askAstrid) }
+        if let reply = sent.astridReply, reply.responder != .nobody { expectAnswer(channelId: channelId) }
         refreshOutboxCounts()
-        return message
+        return sent
     }
 
     /// Take a message out of this device's transcript. Chat has no delete on the server; a

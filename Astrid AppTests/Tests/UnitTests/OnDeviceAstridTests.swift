@@ -2,61 +2,70 @@
 //  Regression for task 8dded037 — Astrid must answer on device (Apple Intelligence) on Mac too.
 //
 //  The rule lived inline in iOS's chat input, so the Mac chat never ran it: with Apple Foundation
-//  Models chosen as the agent, @mentioning Astrid on Mac did nothing. Both ask astrid-core's
-//  `astridReply` now (ADEV-1297), and these pin what the on-device model is asked, and when.
+//  Models chosen as the agent, @mentioning Astrid on Mac did nothing. Both act on what astrid-core
+//  decided when the message was sent now (ADEV-1297, ADEV-1562), and these pin what the on-device
+//  model is asked, and when.
 
 import XCTest
 @testable import Astrid_App
 
-final class OnDeviceAstridTests: XCTestCase {
+@MainActor
+final class OnDeviceAstridTests: DefaultsTestCase {
 
-    /// The answer with the on-device model chosen and ready, unless a test says otherwise.
-    private func reply(_ content: String, listId: String?,
-                       chosen: Bool = true, available: Bool = true) -> OnDeviceAstrid.Reply {
-        OnDeviceAstrid.reply(to: content, listId: listId,
-                             device: .init(onDeviceChosen: chosen, onDeviceAvailable: available))
+    private let ready = OnDeviceAstrid.Device(onDeviceChosen: true, onDeviceAvailable: true)
+
+    /// What the on-device model is asked about each message, sent in `channel` with it ready.
+    private func assertAsked(_ expected: [String], _ content: String, in channel: String,
+                             line: UInt = #line) async throws {
+        let core = try AskAstridFixture.core()
+        let chat = ChatService(core: { core }, defaults: defaults)
+        let sent = try await chat.sendMessage(channelId: channel, content: content, askAstrid: ready)
+        var prompts: [String] = []
+        await OnDeviceAstrid.answerIfChosen(channelId: channel, sent: sent, chat: chat,
+                                            generate: { prompts.append($0); return nil })
+        XCTAssertEqual(prompts, expected, "\(channel) \"\(content)\"", line: line)
     }
 
-    func testAnswersWhenMentionedInAListChannel() {
-        XCTAssertEqual(reply("@[Astrid](u1) what is due today?", listId: "list-1"),
-                       .init(responder: .onDevice, prompt: "what is due today?"))
+    func testAnswersWhenMentionedInAListChannel() async throws {
+        try await assertAsked(["what is due today?"], "@[Astrid](u1) what is due today?", in: "c3")
+        try await assertAsked(["hi"], "@[astrid](u1) hi", in: "c3")
     }
 
     /// In a personal channel she is the only other participant, so every message is for her.
-    func testAnswersEveryMessageInAPersonalChannel() {
-        XCTAssertEqual(reply("what is due today?", listId: nil),
-                       .init(responder: .onDevice, prompt: "what is due today?"))
-        XCTAssertEqual(reply("hello", listId: "my-tasks"), .init(responder: .onDevice, prompt: "hello"))
+    func testAnswersEveryMessageInAPersonalChannel() async throws {
+        try await assertAsked(["what is due today?"], "what is due today?", in: "c7")
     }
 
-    /// A message to other people in a list channel is not hers to answer.
-    func testStaysQuietInAListChannelWithoutAMention() {
-        XCTAssertEqual(reply("morning all", listId: "list-1"), .init(responder: .nobody, prompt: ""))
+    /// The report, for somebody whose assistant is the on-device model: the question in a list of
+    /// one, and the "Yes" to what she asked, each asked of the model once.
+    func testAnswersWithoutAMentionInAListOfOneAndAfterHerQuestion_ADEV1562() async throws {
+        try await assertAsked(["what is due?"], "what is due?", in: "c1")
+        try await assertAsked(["Yes"], "Yes", in: "c2")
     }
 
-    /// Another agent is selected — the on-device path must not answer over it.
-    func testStaysQuietWhenTheOnDeviceModelIsNotSelected() {
-        XCTAssertNotEqual(reply("@[Astrid](u1) hi", listId: nil, chosen: false).responder, .onDevice)
-    }
-
-    /// Selected but unavailable (older OS / unsupported hardware): stay quiet rather than fail.
-    func testStaysQuietWhenTheModelIsUnavailable() {
-        XCTAssertNotEqual(reply("@[Astrid](u1) hi", listId: nil, available: false).responder, .onDevice)
-    }
-
-    func testMentionIsCaseInsensitiveForTheMarkup() {
-        XCTAssertEqual(reply("@[astrid](u1) hi", listId: "list-1").responder, .onDevice)
+    /// A message to other people, or to another agent, is not hers to answer.
+    func testStaysQuietWhenTheMessageIsForSomebodyElse() async throws {
+        try await assertAsked([], "morning all", in: "c3")
+        try await assertAsked([], "@[Claude](ai-agent-claude) hi", in: "c1")
     }
 
     /// The model should read what a person would — not the mention markup.
-    func testStripsEveryMentionAndTrims() {
-        XCTAssertEqual(reply("  @[Astrid](u1) ping @[Bob](u2)  ", listId: "list-1").prompt, "ping")
+    func testStripsEveryMentionAndTrims() async throws {
+        try await assertAsked(["ping"], "  @[Astrid](u1) ping @[Bob](u2)  ", in: "c3")
     }
 
     /// A bare mention leaves nothing to ask, so nobody is prompted with "".
-    func testMentionOnlyMessageAsksNobody_ADEV1297() {
-        XCTAssertEqual(reply("@[Astrid](u1)", listId: "list-1"), .init(responder: .nobody, prompt: ""))
-        XCTAssertEqual(reply("@[Astrid](u1)", listId: "list-1", chosen: false),
-                       .init(responder: .nobody, prompt: ""))
+    func testMentionOnlyMessageAsksNobody_ADEV1297() async throws {
+        try await assertAsked([], "@[Astrid](u1)", in: "c3")
+    }
+
+    /// A send that asked nobody was decided by nobody, so nothing answers it here.
+    func testASendThatAsksNobodyIsNotAnswered_ADEV1562() async throws {
+        let core = try AskAstridFixture.core()
+        let chat = ChatService(core: { core }, defaults: defaults)
+        let sent = try await chat.sendMessage(channelId: "c7", content: "photo.jpg")
+        XCTAssertNil(sent.astridReply)
+        await OnDeviceAstrid.answerIfChosen(channelId: "c7", sent: sent, chat: chat,
+                                            generate: { _ in XCTFail("nobody was asked"); return nil })
     }
 }
