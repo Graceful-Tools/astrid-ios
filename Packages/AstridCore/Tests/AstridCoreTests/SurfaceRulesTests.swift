@@ -68,6 +68,15 @@ final class SurfaceRulesTests: XCTestCase {
                        answer("empty.no_lists", prompt: false))
     }
 
+    /// Core ADEV-1518: hidden tasks are not an empty list, whatever the surface is.
+    func testADEV1520_emptyState_filtered_hiddenTasksWinOverEveryOtherLine() throws {
+        XCTAssertEqual(try empty(.init(surface: .list, system: .myTasks, filtered: true)), answer("empty.filtered"))
+        XCTAssertEqual(try empty(.init(surface: .list, listName: "Groceries", filtered: true)), answer("empty.filtered"))
+        XCTAssertEqual(try empty(.init(surface: .project, listCount: 2, filtered: true)), answer("empty.filtered"))
+        XCTAssertEqual(try empty(.init(surface: .list, public: true, memberCount: 1, featured: true, filtered: true)),
+                       answer("empty.filtered", prompt: false), "the filter does not change who may add")
+    }
+
     // MARK: - emptyArt
 
     /// Core's `contracts/fixtures/empty-art.json`, case by case (core ADEV-1356).

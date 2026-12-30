@@ -158,6 +158,78 @@ final class ListRowsModelTests: XCTestCase {
         XCTAssertEqual(model.rowIds, ["b"])
     }
 
+    // MARK: - Empty, or filtered empty (ADEV-1520)
+
+    private func hides(_ tasks: [Task], _ query: ListRowsModel.Query) async throws -> Bool {
+        let session = try CoreSearchFixture.session(seeding: tasks)
+        let model = ListRowsModel(session: session, tasksChanged: Empty().eraseToAnyPublisher())
+        await model.load(query)
+        return model.filtersHideEverything(in: query.listId)
+    }
+
+    func testADEV1520_aFilterThatHidesEveryTaskIsNotAnEmptyList() async throws {
+        let urgent = query("l1", list(priority: "3"))
+        let hidden = try await hides([task("a", priority: .low)], urgent)
+        XCTAssertTrue(hidden)
+        let noTasks = try await hides([task("b", listIds: ["l2"])], urgent)
+        XCTAssertFalse(noTasks, "a list with no tasks keeps its own words, even with a filter on")
+        let shown = try await hides([task("a", priority: .high)], urgent)
+        XCTAssertFalse(shown)
+        let unfiltered = try await hides([], query("l1", list()))
+        XCTAssertFalse(unfiltered)
+    }
+
+    /// Clearing the filters would show nothing either, so the words must not say to try it.
+    func testADEV1520_tasksFinishedLongAgoAreNotHiddenByTheFilter() async throws {
+        var done = task("done", priority: .low, completed: true)
+        done.completedAt = Date().addingTimeInterval(-90 * 86_400)
+        done.updatedAt = done.completedAt
+        let hidden = try await hides([done], query("l1", list(priority: "3")))
+        XCTAssertFalse(hidden)
+    }
+
+    func testADEV1520_myTasksKnowsWhenItsFiltersHideEverything() async throws {
+        var mine = task("mine", priority: .low); mine.assigneeId = "me"
+        var theirs = task("theirs", priority: .low); theirs.assigneeId = "you"
+        let query = ListRowsModel.Query(listId: ListRowsModel.myTasksId, myTasks: MyTasksPreferences(filterPriority: [3]),
+                                        subtaskDisplay: "under_parent", currentUserId: "me")
+        let hidden = try await hides([mine, theirs], query)
+        XCTAssertTrue(hidden)
+        let noneMine = try await hides([theirs], query)
+        XCTAssertFalse(noneMine)
+    }
+
+    /// Today, Assigned and Not in a list are made of filters: with nothing in them, their own
+    /// words are the true ones. A saved view of the person's own has none.
+    func testADEV1520_aSystemListsOwnFiltersAreNotHidingTasks() async throws {
+        var view = list("v")
+        view.isVirtual = true
+        view.filterDueDate = "today"
+        view.virtualListType = "today"
+        let today = try await hides([task("a")], query("v", view))
+        XCTAssertFalse(today)
+        view.virtualListType = nil
+        let saved = try await hides([task("a")], query("v", view))
+        XCTAssertTrue(saved)
+    }
+
+    /// An empty list gains a task its filter hides: no row changes, and the words still follow.
+    func testADEV1520_aHiddenTaskAddedToAnEmptyListChangesTheWords() async throws {
+        let session = try CoreSearchFixture.session(seeding: [task("a", priority: .low, listIds: ["l2"])])
+        let changed = PassthroughSubject<TaskListsTouched, Never>()
+        let model = ListRowsModel(session: session, tasksChanged: changed.eraseToAnyPublisher())
+        await model.load(query("l1", list(priority: "3")))
+        XCTAssertFalse(model.filtersHideEverything(in: "l1"))
+
+        var command = CoreCommand(kind: "updateTask", taskId: "a")
+        command.set("changes", ["listIds": ["l1"]])
+        try await session.run(command)
+        changed.send(.anyList)
+
+        await waitUntil(model, "the hidden task to be noticed") { model.filtersHideEverything(in: "l1") }
+        XCTAssertEqual(model.rowIds, [])
+    }
+
     // MARK: - A change in a list off screen reads nothing (AITD-666)
 
     /// Loads `listId`, then reports how many more times the model asked the core after `touched`.

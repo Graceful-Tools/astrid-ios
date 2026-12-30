@@ -55,8 +55,31 @@ final class EmptyListCopyTests: XCTestCase {
     func testADEV958_searchPromptsUntilSomethingIsTyped() {
         XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "search", searchText: "", list: nil),
                        NSLocalizedString("tasks.search_tasks_placeholder", comment: ""))
-        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "milk", list: nil),
-                       NSLocalizedString("empty.default_no_name", comment: ""))
+    }
+
+    /// ADEV-1520: a typed search that finds nothing is not a list with no tasks.
+    func testADEV1520_aSearchThatFindsNothingSaysNothingMatches() {
+        let words = NSLocalizedString("empty.filtered", comment: "")
+        XCTAssertNotEqual(words, "empty.filtered")
+        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "milk", list: nil), words)
+        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "search", searchText: "milk", list: nil), words)
+    }
+
+    /// ADEV-1520: the words when filters hide every task, on My Tasks, a list, a featured list and
+    /// a project; each keeps its own words when nothing is hidden.
+    func testADEV1520_hiddenTasksSayNothingMatches() throws {
+        let list = TestHelpers.createTestList(privacy: .PUBLIC)
+        for request in [EmptyListCopy.request(for: nil, selectedListId: "my-tasks", filtered: true),
+                        EmptyListCopy.request(for: nil, selectedListId: "loading", filtered: true),
+                        EmptyListCopy.request(for: list, selectedListId: list.id, filtered: true),
+                        EmptyListCopy.request(for: list, selectedListId: list.id, featured: true, filtered: true),
+                        EmptyListCopy.request(for: virtual(nil), selectedListId: "saved", filtered: true),
+                        EmptyListCopy.projectRequest(nil, filtered: true)] {
+            XCTAssertEqual(try key(request), "empty.filtered")
+        }
+        XCTAssertEqual(try key(EmptyListCopy.request(for: list, selectedListId: list.id, filtered: false)), "empty.public")
+        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "search", searchText: "", list: nil, filtered: true),
+                       NSLocalizedString("tasks.search_tasks_placeholder", comment: ""), "nothing typed yet")
     }
 
     func testADEV958_aProjectSaysSoInsteadOfABareLine() throws {
@@ -74,7 +97,7 @@ final class EmptyListCopyTests: XCTestCase {
     /// Every key the core can answer has words in every language, and `empty.default` keeps the
     /// name it is given.
     func testADEV958_everyCoreKeyResolvesInEveryLanguage() throws {
-        let keys = ["empty.featured", "empty.today", "empty.my_tasks", "empty.assigned", "empty.not_in_list",
+        let keys = ["empty.filtered", "empty.featured", "empty.today", "empty.my_tasks", "empty.assigned", "empty.not_in_list",
                     "empty.shared", "empty.public", "empty.personal", "empty.default",
                     "empty.default_no_name", "empty.no_lists", "empty.project"]
         for lang in ["en", "es", "fr", "de", "it", "ja", "ko", "nl", "pt", "ru", "zh-Hans", "zh-Hant"] {

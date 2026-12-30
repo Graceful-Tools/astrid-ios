@@ -29,6 +29,17 @@ final class MacEmptyStateTests: XCTestCase {
         XCTAssertNil(MacEmptyCopy.list(words).detail)
     }
 
+    /// ADEV-1520: a search that finds nothing, and a list whose filters hide every task, say iOS's
+    /// words for it.
+    func testADEV1520_nothingMatchesSaysTheCoresWords() {
+        let words = NSLocalizedString("empty.filtered", comment: "")
+        XCTAssertNotEqual(words, "empty.filtered")
+        XCTAssertEqual(MacEmptyCopy.searchNoResults.message, words)
+        XCTAssertEqual(MacEmptyCopy.list("mine", in: [], myTasksId: "mine", filtered: true).message, words)
+        XCTAssertEqual(MacEmptyCopy.list("mine", in: [], myTasksId: "mine", filtered: false).message,
+                       NSLocalizedString("empty.my_tasks", comment: ""))
+    }
+
     /// ADEV-1326: a list that could not load says iOS's words for it, not the list's own.
     func testADEV1326_aFailedLoadSaysSo() {
         XCTAssertEqual(MacEmptyCopy.loadFailed.message, NSLocalizedString("empty.load_failed", comment: ""))

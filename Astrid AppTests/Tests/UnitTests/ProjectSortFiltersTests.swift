@@ -66,6 +66,21 @@ final class ProjectSortFiltersTests: XCTestCase {
         }
     }
 
+    /// A project whose filters hide every task is not an empty project.
+    func testFiltersThatHideTheWholeProjectAreKnown_ADEV1520() {
+        func hides(_ tasks: [Task], _ filters: SortFilterPatch) -> Bool {
+            ProjectViewRule.filtersHideEverything(
+                projectId: "p", savedListIds: nil,
+                view: ProjectViewRule.savedView(ProjectView().applying(filters), sortBy: "list"),
+                lists: lists, tasks: tasks, currentUserId: "me", now: Date())
+        }
+        XCTAssertTrue(hides([task("quiet", on: ["web"])], [.filterPriority: "3"]))
+        XCTAssertTrue(hides([task("quiet", on: ["web"])], [.filterCompletion: "completed"]))
+        XCTAssertFalse(hides([], [.filterPriority: "3"]), "no tasks: the project's own words")
+        XCTAssertFalse(hides([task("elsewhere", on: ["home"])], [.filterPriority: "3"]), "another project's task")
+        XCTAssertFalse(hides([task("quiet", on: ["web"])], [:]), "no filter on")
+    }
+
     /// A Mac lane is a list's own board, which the core draws without the project's filters.
     func testALaneKeepsWhatTheFiltersLeave_ADEV1440() {
         let tasks = [task("urgent", priority: .high, on: ["web"]), task("quiet", on: ["web"]),
