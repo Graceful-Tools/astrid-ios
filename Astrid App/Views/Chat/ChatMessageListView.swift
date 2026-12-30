@@ -10,69 +10,52 @@ struct ChatMessageListView: View {
     let onLoadMore: () async -> Void
     let onReply: (ChatMessage) -> Void
 
-    @State private var scrollToBottom = false
-
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: Theme.spacing12) {
-                    // Load more button at top
-                    if hasMore {
-                        Button {
-                            _Concurrency.Task { await onLoadMore() }
-                        } label: {
-                            if isLoading {
-                                ProgressView()
-                                    .tint(Theme.accent)
-                                    .scaleEffect(0.8)
-                            } else {
-                                Text("Load earlier messages")
-                                    .font(Theme.Typography.caption1())
-                                    .foregroundColor(Theme.accent)
-                            }
+        MessagesScrollView(messages: messages, currentUserId: currentUserId) {
+            LazyVStack(spacing: Theme.spacing12) {
+                // Load more button at top
+                if hasMore {
+                    Button {
+                        _Concurrency.Task { await onLoadMore() }
+                    } label: {
+                        if isLoading {
+                            ProgressView()
+                                .tint(Theme.accent)
+                                .scaleEffect(0.8)
+                        } else {
+                            Text("Load earlier messages")
+                                .font(Theme.Typography.caption1())
+                                .foregroundColor(Theme.accent)
                         }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.spacing8)
+                }
+
+                // Date-grouped messages
+                ForEach(groupedMessages, id: \.date) { group in
+                    // Date separator
+                    Text(formatGroupDate(group.date))
+                        .font(Theme.Typography.caption2())
+                        .foregroundColor(palette.textMuted)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, Theme.spacing8)
+                        .padding(.vertical, Theme.spacing4)
+
+                    ForEach(group.messages, id: \.stableId) { message in
+                        ChatMessageBubble(
+                            message: message,
+                            isCurrentUser: message.authorId == currentUserId,
+                            onReply: { onReply(message) }
+                        )
+                        .id(message.stableId)
                     }
-
-                    // Date-grouped messages
-                    ForEach(groupedMessages, id: \.date) { group in
-                        // Date separator
-                        Text(formatGroupDate(group.date))
-                            .font(Theme.Typography.caption2())
-                            .foregroundColor(palette.textMuted)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Theme.spacing4)
-
-                        ForEach(group.messages, id: \.stableId) { message in
-                            ChatMessageBubble(
-                                message: message,
-                                isCurrentUser: message.authorId == currentUserId,
-                                onReply: { onReply(message) }
-                            )
-                            .id(message.stableId)
-                        }
-                    }
-
-                    // Invisible anchor for scrolling to bottom
-                    Color.clear
-                        .frame(height: 1)
-                        .id("bottom")
-                }
-                .padding(.horizontal, Theme.spacing12)
-                .padding(.vertical, Theme.spacing8)
-            }
-            .withReferenceNavigation()
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: messages.count) { _, _ in
-                withAnimation(.easeOut(duration: AstridTokens.Motion.mediumDuration)) {
-                    proxy.scrollTo("bottom", anchor: .bottom)
                 }
             }
-            .onAppear {
-                proxy.scrollTo("bottom", anchor: .bottom)
-            }
+            .padding(.horizontal, Theme.spacing12)
+            .padding(.vertical, Theme.spacing8)
         }
+        .withReferenceNavigation()
+        .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: - Date Grouping

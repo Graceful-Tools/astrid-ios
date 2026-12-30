@@ -71,6 +71,9 @@ class ChatService: ObservableObject {
 
     private func resolve(key: String, _ command: CoreCommand) async throws -> String {
         if let channelId = channelForList[key] { return channelId }
+        #if DEBUG
+        await UITestMessages.seedOnce(virtualKey: key)
+        #endif
         let channel = try await core.run(command, as: ChatChannel.self)
         channelForList[key] = channel.id
         return channel.id
@@ -115,6 +118,12 @@ class ChatService: ObservableObject {
         guard hasMore[channelId] == true,
               let oldest = cachedMessages[channelId]?.first(where: { !$0.isPending })?.createdAt
         else { return }
+        #if DEBUG
+        if await UITestMessages.loadEarlier(channelId: channelId) {
+            await read(channelId: channelId)
+            return
+        }
+        #endif
         let page = try await core.run(
             CoreCommand(kind: "loadChatMessages", [
                 "channelId": .value(channelId),
