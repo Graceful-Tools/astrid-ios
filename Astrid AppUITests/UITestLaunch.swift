@@ -83,6 +83,8 @@ enum UITestLaunch {
     static let micArgument = "-uiTestMic"
     /// Fills the bell's list with rows that open one task. Must match `UITestSession.notificationsArgument`.
     static let notificationsArgument = "-uiTestNotifications"
+    /// Fills My Tasks' Messages, its last picture that many seconds late. Must match `UITestMessages.argument`.
+    static func messagesArgument(late seconds: Int) -> String { "-uiTestMessages=\(seconds)" }
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.
     static let sharePayloadArgument = "-uiTestSharePayload"
 
