@@ -30,6 +30,7 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
         // It signs in through GitHub's command line, not Copilot's own program (ADEV-1437).
         MessagesAgent(harness: "copilot", name: "GitHub Copilot", plan: "GitHub Copilot",
                       installKey: "chat.computer.install_copilot"),
+        MessagesAgent(harness: "codex", name: "Codex", plan: "ChatGPT"),  // ADEV-1546
     ]
 
     var id: String { harness }
@@ -37,7 +38,7 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
     /// Answers Messages from the person's computer and starts again at sign-in, as web gives it
     /// (ADEV-1316). It always names the agent: a computer keeps the one it was set up with.
     var command: String {
-        "npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install --harness \(harness)"
+        "npx --yes --package=@gracefultools/astrid-sdk@1.6 astrid-agent chat --install --harness \(harness)"
     }
 
     var installStep: String { filled(installKey, with: name) }
