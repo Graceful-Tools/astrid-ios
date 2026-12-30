@@ -55,6 +55,19 @@ final class MacEmptyStateTests: XCTestCase {
         XCTAssertNil(MacAddTaskBar.openList("my-tasks-id", lists: [recipes], publicLists: []))
     }
 
+    /// ADEV-1520: filters that hide every task, and a search that finds none, say nothing matches,
+    /// as iOS does.
+    func testADEV1520_hiddenTasksSayNothingMatches() {
+        let words = NSLocalizedString("empty.filtered", comment: "")
+        XCTAssertNotEqual(words, "empty.filtered")
+        func said(filtered: Bool) -> String {
+            MacEmptyCopy.list("mine", list: nil, myTasksId: "mine", canAdd: true, filtered: filtered).message
+        }
+        XCTAssertEqual(said(filtered: true), words)
+        XCTAssertEqual(said(filtered: false), NSLocalizedString("empty.my_tasks", comment: ""))
+        XCTAssertEqual(MacEmptyCopy.searchNoResults.message, words)
+    }
+
     /// ADEV-1326: a list that could not load says iOS's words for it, not the list's own.
     func testADEV1326_aFailedLoadSaysSo() {
         XCTAssertEqual(MacEmptyCopy.loadFailed.message, NSLocalizedString("empty.load_failed", comment: ""))
