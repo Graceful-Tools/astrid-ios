@@ -43,7 +43,7 @@
       "what": "what an empty list shows",
       "ios": ["Astrid App/Views/Components/EmptyStateView.swift"],
       "mac": ["Astrid Mac/Views/MacEmptyState.swift"],
-      "platform": []
+      "platform": ["ADEV-1535: MacEmptyCopy.list passes the open list and canAdd to EmptyListCopy; on iOS TaskListView makes that call itself, and changed with it"]
     },
     {
       "pattern": "detail-blockers-row",

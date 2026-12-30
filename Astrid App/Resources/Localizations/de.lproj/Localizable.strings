@@ -298,7 +298,8 @@
 "empty.personal" = "Bereit, deine Gedanken festzuhalten? Tippe auf Aufgabe hinzufügen, um deine erste Aufgabe zu erstellen!";
 "empty.project" = "Noch nichts in diesem Projekt! Füge eine Aufgabe hinzu, um loszulegen.";
 "empty.public" = "Teile deine Ideen mit der Welt! Füge Aufgaben hinzu - jeder kann diese öffentliche Liste sehen.";
-"empty.shared" = "Beginne zusammenzuarbeiten! Füge eine Aufgabe hinzu, um diese geteilte Liste zu starten.";
+"empty.read_only" = "Hier gibt es noch keine Aufgaben! Sobald jemand eine hinzufügt, erscheint sie hier.";
+"empty.shared" ="Beginne zusammenzuarbeiten! Füge eine Aufgabe hinzu, um diese geteilte Liste zu starten.";
 "empty.today" = "Nichts für heute geplant! Genieße die freie Zeit oder füge etwas Neues hinzu.";
 "empty_state.board.inbox" = "Nichts zu sortieren! Aufgaben ohne Status landen hier.";
 "empty_state.board.ready" = "Nichts in der Warteschlange! Verschiebe eine Aufgabe hierher, wenn sie startklar ist.";

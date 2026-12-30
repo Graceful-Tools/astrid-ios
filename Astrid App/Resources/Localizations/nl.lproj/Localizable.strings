@@ -188,7 +188,8 @@
 "empty.personal" = "Klaar om je gedachten vast te leggen? Tik op taak toevoegen om je eerste taak te maken!";
 "empty.project" = "Nog niets in dit project! Voeg een taak toe om te beginnen.";
 "empty.public" = "Deel je ideeën met de wereld! Voeg taken toe - iedereen kan deze openbare lijst zien.";
-"empty.shared" = "Begin met samenwerken! Voeg een taak toe om deze gedeelde lijst te starten.";
+"empty.read_only" = "Hier zijn nog geen taken! Zodra iemand er een toevoegt, verschijnt die hier.";
+"empty.shared" ="Begin met samenwerken! Voeg een taak toe om deze gedeelde lijst te starten.";
 "empty.today" = "Niets gepland voor vandaag! Geniet van de vrije tijd of voeg iets nieuws toe.";
 "empty_state.board.inbox" = "Niets nieuws om te sorteren! Taken zonder status komen hier terecht.";
 "empty_state.board.ready" = "Niets in de wachtrij! Zet een taak hier zodra die klaar is om te beginnen.";

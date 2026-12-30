@@ -35,10 +35,11 @@ enum MacEmptyCopy: Equatable {
         }
     }
     /// The open list's words, filtered empty or not, as iOS says them (ADEV-958). The Mac's My
-    /// Tasks selection has an id of its own.
-    static func list(_ selectedListId: String?, in lists: [TaskList], myTasksId: String) -> MacEmptyCopy {
+    /// Tasks selection has an id of its own. `list` is the open list, a public one being browsed
+    /// included; `canAdd` is the add bar's gate (ADEV-1535).
+    static func list(_ selectedListId: String?, list: TaskList?, myTasksId: String, canAdd: Bool) -> MacEmptyCopy {
         .list(EmptyListCopy.taskList(selectedListId: selectedListId == myTasksId ? "my-tasks" : selectedListId,
-                                     searchText: "", list: lists.first { $0.id == selectedListId }))
+                                     searchText: "", list: list, canAdd: canAdd))
     }
 
     /// Which empty state, for the UI suite — the copy is localized (AITD-526).
