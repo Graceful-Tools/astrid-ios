@@ -19,10 +19,42 @@ struct CommentAccess: Decodable, Equatable {
 /// only (astrid-core `docs/CONTRACTS.md` D6).
 enum ListPermissions {
 
-    /// Everything `userId` may do with `list`, and with `task` in it when one is given.
-    static func access(_ list: TaskList, userId: String?, task: Task? = nil) -> ListAccess {
-        CoreRules.listAccess(of: AccessFields(list), userId: userId,
-                             taskCreatorId: task?.effectiveCreatorId)
+    /// Everything `userId` may do with `list` by the list's own seats — how the server decides
+    /// managing it. Adding and editing tasks also counts the list's project: `taskAccess`.
+    static func access(_ list: TaskList, userId: String?) -> ListAccess {
+        CoreRules.listAccess(of: AccessFields(list), userId: userId)
+    }
+
+    /// What `userId` may do with the TASKS in `list`, and with `task` when one is given: `access`
+    /// with the list's project joined, as core's `access_in` does. A project's owner and members
+    /// add and edit there with no seat on the list (ADEV-1527, core ADEV-1507 and ADEV-1514).
+    private static func taskAccess(_ list: TaskList, userId: String?, task: Task? = nil) -> ListAccess {
+        CoreRules.listAccess(of: AccessFields(list, project: ProjectSeats.of([list]).first),
+                             userId: userId, taskCreatorId: task?.effectiveCreatorId)
+    }
+
+    /// Who is in a project, in its wire shape: what the core needs to count a project role on one
+    /// of its lists. Read from the projects this device holds, so no caller can forget them and
+    /// have the core silently refuse a project member.
+    struct ProjectSeats: Encodable {
+        struct Member: Encodable {
+            let userId: String
+            let role: String
+        }
+        let id: String
+        let name: String
+        let ownerId: String?
+        let members: [Member]
+
+        /// The projects `lists` are in.
+        static func of(_ lists: [TaskList]) -> [ProjectSeats] {
+            let ids = Set(lists.compactMap(\.projectId))
+            guard !ids.isEmpty else { return [] }
+            return ProjectService.shared.projects.filter { ids.contains($0.id) }.map { project in
+                ProjectSeats(id: project.id, name: project.name, ownerId: project.ownerId ?? project.owner?.id,
+                             members: (project.members ?? []).map { Member(userId: $0.userId, role: $0.role) })
+            }
+        }
     }
 
     /// The part of a list that decides access, in its wire shape — all the core reads. A list can
@@ -39,10 +71,13 @@ enum ListPermissions {
         let privacy: String?
         let publicListType: String?
         let listMembers: [Member]
+        /// Only on questions about tasks (`taskAccess`).
+        let project: ProjectSeats?
 
         /// A list this device made names its maker as owner in the core's cache before the server
         /// answers (ADEV-881, ADEV-903), so nothing is filled in here.
-        init(_ list: TaskList) {
+        init(_ list: TaskList, project: ProjectSeats? = nil) {
+            self.project = project
             ownerId = list.ownerId
             owner = list.owner.map { Ref(id: $0.id) }
             privacy = list.privacy?.rawValue
@@ -118,12 +153,12 @@ enum ListPermissions {
 
     /// May this user add tasks to the list? Web's `canUserEditTasks`.
     static func canAddTasks(_ list: TaskList, userId: String?) -> Bool {
-        access(list, userId: userId).canEditTasks
+        taskAccess(list, userId: userId).canEditTasks
     }
 
     /// Is `task` read-only for this user in `list`? Web's `canUserEditTask`, negated.
     static func isTaskReadOnly(_ task: Task, in list: TaskList, userId: String?) -> Bool {
-        !access(list, userId: userId, task: task).canEditTask
+        !taskAccess(list, userId: userId, task: task).canEditTask
     }
 
     /// May this user edit or delete `comment` on `task`? astrid-core's `commentAccess` (ADEV-1045):

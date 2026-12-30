@@ -95,6 +95,8 @@ enum ComposerRule {
         let surface: Surface
         let list: TaskList?
         let lists: [TaskList]
+        /// The projects those lists are in: their people add with no seat on the list (ADEV-1527).
+        let projects: [ListPermissions.ProjectSeats]
         let statusRole: String?
         let viewer: Viewer
         let widthClass: WidthClass
@@ -106,15 +108,17 @@ enum ComposerRule {
     static func ask(surface: Surface, list: TaskList? = nil, lists: [TaskList] = [],
                     statusRole: String? = nil, currentUserId: String?,
                     widthClass: WidthClass = .compact) throws -> Composer {
-        try CoreRules.ask(Request(surface: surface, list: list, lists: lists, statusRole: statusRole,
+        try CoreRules.ask(Request(surface: surface, list: list, lists: lists,
+                                  projects: ListPermissions.ProjectSeats.of(lists + [list].compactMap { $0 }),
+                                  statusRole: statusRole,
                                   viewer: Viewer(userId: currentUserId), widthClass: widthClass),
                           as: Composer.self)
     }
 
     /// The gate on a list's own page (ADEV-962): may this person add a task there? For a real
-    /// list it is the core composer's `canAdd`. The app's TaskList carries everything the core's
-    /// access rule reads (owner, privacy, public type, members and their roles), so this is the
-    /// answer `ListPermissions.canAddTasks` gave, from the composer the page draws anyway.
+    /// list it is the core composer's `canAdd`. The app's TaskList and its project carry everything
+    /// the core's access rule reads (owner, privacy, public type, members and their roles), so this
+    /// is the answer `ListPermissions.canAddTasks` gives, from the composer the page draws anyway.
     /// My Tasks and a saved filter have no list of their own (nil or virtual) and always take a
     /// task. The deployment's Bugs & Feedback list takes anyone's, a brand rule the core does not
     /// hold. When the core cannot answer, the list's access does.
