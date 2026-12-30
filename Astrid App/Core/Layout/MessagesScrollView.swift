@@ -19,7 +19,7 @@ struct MessagesScrollView<Content: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 0) { content() }.id(Self.contentId)
+                VStack(spacing: .zero) { content() }.id(Self.contentId)
             }
             .modifier(MessagesGeometryReader { old, new in
                 if follow.moved(from: old, to: new) { showNewest(proxy, animated: follow.hasLanded) }

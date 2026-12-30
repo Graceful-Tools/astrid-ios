@@ -60,7 +60,7 @@ enum UITestMessages {
         try? await _Concurrency.Task.sleep(for: .seconds(delay))
         #if canImport(UIKit)
         return UIGraphicsImageRenderer(size: CGSize(width: 300, height: 400)).pngData { context in
-            UIColor.systemTeal.setFill()
+            UIColor.label.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 300, height: 400))
         }
         #else
