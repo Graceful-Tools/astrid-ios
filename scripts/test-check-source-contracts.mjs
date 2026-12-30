@@ -320,7 +320,7 @@ const trips = {
   'settings-gear-one-colour': () => fixture({
     'Astrid App/Views/Tasks/TaskListView.swift': 'Image(systemName: "line.3.horizontal.decrease.circle")\n    .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)\nImage(systemName: ListViewFilters.settingsSymbol)  // the gear\n    .font(headline)\n    .foregroundColor(filtered ? palette.accentInk : palette.textPrimary)\n',
     'Astrid App/Views/Lists/ProjectTasksView.swift': 'Image(systemName: "gearshape")\n    .font(headline)\n    .foregroundColor(palette.textPrimary)\n// .foregroundColor(on ? a : b)\n',
-    'Astrid Mac/App/MacRootView.swift': 'struct MacRootView {}\n',
+    'Astrid Mac/App/MacRootView.swift': 'Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(Theme.accent)\n',
     'Astrid Mac/Views/MacListMenu.swift': 'Label(title, systemImage: Self.symbol)\n    .foregroundStyle(filtered ? AnyShapeStyle(palette.accentInk) : AnyShapeStyle(.primary))\n',
   }),
   'settings-rows-use-label': () => fixture({
@@ -462,10 +462,10 @@ test('ADEV-955 one-surface-header flags a header built from the chrome by hand, 
     'Astrid App/Views/Lists/ProjectTasksView.swift:5', 'Astrid App/Views/Tasks/TaskListView.swift:5'])
 })
 
-test('ADEV-1165 settings-gear-one-colour flags a gear tinted by state on iOS and the Mac, never a plain one or the My Tasks filter', () => {
+test('ADEV-1165, ADEV-1556 settings-gear-one-colour flags a gear or a filter button tinted by state on iOS and the Mac, never a plain one or a saved filter\'s icon', () => {
   const found = violations(trips['settings-gear-one-colour'](), 'settings-gear-one-colour')
   assert.deepEqual(found.map((v) => `${v.file}:${v.line}`).sort(), [
-    'Astrid App/Views/Tasks/TaskListView.swift:5', 'Astrid Mac/Views/MacListMenu.swift:2'])
+    'Astrid App/Views/Tasks/TaskListView.swift:2', 'Astrid App/Views/Tasks/TaskListView.swift:5', 'Astrid Mac/Views/MacListMenu.swift:2'])
 })
 
 test('ADEV-1182 settings-rows-use-label flags a row that lays out its own icon, never a Label, a trailing icon or a section header', () => {

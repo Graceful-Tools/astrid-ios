@@ -689,16 +689,13 @@ struct MacRootView: View {
     /// than on a list record.
     private var myTasksFilterButton: some View {
         Button { showMyTasksFilterSheet = true } label: {
-            let active = MacListFilter.activeCount(
-                completion: myTasksPreferences.preferences.filterCompletion,
-                priority: myTasksPreferences.preferences.filterPriority?.first.map(String.init),
-                dueDate: myTasksPreferences.preferences.filterDueDate,
-                assignee: "all", repeating: "all", assignedBy: "all")
             Label(NSLocalizedString("actions.filter", comment: ""),
-                  systemImage: active > 0 ? "line.3.horizontal.decrease.circle.fill"
-                                          : "line.3.horizontal.decrease.circle")
+                  systemImage: ListViewFilters.hidesTasks(myTasksPreferences.preferences)
+                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
         .help(NSLocalizedString("mac.filter_tasks", comment: ""))
+        .accessibilityValue(ListViewFilters.accessibilityValue(
+            filtered: ListViewFilters.hidesTasks(myTasksPreferences.preferences)))
         .accessibilityIdentifier("myTasks.filterButton")
         // A popover, so a click outside closes it (AITD-553).
         .popover(isPresented: $showMyTasksFilterSheet, arrowEdge: .bottom) { MacMyTasksFilterSheet() }

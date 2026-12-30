@@ -1,0 +1,84 @@
+//  MyTasksSortFiltersTests.swift
+//  My Tasks offers the sort and filters a list does, in a list's rows (ADEV-1556): "doesn't have all
+//  the same filter and sort as other lists".
+
+import XCTest
+@testable import Astrid_App
+
+@MainActor
+final class MyTasksSortFiltersTests: XCTestCase {
+
+    private func list(_ id: String, _ name: String) -> TaskList { TaskList(id: id, name: name) }
+
+    private func rows(_ prefs: MyTasksPreferences = .init()) -> [ListSortFilterChoices.Row] {
+        prefs.sortFilterRows(lists: [list("home", "Home")], people: [])
+    }
+
+    func testADEV1556_myTasksHasAListsRowsButWho() {
+        let aLists = ListSortFilterChoices.listRows(
+            list("work", "Work"), lists: [list("home", "Home")], projects: [], people: [], policyStated: false)
+        XCTAssertFalse(aLists.isEmpty)
+        // A list on no board has no columns to hide; My Tasks holds tasks from every board.
+        let shared = aLists.map(\.field).filter { $0 != .filterAssignee && $0 != .filterHiddenStatuses }
+        XCTAssertEqual(rows().map(\.field).filter { $0 != .filterHiddenStatuses }, shared)
+        XCTAssertTrue(rows().contains { $0.field == .filterHiddenStatuses })
+    }
+
+    func testADEV1556_itsSortsAreAListsSorts() {
+        let aLists = ListSortFilterChoices.choices(.sortBy, for: list("work", "Work"))
+        XCTAssertEqual(ListSortFilterChoices.choices(.sortBy, in: rows()), aLists)
+    }
+
+    func testADEV1556_inListsNamesTheListsYouHave() {
+        XCTAssertTrue(ListSortFilterChoices.choices(.filterInLists, in: rows())
+            .contains { $0.value == "list:home" && $0.label == "Home" })
+    }
+
+    /// A row writes one field. The rest, a drag order included, stays as it was saved.
+    func testADEV1556_aRowWritesOnlyItsOwnField() {
+        let saved = MyTasksPreferences(filterPriority: [3], filterDueDate: "today", manualSortOrder: ["a", "b"])
+        var expected = saved
+        expected.filterRepeating = "weekly"
+        XCTAssertEqual(saved.applying([.filterRepeating: "weekly"]), expected)
+        XCTAssertEqual(saved.applying([.filterPriority: "0"]).filterPriority, [0], "Low is a priority, not none")
+        XCTAssertEqual(saved.applying([.filterPriority: "all"]).filterPriority, [])
+        XCTAssertEqual(saved.applying([.filterAssignee: "me"]), saved, "My Tasks has no Who")
+    }
+
+    /// Showing every column again says so: the account keeps a field that is not said.
+    func testADEV1556_showingEveryColumnIsSaved() {
+        let hidden = MyTasksPreferences(filterHiddenStatuses: "waiting")
+        XCTAssertEqual(hidden.applying([.filterHiddenStatuses: nil]).filterHiddenStatuses, "")
+    }
+
+    func testADEV1556_eachNewFilterHidesTasksAndClearTurnsThemAllOff() {
+        let filtered: [MyTasksPreferences] = [
+            .init(filterAssignedBy: "current_user"), .init(filterHiddenStatuses: "waiting"),
+            .init(filterRepeating: "weekly"), .init(filterInLists: "list:home"),
+        ]
+        for prefs in filtered {
+            XCTAssertTrue(ListViewFilters.hidesTasks(prefs), "\(prefs)")
+            let clear = ListSortFilterChoices.clearing(rows(prefs), keepingSort: false)
+            XCTAssertFalse(ListViewFilters.hidesTasks(prefs.applying(clear)), "\(prefs)")
+        }
+    }
+
+    /// The account's own words for "nothing set" are not a filter, so an empty My Tasks is empty.
+    func testADEV1556_theServersDefaultsAreNoFilter() {
+        let defaults = MyTasksPreferences(filterAssignedBy: "all", filterHiddenStatuses: "",
+                                          filterRepeating: "all", filterInLists: "dont_filter")
+        XCTAssertFalse(ListViewFilters.hidesTasks(defaults))
+        XCTAssertNil(ListRowsModel.Query(listId: ListRowsModel.myTasksId, myTasks: defaults).withoutFilters)
+    }
+
+    /// The names the server and the core read.
+    func testADEV1556_wireFieldNames() throws {
+        let prefs = MyTasksPreferences(filterAssignedBy: "a", filterHiddenStatuses: "b",
+                                       filterRepeating: "c", filterInLists: "d")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as? [String: Any])
+        XCTAssertEqual(json["filterAssignedBy"] as? String, "a")
+        XCTAssertEqual(json["filterHiddenStatuses"] as? String, "b")
+        XCTAssertEqual(json["filterRepeating"] as? String, "c")
+        XCTAssertEqual(json["filterInLists"] as? String, "d")
+    }
+}
