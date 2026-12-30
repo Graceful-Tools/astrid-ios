@@ -45,18 +45,21 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
 
     // MARK: - Exactly one answer
 
-    func testThisDeviceDoesNotAnswerWhenThePersonsComputerDoes_ADEV1286() throws {
+    func testThisDeviceDoesNotAnswerWhenThePersonsComputerDoes_ADEV1286() async throws {
         let chat = try chat()
         chat.remember(AIAssistantSettings(defaultAgentId: kAppleFoundationModelId, preferredService: nil))
-        func responder() -> OnDeviceAstrid.Reply.Responder {
-            OnDeviceAstrid.reply(to: "hi", listId: nil,
-                                 device: .now(chat: chat, onDeviceAvailable: true)).responder
+        func responder() async throws -> OnDeviceAstrid.Reply.Responder? {
+            try await chat.sendMessage(channelId: "c7", content: "hi",
+                                       askAstrid: .now(chat: chat, onDeviceAvailable: true)).astridReply?.responder
         }
-        XCTAssertEqual(responder(), .onDevice, "nobody who has not changed the choice loses Apple Intelligence")
+        let unchanged = try await responder()
+        XCTAssertEqual(unchanged, .onDevice, "nobody who has not changed the choice loses Apple Intelligence")
         chat.rememberMessagesMode(.polling)
-        XCTAssertEqual(responder(), .server, "the server calls no provider then; it hands it to the computer")
+        let ownComputer = try await responder()
+        XCTAssertEqual(ownComputer, .server, "the server calls no provider then; it hands it to the computer")
         chat.rememberMessagesMode(.api)
-        XCTAssertEqual(responder(), .onDevice)
+        let back = try await responder()
+        XCTAssertEqual(back, .onDevice)
     }
 
     func testTheChoiceIsKeptAcrossLaunchesAndForgottenAtSignOut_ADEV1286() throws {
@@ -101,7 +104,7 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
     func testAnErrorAndATakenBackMessageEndIt_ADEV1286() async throws {
         let chat = try chat()
         let sent = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: server)
-        try await chat.deleteMessage(id: sent.id, channelId: "c7")
+        try await chat.deleteMessage(id: sent.message.id, channelId: "c7")
         XCTAssertNil(chat.statusLine(channelId: "c7"))
 
         _ = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: server)
@@ -189,8 +192,9 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
 
         chat.rememberMessagesMode(nil, byService: true)
         XCTAssertFalse(now().onDeviceChosen)
+        let sent = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: now())
         await OnDeviceAstrid.answerIfChosen(
-            channelId: "c7", content: "hi", listId: nil, messageId: "m1", device: now(), chat: chat,
+            channelId: "c7", sent: sent, chat: chat,
             generate: { _ in XCTFail("this device must not answer"); return nil })
 
         chat.rememberMessagesMode(nil)
