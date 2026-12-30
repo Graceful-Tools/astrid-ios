@@ -17,8 +17,42 @@ final class EmptyListCopyTests: XCTestCase {
         try CoreRules.emptyState(request).messageKey
     }
 
-    private func listKey(_ list: TaskList?, selectedListId: String? = nil, featured: Bool = false) throws -> String {
-        try key(EmptyListCopy.request(for: list, selectedListId: selectedListId ?? list?.id, featured: featured))
+    private func listKey(_ list: TaskList?, selectedListId: String? = nil, featured: Bool = false,
+                         canAdd: Bool = true) throws -> String {
+        try key(EmptyListCopy.request(for: list, selectedListId: selectedListId ?? list?.id, featured: featured,
+                                      canAdd: canAdd))
+    }
+
+    /// ADEV-1535: a list opened from a read-only seat does not ask for a task its reader cannot
+    /// add; a member's still does. `canAdd` is the gate that hides the add box.
+    func testADEV1535_aReadOnlySeatIsNotAskedForATask() throws {
+        func key(seat: String) throws -> String {
+            var list = TestHelpers.createTestList(id: "l", privacy: .SHARED, ownerId: "owner")
+            list.listMembers = [ListMember(id: "m", listId: "l", userId: "me", role: seat)]
+            return try listKey(list, canAdd: ComposerRule.mayAdd(on: list, currentUserId: "me", feedbackListId: nil))
+        }
+        XCTAssertEqual(try key(seat: "viewer"), "empty.read_only")
+        XCTAssertEqual(try key(seat: "member"), "empty.shared")
+    }
+
+    func testADEV1535_aListThatAsksForNoTaskKeepsItsWords() throws {
+        XCTAssertEqual(try listKey(nil, selectedListId: "my-tasks", canAdd: false), "empty.my_tasks")
+        XCTAssertEqual(try listKey(TestHelpers.createTestList(privacy: .PUBLIC), featured: true, canAdd: false),
+                       "empty.featured")
+    }
+
+    func testADEV1535_aProjectNobodyHereMayAddToIsNotAskedForATask() throws {
+        let project = Project(id: "p", name: "P", lists: [TestHelpers.createTestList()])
+        XCTAssertEqual(try key(EmptyListCopy.projectRequest(project, canAdd: false)), "empty.read_only")
+        XCTAssertEqual(try key(EmptyListCopy.projectRequest(project, canAdd: true)), "empty.project")
+    }
+
+    /// The words the views draw, not only the request behind them.
+    func testADEV1535_theReadOnlyWordsAreSaid() {
+        let words = NSLocalizedString("empty.read_only", comment: "")
+        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "l", searchText: "",
+                                              list: TestHelpers.createTestList(id: "l"), canAdd: false), words)
+        XCTAssertEqual(EmptyListCopy.project(nil, canAdd: false), words)
     }
 
     func testADEV958_myTasksSaysTheCoresLineWhicheverWayItIsOpened() throws {
@@ -53,9 +87,9 @@ final class EmptyListCopyTests: XCTestCase {
     }
 
     func testADEV958_searchPromptsUntilSomethingIsTyped() {
-        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "search", searchText: "", list: nil),
+        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "search", searchText: "", list: nil, canAdd: true),
                        NSLocalizedString("tasks.search_tasks_placeholder", comment: ""))
-        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "milk", list: nil),
+        XCTAssertEqual(EmptyListCopy.taskList(selectedListId: "my-tasks", searchText: "milk", list: nil, canAdd: true),
                        NSLocalizedString("empty.default_no_name", comment: ""))
     }
 
@@ -64,10 +98,10 @@ final class EmptyListCopyTests: XCTestCase {
         var status = TestHelpers.createTestList()
         status.listType = "status"
         let project = Project(id: "p", name: "P", lists: [domain, status])
-        XCTAssertEqual(try key(EmptyListCopy.projectRequest(project)), "empty.project")
-        XCTAssertEqual(try key(EmptyListCopy.projectRequest(Project(id: "p", name: "P", lists: [status]))),
+        XCTAssertEqual(try key(EmptyListCopy.projectRequest(project, canAdd: true)), "empty.project")
+        XCTAssertEqual(try key(EmptyListCopy.projectRequest(Project(id: "p", name: "P", lists: [status]), canAdd: true)),
                        "empty.no_lists", "status columns are not lists to add to")
-        XCTAssertEqual(try key(EmptyListCopy.projectRequest(nil)), "empty.project",
+        XCTAssertEqual(try key(EmptyListCopy.projectRequest(nil, canAdd: true)), "empty.project",
                        "a project not loaded yet never claims to have no lists")
     }
 
@@ -76,7 +110,7 @@ final class EmptyListCopyTests: XCTestCase {
     func testADEV958_everyCoreKeyResolvesInEveryLanguage() throws {
         let keys = ["empty.featured", "empty.today", "empty.my_tasks", "empty.assigned", "empty.not_in_list",
                     "empty.shared", "empty.public", "empty.personal", "empty.default",
-                    "empty.default_no_name", "empty.no_lists", "empty.project"]
+                    "empty.default_no_name", "empty.no_lists", "empty.project", "empty.read_only"]
         for lang in ["en", "es", "fr", "de", "it", "ja", "ko", "nl", "pt", "ru", "zh-Hans", "zh-Hant"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: lang, ofType: "lproj"), lang)
             let bundle = try XCTUnwrap(Bundle(path: path))

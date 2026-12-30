@@ -124,7 +124,7 @@ struct MacProjectBoardView: View {
         return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: .zero) {
                 if sections.allSatisfy({ $0.tasks.isEmpty }) {
-                    Text(EmptyListCopy.project(ProjectService.shared.project(id: projectId)))
+                    Text(EmptyListCopy.project(ProjectService.shared.project(id: projectId), canAdd: addsTo != nil))
                         .macFont(.callout).foregroundStyle(Theme.textMuted)
                         .padding(AstridTokens.Space.s16)
                 }
@@ -170,12 +170,18 @@ struct MacProjectBoardView: View {
     /// The popover's List row: the core's choices, empty when it is not drawn.
     private var listRow: [TaskList] { quickAdd?.listRow(lists: listService.lists) ?? [] }
 
+    /// The list the add bar adds to, or nil where the composer's gate does not let this person add
+    /// (ADEV-962). The bar and the empty project's words both ask it (ADEV-1535).
+    private var addsTo: TaskList? {
+        guard let target = newTaskList, MacAddTaskBar.mayAdd(to: target, choosingFrom: listRow) else { return nil }
+        return target
+    }
+
     /// List view's add bar (ADEV-828): the list column's own bar, adding into the list the core
     /// picks. No "Adding to" menu over it (ADEV-876, `MacProjectViewPlan.offersAddToListMenu`): the
     /// project's default list is where a new task goes, as a list's own views have no such menu.
     @ViewBuilder private var addBar: some View {
-        // Only where the composer's gate lets this person add (ADEV-962); nothing in its place.
-        if let target = newTaskList, MacAddTaskBar.mayAdd(to: target, choosingFrom: listRow) {
+        if let target = addsTo {
             MacQuickAddBar(selectedListId: target.id, selectionIsVirtual: false, list: target,
                            placement: MacProjectViewPlan.addBarPlacement,
                            focusKey: "\(projectId)|\(target.id)",

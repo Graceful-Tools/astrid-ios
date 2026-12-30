@@ -185,7 +185,7 @@ struct ProjectTasksView: View {
             // A scroll so the empty project can still be pulled, as a list's empty state (ADEV-935).
             GeometryReader { proxy in
                 ScrollView {
-                    Text(EmptyListCopy.project(project))
+                    Text(EmptyListCopy.project(project, canAdd: addsTo != nil))
                         .foregroundColor(palette.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
@@ -326,16 +326,23 @@ struct ProjectTasksView: View {
         }
     }
 
+    /// The list the quick-add bar adds to and the List row's choices, or nil where the composer's
+    /// gate does not let this person add (ADEV-962). The bar and the empty project's words both
+    /// ask it (ADEV-1535).
+    private var addsTo: (list: TaskList, choices: [TaskList])? {
+        let lists = listService.lists
+        guard let quickAdd, let target = quickAdd.list(in: lists) else { return nil }
+        let choices = quickAdd.listRow(lists: lists)
+        return ComposerRule.viewerMayAdd(on: target, choosingFrom: choices) ? (target, choices) : nil
+    }
+
     /// A list's quick-add bar, nothing more over it (ADEV-900). The task goes to the project's
     /// default list, chosen in the project's settings (BoardRowsEditor), unless another of the
     /// project's lists is picked in the bar's List / Who / Priority sheet (ADEV-927).
     @ViewBuilder
     private var composer: some View {
-        let lists = listService.lists
-        // Only where the composer's gate lets this person add (ADEV-962); nothing in its place.
-        if let quickAdd, let target = quickAdd.list(in: lists),
-           ComposerRule.viewerMayAdd(on: target, choosingFrom: quickAdd.listRow(lists: lists)) {
-            QuickAddTaskView(selectedList: target, surface: .project, listChoices: quickAdd.listRow(lists: lists),
+        if let addsTo {
+            QuickAddTaskView(selectedList: addsTo.list, surface: .project, listChoices: addsTo.choices,
                              onChooseList: { pickedListId = $0 })
         }
     }

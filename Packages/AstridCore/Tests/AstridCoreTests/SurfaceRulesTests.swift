@@ -29,9 +29,21 @@ final class SurfaceRulesTests: XCTestCase {
         XCTAssertEqual(try empty(.init(surface: .list, public: true, memberCount: 3)), answer("empty.public"))
     }
 
-    func testADEV958_emptyState_public_aViewerWhoCannotAddHasNoPrompt() throws {
-        XCTAssertEqual(try empty(.init(surface: .list, public: true, memberCount: 1, canAdd: false)),
-                       answer("empty.public", prompt: false))
+    /// Core ADEV-1533: a line that asks for a task is not said to somebody who may not add one.
+    func testADEV1535_emptyState_aViewerWhoCannotAddIsNotAskedForATask() throws {
+        let asking: [EmptyStateRequest] = [
+            .init(surface: .list, public: true, memberCount: 1, canAdd: false),
+            .init(surface: .list, memberCount: 3, canAdd: false),
+            .init(surface: .list, listName: "Groceries", canAdd: false),
+            .init(surface: .project, listCount: 2, canAdd: false),
+        ]
+        for request in asking {
+            XCTAssertEqual(try empty(request), answer("empty.read_only", prompt: false), "\(request)")
+        }
+        XCTAssertEqual(try empty(.init(surface: .list, system: .myTasks, canAdd: false)),
+                       answer("empty.my_tasks", prompt: false), "asks for nothing, so it stays")
+        XCTAssertEqual(try empty(.init(surface: .project, listCount: 0, canAdd: false)),
+                       answer("empty.no_lists", prompt: false))
     }
 
     func testADEV958_emptyState_featured_browsingToCopyHasNoPrompt() throws {

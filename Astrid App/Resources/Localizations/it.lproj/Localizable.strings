@@ -187,7 +187,8 @@
 "empty.personal" = "Pronto a catturare i tuoi pensieri? Tocca aggiungi attività per creare la tua prima attività!";
 "empty.project" = "Ancora niente in questo progetto! Aggiungi un'attività per avviarlo.";
 "empty.public" = "Condividi le tue idee con il mondo! Aggiungi attività - chiunque può vedere questa lista pubblica.";
-"empty.shared" = "Inizia a collaborare! Aggiungi un'attività per far partire questa lista condivisa.";
+"empty.read_only" = "Ancora nessuna attività qui! Quando qualcuno ne aggiungerà una, apparirà qui.";
+"empty.shared" ="Inizia a collaborare! Aggiungi un'attività per far partire questa lista condivisa.";
 "empty.today" = "Niente in programma per oggi! Goditi il tempo libero o aggiungi qualcosa di nuovo.";
 "empty_state.board.inbox" = "Niente di nuovo da smistare! Le attività senza stato arrivano qui.";
 "empty_state.board.ready" = "Niente in coda! Sposta qui un'attività quando è pronta per iniziare.";

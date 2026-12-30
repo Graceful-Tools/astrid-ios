@@ -185,7 +185,8 @@
 "empty.personal" = "¿Listo para capturar tus pensamientos? ¡Toca agregar tarea para crear tu primera tarea!";
 "empty.project" = "¡Aún no hay nada en este proyecto! Agrega una tarea para ponerlo en marcha.";
 "empty.public" = "¡Comparte tus ideas con el mundo! Agrega tareas - todos pueden ver esta lista pública.";
-"empty.shared" = "¡Comienza a colaborar! Agrega una tarea para iniciar esta lista compartida.";
+"empty.read_only" = "¡Aún no hay tareas aquí! Cuando alguien agregue una, aparecerá aquí.";
+"empty.shared" ="¡Comienza a colaborar! Agrega una tarea para iniciar esta lista compartida.";
 "empty.today" = "¡Nada programado para hoy! Disfruta el tiempo libre o agrega algo nuevo.";
 "empty_state.board.inbox" = "¡Nada nuevo que ordenar! Las tareas sin estado aparecen aquí.";
 "empty_state.board.ready" = "¡Nada en cola! Mueve una tarea aquí cuando esté lista para empezar.";
