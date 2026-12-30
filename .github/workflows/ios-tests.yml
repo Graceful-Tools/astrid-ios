@@ -177,20 +177,11 @@ jobs:
           # run-tests.sh mints an account of this run's own (gha-<run>-<attempt>), masks its
           # cookie, and deletes the account when it exits (AITD-527). The shared account it
           # replaces was wiped by every other runner's mint.
-          ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:ui -- --destination "${DESTINATION}"
-        # The suite, then the monkey, which doesn't gate it. At 30 the job was cut off mid-suite
-        # with no failed test and no count (run 51264984177, ADEV-1140).
-        timeout-minutes: 45
-
-      - name: Upload UI test results
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ui-test-results
-          path: |
-            test-results/
-            *.xcresult
-          retention-days: 14
+          ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:ui -- --no-monkey --destination "${DESTINATION}"
+        # The suite alone; the monkey has its own step below. Mint, build and suite took 42 minutes
+        # on 2026-12-30, about 39 without the measuring tests, so 45 left a slow run no room
+        # (ADEV-1577).
+        timeout-minutes: 55
 
       # A red UI job on main reached nobody: 23 runs in a row from 2026-10-15 until an audit
       # opened Actions (AITD-524). Say it in the iOS list chat, where /fixall reports, naming the
@@ -209,6 +200,28 @@ jobs:
           printf '## iOS UI tests are red on main\n\nCommit `%s` — [run %s](%s)\n\n%s\n' \
             "${GITHUB_SHA::7}" "${GITHUB_RUN_ID}" "${RUN_URL}" "${failures}" \
             | npx tsx scripts/post-list-message.ts aa41c1a3-bd63-4c6d-9b87-42c6e0aafa36 -
+
+      # Random input, after the suite and gating nothing (AITD-530). Its own step, so it can neither
+      # cut the suite off nor delay what it found (ADEV-1577). Skipped after a suite that was cut
+      # off: that one passed nothing and wrote no failures, and may still hold the simulator.
+      - name: Run the monkey
+        if: ${{ !cancelled() && (success() || hashFiles('test-results/ui-failures.txt') != '') }}
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+        run: ASTRID_WEB_DIR="${GITHUB_WORKSPACE}/astrid-web" npm run test:ui -- --monkey --destination "${DESTINATION}"
+        timeout-minutes: 15
+
+      - name: Upload UI test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-test-results
+          path: |
+            test-results/
+            *.xcresult
+          retention-days: 14
 
       - name: Give the turn back
         if: always()

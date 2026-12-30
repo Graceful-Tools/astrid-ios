@@ -571,6 +571,11 @@ final class E2EJourneyUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.25)
         } while Date() < deadline
         attachScreenshot("No \(identifier)")
+        // The picture can look right while the element is missing from the tree (ADEV-1577).
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "Tree without \(identifier)"
+        tree.lifetime = .keepAlways
+        add(tree)
         throw UITestFailure("Nothing tappable with identifier \"\(identifier)\" within \(Int(timeout))s")
     }
 
