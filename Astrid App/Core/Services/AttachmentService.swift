@@ -211,6 +211,9 @@ class AttachmentService: ObservableObject {
     /// how the two drift. Returns nil rather than throwing: a thumbnail that cannot load is a
     /// placeholder, not an error to surface.
     func fileData(for fileId: String) async -> Data? {
+        #if DEBUG
+        if let picture = await UITestMessages.picture(for: fileId) { return picture }
+        #endif
         // 1. Staged locally and not uploaded yet — the bytes are on this machine.
         if fileId.hasPrefix("temp_") {
             return getLocalFileData(for: fileId)

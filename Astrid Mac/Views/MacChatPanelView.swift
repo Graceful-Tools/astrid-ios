@@ -58,8 +58,8 @@ private struct MacListChatPanel: View {
             case .empty:
                 MacEmptyState(copy: .chatEmpty)
             case .messages:
-            ScrollViewReader { proxy in
-                ScrollView {
+                // Opens at the newest line and stays there until the reader scrolls up, as on iOS (ADEV-1576).
+                MessagesScrollView(messages: messages, currentUserId: auth.userId) {
                     if hasMore {
                         Button(action: loadEarlier) {
                             if loadingMore { ProgressView().controlSize(.small) }
@@ -68,15 +68,11 @@ private struct MacListChatPanel: View {
                         .buttonStyle(.borderless).padding(.vertical, 6)
                     }
                     LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(messages) { m in row(m).id(m.id) }
+                        ForEach(messages, id: \.stableId) { m in row(m).id(m.stableId) }
                     }
                     .padding()
                 }
                 .macScrollBars(showScrollBars)
-                .onChange(of: messages.count) {
-                    if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
-                }
-            }
             }
             // An answer on its way (eb1b7da6), the line the iPhone draws in the same place.
             if let status = chat.statusLine(channelId: channelId) {
