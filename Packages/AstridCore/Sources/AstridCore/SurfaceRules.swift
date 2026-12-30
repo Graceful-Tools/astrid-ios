@@ -22,9 +22,12 @@ public struct EmptyStateRequest: Encodable, Equatable, Sendable {
     public var listCount: Int
     public var listName: String?
     public var canAdd: Bool
+    /// There are tasks here, and a filter or a search hides every one of them (core ADEV-1518).
+    public var filtered: Bool
 
     public init(surface: Surface, system: SystemList? = nil, public: Bool = false, memberCount: Int = 0,
-                featured: Bool = false, listCount: Int = 0, listName: String? = nil, canAdd: Bool = true) {
+                featured: Bool = false, listCount: Int = 0, listName: String? = nil, canAdd: Bool = true,
+                filtered: Bool = false) {
         self.surface = surface
         self.system = system
         self.public = `public`
@@ -33,10 +36,11 @@ public struct EmptyStateRequest: Encodable, Equatable, Sendable {
         self.listCount = listCount
         self.listName = listName
         self.canAdd = canAdd
+        self.filtered = filtered
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, surface, system, `public`, memberCount, featured, listCount, listName, canAdd
+        case kind, surface, system, `public`, memberCount, featured, listCount, listName, canAdd, filtered
     }
 }
 

@@ -180,6 +180,7 @@
 "empty.default" = "Riempiamo \"%1$@\"! Aggiungi la tua prima attività per iniziare.";
 "empty.default_no_name" = "È ora di organizzarsi! Aggiungi la tua prima attività per iniziare.";
 "empty.featured" = "Questa lista è vuota al momento! Copiala per farla tua e inizia ad aggiungere attività.";
+"empty.filtered" = "Nessuna attività corrispondente! Prova a cambiare i filtri o la ricerca.";
 "empty.load_failed" = "Non sono riuscita a caricare le tue attività. Controlla la connessione e riprova.";
 "empty.my_tasks" ="Sei in pari! Nessuna attività assegnata al momento. È ora di rilassarsi!";
 "empty.no_lists" = "Ancora nessuna lista. Crea la tua prima lista per iniziare!";

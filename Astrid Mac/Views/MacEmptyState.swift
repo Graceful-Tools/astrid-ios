@@ -24,7 +24,7 @@ enum MacEmptyCopy: Equatable {
         case .noListSelected:   return NSLocalizedString("mac.empty.no_list_selected", comment: "")
         case .chatEmpty:        return NSLocalizedString("chat.empty", comment: "")
         case .searchPrompt:     return NSLocalizedString("tasks.search_tasks_placeholder", comment: "")
-        case .searchNoResults:  return NSLocalizedString("messages.no_results", comment: "")
+        case .searchNoResults:  return EmptyListCopy.searchFoundNothing
         }
     }
     var detail: String? {
@@ -37,9 +37,10 @@ enum MacEmptyCopy: Equatable {
     /// The open list's words, filtered empty or not, as iOS says them (ADEV-958). The Mac's My
     /// Tasks selection has an id of its own. `list` is the open list, a public one being browsed
     /// included; `canAdd` is the add bar's gate (ADEV-1535).
-    static func list(_ selectedListId: String?, list: TaskList?, myTasksId: String, canAdd: Bool) -> MacEmptyCopy {
+    static func list(_ selectedListId: String?, list: TaskList?, myTasksId: String, canAdd: Bool,
+                     filtered: Bool = false) -> MacEmptyCopy {
         .list(EmptyListCopy.taskList(selectedListId: selectedListId == myTasksId ? "my-tasks" : selectedListId,
-                                     searchText: "", list: list, canAdd: canAdd))
+                                     searchText: "", list: list, canAdd: canAdd, filtered: filtered))
     }
 
     /// Which empty state, for the UI suite — the copy is localized (AITD-526).

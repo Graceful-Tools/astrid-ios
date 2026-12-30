@@ -77,6 +77,14 @@ nonisolated extension TaskList {
         return list
     }
 
+    /// This list with every filter off and its sort kept.
+    var withoutFilters: TaskList {
+        var list = self
+        for field in SortFilterField.onAList where field != .sortBy && list[field] != nil { list[field] = field.off }
+        list.otherFilters = [:]
+        return list
+    }
+
     /// Only what the Sort & Filters rules read, so a view that asks as it draws sends little.
     var sortAndFilters: TaskList {
         var view = TaskList(id: id, name: name)

@@ -158,6 +158,55 @@ final class ListRowsModelTests: XCTestCase {
         XCTAssertEqual(model.rowIds, ["b"])
     }
 
+    // MARK: - Filtered, not empty (ADEV-1520)
+
+    /// A list whose filters hide every task knows it; clearing them brings the tasks back, and an
+    /// empty list with the same filter on is only empty.
+    func testADEV1520_theModelKnowsWhenFiltersHideEverything() async throws {
+        let session = try CoreSearchFixture.session(seeding: [task("a")])
+        let model = ListRowsModel(session: session, tasksChanged: Empty().eraseToAnyPublisher())
+        await model.load(query("l1", list(priority: "3")))
+        XCTAssertEqual(model.ids(for: "l1"), [])
+        XCTAssertTrue(model.filtersHideEverything(in: "l1"))
+
+        await model.load(query("l2", list("l2", priority: "3")))
+        XCTAssertEqual(model.ids(for: "l2"), [])
+        XCTAssertFalse(model.filtersHideEverything(in: "l2"), "no tasks at all, whatever the filter")
+        XCTAssertTrue(model.filtersHideEverything(in: "l1"), "each list has its own answer")
+
+        await model.load(query("l1", list()))
+        XCTAssertEqual(model.ids(for: "l1"), ["a"])
+        XCTAssertFalse(model.filtersHideEverything(in: "l1"))
+    }
+
+    /// My Tasks' filters are the shell's own, and its order is not one of them.
+    func testADEV1520_myTasksKnowsWhenItsFiltersHideEverything() async throws {
+        var mine = task("mine", listIds: [])
+        mine.assigneeId = "me"
+        let session = try CoreSearchFixture.session(seeding: [mine])
+        let model = ListRowsModel(session: session, tasksChanged: Empty().eraseToAnyPublisher())
+        func ask(_ prefs: MyTasksPreferences, as userId: String) -> ListRowsModel.Query {
+            .init(listId: ListRowsModel.myTasksId, myTasks: prefs, currentUserId: userId)
+        }
+        await model.load(ask(MyTasksPreferences(filterPriority: [3]), as: "me"))
+        XCTAssertEqual(model.ids(for: ListRowsModel.myTasksId), [])
+        XCTAssertTrue(model.filtersHideEverything(in: ListRowsModel.myTasksId))
+        await model.load(ask(MyTasksPreferences(filterPriority: [3]), as: "nobody"))
+        XCTAssertFalse(model.filtersHideEverything(in: ListRowsModel.myTasksId), "nothing is theirs to hide")
+        XCTAssertNil(ask(MyTasksPreferences(sortBy: "manual", manualSortOrder: ["mine"]), as: "me").withoutFilters)
+    }
+
+    /// Today is made of its filters: with nothing due it is empty, not filtered.
+    func testADEV1520_aSystemListIsNeverFiltered() {
+        var today = list("today")
+        today.isVirtual = true
+        today.virtualListType = "today"
+        today.filterDueDate = "today"
+        XCTAssertNil(query("today", today).withoutFilters)
+        today.virtualListType = nil
+        XCTAssertNotNil(query("today", today).withoutFilters, "a view a person made is")
+    }
+
     // MARK: - A change in a list off screen reads nothing (AITD-666)
 
     /// Loads `listId`, then reports how many more times the model asked the core after `touched`.

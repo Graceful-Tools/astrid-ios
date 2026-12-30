@@ -108,6 +108,25 @@ enum ProjectViewRule {
         }
     }
 
+    /// Whether list view would have tasks with `view`'s filters off, asked when it has none with them
+    /// on: the project is filtered, not empty (ADEV-1520).
+    static func filtersHideEverything(projectId: String, savedListIds: [String]?, view: TaskList, lists: [TaskList],
+                                      tasks: [Task], currentUserId: String?, now: Date) -> Bool {
+        let open = view.withoutFilters
+        guard open != view else { return false }
+        func isEmpty(_ view: TaskList) throws -> Bool {
+            try build(projectId: projectId, savedListIds: savedListIds, lists: lists, tasks: tasks, view: view,
+                      viewMode: ProjectViewMode.list, customStates: nil, currentUserId: currentUserId,
+                      wide: true, now: now).sections.allSatisfy { $0.tasks.isEmpty }
+        }
+        do {
+            return try isEmpty(view) && !isEmpty(open)
+        } catch {
+            AppLog.debug("❌ [ProjectViewRule] filtersHideEverything failed: \(error)")
+            return false
+        }
+    }
+
     /// Where a new task goes (spec rule 7, ADEV-765): the section it was added in, else the one list
     /// the view is filtered to (`list:<id>`), else the person's default list while it is still one
     /// of the project's, else the first. The core's `projectViewNewTask` decides; nil for a project
