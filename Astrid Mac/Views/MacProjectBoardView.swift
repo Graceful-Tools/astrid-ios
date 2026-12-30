@@ -124,7 +124,8 @@ struct MacProjectBoardView: View {
         return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: .zero) {
                 if sections.allSatisfy({ $0.tasks.isEmpty }) {
-                    Text(EmptyListCopy.project(ProjectService.shared.project(id: projectId)))
+                    Text(EmptyListCopy.project(ProjectService.shared.project(id: projectId),
+                                               filtered: filtersHideEverything(sortBy: sortBy)))
                         .macFont(.callout).foregroundStyle(Theme.textMuted)
                         .padding(AstridTokens.Space.s16)
                 }
@@ -208,6 +209,14 @@ struct MacProjectBoardView: View {
             view: rows.savedView(projectId: projectId, sortBy: rows.sortBy(projectId: projectId)),
             lists: listService.lists, tasks: taskService.tasks,
             currentUserId: AuthManager.shared.userId, now: Date())
+    }
+
+    /// Whether an empty list view is the filters' doing (ADEV-1520).
+    private func filtersHideEverything(sortBy: String) -> Bool {
+        ProjectViewRule.filtersHideEverything(
+            projectId: projectId, savedListIds: rows.answers[projectId]?.savedListIds,
+            view: rows.savedView(projectId: projectId, sortBy: sortBy),
+            lists: listService.lists, tasks: taskService.tasks, currentUserId: AuthManager.shared.userId, now: Date())
     }
 
     /// The core's view of the project, or nil when it could not answer.

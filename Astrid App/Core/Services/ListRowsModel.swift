@@ -35,6 +35,16 @@ final class ListRowsModel: ObservableObject {
         var sortBy: String?
         var currentUserId: String?
         var minute = Int(Date().timeIntervalSince1970 / 60)
+
+        /// The same question with every filter off; nil when none is on. A system list (Today,
+        /// Assigned, Not in a list) is made of its filters, so they are never "off".
+        var withoutFilters: Query? {
+            if let list, list.isVirtual == true, EmptyListCopy.system(list.virtualListType) != nil { return nil }
+            var open = self
+            open.list = list?.withoutFilters
+            open.myTasks = myTasks.map { MyTasksPreferences(sortBy: $0.sortBy, manualSortOrder: $0.manualSortOrder) }
+            return open == self ? nil : open
+        }
     }
 
     /// The core's id for My Tasks.
@@ -56,6 +66,8 @@ final class ListRowsModel: ObservableObject {
     /// new one is being asked for the first time.
     @Published private(set) var answered: Query?
     private(set) var query: Query?
+    /// The lists last answered with no rows that have some with their filters off (ADEV-1520).
+    @Published private var hiddenByFilters: Set<String> = []
 
     private let session: CoreSession
     private var running: _Concurrency.Task<Void, Never>?
@@ -111,7 +123,11 @@ final class ListRowsModel: ObservableObject {
         return lastAnswers[listId]
     }
 
-    /// `ids` as the given tasks — the views' own copies, so a row draws what its service holds.
+    /// Whether `listId`'s last answer was empty only because its filters hide every task it would
+    /// show without them — what the empty state says (`EmptyListCopy`).
+    func filtersHideEverything(in listId: String) -> Bool { hiddenByFilters.contains(listId) }
+
+    /// `ids` as the given tasks —the views' own copies, so a row draws what its service holds.
     /// An id the service no longer has is left out; a task only the query carried (a public
     /// list's) is found there.
     func rows(_ ids: [String], in tasksById: [String: Task]) -> [Task] {
@@ -128,8 +144,16 @@ final class ListRowsModel: ObservableObject {
         running?.cancel()
         running = _Concurrency.Task { [session] in
             guard let ids = await Self.rowIds(for: query, session: session) else { return }
+            // Asked only for an empty answer, and before it is drawn, so its words are right at once.
+            var hidden = false
+            if ids.isEmpty, let open = query.withoutFilters {
+                hidden = await Self.rowIds(for: open, session: session)?.isEmpty == false
+            }
             guard !_Concurrency.Task.isCancelled, query == self.query else { return }
             self.lastAnswers[query.listId] = ids
+            if hidden != self.hiddenByFilters.contains(query.listId) {
+                self.hiddenByFilters.formSymmetricDifference([query.listId])
+            }
             if ids != self.rowIds { self.rowIds = ids }
             if self.answered != query { self.answered = query }
         }

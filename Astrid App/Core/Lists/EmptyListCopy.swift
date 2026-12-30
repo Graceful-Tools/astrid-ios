@@ -7,41 +7,51 @@ import Foundation
 /// `EmptyStateMessage.decide`, the Mac's own `mac.empty.*` lines and the project view's bare
 /// `projects.view_empty`.
 ///
-/// Search is not a list, so it is not the rule's: nothing typed yet prompts for a search.
+/// `filtered` is a surface that has tasks, every one of them hidden by its filters (ADEV-1520):
+/// `ListRowsModel.filtersHideEverything` for a list, `ProjectViewRule.filtersHideEverything` for a
+/// project. A list with no tasks at all is not filtered, whatever its filters are.
+///
+/// Search with nothing typed yet is not the rule's: it prompts for a search.
 enum EmptyListCopy {
     /// The words for the task list: a search, else the open list (`list` nil while it loads).
     static func taskList(selectedListId: String?, searchText: String, list: TaskList?,
-                         featured: Bool = false) -> String {
+                         featured: Bool = false, filtered: Bool = false) -> String {
         if selectedListId == "search", searchText.isEmpty {
             return NSLocalizedString("tasks.search_tasks_placeholder", comment: "")
         }
-        // A typed search is no list: the core's line for a list it knows nothing about.
-        if !searchText.isEmpty { return text(EmptyStateRequest(surface: .list)) }
-        return text(request(for: list, selectedListId: selectedListId, featured: featured))
+        if !searchText.isEmpty { return searchFoundNothing }
+        return text(request(for: list, selectedListId: selectedListId, featured: featured, filtered: filtered))
     }
+
+    /// The words for a typed search with no results.
+    static var searchFoundNothing: String { text(EmptyStateRequest(surface: .list, filtered: true)) }
 
     /// The words for a project with nothing to show. Its lists are the domain lists it holds; a
     /// project not loaded yet counts as one, so it never claims to have no lists.
-    static func project(_ project: Project?) -> String {
-        text(projectRequest(project))
+    static func project(_ project: Project?, filtered: Bool) -> String {
+        text(projectRequest(project, filtered: filtered))
     }
 
-    static func projectRequest(_ project: Project?) -> EmptyStateRequest {
+    static func projectRequest(_ project: Project?, filtered: Bool = false) -> EmptyStateRequest {
         let listCount = project?.lists.map { $0.filter(\.isDomainList).count } ?? 1
-        return EmptyStateRequest(surface: .project, listCount: listCount)
+        return EmptyStateRequest(surface: .project, listCount: listCount, filtered: filtered)
     }
 
     /// What the rule is told about a list.
-    static func request(for list: TaskList?, selectedListId: String?, featured: Bool = false) -> EmptyStateRequest {
-        if selectedListId == "my-tasks" { return EmptyStateRequest(surface: .list, system: .myTasks) }
-        guard let list else { return EmptyStateRequest(surface: .list) }
+    static func request(for list: TaskList?, selectedListId: String?, featured: Bool = false,
+                        filtered: Bool = false) -> EmptyStateRequest {
+        if selectedListId == "my-tasks" {
+            return EmptyStateRequest(surface: .list, system: .myTasks, filtered: filtered)
+        }
+        guard let list else { return EmptyStateRequest(surface: .list, filtered: filtered) }
         if list.isVirtual == true {
             // A saved view of no system kind has no line of its own, and no name to say either.
-            return EmptyStateRequest(surface: .list, system: system(list.virtualListType), featured: featured)
+            return EmptyStateRequest(surface: .list, system: system(list.virtualListType), featured: featured,
+                                     filtered: filtered)
         }
         return EmptyStateRequest(surface: .list, public: list.privacy == .PUBLIC,
                                  memberCount: memberCount(of: list), featured: featured,
-                                 listName: list.name)
+                                 listName: list.name, filtered: filtered)
     }
 
     /// The core's answer, said. A core that cannot answer says the plainest line.
@@ -54,7 +64,8 @@ enum EmptyListCopy {
         return String(format: format, name)
     }
 
-    private static func system(_ virtualListType: String?) -> EmptyStateRequest.SystemList? {
+    /// Which system list a saved view is; nil for one a person made.
+    nonisolated static func system(_ virtualListType: String?) -> EmptyStateRequest.SystemList? {
         switch virtualListType {
         case "my-tasks": return .myTasks
         case "today": return .today

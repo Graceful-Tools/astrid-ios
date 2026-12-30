@@ -185,7 +185,7 @@ struct ProjectTasksView: View {
             // A scroll so the empty project can still be pulled, as a list's empty state (ADEV-935).
             GeometryReader { proxy in
                 ScrollView {
-                    Text(EmptyListCopy.project(project))
+                    Text(EmptyListCopy.project(project, filtered: filtersHideEverything))
                         .foregroundColor(palette.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
@@ -359,6 +359,13 @@ struct ProjectTasksView: View {
             AppLog.debug("❌ [ProjectTasksView] projectView failed: \(error)")
             return nil
         }
+    }
+
+    /// Whether an empty list view is the filters' doing (ADEV-1520).
+    private var filtersHideEverything: Bool {
+        ProjectViewRule.filtersHideEverything(
+            projectId: projectId, savedListIds: boardRows.answers[projectId]?.savedListIds, view: savedView,
+            lists: listService.lists, tasks: taskService.tasks, currentUserId: AuthManager.shared.userId, now: Date())
     }
 
     // MARK: - Pull to refresh (ADEV-935)
