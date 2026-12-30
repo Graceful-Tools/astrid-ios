@@ -46,6 +46,17 @@ final class SurfaceRulesTests: XCTestCase {
                        answer("empty.no_lists", prompt: false))
     }
 
+    /// Core ADEV-1518: tasks a filter or a search hides are not "no tasks", whatever the surface is.
+    /// The filter changes the words and not who may add.
+    func testADEV1520_emptyState_hiddenTasksSayNothingMatches() throws {
+        XCTAssertEqual(try empty(.init(surface: .list, system: .myTasks, filtered: true)), answer("empty.filtered"))
+        XCTAssertEqual(try empty(.init(surface: .list, memberCount: 3, listName: "Groceries", filtered: true)),
+                       answer("empty.filtered"))
+        XCTAssertEqual(try empty(.init(surface: .project, listCount: 2, filtered: true)), answer("empty.filtered"))
+        XCTAssertEqual(try empty(.init(surface: .list, memberCount: 3, canAdd: false, filtered: true)),
+                       answer("empty.filtered", prompt: false))
+    }
+
     func testADEV958_emptyState_featured_browsingToCopyHasNoPrompt() throws {
         XCTAssertEqual(try empty(.init(surface: .list, public: true, memberCount: 1, featured: true)),
                        answer("empty.featured", prompt: false))

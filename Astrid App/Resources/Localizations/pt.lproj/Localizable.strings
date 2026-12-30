@@ -181,6 +181,7 @@
 "empty.default" = "Vamos preencher \"%1$@\"! Adicione sua primeira tarefa para começar.";
 "empty.default_no_name" = "Hora de se organizar! Adicione sua primeira tarefa para começar.";
 "empty.featured" = "Esta lista está vazia! Copie para torná-la sua e comece a adicionar tarefas.";
+"empty.filtered" = "Nenhuma tarefa correspondente! Tente mudar os filtros ou a pesquisa.";
 "empty.load_failed" = "Não consegui carregar suas tarefas. Verifique sua conexão e tente novamente.";
 "empty.my_tasks" ="Você está em dia! Nenhuma tarefa atribuída no momento. Hora de relaxar!";
 "empty.no_lists" = "Ainda não há listas. Crie sua primeira lista para começar!";

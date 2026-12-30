@@ -291,6 +291,7 @@
 "empty.default" = "Lass uns \"%1$@\" füllen! Füge deine erste Aufgabe hinzu, um zu starten.";
 "empty.default_no_name" = "Zeit, sich zu organisieren! Füge deine erste Aufgabe hinzu, um zu starten.";
 "empty.featured" = "Diese Liste ist gerade leer! Kopiere sie, um sie zu deiner eigenen zu machen und beginne Aufgaben hinzuzufügen.";
+"empty.filtered" = "Keine passenden Aufgaben! Ändere deine Filter oder deine Suche.";
 "empty.load_failed" = "Ich konnte deine Aufgaben nicht laden. Prüfe deine Verbindung und versuche es erneut.";
 "empty.my_tasks" ="Du bist auf dem neuesten Stand! Keine Aufgaben zugewiesen. Zeit zum Entspannen!";
 "empty.no_lists" = "Noch keine Listen. Erstelle deine erste Liste, um zu starten!";

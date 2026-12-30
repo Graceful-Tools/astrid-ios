@@ -969,7 +969,8 @@ struct TaskListView: View {
     /// Get contextual empty state message based on list type
     private func getEmptyStateMessage() -> String {
         EmptyListCopy.taskList(selectedListId: selectedListId, searchText: searchText, list: selectedList,
-                               canAdd: shouldShowQuickAdd, featured: isViewingFromFeatured)
+                               canAdd: shouldShowQuickAdd, featured: isViewingFromFeatured,
+                               filtered: listRows.filtersHideEverything(in: rowsQuery?.listId))
     }
 
     // MARK: - Actions

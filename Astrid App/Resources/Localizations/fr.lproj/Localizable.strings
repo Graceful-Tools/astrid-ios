@@ -163,6 +163,7 @@
 "empty.default" = "Remplissons \"%1$@\" ! Ajoutez votre première tâche pour commencer.";
 "empty.default_no_name" = "Il est temps de s'organiser ! Ajoutez votre première tâche pour commencer.";
 "empty.featured" = "Cette liste est vide pour le moment ! Copiez-la pour en faire la vôtre et commencer à ajouter des tâches.";
+"empty.filtered" = "Aucune tâche correspondante ! Essayez de modifier vos filtres ou votre recherche.";
 "empty.load_failed" = "Je n'ai pas pu charger vos tâches. Vérifiez votre connexion et réessayez.";
 "empty.my_tasks" ="Vous êtes à jour ! Aucune tâche assignée pour le moment. Il est temps de se détendre !";
 "empty.no_lists" = "Pas encore de listes. Créez votre première liste pour commencer !";
