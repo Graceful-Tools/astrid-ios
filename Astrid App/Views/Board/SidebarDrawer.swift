@@ -91,6 +91,9 @@ extension View {
             .scaleEffect(scale + ((1 - scale) * progress))
             .offset(y: rise - (rise * progress))
             .opacity(opacity + ((1 - opacity) * progress))
+            // Closed, it still sits under the content, and its rows answered VoiceOver's touch in place
+            // of the words drawn over them (ADEV-1577).
+            .accessibilityHidden(progress == 0)
     }
 }
 #endif

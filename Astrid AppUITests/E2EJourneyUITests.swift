@@ -468,6 +468,10 @@ final class E2EJourneyUITests: XCTestCase {
         let words = try element("emptyState.chatEmpty")
         attachScreenshot("ADEV-1182 empty messages")
         XCTAssertEqual(words.label, "No messages yet")
+        // `element` wants it hittable, not only there: the closed sidebar's rows, still drawn under
+        // the content, used to answer VoiceOver's touch in its place (ADEV-1577).
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.myTasks").firstMatch
+        XCTAssertFalse(row.exists && row.isHittable, "a row of the closed sidebar takes the touch")
     }
 
     // MARK: - 16. An agent of your own
