@@ -16,17 +16,7 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
     private let server = OnDeviceAstrid.Device(onDeviceChosen: false, onDeviceAvailable: true)
     private let here = OnDeviceAstrid.Device(onDeviceChosen: true, onDeviceAvailable: true)
 
-    private func core(at path: String = ":memory:") throws -> CoreSession {
-        let session = try CoreSession(cachePath: path, baseURL: CoreSearchFixture.server,
-                                      credentials: CoreSearchFixture.NoCredentials(), background: false)
-        var seed = CoreCommand(kind: "seedCache")
-        seed.set("channels", [
-            ChatChannel(id: "c1", listId: "l1"),
-            ChatChannel(id: "c7", virtualKey: "virtual-chat:me:my-tasks"),
-        ])
-        _ = try session.runBlocking(seed, as: JSONValue.self)
-        return session
-    }
+    private func core(at path: String = ":memory:") throws -> CoreSession { try AskAstridFixture.core(at: path) }
 
     private func chat(_ core: CoreSession) -> ChatService {
         let defaults = self.defaults!
@@ -60,8 +50,13 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
     func testOnlyAMessageTheServerIsToAnswerQueuesAQuestion_ADEV1303() async throws {
         for (channel, content, device, expected) in [
             ("c7", "plan the week", server, 2),
-            ("c1", "morning all", server, 1),
+            ("c3", "morning all", server, 1),
             ("c7", "plan the week", here, 1),
+            // Without a mention: a list of one, and the answer to her question (ADEV-1562).
+            ("c1", "what is due?", server, 2),
+            ("c1", "what is due?", here, 1),
+            ("c2", "Yes", server, 2),
+            ("c1", "@[Claude](ai-agent-claude) hi", server, 1),
             // A photo's caption is a message like any other; the photos after it have no words.
             ("c7", "", server, 1),
         ] {
@@ -79,7 +74,7 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
         let chat = chat(core)
         let sent = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: server)
         await OnDeviceAstrid.answerIfChosen(
-            channelId: "c7", content: "hi", listId: nil, messageId: sent.id, device: server, chat: chat,
+            channelId: "c7", sent: sent, chat: chat,
             generate: { _ in XCTFail("the server is the one to answer"); return nil })
         try await assertQueued(core, 2)
     }
@@ -90,11 +85,11 @@ final class AskAstridOnDeliveryTests: DefaultsTestCase {
         let core = try core()
         let chat = chat(core)
         let sent = try await chat.sendMessage(channelId: "c7", content: "hi", askAstrid: here)
-        XCTAssertTrue(sent.isPending)
+        XCTAssertTrue(sent.message.isPending)
         try await assertQueued(core, 1)
         var prompts: [String] = []
         await OnDeviceAstrid.answerIfChosen(
-            channelId: "c7", content: "hi", listId: nil, messageId: sent.id, device: here, chat: chat,
+            channelId: "c7", sent: sent, chat: chat,
             generate: { prompts.append($0); return nil })
         XCTAssertEqual(prompts, ["hi"])
         try await assertQueued(core, 2)

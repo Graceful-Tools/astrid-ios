@@ -65,14 +65,14 @@ struct ChatInputView: View {
                                                    useMarkdown: type != .TEXT)
         guard !drafts.isEmpty else { return }
 
-        // Taken once: the send and the answer after it must agree on who answers.
+        // Taken once, for every message of this send.
         let device = OnDeviceAstrid.Device.current
         _Concurrency.Task {
             // Sent one at a time so they land in the order they were picked. Each is caught
             // on its own: one failure must not abandon the attachments behind it.
-            // The text rides the FIRST draft, so that is the message an @mention belongs to —
-            // and the id the server dedupes an Astrid handoff on.
-            var mentionMessageId: String?
+            // The text rides the FIRST draft, so that is the message Astrid may be the one to
+            // answer, and the id the server dedupes a handoff on.
+            var first: ChatService.Sent?
             for draft in drafts {
                 do {
                     let sent = try await ChatService.shared.sendMessage(
@@ -84,17 +84,16 @@ struct ChatInputView: View {
                         authorId: currentUserId,
                         askAstrid: device
                     )
-                    if mentionMessageId == nil { mentionMessageId = sent.id }
+                    if first == nil { first = sent }
                 } catch {
                     logger.error("Failed to send chat message: \(error.localizedDescription, privacy: .public)")
                 }
             }
             await MainActor.run { onCancelReply?() }
 
-            // The rule lives in the shared `OnDeviceAstrid`; it used to be inline here, which is
-            // why the Mac chat never answered at all (task 8dded037).
-            await OnDeviceAstrid.answerIfChosen(channelId: channelId, content: content, listId: listId,
-                                                messageId: mentionMessageId, device: device)
+            // Shared with the Mac: it used to be inline here, which is why the Mac chat never
+            // answered at all (task 8dded037).
+            if let first { await OnDeviceAstrid.answerIfChosen(channelId: channelId, sent: first) }
             await ChatService.shared.refreshAssistantChoice()
         }
     }

@@ -310,7 +310,6 @@ private struct MacListChatPanel: View {
         guard !t.isEmpty, let cid = channelId else { return }
         // Optimistic/offline-first: the temp message appears immediately; keep the draft until it's accepted.
         let replyId = replyingTo?.id
-        // Taken once: the send and the answer after it must agree on who answers.
         let device = OnDeviceAstrid.Device.current
         AppActions.perform("Send message") {
             let sent = try await chat.sendMessage(channelId: cid, content: t, replyToId: replyId,
@@ -320,9 +319,7 @@ private struct MacListChatPanel: View {
             // Apple Intelligence parity with iOS: when the on-device model is the chosen agent,
             // Astrid answers locally. Mac never did this, so @Astrid did nothing here (8dded037).
             // When it is NOT the chosen agent, the server answers instead (9dce4c73).
-            await OnDeviceAstrid.answerIfChosen(channelId: cid, content: t,
-                                                listId: source.listIdForMembers,
-                                                messageId: sent.id, device: device)
+            await OnDeviceAstrid.answerIfChosen(channelId: cid, sent: sent)
             await chat.refreshAssistantChoice()
         }
     }
