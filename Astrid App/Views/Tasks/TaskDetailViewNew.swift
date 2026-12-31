@@ -839,9 +839,7 @@ struct TaskDetailViewNew: View {
         if alsoCompleteSubtasks {
             let toComplete = openSubtasks
             _Concurrency.Task {
-                for sub in toComplete {
-                    _ = try? await taskService.completeTask(id: sub.id, completed: true, task: sub)
-                }
+                for sub in toComplete { await AppActions.setCompleted(sub, true) }
             }
         }
 
@@ -889,8 +887,9 @@ struct TaskDetailViewNew: View {
                     }
                 }
             } catch {
-                // On error, revert optimistic update
+                // Say so, and put the checkbox back (ADEV-1590).
                 await MainActor.run {
+                    AppErrorCenter.shared.report(AppActions.completionContext(isCompleted), error)
                     isCompleted.toggle()
                 }
             }

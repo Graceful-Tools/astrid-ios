@@ -398,10 +398,7 @@ struct ProjectTasksView: View {
 
     private func toggle(_ task: Task) {
         // The cached task, not the chip-carrying copy: completion goes through the one door.
-        let held = taskService.tasksById[task.id] ?? task
-        _Concurrency.Task {
-            _ = try? await taskService.completeTask(id: held.id, completed: !held.completed, task: held)
-        }
+        AppActions.toggleCompleted(taskService.tasksById[task.id] ?? task)
     }
 }
 #endif

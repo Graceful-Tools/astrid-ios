@@ -295,8 +295,8 @@ struct AstridApp: App {
             }
         }
         // App-wide write-failure surface, as MacAuthGateView has had since task 8a5f3066.
-        // Only writes with no Outbox behind them reach it — see IOSSilentWriteGuardTests
-        // for why the Outbox-backed ones deliberately stay quiet (AITD-406).
+        // Which writes reach it, and why a queued one stays quiet, is in AppActions.swift
+        // (AITD-406, ADEV-1590).
         .overlay { AppErrorBanner() }
         .onOpenURL { url in
             DeepLinkManager.shared.handleURL(url)

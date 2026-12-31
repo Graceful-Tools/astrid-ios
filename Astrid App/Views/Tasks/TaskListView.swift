@@ -732,15 +732,7 @@ struct TaskListView: View {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, task in
                 TaskRowView(
                     task: task,
-                    onToggle: {
-                        _Concurrency.Task {
-                            do {
-                                _ = try await taskService.completeTask(id: task.id, completed: !task.completed, task: task)
-                            } catch {
-                                // Completion errors surface via the service's own state.
-                            }
-                        }
-                    },
+                    onToggle: { AppActions.toggleCompleted(task) },
                     isViewingFeaturedPublicList: isViewingFromFeatured,
                     onCopy: {
                         taskToCopy = task
