@@ -22,10 +22,10 @@ final class ProjectMemberAccessTests: XCTestCase {
     }
 
     /// This device holds the "Launch" project, owned by `owner`, with one member.
-    private func holdProject(owner: String = "someone-else", member: String) {
+    private func holdProject(owner: String = "someone-else", member: String, role: String = "member") {
         ProjectService.shared.projects = [
             Project(id: "p1", name: "Launch", ownerId: owner,
-                    members: [ProjectMember(id: "pm", userId: member, role: "member")]),
+                    members: [ProjectMember(id: "pm", userId: member, role: role)]),
         ]
     }
 
@@ -104,11 +104,29 @@ final class ProjectMemberAccessTests: XCTestCase {
         XCTAssertEqual(reached(list(seat: "viewer")), [])
     }
 
-    /// The server decides managing a list by the list's own seats, so a project role offers none of it.
-    func testADEV1527_aProjectRoleDoesNotManageTheList() {
-        holdProject(owner: "me", member: "me")
-        XCTAssertFalse(ListPermissions.canEditSettings(list(), userId: "me"))
-        XCTAssertFalse(ListPermissions.canManageMembers(list(), userId: "me"))
-        XCTAssertFalse(ListPermissions.canDelete(list(), userId: "me"))
+    /// A project's owner and admins change the settings of every list in it with no seat there
+    /// (core ADEV-1625, web ADEV-1580). Deleting the list stays with its owner.
+    func testADEV1631_aProjectsOwnerAndAdminsManageItsLists() {
+        func check(_ who: String, may: Bool) {
+            var list = list()
+            XCTAssertEqual(ListPermissions.canEditSettings(list, userId: "me"), may, who)
+            XCTAssertEqual(ListPermissions.canManageMembers(list, userId: "me"), may, who)
+            XCTAssertFalse(ListPermissions.canDelete(list, userId: "me"), who)
+            // The way in to the settings, even before the server has `project_members` on.
+            XCTAssertEqual(ListPermissions.canOpenSettings(list, userId: "me", countsProject: false), may, who)
+            let tabs = ListSettingsLayout.tabs(
+                for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: "me")).map(\.id)
+            XCTAssertEqual(tabs.contains(ListSettingsLayout.TabId.admin), may, who)
+            list.followsDefaultView = false
+            XCTAssertEqual(ListDefaultView.offersMakeDefault(list, userId: "me"), may, who)
+        }
+        holdProject(owner: "me", member: "them")
+        check("the project's owner", may: true)
+        holdProject(member: "me", role: "admin")
+        check("a project admin", may: true)
+        holdProject(member: "me")
+        check("a project member", may: false)
+        holdProject(member: "them")
+        check("nobody in the project", may: false)
     }
 }

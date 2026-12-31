@@ -92,6 +92,25 @@ import XCTest
         }
     }
 
+    /// ADEV-1631: an admin of the list's project, with no seat on the list, gets its settings with
+    /// the Admin tab, and still no Delete. A plain project member gets neither.
+    func testADEV1631AProjectAdminOpensTheAdminTabWithoutDelete() {
+        let held = ProjectService.shared.projects
+        defer { ProjectService.shared.projects = held }
+        let inProject = list(projectId: "p1")
+        for (role, may) in [("admin", true), ("member", false)] {
+            ProjectService.shared.projects = [
+                Project(id: "p1", name: "Launch", ownerId: owner,
+                        members: [ProjectMember(id: "pm", userId: "u-project", role: role)]),
+            ]
+            let canEdit = ListPermissions.canEditSettings(inProject, userId: "u-project")
+            let tabs = MacListSettingsWindow.tabs(for: inProject, canEditSettings: canEdit).map(\.tab)
+            XCTAssertEqual(tabs.contains(.admin), may, role)
+            if may { XCTAssertTrue(MacListMenu.offersListSettings(for: inProject, userId: "u-project"), role) }
+            XCTAssertFalse(MacListAdminTab.offersDelete(for: inProject, userId: "u-project"), role)
+        }
+    }
+
     // MARK: - Enable board
 
     /// A list that is already a project board has nothing to enable.
