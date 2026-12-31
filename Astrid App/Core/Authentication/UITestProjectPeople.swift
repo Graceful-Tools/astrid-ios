@@ -1,7 +1,8 @@
 //  UITestProjectPeople.swift
 //  A stand-in signed-in person, project and list, for a UI test of the Membership tab's two groups
-//  (ADEV-1583). The groups and what may be done to each person are the real core's, asked of the
-//  run's scratch cache; only the server's part, adding somebody, is played here.
+//  (ADEV-1583), and of a project admin with no seat on the list (ADEV-1631). The groups and what may
+//  be done to each person are the real core's, asked of the run's scratch cache; only the server's
+//  part, adding somebody, is played here.
 
 #if DEBUG
 import AstridCore
@@ -14,25 +15,34 @@ enum UITestProjectPeople {
 
     nonisolated static let isOn = isOn(arguments: ProcessInfo.processInfo.arguments)
 
+    /// The signed-in person is an admin of the project, and Sam owns both it and the list.
+    private static let isProjectAdmin = ProcessInfo.processInfo.arguments.contains("-uiTestProjectAdmin")
+
     static let projectId = "ui-test-people-project"
     static let me = User(id: "ui-test-me", email: "me@example.com", name: "Mia Owner", image: nil)
+    private static let sam = User(id: "ui-test-sam", email: "sam@example.com", name: "Sam Guest", image: nil)
+    private static let owner = isProjectAdmin ? sam : me
 
     static let list: TaskList = {
         var list = TaskList(id: "ui-test-people-list", name: "Design")
-        list.ownerId = me.id
-        list.owner = me
+        list.ownerId = owner.id
+        list.owner = owner
         list.projectId = projectId
-        let guest = User(id: "ui-test-sam", email: "sam@example.com", name: "Sam Guest", image: nil)
-        list.listMembers = [ListMember(id: "ui-test-seat", listId: list.id, userId: guest.id, role: "member", user: guest)]
+        list.listMembers = isProjectAdmin ? [] : [
+            ListMember(id: "ui-test-seat", listId: list.id, userId: sam.id, role: "member", user: sam),
+        ]
         return list
     }()
 
     private static func project(adding added: [User] = []) -> Project {
         let cathy = User(id: "ui-test-cathy", email: "cathy@example.com", name: "Cathy Project", image: nil)
-        return Project(id: projectId, name: "Launch", ownerId: me.id, owner: me,
-                       members: ([cathy] + added).map {
-                           ProjectMember(id: "seat-\($0.id)", projectId: projectId, userId: $0.id, role: "member", user: $0)
-                       })
+        var members = ([cathy] + added).map {
+            ProjectMember(id: "seat-\($0.id)", projectId: projectId, userId: $0.id, role: "member", user: $0)
+        }
+        if isProjectAdmin {
+            members.append(ProjectMember(id: "seat-me", projectId: projectId, userId: me.id, role: "admin", user: me))
+        }
+        return Project(id: projectId, name: "Launch", ownerId: owner.id, owner: owner, members: members)
     }
 
     /// Put the project in the run's cache, before any service reads it.

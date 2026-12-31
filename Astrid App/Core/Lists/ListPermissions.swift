@@ -20,15 +20,16 @@ struct CommentAccess: Decodable, Equatable {
 enum ListPermissions {
 
     /// Everything `userId` may do with `list` by the list's own seats — how the server decides
-    /// managing it. Adding and editing tasks also counts the list's project: `taskAccess`.
+    /// deleting it. Its settings, its people and its tasks also count its project: `projectAccess`.
     static func access(_ list: TaskList, userId: String?) -> ListAccess {
         CoreRules.listAccess(of: AccessFields(list), userId: userId)
     }
 
-    /// What `userId` may do with the TASKS in `list`, and with `task` when one is given: `access`
-    /// with the list's project joined, as core's `access_in` does. A project's owner and members
-    /// add and edit there with no seat on the list (ADEV-1527, core ADEV-1507 and ADEV-1514).
-    private static func taskAccess(_ list: TaskList, userId: String?, task: Task? = nil) -> ListAccess {
+    /// What `userId` may do with `list`, and with `task` when one is given, with the list's project
+    /// joined as core's `access_in` does. With no seat on the list, a project's owner and members
+    /// add and edit its tasks (ADEV-1527, core ADEV-1507 and ADEV-1514), and its owner and admins
+    /// change its settings (ADEV-1631, core ADEV-1625).
+    private static func projectAccess(_ list: TaskList, userId: String?, task: Task? = nil) -> ListAccess {
         CoreRules.listAccess(of: AccessFields(list, project: ProjectSeats.of([list]).first),
                              userId: userId, taskCreatorId: task?.effectiveCreatorId)
     }
@@ -71,7 +72,7 @@ enum ListPermissions {
         let privacy: String?
         let publicListType: String?
         let listMembers: [Member]
-        /// Only on questions about tasks (`taskAccess`).
+        /// Only on questions a project role answers too (`projectAccess`).
         let project: ProjectSeats?
 
         /// A list this device made names its maker as owner in the core's cache before the server
@@ -93,9 +94,12 @@ enum ListPermissions {
     /// A passer-by on a public list has no role here (ADEV-955). Somebody on the list through its
     /// project has one, and finds the roster and Leave project there (ADEV-1583).
     /// `countsProject`: once the server treats a project's people as the list's (`project_members`).
+    /// Whoever may change the settings gets in either way (ADEV-1631).
     @MainActor static func canOpenSettings(_ list: TaskList, userId: String?,
                                 countsProject: Bool? = nil) -> Bool {
-        (countsProject ?? ProjectPeople.isOffered ? taskAccess(list, userId: userId) : access(list, userId: userId)).hasExplicitRole
+        let theirs = projectAccess(list, userId: userId)
+        if theirs.canManage { return true }
+        return (countsProject ?? ProjectPeople.isOffered ? theirs : access(list, userId: userId)).hasExplicitRole
     }
 
     /// Does this list have messages for this user (ADEV-1344)? Anyone with a role on it, and anyone
@@ -106,14 +110,20 @@ enum ListPermissions {
     @MainActor static func hasMessages(_ list: TaskList?, userId: String?,
                             countsProject: Bool? = nil) -> Bool {
         guard let list, let userId else { return true }
-        let theirs = countsProject ?? ProjectPeople.isOffered ? taskAccess(list, userId: userId) : access(list, userId: userId)
+        let theirs = countsProject ?? ProjectPeople.isOffered ? projectAccess(list, userId: userId) : access(list, userId: userId)
         return theirs.hasExplicitRole || theirs.canEditTasks
     }
 
     /// May this user change the list's settings — name, image, defaults, filters, sharing?
-    /// Owner or admin.
+    /// The list's owner or admin, or its project's.
     static func canEditSettings(_ list: TaskList, userId: String?) -> Bool {
-        access(list, userId: userId).canManage
+        projectAccess(list, userId: userId).canManage
+    }
+
+    /// May this user make their view the list's default for everyone? One of its settings, so asked
+    /// the same way.
+    static func canSetDefaultView(_ list: TaskList, userId: String?) -> Bool {
+        projectAccess(list, userId: userId).canSetDefaultView
     }
 
     /// May this user invite, remove, or change the role of members? An owner or admin — and only
@@ -157,12 +167,12 @@ enum ListPermissions {
 
     /// May this user add tasks to the list? Web's `canUserEditTasks`.
     static func canAddTasks(_ list: TaskList, userId: String?) -> Bool {
-        taskAccess(list, userId: userId).canEditTasks
+        projectAccess(list, userId: userId).canEditTasks
     }
 
     /// Is `task` read-only for this user in `list`? Web's `canUserEditTask`, negated.
     static func isTaskReadOnly(_ task: Task, in list: TaskList, userId: String?) -> Bool {
-        !taskAccess(list, userId: userId, task: task).canEditTask
+        !projectAccess(list, userId: userId, task: task).canEditTask
     }
 
     /// May this user edit or delete `comment` on `task`? astrid-core's `commentAccess` (ADEV-1045):

@@ -27,8 +27,8 @@ struct ListSettingsModal: View {
         self._currentList = State(initialValue: list)
     }
 
-    /// Check if current user can edit settings (is owner or admin).
-    /// Mirrors web's `canUserManageList` — only consults `listMembers`.
+    /// Check if current user can edit settings: an owner or admin of the list or of its project.
+    /// Mirrors web's `canUserManageList`.
     /// The SHARED rule (task da56d096) — this was one of three hand-rolled copies, and
     /// the Mac one disagreed with it.
     private var canEditSettings: Bool {
