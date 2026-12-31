@@ -324,14 +324,16 @@ struct ListAdminTab: View {
                     .font(.footnote)
             }
 
-            // Danger Zone
-            Section(NSLocalizedString("messages.danger_zone", comment: "")) {
-                Button(action: { showingDeleteConfirmation = true }) {
-                    HStack {
-                        Image(systemName: "trash")
-                        Text(NSLocalizedString("lists.delete_list", comment: ""))
+            // Danger Zone: the owner's alone, as on Mac (`MacListAdminTab.offersDelete`, ADEV-1631).
+            if ListPermissions.canDelete(list, userId: AuthManager.shared.userId) {
+                Section(NSLocalizedString("messages.danger_zone", comment: "")) {
+                    Button(action: { showingDeleteConfirmation = true }) {
+                        HStack {
+                            Image(systemName: "trash")
+                            Text(NSLocalizedString("lists.delete_list", comment: ""))
+                        }
+                        .foregroundColor(palette.errorInk)
                     }
-                    .foregroundColor(palette.errorInk)
                 }
             }
         })

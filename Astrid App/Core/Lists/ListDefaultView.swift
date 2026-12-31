@@ -32,7 +32,7 @@ enum ListDefaultView {
     /// person is already looking at the default.
     static func offersMakeDefault(_ list: TaskList, userId: String?) -> Bool {
         guard hasListRow(list), list.followsDefaultView != true else { return false }
-        return ListPermissions.access(list, userId: userId).canSetDefaultView
+        return ListPermissions.canSetDefaultView(list, userId: userId)
     }
 
     static func clearAction(for list: TaskList) -> ClearAction {
