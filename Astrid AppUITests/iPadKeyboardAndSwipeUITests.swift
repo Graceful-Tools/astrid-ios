@@ -500,6 +500,75 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         assertDrawer(open: false, "a swipe left did not close the drawer", restingAt: resting)
     }
 
+    /// ADEV-1593: the same iPad and the same launch opened the board on Waiting most times and on
+    /// Inbox the others. One column wide it opens on Inbox, every launch.
+    @MainActor
+    func test_ADEV1593_aOneColumnBoardOpensOnInboxOnEveryLaunch() throws {
+        for launch in 1...4 {
+            launchBoard(.portrait)
+            Thread.sleep(forTimeInterval: 2)  // the shell's first layouts, and the opening scroll
+            attach("ADEV-1593 portrait launch \(launch)")
+            assertLeading("Ideas/Inbox", "launch \(launch) did not open on Inbox")
+            app.terminate()
+        }
+    }
+
+    /// ADEV-1593: with several columns side by side the board opens on the leading one.
+    @MainActor
+    func test_ADEV1593_aWideBoardOpensOnItsLeadingColumn() throws {
+        for launch in 1...2 {
+            launchBoard(.landscapeLeft, extraArguments: ["-iPadSidebarHidden", "YES"])
+            Thread.sleep(forTimeInterval: 2)
+            attach("ADEV-1593 landscape launch \(launch)")
+            assertLeading("Waiting", "launch \(launch) did not open on the leading column")
+            app.terminate()
+        }
+    }
+
+    /// ADEV-1593: a board turned by hand keeps its place when its width changes. Hiding the messages
+    /// is a width change; the opening column must not come back with it.
+    @MainActor
+    func test_ADEV1593_aBoardTurnedByHandIsNotPulledBackByANewWidth() throws {
+        launchBoard(.portrait)
+        let toggle = app.buttons["messages.togglePane"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no messages button")
+        // The hide is remembered on the device: start from showing, whatever a run left.
+        if toggle.label == "Show messages" { toggle.tap(); Thread.sleep(forTimeInterval: 1) }
+        assertLeading("Ideas/Inbox", "the board did not open on Inbox")
+        let width = app.windows.firstMatch.frame.width
+        swipe(from: width * 0.5, to: width * 0.1)
+        swipe(from: width * 0.5, to: width * 0.1)
+        attach("ADEV-1593 turned twice")
+        let turnedTo = leadingColumn()
+        XCTAssertFalse(["Waiting", "Ideas/Inbox", nil].contains(turnedTo), "the swipes did not turn the board")
+
+        toggle.tap()
+        Thread.sleep(forTimeInterval: 2)
+        attach("ADEV-1593 turned, messages hidden")
+        let wide = leadingColumn()
+        toggle.tap()  // and back to one column, which leaves the messages as the other tests expect
+        Thread.sleep(forTimeInterval: 2)
+        attach("ADEV-1593 turned, messages shown again")
+        XCTAssertEqual(wide, turnedTo, "hiding the messages moved the board")
+        XCTAssertEqual(leadingColumn(), turnedTo, "showing the messages again moved the board")
+    }
+
+    /// The title of the column at the board's leading edge.
+    @MainActor
+    private func leadingColumn() -> String? {
+        columnTitles().first { $0.frame.minX >= 0 }?.label
+    }
+
+    /// The column at the board's leading edge, under the hamburger. "In the window" is not enough:
+    /// with the messages beside a one-column board, the next column's title is off the board and
+    /// still inside the window.
+    @MainActor
+    private func assertLeading(_ column: String, _ message: String) {
+        let title = app.staticTexts[column].firstMatch
+        XCTAssertTrue(title.exists, "\(message): no \(column) column")
+        XCTAssertEqual(title.frame.minX, menu.frame.minX, accuracy: 100,"\(message): \(column) is not leading")
+    }
+
     /// At the first column a swipe right opens the drawer; past it the swipe turns the board back
     /// one column and leaves the drawer shut.
     @MainActor
@@ -511,11 +580,11 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         let inbox = app.staticTexts["Ideas/Inbox"].firstMatch
         let waiting = app.staticTexts["Waiting"].firstMatch
         attach("ADEV-1145 portrait board")
-        // The board can open on either of the two. From Inbox, every swipe below was one column out
-        // and the last turned the board instead of opening the drawer (ADEV-1577).
-        if waiting.frame.minX < 0 { swipe(from: width * 0.15, to: width * 0.5) }
+        // It opens on Inbox (ADEV-1593), so the first swipe right turns to Waiting.
+        assertLeading("Ideas/Inbox", "the board did not open on Inbox")
+        swipe(from: width * 0.15, to: width * 0.5)
+        assertLeading("Waiting", "a swipe right from Inbox did not turn to Waiting")
         let columnX = waiting.frame.minX
-        XCTAssertGreaterThanOrEqual(columnX, 0, "the board is not at its first column")
 
         swipe(from: width * 0.5, to: width * 0.1)
         attach("ADEV-1145 portrait board turned")

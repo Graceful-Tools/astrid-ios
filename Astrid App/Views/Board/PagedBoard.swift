@@ -31,7 +31,7 @@ struct PagedBoard<Column: View>: View {
     @Environment(\.selectedRowReporter) private var selectedRowReporter
     /// The currently snapped column, for the haptic on change.
     @State private var visibleColumnId: String?
-    /// Whether the board has scrolled to its opening column yet (ADEV-212).
+    /// Whether the board still belongs on its opening column (ADEV-212, ADEV-1593).
     @State private var opening = BoardOpening()
 
     // MARK: Edge auto-advance while dragging a card (task 233ec244)
@@ -92,12 +92,15 @@ struct PagedBoard<Column: View>: View {
             // would re-snap and jump.
             .animation(nil, value: selectedTaskId)
             // Open on Inbox once the columns are there (ADEV-128, ADEV-212). Imperative, because
-            // the binding no-ops when it already holds that id.
-            .onChange(of: columns.map(\.id), initial: true) { _, _ in
-                guard let id = opening.columnToOpen(columns: columns, multiColumn: multiColumn) else { return }
+            // the binding no-ops when it already holds that id. Again at each new width, an iPad's
+            // first layout not being its last; a board that was moved keeps its column (ADEV-1593).
+            .onChange(of: OpeningInput(columnIds: columns.map(\.id), width: geo.size.width), initial: true) { _, _ in
+                guard let id = opening.columnToShow(columns: columns, multiColumn: multiColumn,
+                                                    width: geo.size.width, visible: visibleColumnId) else { return }
                 visibleColumnId = id
                 proxy.scrollTo(id, anchor: .leading)
             }
+            .onBoardTouched { opening.moved() }
             // A drag interrupted by navigation must not scroll a board nobody is looking at.
             .onDisappear { endDrag() }
             .onChange(of: visibleColumnId) { _, newId in
@@ -108,6 +111,7 @@ struct PagedBoard<Column: View>: View {
             // A task opened in the side panel: scroll to its column so its context shows.
             .onChange(of: selectedTaskId) { _, newId in
                 guard let newId, let columnId = columnOf(newId) else { return }
+                opening.moved()
                 // A tapped card is already on screen, with the panel opened away from it.
                 if selectedRowReporter?.openedCard?.taskId == newId { return }
                 // Every time: the binding no-ops when the column is unchanged.
@@ -185,6 +189,7 @@ struct PagedBoard<Column: View>: View {
             else { return }  // the end of the board: stop, don't wrap
 
             hasAdvancedForThisEntry = true
+            opening.moved()
             withAnimation(ReducedMotion.standardSpring()) {
                 proxy.scrollTo(snapshot[targetIndex].id, anchor: .leading)
             }
@@ -201,5 +206,26 @@ struct PagedBoard<Column: View>: View {
         dragReporterColumnId = nil
         dragOriginX = nil
         hasAdvancedForThisEntry = false
+    }
+}
+
+/// What the opening column depends on: a change of either asks for it again.
+private struct OpeningInput: Equatable {
+    let columnIds: [String]
+    let width: CGFloat
+}
+
+private extension View {
+    /// Runs when a finger takes hold of the board's scroll, never for a scroll the app makes.
+    @ViewBuilder
+    func onBoardTouched(_ action: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            onScrollPhaseChange { _, phase in
+                if phase == .tracking || phase == .interacting { action() }
+            }
+        } else {
+            // macOS 14, the Mac's floor, which compiles this view and has its own board scroller.
+            self
+        }
     }
 }
