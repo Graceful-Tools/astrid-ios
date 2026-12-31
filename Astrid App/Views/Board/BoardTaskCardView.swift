@@ -73,18 +73,7 @@ struct BoardTaskCardView: View {
     private var row: some View {
         TaskRowView(
             task: task,
-            onToggle: {
-                _Concurrency.Task {
-                    do {
-                        _ = try await TaskService.shared.completeTask(
-                            id: task.id,
-                            completed: !task.completed,
-                            task: task
-                        )
-                    } catch {
-                    }
-                }
-            },
+            onToggle: { AppActions.toggleCompleted(task) },
             // Always wrap titles on board cards. The list view truncates
             // on iPad because the details side-panel shares the row, but
             // the board has no such layout constraint — let titles use

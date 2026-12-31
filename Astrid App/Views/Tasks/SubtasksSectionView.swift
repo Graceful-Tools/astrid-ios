@@ -75,11 +75,7 @@ struct SubtasksSectionView: View {
                     HStack(spacing: Theme.spacing8) {
                         Button {
                             guard !isReadOnly else { return }
-                            _Concurrency.Task {
-                                // Canonical completion — never updateTask(completed:).
-                                _ = try? await taskService.completeTask(
-                                    id: subtask.id, completed: !subtask.completed, task: subtask)
-                            }
+                            AppActions.toggleCompleted(subtask)
                         } label: {
                             Image(systemName: subtask.completed ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 20))

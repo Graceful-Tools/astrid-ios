@@ -104,9 +104,7 @@ extension TouchSelection {
     /// the banner.
     @MainActor static func complete(_ tasks: [Task], completed: Bool = true) {
         for task in reachable(tasks, completed ? .complete : .reopen) where task.completed != completed {
-            AppActions.perform("Complete task") {
-                _ = try await TaskService.shared.completeTask(id: task.id, completed: completed, task: task)
-            }
+            AppActions.toggleCompleted(task)
         }
     }
 

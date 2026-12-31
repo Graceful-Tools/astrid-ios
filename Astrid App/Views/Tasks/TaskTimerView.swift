@@ -167,6 +167,7 @@ struct TaskTimerView: View {
             }
             .padding()
         }
+        .overlay { AppErrorBanner() }   // the app's own is under this full-screen cover (ADEV-1590)
         .onDisappear {
             stopTimerAndClearState()
             stopSound()
@@ -416,7 +417,7 @@ struct TaskTimerView: View {
                     dismiss()
                 }
             } catch {
-                AppLog.debug("Error completing task: \(error)")
+                AppErrorCenter.shared.report("Complete task", error)
             }
         }
     }

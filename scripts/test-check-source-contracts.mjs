@@ -385,6 +385,16 @@ for (const [id, build] of Object.entries(trips)) {
 
 // ─── What each rule must NOT flag, where the line between them is the point ─────────────────────
 
+test('ADEV-1590 silent-writes flags a swallowed completion on iOS, never one that is reported', () => {
+  const root = fixture({
+    'Astrid App/Views/Row.swift': '_ = try? await taskService.completeTask(id: id, completed: true)\n',
+    'Astrid App/Core/Notifications/N.swift': '_ = try? await TaskService.shared.completeTask(id: id, completed: true)\n',
+    'Astrid App/Views/Good.swift': 'AppActions.toggleCompleted(task)\n_ = try await service.completeTask(id: id, completed: true)\n',
+    'Astrid Mac/Row.swift': '',
+  })
+  assert.equal(violations(root, 'silent-writes').length, 2)
+})
+
 test('ADEV-1222 agents-page-words-are-core flags a word that differs or is missing in one language, never an argument spelled another way or a key off the page', () => {
   const every = (entries) => Object.fromEntries(LANGUAGES.map((lang) => [lang, new Map(Object.entries(entries))]))
   const sources = {
