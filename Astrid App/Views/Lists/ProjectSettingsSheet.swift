@@ -147,7 +147,7 @@ struct ProjectSettingsSheet: View {
     private var deleteSection: some View {
         Section {
             Button(role: .destructive) {
-                confirmingDelete = true
+                ProjectPeople.askToDelete(projectId: project.id) { confirmingDelete = true }
             } label: {
                 Label(NSLocalizedString("projects.delete_project", comment: ""), systemImage: "trash")
             }

@@ -129,7 +129,7 @@ struct MacProjectsSidebarSection<ListRow: View>: View {
                                                   offered: MacListProjectControl.isOffered) {
                 Divider()
                 Button(NSLocalizedString("projects.delete_project", comment: ""), role: .destructive) {
-                    deletingProject = project
+                    ProjectPeople.askToDelete(projectId: project.id) { deletingProject = project }
                 }
                 .accessibilityIdentifier("sidebar.project.delete")
             }

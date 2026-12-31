@@ -168,6 +168,14 @@ final class ProjectPeopleService: ObservableObject {
 
     // MARK: - Previews
 
+    /// projectId → who loses access if it is deleted, read just before its dialog opens.
+    private(set) var deletions: [String: ProjectPeople.AccessChange] = [:]
+
+    func readDeletion(of projectId: String) async {
+        deletions[projectId] = try? await core().run(ProjectPeople.previewDeletionCommand(projectId: projectId),
+                                                     as: ProjectPeople.AccessChange.self)
+    }
+
     func previewDeparture(projectId: String, userId: String?) async -> ProjectPeople.Departure? {
         try? await core().run(ProjectPeople.previewDepartureCommand(projectId: projectId, userId: userId),
                               as: ProjectPeople.Departure.self)

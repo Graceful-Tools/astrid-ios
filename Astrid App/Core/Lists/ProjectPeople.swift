@@ -219,15 +219,26 @@ enum ProjectPeople {
         return base + "\n\n" + moveDetail(change)
     }
 
-    /// A delete dialog's message, with how many people lose the project's lists. Asked only while the
-    /// dialog is up (`projectId` nil otherwise), from the cache.
+    /// Open a project's delete dialog once who loses its lists is known, which the core answers off
+    /// the main thread only. While the feature is off it opens at once.
     @MainActor
-    static func deletionDetail(_ base: String, projectId: String?, core: CoreSession? = nil) -> String {
-        guard let projectId, core != nil || isOffered,
-              let change = try? (core ?? AppCore.shared.session)
-                .runBlocking(previewDeletionCommand(projectId: projectId), as: AccessChange.self),
-              !change.loses.isEmpty
-        else { return base }
+    static func askToDelete(projectId: String?, open: @escaping @MainActor () -> Void) {
+        guard isOffered, let projectId else { return open() }
+        _Concurrency.Task {
+            await ProjectPeopleService.shared.readDeletion(of: projectId)
+            open()
+        }
+    }
+
+    /// A delete dialog's message, with how many people lose the project's lists.
+    @MainActor
+    static func deletionDetail(_ base: String, projectId: String?) -> String {
+        guard isOffered, let projectId else { return base }
+        return deletionDetail(base, change: ProjectPeopleService.shared.deletions[projectId])
+    }
+
+    static func deletionDetail(_ base: String, change: AccessChange?) -> String {
+        guard let change, !change.loses.isEmpty else { return base }
         return base + "\n\n" + text("project_people.delete.lose_access", String(change.loses.count))
     }
 

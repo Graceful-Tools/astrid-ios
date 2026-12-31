@@ -142,14 +142,12 @@ final class ProjectPeopleTests: XCTestCase {
         XCTAssertFalse(detail.contains("\n"), "nobody gains it, so there is no line for that")
     }
 
-    /// Read while the dialog is drawn, so on the blocking path, which refuses anything that could
-    /// reach the network.
-    func testADEV1583_deletingAProjectSaysHowManyLoseItsLists() throws {
-        let core = try session(signedInAs: "boss")
-        let detail = ProjectPeople.deletionDetail("Base.", projectId: "p1", core: core)
+    func testADEV1583_deletingAProjectSaysHowManyLoseItsLists() async throws {
+        let service = service(try session(signedInAs: "boss"))
+        await service.readDeletion(of: "p1"); let detail = ProjectPeople.deletionDetail("Base.", change: service.deletions["p1"])
         XCTAssertTrue(detail.hasPrefix("Base.\n\n"))
         XCTAssertFalse(detail.contains("%"))
-        XCTAssertEqual(ProjectPeople.deletionDetail("Base.", projectId: nil, core: core), "Base.")
+        XCTAssertEqual(ProjectPeople.deletionDetail("Base.", change: nil), "Base.")
     }
 
     // MARK: - Asking before a list moves

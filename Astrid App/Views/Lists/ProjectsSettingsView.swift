@@ -78,7 +78,7 @@ struct ProjectsSettingsView: View {
                     .accessibilityIdentifier("settings.projects.edit")
             }
             if row.canDelete {
-                Button(role: .destructive) { deleting = row.project } label: {
+                Button(role: .destructive) { ProjectPeople.askToDelete(projectId: row.project.id) { deleting = row.project } } label: {
                     Image(systemName: "trash")
                 }
                 .accessibilityLabel(NSLocalizedString("projects.delete_project", comment: ""))

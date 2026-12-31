@@ -220,7 +220,7 @@ struct SidebarProjectsSection<ListRow: View>: View {
             if ListProjectControl.offersDelete(of: project, userId: AuthManager.shared.userId,
                                                offered: ListProjectControl.isOffered) {
                 Button(role: .destructive) {
-                    deletingProject = project
+                    ProjectPeople.askToDelete(projectId: project.id) { deletingProject = project }
                 } label: {
                     Label(NSLocalizedString("projects.delete_project", comment: ""), systemImage: "trash")
                 }

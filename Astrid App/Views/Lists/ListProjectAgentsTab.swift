@@ -82,7 +82,7 @@ struct ListProjectAgentsTab: View {
             // Which project the list is in, and where it may move (AITD-682).
             ListProjectSettingsRow(list: list)
             if list.projectId != nil {
-                Button(action: { showingDisableBoardConfirmation = true }) {
+                Button(action: { ProjectPeople.askToDelete(projectId: list.projectId) { showingDisableBoardConfirmation = true } }) {
                     HStack {
                         Image(systemName: "rectangle.split.3x1")
                         Text("Disable Board")

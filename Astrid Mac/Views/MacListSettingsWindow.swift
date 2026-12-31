@@ -390,7 +390,8 @@ struct MacListProjectAgentsTab: View {
         let hasBoard = MacBoardControl.isEnabled(projectId: list.projectId)
         return HStack {
             Button(role: hasBoard ? .destructive : nil) {
-                if hasBoard { confirmingDisable = true } else { toggleBoard(hasBoard: false) }
+                guard hasBoard else { return toggleBoard(hasBoard: false) }
+                ProjectPeople.askToDelete(projectId: list.projectId) { confirmingDisable = true }
             } label: {
                 Label(NSLocalizedString(MacListAdminTab.boardSwitchLabelKey(hasBoard: hasBoard), comment: ""),
                       systemImage: "square.grid.2x2")
