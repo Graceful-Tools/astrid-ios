@@ -168,6 +168,17 @@ class AuthManager: ObservableObject {
     func checkAuthentication() async {
         AppLog.debug("🔐 [AuthManager] Checking authentication...")
 
+        #if DEBUG
+        // A UI test's stand-in person (ADEV-1583), whose cache the core already holds. Kept in
+        // memory: nothing is saved, and there is no session to check.
+        if UITestProjectPeople.isOn {
+            currentUser = UITestProjectPeople.me
+            isAuthenticated = true
+            isCheckingAuth = false
+            return
+        }
+        #endif
+
         // OFFLINE FIRST: Check local auth state immediately
         let hasLocalAuth = checkLocalAuthentication()
 

@@ -44,7 +44,7 @@ enum MacListMenu {
     /// route to destroying a list — and everyone's work on it — sat beside Favourite in the gear
     /// and the sidebar right-click. It lives in List Settings ▸ Admin now, as on iOS
     /// (`ListAdminTab`'s Danger Zone); `MacListAdminTab.offersDelete` keeps the owner-only rule.
-    static func items(for list: TaskList, userId: String?) -> [Item] {
+    @MainActor static func items(for list: TaskList, userId: String?) -> [Item] {
         let canEdit = ListPermissions.canEditSettings(list, userId: userId)
         var items: [Item] = []
 
@@ -61,7 +61,7 @@ enum MacListMenu {
     /// Whether List Settings is offered at all, in the sidebar menu and in the gear: to anyone
     /// with a role on the list, as on iOS (`TaskListView.canShowListSettings`, ADEV-955). A
     /// passer-by on a public list or a signed-out user is not offered it.
-    static func offersListSettings(for list: TaskList, userId: String?) -> Bool {
+    @MainActor static func offersListSettings(for list: TaskList, userId: String?) -> Bool {
         ListPermissions.canOpenSettings(list, userId: userId)
     }
 

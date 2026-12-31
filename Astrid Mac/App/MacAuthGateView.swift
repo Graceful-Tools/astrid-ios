@@ -31,7 +31,7 @@ struct MacAuthGateView: View {
                     ProgressView().controlSize(.small)
                 }
             } else if auth.isAuthenticated {
-                MacRootView()
+                MacRootView().listMoveConfirmation(.shared)
             } else {
                 MacLoginView()
             }

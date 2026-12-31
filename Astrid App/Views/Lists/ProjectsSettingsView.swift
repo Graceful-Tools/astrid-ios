@@ -61,8 +61,9 @@ struct ProjectsSettingsView: View {
                 ListProjectControl.deleteProject(id: project.id) {}
             }
             Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
-        } message: { _ in
-            Text(NSLocalizedString("projects.delete_confirm_detail", comment: ""))
+        } message: { project in
+            Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                              projectId: project.id))
         }
     }
 

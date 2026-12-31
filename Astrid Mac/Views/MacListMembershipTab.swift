@@ -30,6 +30,9 @@ struct MacListMembershipTab: View {
 
     @StateObject private var svc = ListMemberService.shared
     @StateObject private var listService = ListService.shared
+    @StateObject private var projectPeople = ProjectPeopleService.shared
+    /// Invite to the whole project rather than this list (ADEV-1583).
+    @State private var wholeProject = false
     @State private var email = ""
     @State private var inviteRole = "member"
     @State private var privacy = "PRIVATE"
@@ -67,20 +70,31 @@ struct MacListMembershipTab: View {
     }
 
     /// Invites, roles and removals. Not on a GitHub board, whose roster is GitHub's (AITD-491).
+    /// In a project the core's roster says, because a project's owner and admins count (ADEV-1583).
     private var canManageMembers: Bool {
-        ListPermissions.canManageMembers(currentList, userId: AuthManager.shared.userId)
+        roster?.canAddToList
+            ?? ListPermissions.canManageMembers(currentList, userId: AuthManager.shared.userId)
     }
+
+    /// Who is here through the project and who is on this list only, or nil outside a project.
+    private var roster: ProjectPeople.Roster? { projectPeople.roster(for: currentList) }
 
     private func isOwner(_ m: ListMember) -> Bool { currentList.role(for: m.userId) == .owner }
 
     private var leaveOption: ListMembershipRoster.LeaveOption {
-        ListMembershipRoster.leaveOption(for: currentList, userId: AuthManager.shared.userId)
+        ListMembershipRoster.leaveOption(for: currentList, userId: AuthManager.shared.userId, roster: roster)
     }
 
     var body: some View {
         // Settings cards in the readable column (ADEV-398), as every Mac settings surface.
         MacSettingsColumn(padding: 0) {
-            membersSection
+            if let roster, let projectId = currentList.projectId {
+                // In a project: its people and the list's own (ADEV-1583).
+                ProjectPeopleGroups(list: currentList, projectId: projectId, roster: roster)
+                if !pendingInvitations.isEmpty { pendingSection }
+            } else {
+                membersSection
+            }
             if canManageMembers { inviteSection }
             // The person's own agents, whoever manages the list (ADEV-1382)
             YourAgentsSection(list: currentList, model: ownAgents) { _ in
@@ -97,6 +111,7 @@ struct MacListMembershipTab: View {
             loadingMembers = false
             await loadAgents()
         }
+        .task(id: currentList.projectId) { await projectPeople.load(currentList) }
         .onAppear {
             privacy = currentList.privacy?.rawValue ?? "PRIVATE"
             publicType = currentList.publicListType ?? "collaborative"
@@ -135,6 +150,13 @@ struct MacListMembershipTab: View {
                     .padding(.top, 6)
                 ForEach(pendingInvitations) { invitationRow($0) }
             }
+        }
+    }
+
+    /// Invited to this list and not joined yet, under the two groups.
+    private var pendingSection: some View {
+        MacSettingsCard(systemImage: "envelope", title: NSLocalizedString("lists.pending_invitations", comment: "")) {
+            ForEach(pendingInvitations) { invitationRow($0) }
         }
     }
 
@@ -232,6 +254,9 @@ struct MacListMembershipTab: View {
                 }.labelsHidden().frame(width: 110)
                 Button(NSLocalizedString("mac.invite", comment: ""), action: invite)
                     .disabled(!canInvite)
+            }
+            if let roster, roster.canAddToProject, let projectName = roster.projectName {
+                ProjectAddScopePicker(projectName: projectName, wholeProject: $wholeProject)
             }
         }
     }
@@ -395,6 +420,13 @@ struct MacListMembershipTab: View {
                 }
             }
             .task(id: currentList.id) { await loadTransferAvailability() }
+        case .leaveProject:
+            if let projectId = currentList.projectId {
+                MacSettingsCard(systemImage: "exclamationmark.triangle",
+                                title: NSLocalizedString("messages.danger_zone", comment: ""), tone: .danger) {
+                    LeaveProjectButton(list: currentList, projectId: projectId, projectName: roster?.projectName)
+                }
+            }
         case .none:
             EmptyView()
         }
@@ -433,6 +465,14 @@ struct MacListMembershipTab: View {
         guard canInvite else { return }
         let e = EmailAddress.trimmed(email)
         let role = inviteRole
+        if wholeProject, roster?.canAddToProject == true, let projectId = currentList.projectId {
+            _Concurrency.Task {
+                guard await projectPeople.add(email: e, role: role, to: projectId, from: list.id) else { return }
+                email = ""
+                wholeProject = false
+            }
+            return
+        }
         AppActions.perform("Invite \(e)") {
             _ = try await ListMembershipActions.addMember(listId: list.id, email: e, role: role)
             email = ""

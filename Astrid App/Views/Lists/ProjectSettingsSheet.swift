@@ -72,7 +72,8 @@ struct ProjectSettingsSheet: View {
                 .accessibilityIdentifier("projectSettings.deleteConfirm")
                 Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
             } message: {
-                Text(NSLocalizedString("projects.delete_confirm_detail", comment: ""))
+                Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                                  projectId: confirmingDelete ? project.id : nil))
             }
         }
         .presentationDetents([.medium, .large])

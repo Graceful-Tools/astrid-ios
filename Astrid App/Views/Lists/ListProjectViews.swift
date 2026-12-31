@@ -17,6 +17,9 @@ struct ListProjectSettingsRow: View {
     @StateObject private var projectService = ProjectService.shared
     @StateObject private var listService = ListService.shared
     @State private var confirmingLeave = false
+    @State private var leaveDetail = ""
+    /// This sheet's own: the root's would show beneath it.
+    @StateObject private var movePrompt = ListMovePrompt()
 
     var body: some View {
         let picker = ListProjectControl.picker(
@@ -50,8 +53,9 @@ struct ListProjectSettingsRow: View {
                 }
                 Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
             } message: {
-                Text(NSLocalizedString("projects.leave_confirm_detail", comment: ""))
+                Text(leaveDetail)
             }
+            .listMoveConfirmation(movePrompt)
         }
     }
 
@@ -66,8 +70,13 @@ struct ListProjectSettingsRow: View {
     private func choose(_ option: ListProjectControl.Option, current: ListProjectControl.Option) {
         switch ListProjectControl.action(choosing: option, current: current) {
         case .nothing: break
-        case let .move(projectId): ListProjectControl.move(listId: list.id, to: projectId)
-        case .confirmLeave: confirmingLeave = true
+        case let .move(projectId):
+            ListProjectControl.requestMove(list, to: projectId, projectName: label(option), prompt: movePrompt)
+        case .confirmLeave:
+            _Concurrency.Task {
+                leaveDetail = await ProjectPeople.leaveProjectDetail(listId: list.id)
+                confirmingLeave = true
+            }
         case .createProject:
             let list = list
             AppActions.perform("Create board") {
@@ -240,16 +249,17 @@ struct SidebarProjectsSection<ListRow: View>: View {
             .accessibilityIdentifier("sidebar.project.deleteConfirm")
             Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
         } message: {
-            Text(NSLocalizedString("projects.delete_confirm_detail", comment: ""))
+            Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                              projectId: deletingProject?.id))
         }
         // iPad: drop a sidebar list here to move it into this project (AITD-682).
         .dropDestination(for: String.self) { payloads, _ in
-            let moved = payloads.compactMap(ProjectBoardListDrag.listId(from:)).filter { id in
-                guard let list = lists.first(where: { $0.id == id }) else { return false }
-                return ListProjectControl.acceptsDrop(of: list, onto: project.id,
-                                                      moves: listService.projectMoves(listId: id))
+            let moved = payloads.compactMap(ProjectBoardListDrag.listId(from:)).compactMap { id in
+                lists.first { $0.id == id }
+            }.filter {
+                ListProjectControl.acceptsDrop(of: $0, onto: project.id, moves: listService.projectMoves(listId: $0.id))
             }
-            moved.forEach { ListProjectControl.move(listId: $0, to: project.id) }
+            moved.forEach { ListProjectControl.requestMove($0, to: project.id, projectName: project.name) }
             return !moved.isEmpty
         }
     }

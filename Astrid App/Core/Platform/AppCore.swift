@@ -31,6 +31,7 @@ final class AppCore: ObservableObject {
         let session = Self.makeSession()
         #if DEBUG
         UITestProject.seed(session)
+        UITestProjectPeople.seed(session)
         #endif
         current.replace(with: session)
         session.subscribe(relay)
@@ -236,6 +237,8 @@ final class AppCore: ObservableObject {
         if audiences.contains(.chat) { ChatService.shared.coreDidChange(change) }
         if audiences.contains(.projects) { ProjectService.shared.coreDidChange(change) }
         if audiences.contains(.members) { ListMemberService.shared.coreDidChange(change) }
+        // Somebody on a list through its project moves with the project.
+        if !audiences.isDisjoint(with: [.members, .projects]) { ProjectPeopleService.shared.coreDidChange(change) }
         if audiences.contains(.goalSignals) { GoalSignalsService.shared.coreDidChange(change) }
         if audiences.contains(.notifications) { NotificationsModel.shared.coreDidChange(change) }
         switch change {

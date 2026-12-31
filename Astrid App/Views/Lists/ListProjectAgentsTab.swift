@@ -68,7 +68,9 @@ struct ListProjectAgentsTab: View {
                 disableBoard()
             }
         } message: {
-            Text("This removes the project and its status columns. The list keeps its tasks, but completed tasks stay completed and active tasks lose any status.")
+            Text(ProjectPeople.deletionDetail(
+                "This removes the project and its status columns. The list keeps its tasks, but completed tasks stay completed and active tasks lose any status.",
+                projectId: showingDisableBoardConfirmation ? list.projectId : nil))
         }
     }
 
