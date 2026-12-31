@@ -26,7 +26,7 @@ final class AgentCredentialsUITests: XCTestCase {
         let app = try openAgents()
         try chooseWhoAnswers("I run it", in: app)
         let create = app.buttons["credentials.create.ownComputer"].firstMatch
-        XCTAssertTrue(create.waitForExistence(timeout: 10), "step 2 has no way to create credentials")
+        // The steps start below the fold, and the list builds a row only as it nears the screen.
         try scrollTo(create, "Create client credentials", in: app)
         capture(app, "messages-setup")
         UITestLaunch.tapCenter(create)
@@ -44,15 +44,12 @@ final class AgentCredentialsUITests: XCTestCase {
         try tap(agents.buttons["GitHub Copilot"].firstMatch, "GitHub Copilot", in: app)
         // Copilot signs in through GitHub's command line (ADEV-1437).
         let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "gh auth login")).firstMatch
-        XCTAssertTrue(step.waitForExistence(timeout: 5), "the first step is not Copilot's sign-in")
+        try scrollTo(step, "Copilot's sign-in step", in: app)
         capture(app, "messages-copilot")
         // Selectable text is a text view, which holds its words as its value.
         let command = app.descendants(matching: .any).matching(NSPredicate(
             format: "label CONTAINS %@ OR value CONTAINS %@", "--harness copilot", "--harness copilot")).firstMatch
-        if !command.waitForExistence(timeout: 5) {
-            add(XCTAttachment(string: app.debugDescription))
-            XCTFail("the command runs another agent")
-        }
+        try scrollTo(command, "the command for Copilot", in: app)
     }
 
     /// The row drew Astrid's picture at its full size, behind the words.

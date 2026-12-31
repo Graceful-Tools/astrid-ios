@@ -71,7 +71,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
+          # Only on GitHub's machines. Our Mac keeps its own ~/.npm, and restoring the 5 GB copy
+          # took 8 to 9 minutes in every job (ADEV-1615).
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
 
       # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
       - name: Take this Mac's turn
@@ -143,7 +145,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: astrid-web/.nvmrc
-          cache: 'npm'
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             astrid-web/package-lock.json
@@ -241,7 +243,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
 
       # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
       - name: Take this Mac's turn
@@ -323,7 +325,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: astrid-web/.nvmrc
-          cache: 'npm'
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             astrid-web/package-lock.json
@@ -378,7 +380,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
 
       # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
       - name: Take this Mac's turn
@@ -414,7 +416,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
 
       # This Mac is also where the agents build: one heavy step at a time (ADEV-1142).
       - name: Take this Mac's turn
