@@ -6,7 +6,6 @@
 //  does and then hand the service the same change the live stream would.
 
 import AstridCore
-import Network
 import XCTest
 // Compiled into both test targets (AITD-539): one copy, run on both platforms.
 #if os(macOS)
@@ -91,7 +90,7 @@ final class ProjectPeopleLiveTests: XCTestCase {
 
     /// Gus has a seat on the list and no role in its project, so only the list's member read can name it.
     func testADEV1640_aGuestSeesTheProjectsName() async throws {
-        let server = try await MemberReadServer.start(answer: """
+        let server = try await LoopbackServer.start(answer: """
         {"members":[{"id":"gus","name":"Gus","role":"member"}],
          "projectMembers":[{"user":{"id":"boss","name":"Boss"},"projectRole":"owner","role":"admin"}],
          "project":{"id":"p1","name":"Alpha","kind":"ordinary"}}
@@ -105,55 +104,5 @@ final class ProjectPeopleLiveTests: XCTestCase {
         XCTAssertEqual(roster.fromProject.map(\.userId), ["boss"])
         XCTAssertEqual(ProjectPeople.groupTitle(projectName: roster.projectName), "From Alpha")
         XCTAssertFalse(roster.canAddToProject)
-    }
-}
-
-/// A server on this machine that gives every request the same JSON. The core's requests are Rust's,
-/// which a `URLProtocol` stub never sees.
-private final class MemberReadServer: @unchecked Sendable {
-    private let listener: NWListener
-    private let answer: Data
-    private let queue = DispatchQueue(label: "MemberReadServer")
-
-    var address: String { "http://127.0.0.1:\(listener.port?.rawValue ?? 0)" }
-
-    static func start(answer: String) async throws -> MemberReadServer {
-        let server = try MemberReadServer(answer: Data(answer.utf8))
-        try await withCheckedThrowingContinuation { (ready: CheckedContinuation<Void, Error>) in
-            server.listener.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    server.listener.stateUpdateHandler = nil
-                    ready.resume()
-                case .failed(let error):
-                    server.listener.stateUpdateHandler = nil
-                    ready.resume(throwing: error)
-                default: break
-                }
-            }
-            server.listener.start(queue: server.queue)
-        }
-        return server
-    }
-
-    private init(answer: Data) throws {
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        listener = try NWListener(using: parameters)
-        self.answer = answer
-        listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return }
-            connection.start(queue: self.queue)
-            self.reply(on: connection)
-        }
-    }
-
-    func stop() { listener.cancel() }
-
-    private func reply(on connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [answer] _, _, _, _ in
-            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(answer.count)\r\nConnection: close\r\n\r\n"
-            connection.send(content: Data(head.utf8) + answer, completion: .contentProcessed { _ in connection.cancel() })
-        }
     }
 }

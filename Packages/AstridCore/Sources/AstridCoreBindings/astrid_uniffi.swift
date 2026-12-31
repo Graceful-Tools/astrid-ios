@@ -889,9 +889,9 @@ open class CoreClient: CoreClientProtocol, @unchecked Sendable {
      * to it.
      *
      * `background` starts the loops that keep the app current without being asked —
-     * [`LoopSet::ALL`]: the sync pass, the Outbox delivery, the live stream, due reminders and the
-     * Google mirror, the same five on every platform. A test, and a UI-test build that must never
-     * reach the network, passes `false`.
+     * [`LoopSet::ALL`]: the sync pass, the Outbox delivery, the live stream, due reminders, the
+     * Google mirror and the read behind an opened list, the same on every platform. A test, and a
+     * UI-test build that must never reach the network, passes `false`.
      */
 public static func start(configJson: String, credentials: CredentialStore, background: Bool)throws  -> CoreClient  {
     return try  FfiConverterTypeCoreClient_lift(try rustCallWithError(FfiConverterTypeStartError_lift) {
@@ -1564,7 +1564,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_astrid_uniffi_checksum_method_credentialstore_delete() != 25751) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_astrid_uniffi_checksum_constructor_coreclient_start() != 52649) {
+    if (uniffi_astrid_uniffi_checksum_constructor_coreclient_start() != 34087) {
         return InitializationResult.apiChecksumMismatch
     }
 

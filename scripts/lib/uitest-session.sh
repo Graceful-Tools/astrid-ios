@@ -31,6 +31,7 @@
 # ASTRID_UITEST_BASE_URL points the run at another server (`-uiTestBaseURL`), e.g. staging.
 ASTRID_WEB_DIR="${ASTRID_WEB_DIR:-$PROJECT_DIR/../astrid-web}"
 UITEST_RUN_ID=""
+UITEST_NEIGHBOUR_ID=""
 
 # A run id is 1-48 chars of [a-z0-9-], starts with a letter or digit, never ends in -owner.
 uitest_run_id() {
@@ -56,9 +57,14 @@ uitest_account() {
     (cd "$ASTRID_WEB_DIR" && LOG_TO_STDERR=1 npx tsx ${env_flag[@]+"${env_flag[@]}"} scripts/uitest-account.ts "$@")
 }
 
+# One field of the mint's JSON on stdin: a string as it is, anything else as JSON.
+uitest_minted_field() {
+    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s)[process.argv[1]];process.stdout.write(typeof v==="string"?v:v?JSON.stringify(v):"")}catch{}})' "$1"
+}
+
 write_uitest_session() {
     local cookie="${ASTRID_UITEST_COOKIE:-}"
-    local fixtures=""
+    local fixtures="" neighbour_cookie="" neighbour_fixtures=""
 
     if [[ -z "$cookie" && -d "$ASTRID_WEB_DIR" ]]; then
         local run_id minted
@@ -67,8 +73,21 @@ write_uitest_session() {
         minted="$(uitest_account --run "$run_id" 2>/tmp/uitest_mint.log)" || minted=""
         if [[ -n "$minted" ]]; then
             UITEST_RUN_ID="$run_id"
-            cookie="$(printf '%s' "$minted" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).cookie||"")}catch{}})')"
-            fixtures="$(printf '%s' "$minted" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.stringify(JSON.parse(s).fixtures||null))}catch{}})')"
+            cookie="$(printf '%s' "$minted" | uitest_minted_field cookie)"
+            fixtures="$(printf '%s' "$minted" | uitest_minted_field fixtures)"
+            # A second account, for what one person cannot do alone: be on a list whose project is
+            # somebody else's (ADEV-1643). The capture runs and the monkey have no use for it.
+            if [[ "${ASTRID_KEYBOARD_CHECK:-}" != "1" && "${ASTRID_PARITY_CHECK:-}" != "1" \
+                && "${ASTRID_UITEST_SESSION_OPTIONAL:-}" != "1" ]]; then
+                minted="$(uitest_account --run "${run_id}-b" 2>/tmp/uitest_mint_neighbour.log)" || minted=""
+                if [[ -n "$minted" ]]; then
+                    UITEST_NEIGHBOUR_ID="${run_id}-b"
+                    neighbour_cookie="$(printf '%s' "$minted" | uitest_minted_field cookie)"
+                    neighbour_fixtures="$(printf '%s' "$minted" | uitest_minted_field fixtures)"
+                else
+                    echo -e "${YELLOW}⚠ No second test account: the tests that need somebody else's project will fail${NC}"
+                fi
+            fi
         else
             # From the top: Prisma's error name, code and message come first, and `tail -5` showed
             # only closing braces for two weeks of red CI (ADEV-1140). Never a connection string.
@@ -99,6 +118,7 @@ write_uitest_session() {
 
     # GitHub masks the cookie only once it has been told to.
     [[ "${GITHUB_ACTIONS:-}" == "true" ]] && echo "::add-mask::${cookie}"
+    [[ "${GITHUB_ACTIONS:-}" == "true" && -n "$neighbour_cookie" ]] && echo "::add-mask::${neighbour_cookie}"
 
     # Built as JSON and converted, because a fixtures document full of quotes and spaces does
     # not survive PlistBuddy's command parsing.
@@ -107,10 +127,15 @@ write_uitest_session() {
     # `keyboardCheck` turns on WebKeyboardCheckUITests, which skips in every other run (ADEV-984);
     # `parityCheck` does the same for WebParityCaptureUITests (ADEV-1018).
     UITEST_COOKIE="$cookie" UITEST_FIXTURES="$fixtures" UITEST_RUN="$UITEST_RUN_ID" \
+    UITEST_NEIGHBOUR_COOKIE="$neighbour_cookie" UITEST_NEIGHBOUR_FIXTURES="$neighbour_fixtures" \
     UITEST_BASE_URL="${ASTRID_UITEST_BASE_URL:-}" UITEST_KEYBOARD_CHECK="${ASTRID_KEYBOARD_CHECK:-}" \
     UITEST_PARITY_CHECK="${ASTRID_PARITY_CHECK:-}" node -e '
         const out = { sessionCookie: process.env.UITEST_COOKIE }
         if (process.env.UITEST_FIXTURES && process.env.UITEST_FIXTURES !== "null") out.fixtures = process.env.UITEST_FIXTURES
+        if (process.env.UITEST_NEIGHBOUR_COOKIE && process.env.UITEST_NEIGHBOUR_FIXTURES) {
+            out.neighbourCookie = process.env.UITEST_NEIGHBOUR_COOKIE
+            out.neighbourFixtures = process.env.UITEST_NEIGHBOUR_FIXTURES
+        }
         if (process.env.UITEST_RUN) out.runId = process.env.UITEST_RUN
         if (process.env.UITEST_BASE_URL) out.baseURL = process.env.UITEST_BASE_URL
         if (process.env.UITEST_KEYBOARD_CHECK === "1") out.keyboardCheck = true
@@ -129,8 +154,10 @@ write_uitest_session() {
 # Never leave a live credential lying in the working tree, nor a run's account on the server.
 cleanup_uitest_session() {
     rm -f "$SESSION_PLIST"
-    if [[ -n "$UITEST_RUN_ID" ]]; then
-        uitest_account --delete-run "$UITEST_RUN_ID" >/dev/null 2>&1 \
-            || echo -e "${YELLOW}⚠ Could not delete test account for run ${UITEST_RUN_ID}; the next mint reaps it after 24h${NC}"
-    fi
+    local run_id
+    for run_id in "$UITEST_NEIGHBOUR_ID" "$UITEST_RUN_ID"; do
+        [[ -n "$run_id" ]] || continue
+        uitest_account --delete-run "$run_id" >/dev/null 2>&1 \
+            || echo -e "${YELLOW}⚠ Could not delete test account for run ${run_id}; the next mint reaps it after 24h${NC}"
+    done
 }
