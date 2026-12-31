@@ -528,6 +528,52 @@ final class E2EJourneyUITests: XCTestCase {
         XCTAssertTrue(remove.exists, "it can be taken off again")
     }
 
+    // MARK: - 17. A board next door
+
+    /// Somebody on one private list, who is not in its project, sees the board's own column when they
+    /// open it, and still has it after a sync and a restart (ADEV-1643). The last launch is offline and
+    /// follows one that synced without opening the board, so only the kept copy can draw the column.
+    @MainActor
+    func test17_ADEV1643_aListsBoardShowsItsProjectsOwnColumn() throws {
+        let board = try UITestAPI.shareNeighboursBoard(tag: tag)
+        let cache = "nextdoor-\(tag)"
+
+        app = UITestLaunch.makeApp(cacheName: cache)
+        try launchSignedIn()
+        try openList(board.id)
+        try showColumn(board, "opened for the first time")
+        app.terminate()
+
+        app = UITestLaunch.makeApp(cacheName: cache)
+        try launchSignedIn()
+        let title = "T-\(fixtures.runId)-synced-\(tag)"
+        try UITestAPI.createTask(titled: title, inList: fixtures.lists.main.id)
+        try openList(fixtures.lists.main.id)
+        XCTAssertNotNil(UITestLaunch.waitForCreatedTask(app, titled: title, timeout: 90), "a sync brought the new task")
+        app.terminate()
+
+        app = UITestLaunch.makeApp(cacheName: cache, offline: true)
+        try launchSignedIn()
+        try openList(board.id)
+        try showColumn(board, "after a sync and a restart")
+    }
+
+    /// Turn the board's pages until the column is there: one well off screen is not drawn at all.
+    @MainActor
+    private func showColumn(_ board: UITestAPI.NeighboursBoard, _ when: String) throws {
+        try switchView(to: "Board")
+        let column = app.staticTexts.matching(identifier: "board.column.\(board.columnRole)").firstMatch
+        let window = app.windows.firstMatch
+        // By frame: asking a page drawn beside the screen whether it is hittable fails the test.
+        func isShown() -> Bool { column.exists && window.frame.contains(column.frame) && !column.frame.isEmpty }
+        for _ in 0..<7 where !(column.waitForExistence(timeout: 3) && isShown()) {
+            window.swipeLeft()
+        }
+        attachScreenshot("ADEV-1643 \(when)")
+        XCTAssertTrue(isShown(), "\(when): no \(board.columnName) column")
+        XCTAssertTrue(column.label.contains(board.columnName), "\(when): the column reads \(column.label)")
+    }
+
     // MARK: - Steps
 
     /// Show the open list as `view` ("List", "Board" or "Messages"), from the header's menu.

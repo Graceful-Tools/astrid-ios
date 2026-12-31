@@ -12,20 +12,20 @@ import SwiftUI
 
 /// A surface's selection and the tasks it is showing.
 struct TouchSelectionScope {
-    @Binding var selection: TouchSelection
+    let selection: TouchSelection
     /// What the bar acts on: the cached tasks, each once, in the order shown.
     let rows: [Task]
     let displayed: [String]
 
-    init(_ selection: Binding<TouchSelection>, rows: [Task]) {
-        _selection = selection
+    init(_ selection: TouchSelection, rows: [Task]) {
+        self.selection = selection
         self.rows = rows
         displayed = rows.map(\.id)
     }
 
     /// For a surface that draws copies of the tasks (a project's carry its chips as their lists) or
     /// one task in two sections: the bar must write from the cached task, and count it once.
-    init(_ selection: Binding<TouchSelection>, shown: [Task], held: [String: Task]) {
+    init(_ selection: TouchSelection, shown: [Task], held: [String: Task]) {
         self.init(selection, rows: TouchSelection.rows(shown: shown, held: held))
     }
 
@@ -42,7 +42,7 @@ struct TouchSelectionFooter<Composer: View>: View {
     var body: some View {
         #if os(iOS)
         if scope.isActive {
-            TouchSelectionBar(selection: scope.$selection, rows: scope.rows)
+            TouchSelectionBar(selection: scope.selection, rows: scope.rows)
         } else {
             composer
         }
@@ -61,7 +61,7 @@ extension View {
 
     /// Around the whole surface, so the last task leaving it leaves the selection too.
     func touchSelectionHost(_ scope: TouchSelectionScope) -> some View {
-        modifier(TouchSelectionDeleteAlert(selection: scope.$selection, displayed: scope.displayed))
+        modifier(TouchSelectionDeleteAlert(selection: scope.selection, displayed: scope.displayed))
     }
 }
 

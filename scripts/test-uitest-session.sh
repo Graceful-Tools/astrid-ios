@@ -107,6 +107,36 @@ if [ "$status" -ne 0 ] || [[ "$(plutil -extract sessionCookie raw -o - "$tmp/ses
   fail=1
 fi
 
+# ADEV-1643: a run gets a second account, which owns the project a list test needs somebody else to
+# own. The capture runs do not, and both accounts are deleted at the end.
+cat > "$tmp/bin/npx" <<EOF
+#!/bin/bash
+echo "\$*" >> "$tmp/npx.log"
+echo '{"cookie":"name='"\${@: -1}"'","fixtures":{"a":1}}'
+EOF
+mint_and_clean() {
+  : > "$tmp/npx.log"
+  PATH="$tmp/bin:$PATH" ASTRID_UITEST_COOKIE= ASTRID_UITEST_RUN_ID=run1 /bin/bash -c '
+    set -euo pipefail
+    PROJECT_DIR="$1"; ASTRID_WEB_DIR="$2"; SESSION_PLIST="$3"
+    source "$1/scripts/lib/uitest-session.sh"
+    write_uitest_session >/dev/null
+    plutil -extract neighbourCookie raw -o - "$SESSION_PLIST" 2>/dev/null || echo absent
+    cleanup_uitest_session
+  ' _ "$REPO" "$tmp/web" "$tmp/session.plist" 2>&1
+}
+out="$(ASTRID_PARITY_CHECK= ASTRID_KEYBOARD_CHECK= mint_and_clean)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$out" != "name=run1-b" ]] \
+  || ! grep -q -- "--delete-run run1-b" "$tmp/npx.log" || ! grep -q -- "--delete-run run1$" "$tmp/npx.log"; then
+  echo "✗ ADEV-1643: a run must mint a second account and delete both; got ($status): $out / $(cat "$tmp/npx.log")"
+  fail=1
+fi
+out="$(ASTRID_PARITY_CHECK=1 mint_and_clean)"; status=$?
+if [ "$status" -ne 0 ] || [[ "$out" != "absent" ]] || grep -q "run1-b" "$tmp/npx.log"; then
+  echo "✗ ADEV-1643: a parity run must mint one account; got ($status): $out"
+  fail=1
+fi
+
 # ADEV-1140: from 2026-12-06 to 12-23 every CI mint failed and the log never said why. The helper
 # printed the last 5 lines of the error, and Prisma's name, code and message come first.
 cat > "$tmp/bin/npx" <<'EOF'

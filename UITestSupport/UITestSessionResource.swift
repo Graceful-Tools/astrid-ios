@@ -44,6 +44,16 @@ enum UITestSessionResource {
         return UITestFixtures.decode(json)
     }()
 
+    /// The run's second account (ADEV-1643): somebody else, with a board of their own. The app under
+    /// test never signs in as them; `UITestAPI` acts as them on the server.
+    static let neighbour: (cookie: String, fixtures: UITestFixtures)? = {
+        guard let cookie = nonEmpty(plist["neighbourCookie"] as? String),
+              let json = plist["neighbourFixtures"] as? String,
+              let fixtures = UITestFixtures.decode(json)
+        else { return nil }
+        return (cookie, fixtures)
+    }()
+
     /// The server the app under test — and `UITestAPI` — talks to (AITD-527): production unless
     /// the runner wrote a `baseURL` (`ASTRID_UITEST_BASE_URL`).
     static let baseURL: String = {

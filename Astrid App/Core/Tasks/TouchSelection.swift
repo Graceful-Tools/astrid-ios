@@ -1,5 +1,6 @@
 import AstridCore
 import Foundation
+import Observation
 
 /// Selecting several tasks by touch on iPhone and iPad (ADEV-750, the touch half of ADEV-706).
 ///
@@ -9,7 +10,11 @@ import Foundation
 /// With nothing selected a tap opens the task as before. While something is selected the quick add
 /// bar gives way to `TouchSelectionBar`, which acts on all of it. The selection rule itself is
 /// astrid-core's, through `BulkSelection`.
-struct TouchSelection {
+///
+/// One object, not a value in `@State` (ADEV-1646). SwiftUI can answer a late read, such as an
+/// alert's second dismissal, with the value it last drew. Changing one field of that copy wrote the
+/// whole of it back, and the selection a Delete had just cleared came back with it.
+@Observable final class TouchSelection {
     private(set) var ids: Set<String> = []
     private var ends = TaskSelection()
 
@@ -24,12 +29,12 @@ struct TouchSelection {
     }
 
     /// A long press. A task already selected stays selected.
-    mutating func select(_ id: String, displayed: [String]) {
+    func select(_ id: String, displayed: [String]) {
         guard !ids.contains(id) else { return }
         apply(BulkSelection.step(current: ids, ends: ends, .toggle(id: id), displayed: displayed))
     }
 
-    mutating func tap(_ id: String, displayed: [String]) -> TapResult {
+    func tap(_ id: String, displayed: [String]) -> TapResult {
         guard isActive else { return .open }
         apply(BulkSelection.step(current: ids, ends: ends, .toggle(id: id), displayed: displayed))
         return .toggled
@@ -37,25 +42,25 @@ struct TouchSelection {
 
     /// The long press turned into a drag: a row that was only selected by picking it up is not a
     /// selection.
-    mutating func dropped(_ id: String) {
+    func dropped(_ id: String) {
         if ids == [id] { clear() }
     }
 
-    mutating func clear() {
+    func clear() {
         ids = []
         ends = TaskSelection()
         pendingDelete = []
     }
 
     /// Drop tasks that are no longer on screen (completed away, deleted, another list).
-    mutating func prune(displayed: [String]) {
+    func prune(displayed: [String]) {
         let kept = ids.intersection(displayed)
         guard kept != ids else { return }
         ids = kept
         ends = BulkSelection.reconcile(current: kept, ends: TaskSelection())
     }
 
-    private mutating func apply(_ next: TaskSelection) {
+    private func apply(_ next: TaskSelection) {
         ids = Set(next.ids)
         ends = next
     }
@@ -78,11 +83,11 @@ struct TouchSelection {
     /// The tasks a Delete is asking about, until it is confirmed or cancelled.
     var pendingDelete: [Task] = []
 
-    mutating func askToDelete(rows: [Task]) {
+    func askToDelete(rows: [Task]) {
         pendingDelete = tasks(in: rows)
     }
 
-    @MainActor mutating func confirmDelete() {
+    @MainActor func confirmDelete() {
         Self.delete(pendingDelete)
         clear()
     }

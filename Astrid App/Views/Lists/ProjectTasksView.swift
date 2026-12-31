@@ -174,7 +174,7 @@ struct ProjectTasksView: View {
         let shown = view?.viewMode == ProjectViewMode.board
             ? view?.columns.flatMap { BoardColumnView.kept($0.tasks, in: $0.column, since: doneSince) }
             : view?.sections.flatMap(\.tasks)
-        return TouchSelectionScope($touchSelection, shown: shown ?? [], held: taskService.tasksById)
+        return TouchSelectionScope(touchSelection, shown: shown ?? [], held: taskService.tasksById)
     }
 
     @ViewBuilder

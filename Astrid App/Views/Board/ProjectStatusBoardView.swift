@@ -96,7 +96,7 @@ struct ProjectStatusBoardView: View {
     @State private var touchSelection = TouchSelection()
 
     private var touchScope: TouchSelectionScope {
-        TouchSelectionScope($touchSelection, rows: columns.flatMap {
+        TouchSelectionScope(touchSelection, rows: columns.flatMap {
             BoardColumnView.kept(tasksFor($0), in: $0, since: doneSince)
         })
     }

@@ -600,7 +600,6 @@ struct TaskListView: View {
         .task(id: searchSplice) { search.update(query: searchText, splice: searchSplice.splice) }
         // Ask the core for the list's rows; they follow when they land (AITD-460).
         .task(id: rowsQuery) { if let rowsQuery { listRows.update(rowsQuery) } }
-        .task(id: selectedListId) { await listService.readBoardColumns(ofOpened: selectedListId) }
         // The first details page of a launch is slow to draw; draw one before it is asked for (ADEV-1218).
         .warmsTaskDetails(with: taskToNavigateTo == nil && selectedTaskForPanel == nil ? filteredTasks.first : nil)
         .onChange(of: isViewingFromFeatured) { _, newValue in
@@ -704,7 +703,7 @@ struct TaskListView: View {
 
     // MARK: - Task List
 
-    private var touchScope: TouchSelectionScope { TouchSelectionScope($touchSelection, rows: filteredTasks) }
+    private var touchScope: TouchSelectionScope { TouchSelectionScope(touchSelection, rows: filteredTasks) }
 
     @ViewBuilder
     private var composer: some View {
