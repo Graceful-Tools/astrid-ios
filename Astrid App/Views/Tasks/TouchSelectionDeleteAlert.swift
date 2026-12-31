@@ -3,7 +3,7 @@ import SwiftUI
 /// The iOS task list's side of selecting several tasks by touch (ADEV-750): a task that leaves the
 /// list leaves the selection, and a Delete asks once, with the count (the ADEV-706 copy).
 struct TouchSelectionDeleteAlert: ViewModifier {
-    @Binding var selection: TouchSelection
+    let selection: TouchSelection
     let displayed: [String]
 
     func body(content: Content) -> some View {
