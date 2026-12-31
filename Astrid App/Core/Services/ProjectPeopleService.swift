@@ -72,7 +72,9 @@ final class ProjectPeopleService: ObservableObject {
         }
     }
 
-    /// The cache moved: draw the lists already on screen again from it.
+    /// The cache moved: draw the lists already on screen again from it. A change made on another device
+    /// comes this way too: the core reads the project's new people first, then says `synced` or, to
+    /// somebody on one list only, `list` (ADEV-1640).
     func coreDidChange(_ change: CoreChange) { rereadAll() }
 
     private func rereadAll() {
