@@ -15,16 +15,20 @@ final class ProjectPeopleUITests: XCTestCase {
         app.launchArguments += [UITestLaunch.projectPeopleArgument]
         app.launch()
 
-        // An iPad may show the sidebar already; an iPhone opens it from the header.
-        let list = app.staticTexts["Design"].firstMatch
-        if !list.waitForExistence(timeout: 20) || !list.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.11)).tap()
-        }
-        XCTAssertTrue(list.waitForExistence(timeout: 20), "the stand-in list is not in the sidebar")
-        list.tap()
-
+        // Opened from the header, unless an iPad shows the sidebar already. A tap can land while the
+        // sidebar is still sliding in, so it is made again until the list is open.
+        let menu = app.buttons["taskList.menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 30), "the app never reached its lists")
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.ui-test-people-list").firstMatch
         let settings = app.buttons.matching(identifier: "listSettingsButton")
-        XCTAssertTrue(settings.firstMatch.waitForExistence(timeout: 15), "the list has no settings button")
+        for _ in 0..<4 where !settings.firstMatch.exists {
+            if !row.exists || !row.isHittable { menu.tap() }
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the stand-in list is not in the sidebar")
+            Thread.sleep(forTimeInterval: 1)
+            UITestLaunch.tapCenter(row)
+            _ = settings.firstMatch.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(settings.firstMatch.exists, "the list has no settings button")
         let gear = settings.allElementsBoundByIndex.first { $0.isHittable } ?? settings.firstMatch
         gear.tap()
         let members = app.buttons["Members"].firstMatch
