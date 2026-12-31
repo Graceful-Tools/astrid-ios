@@ -90,6 +90,7 @@ struct MainTabView: View {
         }
         .onAppear { updateIPadOrientation() }
         .withReminderPresentation()
+        .listMoveConfirmation(.shared)
         // NOTE: .withTaskPresentation() is now applied inside each NavigationStack
         // in TaskListView to avoid "A navigationDestination was declared outside of
         // any NavigationStack" warning

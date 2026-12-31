@@ -41,6 +41,10 @@ enum MacUITestArgs {
     /// injected cookie under the flag (and only under it); this lets the gate use it.
     static func launchAuth(arguments: [String], environment: [String: String]) -> LaunchAuth {
         guard UITestSession.isUITesting(arguments: arguments) else { return .normal }
+        #if DEBUG
+        // The stand-in person signs in with no session (ADEV-1583).
+        if UITestProjectPeople.isOn(arguments: arguments) { return .injectedSession }
+        #endif
         return UITestSession.injectedCookie(arguments: arguments, environment: environment) != nil
             ? .injectedSession : .signedOut
     }

@@ -166,6 +166,17 @@ enum ListProjectControl {
         }
     }
 
+    /// Move a list from a menu or a drop, asking first when somebody gains or loses access by it
+    /// (ADEV-1583). `projectName` is the project it joins, or the one it leaves.
+    @MainActor
+    static func requestMove(_ list: TaskList, to projectId: String?, projectName: String,
+                            prompt: ListMovePrompt? = nil) {
+        _Concurrency.Task {
+            await (prompt ?? .shared).request(listId: list.id, listName: list.name, to: projectId,
+                                              projectName: projectName)
+        }
+    }
+
     /// Create a list inside a project; hands back the new list (to select it).
     @MainActor
     static func createList(named name: String, in projectId: String, then done: @escaping (TaskList) -> Void) {
@@ -241,15 +252,18 @@ struct ListProjectMenu: View {
         if !destinations.isEmpty {
             Menu(NSLocalizedString("projects.move_to", comment: "")) {
                 ForEach(destinations, id: \.0) { id, name in
-                    Button(name) { ListProjectControl.move(listId: list.id, to: id) }
+                    Button(name) { ListProjectControl.requestMove(list, to: id, projectName: name) }
                 }
             }
         }
         if choices.contains(.removeFromProject) {
             // A context menu cannot host a dialog, and the menu row is a deliberate second
             // step already; the settings popup, one click from a mistake, is the one that asks.
+            // When somebody loses access by it, the app's root asks (ADEV-1583).
             Button(NSLocalizedString("projects.remove_from", comment: "")) {
-                ListProjectControl.move(listId: list.id, to: nil)
+                ListProjectControl.requestMove(
+                    list, to: nil, projectName: list.projectId.flatMap(ProjectService.shared.project(id:))?.name
+                        ?? NSLocalizedString("projects.project", comment: ""))
             }
         }
     }

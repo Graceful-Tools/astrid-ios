@@ -79,6 +79,8 @@ enum UITestLaunch {
     static let sidebarProjectArgument = "-uiTestSidebarProject"
     /// The stand-in project's id. Must match `UITestSession.projectBoardId`.
     static let standInProjectId = "ui-test-board"
+    /// Signs a stand-in person in, with a list in a project. Must match `UITestProjectPeople`.
+    static let projectPeopleArgument = "-uiTestProjectPeople"
     /// Draws the voice mics, which a simulator has no speech for. Must match `UITestSession.micArgument`.
     static let micArgument = "-uiTestMic"
     /// Fills the bell's list with rows that open one task. Must match `UITestSession.notificationsArgument`.

@@ -72,7 +72,8 @@ struct ProjectSettingsSheet: View {
                 .accessibilityIdentifier("projectSettings.deleteConfirm")
                 Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
             } message: {
-                Text(NSLocalizedString("projects.delete_confirm_detail", comment: ""))
+                Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                                  projectId: confirmingDelete ? project.id : nil))
             }
         }
         .presentationDetents([.medium, .large])
@@ -146,7 +147,7 @@ struct ProjectSettingsSheet: View {
     private var deleteSection: some View {
         Section {
             Button(role: .destructive) {
-                confirmingDelete = true
+                ProjectPeople.askToDelete(projectId: project.id) { confirmingDelete = true }
             } label: {
                 Label(NSLocalizedString("projects.delete_project", comment: ""), systemImage: "trash")
             }

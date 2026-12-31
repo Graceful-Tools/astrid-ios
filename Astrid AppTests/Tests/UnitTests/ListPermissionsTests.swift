@@ -12,7 +12,7 @@
 import XCTest
 @testable import Astrid_App
 
-final class ListPermissionsTests: XCTestCase {
+@MainActor final class ListPermissionsTests: XCTestCase {
 
     private func list(ownerId: String, members: [(String, String)] = [],
                       privacy: TaskList.Privacy = .PRIVATE) -> TaskList {

@@ -82,6 +82,21 @@ enum ListMembershipRoster {
         case leave
         /// "Transfer Ownership & Leave" — the owner cannot simply vanish.
         case transferOwnership
+        /// "Leave project" — they are on the list through it (ADEV-1583).
+        case leaveProject
+    }
+
+    /// `leaveOption(for:userId:)` on a list whose project's people are known. The core's `leave`
+    /// says which of the two a person would be leaving; what a list's own seat allows stays the
+    /// rule below.
+    static func leaveOption(for list: TaskList, userId: String?, roster: ProjectPeople.Roster?) -> LeaveOption {
+        let own = leaveOption(for: list, userId: userId)
+        guard let roster, own != .transferOwnership else { return own }
+        switch roster.leave {
+        case .project: return .leaveProject
+        case .list: return own
+        case nil: return .none
+        }
     }
 
     /// May this person leave, and on what terms?

@@ -32,6 +32,22 @@ final class MacListMembershipTabTests: XCTestCase {
                       "AITD-388: iOS keeps no private copy of the pending-invitation rule")
     }
 
+    // MARK: - ADEV-1583: people from the project
+
+    /// Both tabs draw the one shared view and hold no copy of who may do what.
+    func testADEV1583_bothTabsDrawTheSharedGroups() throws {
+        for path in ["Astrid Mac/Views/MacListMembershipTab.swift", "Astrid App/Views/Lists/ListMembershipTab.swift"] {
+            let source = try Self.source(of: path)
+            XCTAssertTrue(source.contains("ProjectPeopleGroups(list:"), path)
+            XCTAssertTrue(source.contains("LeaveProjectButton(list:"), path)
+            XCTAssertTrue(source.contains("roster.canAddToProject"), "\(path): the core says who may add to all of it")
+            XCTAssertTrue(source.contains("@State private var wholeProject = false")
+                          || source.contains("AddMemberSheet.WholeProject"), "\(path): this list comes first")
+        }
+        let sheet = try Self.source(of: "Astrid App/Views/Lists/AddMemberSheet.swift")
+        XCTAssertTrue(sheet.contains("@State private var wholeProject = false"), "this list comes first")
+    }
+
     // MARK: - An invitation is not a member
 
     /// A pending invitation has no userId — there may be no account yet — so it is addressed by

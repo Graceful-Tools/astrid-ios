@@ -1,8 +1,8 @@
 {
   "ios": {
     "colourLiterals": 23,
-    "namedSystemColours": 75,
-    "shorthandSystemColours": 130,
+    "namedSystemColours": 74,
+    "shorthandSystemColours": 129,
     "fontSizes": 140,
     "cornerRadii": 51,
     "paddingLiterals": 72,
@@ -18,8 +18,8 @@
     "staticThemeText": 23,
     "staticThemePriority": 0,
     "staticThemeColours": 293,
-    "hardcodedCopy": 70,
-    "uniqueHardcodedStrings": 61
+    "hardcodedCopy": 69,
+    "uniqueHardcodedStrings": 60
   },
   "mac": {
     "colourLiterals": 6,

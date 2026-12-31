@@ -90,9 +90,12 @@ enum ListPermissions {
 
     /// May this user open the list's settings at all? Anyone with a real role (owner, admin,
     /// member): a plain member gets Sort & Filters and Membership, to see the roster or leave.
-    /// A passer-by on a public list has no role here (ADEV-955).
-    static func canOpenSettings(_ list: TaskList, userId: String?) -> Bool {
-        access(list, userId: userId).hasExplicitRole
+    /// A passer-by on a public list has no role here (ADEV-955). Somebody on the list through its
+    /// project has one, and finds the roster and Leave project there (ADEV-1583).
+    /// `countsProject`: once the server treats a project's people as the list's (`project_members`).
+    @MainActor static func canOpenSettings(_ list: TaskList, userId: String?,
+                                countsProject: Bool? = nil) -> Bool {
+        (countsProject ?? ProjectPeople.isOffered ? taskAccess(list, userId: userId) : access(list, userId: userId)).hasExplicitRole
     }
 
     /// Does this list have messages for this user (ADEV-1344)? Anyone with a role on it, and anyone
@@ -100,9 +103,10 @@ enum ListPermissions {
     /// refuses its channel, so nothing offers Messages there. Web's `userCanRequestListChatChannel`,
     /// except that a list not loaded yet and a signed-out user (whom the panel asks to sign in) keep
     /// them.
-    static func hasMessages(_ list: TaskList?, userId: String?) -> Bool {
+    @MainActor static func hasMessages(_ list: TaskList?, userId: String?,
+                            countsProject: Bool? = nil) -> Bool {
         guard let list, let userId else { return true }
-        let theirs = access(list, userId: userId)
+        let theirs = countsProject ?? ProjectPeople.isOffered ? taskAccess(list, userId: userId) : access(list, userId: userId)
         return theirs.hasExplicitRole || theirs.canEditTasks
     }
 

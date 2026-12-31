@@ -256,6 +256,7 @@ struct MacListProjectAgentsTab: View {
     let list: TaskList
     @State private var showingAgentPolicy = false
     @State private var boardBusy = false
+    @State private var confirmingDisable = false
     /// Observed so the Project card appears once projects load (`MacListProjectRow.shows`).
     @ObservedObject private var projectService = ProjectService.shared
 
@@ -388,13 +389,27 @@ struct MacListProjectAgentsTab: View {
     private var boardSwitchControl: some View {
         let hasBoard = MacBoardControl.isEnabled(projectId: list.projectId)
         return HStack {
-            Button(role: hasBoard ? .destructive : nil) { toggleBoard(hasBoard: hasBoard) } label: {
+            Button(role: hasBoard ? .destructive : nil) {
+                guard hasBoard else { return toggleBoard(hasBoard: false) }
+                ProjectPeople.askToDelete(projectId: list.projectId) { confirmingDisable = true }
+            } label: {
                 Label(NSLocalizedString(MacListAdminTab.boardSwitchLabelKey(hasBoard: hasBoard), comment: ""),
                       systemImage: "square.grid.2x2")
             }
             .disabled(boardBusy)
             .help(hasBoard ? "" : NSLocalizedString("mac.board_create_columns_hint", comment: ""))
             .accessibilityIdentifier("listSettings.boardSwitch")
+            // Disabling deletes the project, which can take its lists from people (ADEV-1583; iOS
+            // has always asked).
+            .confirmationDialog(NSLocalizedString("mac.disable_board", comment: ""), isPresented: $confirmingDisable) {
+                Button(NSLocalizedString("mac.disable_board", comment: ""), role: .destructive) {
+                    toggleBoard(hasBoard: true)
+                }
+                Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
+            } message: {
+                Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                                  projectId: confirmingDisable ? list.projectId : nil))
+            }
             if boardBusy { ProgressView().controlSize(.small) }
         }
     }

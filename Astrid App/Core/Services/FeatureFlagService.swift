@@ -12,6 +12,9 @@ enum AstridFeature: String, Codable, CaseIterable {
     /// Public lists for every user (web ADEV-884). Off hides both public sidebar sections and the
     /// public browser (ADEV-890). The server reads a missing row as on, and so does the app.
     case publicLists = "public_lists"
+    /// The people in a project on each of its lists' Membership tab, and adding somebody to the
+    /// whole project (ADEV-1583, web ADEV-1580).
+    case projectMembers = "project_members"
 }
 
 struct FeatureFlagSnapshot: Codable, Equatable {
@@ -29,6 +32,8 @@ struct FeatureFlagSnapshot: Codable, Equatable {
         // On unless the server says off: a missing key is on there too (ADEV-884), so an older
         // server or a pre-flag cache never takes public lists away.
         case .publicLists: true
+        // The server refuses every change to a project's people while it is off.
+        case .projectMembers: false
         }
     }
 

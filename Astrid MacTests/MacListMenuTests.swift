@@ -5,7 +5,7 @@
 import XCTest
 @testable import Astrid_Mac
 
-final class MacListMenuTests: XCTestCase {
+@MainActor final class MacListMenuTests: XCTestCase {
 
     private let owner = "u-owner"
     private let admin = "u-admin"
