@@ -49,7 +49,8 @@ enum ProjectPeople {
     nonisolated struct Roster: Decodable, Equatable {
         enum Leave: String, Decodable { case list, project }
 
-        /// Nil for somebody on this list only, who cannot see the project.
+        /// For somebody on this list only, the name the list's own member read gives (core ADEV-1637).
+        /// Nil from an older server.
         let projectName: String?
         let fromProject: [Person]
         let onlyOnList: [Person]
@@ -149,7 +150,7 @@ enum ProjectPeople {
     private static func text(_ key: String) -> String { NSLocalizedString(key, comment: "") }
     private static func text(_ key: String, _ value: String) -> String { String(format: text(key), value) }
 
-    /// "From Launch", or "From Project" for somebody who cannot see which one.
+    /// "From Launch", or "From Project" while its name is not known.
     static func groupTitle(projectName: String?) -> String {
         text("project_people.group.from_project", projectName ?? text("projects.project"))
     }
