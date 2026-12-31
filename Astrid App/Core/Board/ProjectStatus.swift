@@ -110,20 +110,33 @@ func initialBoardColumnId(_ columns: [ProjectBoardColumn], multiColumn: Bool) ->
     return columns.first?.id ?? VIRTUAL_INBOX_COLUMN_ID
 }
 
-/// When a board scrolls to its opening column: once, the first time it has columns (ADEV-212).
+/// When a board scrolls to its opening column: the first time it has columns (ADEV-212), and again
+/// when its width changes, until something moves it (ADEV-1593).
 ///
 /// The core answers the board asynchronously, so a first open draws no columns. Aiming
 /// `scrollPosition` at Inbox before they existed did nothing once they landed — the binding never
-/// changed — and the phone opened on Waiting. After that one scroll it answers nil for good, so a
-/// later answer (a task moved, a column renamed) never pulls the board back from where it was swiped.
+/// changed — and the phone opened on Waiting. A later answer at the same width (a task moved, a
+/// column renamed) scrolls nothing.
+///
+/// An iPad's first layout is narrower than its last: 156 points, then 500, measured on an 11-inch
+/// iPad Air. A scroll made at the first width is a fraction of a column at the second, and the board
+/// snapped back to Waiting. After `moved()` (a person's swipe, an opened task, a dragged card) a new
+/// width keeps the column the board is on instead: going from one column to several rebuilds the
+/// scroll view, which started over at Waiting.
 nonisolated struct BoardOpening: Equatable, Sendable {
-    private(set) var opened = false
+    private var width: CGFloat?
+    private var hasMoved = false
 
-    mutating func columnToOpen(columns: [ProjectBoardColumn], multiColumn: Bool) -> String? {
-        guard !opened, !columns.isEmpty else { return nil }
-        opened = true
+    /// The column to scroll to, or nil to leave the board alone. `visible` is the column it is on.
+    mutating func columnToShow(columns: [ProjectBoardColumn], multiColumn: Bool, width: CGFloat,
+                               visible: String?) -> String? {
+        guard !columns.isEmpty, width != self.width else { return nil }
+        self.width = width
+        if hasMoved, let visible, columns.contains(where: { $0.id == visible }) { return visible }
         return initialBoardColumnId(columns, multiColumn: multiColumn)
     }
+
+    mutating func moved() { hasMoved = true }
 }
 
 // MARK: - Which board a task is on
