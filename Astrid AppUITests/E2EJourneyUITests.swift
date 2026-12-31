@@ -563,11 +563,14 @@ final class E2EJourneyUITests: XCTestCase {
     private func showColumn(_ board: UITestAPI.NeighboursBoard, _ when: String) throws {
         try switchView(to: "Board")
         let column = app.staticTexts.matching(identifier: "board.column.\(board.columnRole)").firstMatch
-        for _ in 0..<7 where !(column.waitForExistence(timeout: 3) && column.isHittable) {
-            app.windows.firstMatch.swipeLeft()
+        let window = app.windows.firstMatch
+        // By frame: asking a page drawn beside the screen whether it is hittable fails the test.
+        func isShown() -> Bool { column.exists && window.frame.contains(column.frame) && !column.frame.isEmpty }
+        for _ in 0..<7 where !(column.waitForExistence(timeout: 3) && isShown()) {
+            window.swipeLeft()
         }
         attachScreenshot("ADEV-1643 \(when)")
-        XCTAssertTrue(column.exists && column.isHittable, "\(when): no \(board.columnName) column")
+        XCTAssertTrue(isShown(), "\(when): no \(board.columnName) column")
         XCTAssertTrue(column.label.contains(board.columnName), "\(when): the column reads \(column.label)")
     }
 
