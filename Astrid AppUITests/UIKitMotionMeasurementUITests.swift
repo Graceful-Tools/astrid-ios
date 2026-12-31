@@ -11,7 +11,9 @@ import XCTest
 /// bar of a list already at the top (which starts nothing), is the push. Each is the median of a
 /// few runs, and the resolution is tens of milliseconds, so the results are reported rounded.
 /// Thresholds are found by stepping: drags held still at the end (no throw) to a series of
-/// distances, presses of a series of lengths. Each value goes to the log as `ADEV1027 <key>=<value>`
+/// distances. It is a measuring tool, not a gate: `run-tests.sh --ui` leaves it out (ADEV-1577);
+/// run it with `npm run test:ui -- --only UIKitMotionMeasurementUITests`. The context menu it also
+/// measured is gone: a long press selects the row (ADEV-1327, `TouchSelectionUITests`). Each value goes to the log as `ADEV1027 <key>=<value>`
 /// and into an attachment, and is asserted only to lie in a sane range.
 final class UIKitMotionMeasurementUITests: XCTestCase {
 
@@ -118,13 +120,6 @@ final class UIKitMotionMeasurementUITests: XCTestCase {
         let base = Self.median(times)
         record("baseline-tap-ms", "\(Self.ms(base)) (runs \(times.map { Self.ms($0) }))")
         return base
-    }
-
-    @MainActor
-    private func closeDetail() {
-        let back = app.buttons[TaskDetailHeaderIdentifiers.back]
-        if back.exists { back.tap() } else { UITestLaunch.swipeBackFromLeftEdge(app) }
-        UITestLaunch.waitForDisappearance(detailHeader)
     }
 
     // MARK: - Navigation push and pop
@@ -294,35 +289,6 @@ final class UIKitMotionMeasurementUITests: XCTestCase {
         return total / Double(side * side)
     }
 
-    // MARK: - Context menu
-
-    /// The shortest press that opens a row's context menu.
-    @MainActor
-    func test_ADEV1027_contextMenuPressDuration() throws {
-        let row = try launchWithATask()
-        let select = app.buttons["Select"]
-        var lastShort: Double?, firstOpened: Double?
-        // First run (iOS 27.2, iPhone 17): 350 ms no menu, 400 ms opened; so step finely between.
-        for duration in [0.30, 0.35, 0.36, 0.37, 0.38, 0.39, 0.40, 0.45, 0.60, 1.0] {
-            row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).press(forDuration: duration)
-            let opened = select.waitForExistence(timeout: 1.5)
-            record("context-menu-press-\(Self.ms(duration))ms", opened ? "opened" : "no menu")
-            if opened {
-                firstOpened = duration
-                attach("context menu at \(Self.ms(duration)) ms")
-                inertPoint.tap()
-                UITestLaunch.waitForDisappearance(select, timeout: 3)
-                break
-            }
-            lastShort = duration
-            // Too short to be a long press is a tap, which pushes the details.
-            if detailHeader.waitForExistence(timeout: 1) { closeDetail() }
-        }
-        record("context-menu-press", "between \(lastShort.map { Self.ms($0) }.map { "\($0)" } ?? "-") and "
-               + "\(firstOpened.map { Self.ms($0) }.map { "\($0)" } ?? "-") ms")
-        attachResults("ADEV-1027 context menu")
-        XCTAssertNotNil(firstOpened, "a one-second press opens the context menu")
-    }
 }
 
 private extension XCUIElement {

@@ -9,6 +9,8 @@ final class SidebarSettleUITests: XCTestCase {
 
     /// Half a point is rounding; the bug was 35.
     private static let tolerance = 1.0
+    /// How far the first frame may drop while the keyboard starts to leave; no other frame.
+    private static let keyboardNudge = 2.0
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -66,11 +68,18 @@ final class SidebarSettleUITests: XCTestCase {
         return frames
     }
 
-    /// The row only ever moves up, to where it stops: never past its place and back.
-    private func assertRisesOnce(_ frames: [Frame], _ way: String) {
+    /// The row only ever moves up, to where it stops: never past its place and back. Opened over the
+    /// keyboard, the keyboard starting to leave nudges the first drawn frame down a point before the
+    /// rise (1.03 and 1.06 pt in CI, ADEV-1577): `overKeyboard` allows that one frame a little more.
+    private func assertRisesOnce(_ frames: [Frame], _ way: String, overKeyboard: Bool = false) {
         guard let first = frames.first, let last = frames.last else { return }
         XCTAssertGreaterThan(first.rowTop, last.rowTop + 10, "\(way): the sidebar did not rise")
-        let fell = zip(frames, frames.dropFirst()).first { $1.rowTop >= $0.rowTop + Self.tolerance }
+        var steps = Array(zip(frames, frames.dropFirst()))
+        if overKeyboard, let (before, after) = steps.first {
+            steps.removeFirst()
+            XCTAssertLessThan(after.rowTop, before.rowTop + Self.keyboardNudge, "\(way): fell on the first frame")
+        }
+        let fell = steps.first { $1.rowTop >= $0.rowTop + Self.tolerance }
         XCTAssertNil(fell, "\(way): fell back")
         let past = frames.first { $0.rowTop <= last.rowTop - Self.tolerance }
         XCTAssertNil(past, "\(way): went past its place, \(last.rowTop)")
@@ -137,7 +146,7 @@ final class SidebarSettleUITests: XCTestCase {
         tapMenu(app)
         let over = try opening(app, "over the keyboard")
         assertSettles(over, at: place, "over the keyboard")
-        assertRisesOnce(over, "over the keyboard")
+        assertRisesOnce(over, "over the keyboard", overKeyboard: true)
         tapOutside(app)
         settle()
         tapMenu(app)

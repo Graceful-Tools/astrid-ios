@@ -324,10 +324,11 @@ export const rules = [
   },
   {
     id: 'silent-writes',
-    why: 'A write that throws and is swallowed with `try?` loses the edit with nothing said (AITD-406 on iOS, f1f0cb13 on Mac). iOS checks the direct-API writes the Outbox does not back; the Mac checks every write.',
+    why: 'A write that throws and is swallowed with `try?` loses the edit with nothing said (AITD-406 on iOS, f1f0cb13 on Mac). iOS checks the direct-API writes the Outbox does not back, and completing a task (ADEV-1590); the Mac checks every write.',
     run(ctx) {
       const scopes = [
         { files: ctx.files(['Astrid App/Views']), methods: ['addMember', 'removeMember', 'updateMemberRole'] },
+        { files: ctx.files(['Astrid App/Views', 'Astrid App/Core/Notifications', 'Astrid App/Core/Tasks']), methods: ['completeTask'] },
         {
           files: ctx.files(['Astrid Mac']),
           methods: ['createTask', 'updateTask', 'deleteTask', 'completeTask', 'createList', 'updateList',

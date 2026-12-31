@@ -538,9 +538,7 @@ struct MacTaskFieldsView: View {
     private func setCompleted(_ value: Bool) {
         // Surface failures instead of swallowing them — a silently failing completion
         // is indistinguishable from a dead checkbox (652edb22).
-        AppActions.perform("Complete task") {
-            _ = try await TaskService.shared.completeTask(id: task.id, completed: value, task: task)
-        }
+        _Concurrency.Task { await AppActions.setCompleted(task, value) }
     }
 }
 #endif

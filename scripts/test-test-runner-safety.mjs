@@ -116,3 +116,72 @@ test('a real test failure is not retried', t => {
   assert.notEqual(result.status, 0);
   assert.equal(runs(), 1);
 });
+
+// ADEV-1577: the UI job was cut off during the monkey, before the suite's failures were written,
+// so the board heard "no test failure recorded" nine main runs in a row.
+function uiFixture(t) {
+  const f = fixture(t);
+  const lib = join(f.root, 'scripts/lib');
+  writeFileSync(join(lib, 'uitest-session.sh'), 'cleanup_uitest_session() { :; }\nwrite_uitest_session() { :; }\n');
+  writeFileSync(join(lib, 'sim-keyboard.sh'), 'ensure_software_keyboard() { :; }\nsim_udid_for_destination() { :; }\n');
+  const calls = join(f.root, 'calls');
+  const failures = join(f.root, 'test-results/ui-failures.txt');
+  // The monkey notes whether the suite's failures were already on disk when it began.
+  writeFileSync(join(f.bin, 'xcodebuild'), `#!/bin/bash
+echo "$*" >> "${calls}"
+case "$*" in
+  *"-only-testing:Astrid AppUITests/MonkeyUITests"*)
+    [ -s "${failures}" ] && echo "monkey: failures written" >> "${calls}"
+    exit "\${MONKEY_RC:-0}" ;;
+esac
+exit "\${SUITE_RC:-0}"
+`);
+  writeFileSync(join(f.root, 'scripts/xcresult-summary.sh'),
+    '#!/bin/bash\nif [ "$1" = failures ]; then echo "FooUITests/testBar() — why"; else echo "1 passed"; fi\n');
+  const go = (args, codes = {}) => spawnSync(join(f.root, 'scripts/run-tests.sh'), ['--no-unit', ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${f.bin}:${process.env.PATH}`, FIND_MARKER: f.marker, TEE_MARKER: f.teeMarker,
+      ASTRID_PRESERVE_TEST_RESULTS: '1', ...codes },
+  });
+  return { go, failures, calls: () => readFileSync(calls, 'utf8') };
+}
+
+test('ADEV-1577: the suite says what failed before the monkey starts', t => {
+  const ui = uiFixture(t);
+  const result = ui.go(['--ui'], { SUITE_RC: '65' });
+  assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
+  assert.match(ui.calls(), /monkey: failures written/);
+  assert.match(readFileSync(ui.failures, 'utf8'), /FooUITests\/testBar\(\) — why/);
+});
+
+test('ADEV-1577: --no-monkey runs the suite alone, without the measuring tools', t => {
+  const ui = uiFixture(t);
+  assert.equal(ui.go(['--ui', '--no-monkey']).status, 0);
+  const calls = ui.calls().trim().split('\n');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /-skip-testing:Astrid AppUITests\/MonkeyUITests/);
+  assert.match(calls[0], /-skip-testing:Astrid AppUITests\/UIKitMotionMeasurementUITests/);
+});
+
+test('ADEV-1577: --monkey runs the monkey alone and reports its result', t => {
+  const ui = uiFixture(t);
+  assert.equal(ui.go(['--monkey']).status, 0);
+  assert.equal(ui.go(['--monkey'], { MONKEY_RC: '65' }).status, 1);
+  assert.doesNotMatch(ui.calls(), /-skip-testing/);
+  assert.equal(existsSync(ui.failures), false);
+});
+
+test('ADEV-1577: a monkey that fails after the suite does not fail the run', t => {
+  assert.equal(uiFixture(t).go(['--ui'], { MONKEY_RC: '65' }).status, 0);
+});
+
+test('ADEV-1577: in CI the monkey is its own step, with its own limit, and gates nothing', () => {
+  const workflow = readFileSync(resolve('.github/workflows/ios-tests.yml'), 'utf8');
+  const step = name => workflow.split(/\n(?=      - name: )/).find(part => part.includes(`- name: ${name}\n`)) ?? '';
+  assert.match(step('Run UI tests'), /--no-monkey/);
+  const monkey = step('Run the monkey');
+  assert.match(monkey, /--monkey/);
+  assert.match(monkey, /continue-on-error: true/);
+  assert.match(monkey, /timeout-minutes: \d+/);
+  assert.ok(workflow.indexOf('- name: Tell the board the UI job is red') < workflow.indexOf('- name: Run the monkey'));
+});

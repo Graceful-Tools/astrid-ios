@@ -19,6 +19,8 @@ NC='\033[0m' # No Color
 RUN_UNIT_TESTS=true
 RUN_UI_TESTS=false
 UI_ONLY=""
+RUN_UI_SUITE=true
+RUN_MONKEY=true
 QUIET_MODE=true
 source "$SCRIPT_DIR/lib/ios-destination.sh"
 DESTINATION="$ASTRID_IOS_DESTINATION"
@@ -50,6 +52,17 @@ while [[ $# -gt 0 ]]; do
             RUN_UNIT_TESTS=false
             shift 2
             ;;
+        --no-monkey)
+            RUN_MONKEY=false
+            shift
+            ;;
+        --monkey)
+            # The monkey alone, failing when it fails: CI's own step for it (ADEV-1577).
+            RUN_UI_TESTS=true
+            RUN_UNIT_TESTS=false
+            RUN_UI_SUITE=false
+            shift
+            ;;
         --help)
             echo "Usage: $0 [options]"
             echo ""
@@ -59,6 +72,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --verbose     Show full xcodebuild output"
             echo "  --destination Set simulator destination (default: $ASTRID_IOS_DESTINATION)"
             echo "  --only        Run one UI test or class (\"<Class>/<test>\"), signed in; no unit tests, no monkey"
+            echo "  --no-monkey   With --ui: the suite without the monkey after it"
+            echo "  --monkey      Run only the monkey, and fail if it does"
             echo "  --help        Show this help"
             exit 0
             ;;
@@ -240,8 +255,32 @@ if [[ "$RUN_UI_TESTS" == "true" ]]; then
         "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_FUNCTIONAL_RESULT" || true
         exit 1
     fi
+
+    run_monkey() {
+        run_ui_batch \
+            /tmp/ui_monkey_tests.log \
+            "$UI_MONKEY_RESULT" \
+            -only-testing:"Astrid AppUITests/MonkeyUITests" \
+            -parallel-testing-enabled NO
+    }
+
+    if [[ "$RUN_UI_SUITE" != "true" ]]; then
+        run_monkey
+        MONKEY_EXIT=$?
+        set -e
+        if [[ $MONKEY_EXIT -eq 0 ]]; then
+            echo -e "${GREEN}✓ Monkey passed ($("$PROJECT_DIR/scripts/xcresult-summary.sh" counts "$UI_MONKEY_RESULT"))${NC}"
+            exit 0
+        fi
+        echo -e "${RED}✗ Monkey failed${NC}"
+        "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_MONKEY_RESULT" | head -10 || true
+        exit 1
+    fi
+
+    rm -f "$RESULTS_DIR/ui-failures.txt"
     # ParityTourUITests is a screenshot tool, not a test: it runs on its own -only-testing
     # invocation (see its header) and would only add a skip here (AITD-525).
+    # UIKitMotionMeasurementUITests is a measuring tool: 3.5 minutes that gate nothing (ADEV-1577).
     # Serial, not parallel clones: every clone of one run signs in to the SAME account, so two
     # of them ticked "the first open row" at once and testCompleteTask failed on a row its
     # neighbour had already completed (AITD-525). The account is per RUN since AITD-527, not
@@ -252,40 +291,41 @@ if [[ "$RUN_UI_TESTS" == "true" ]]; then
         -only-testing:"Astrid AppUITests" \
         -skip-testing:"Astrid AppUITests/MonkeyUITests" \
         -skip-testing:"Astrid AppUITests/ParityTourUITests" \
+        -skip-testing:"Astrid AppUITests/UIKitMotionMeasurementUITests" \
         -parallel-testing-enabled NO
     UI_EXIT=$?
+    set -e
+
+    # Said here, before the monkey: a run cut off during it used to lose the suite's failures, and
+    # the board was told none were recorded (ADEV-1577).
+    echo ""
+    if [[ $UI_EXIT -eq 0 ]]; then
+        echo -e "${GREEN}✓ UI tests passed ($("$PROJECT_DIR/scripts/xcresult-summary.sh" counts "$UI_FUNCTIONAL_RESULT"))${NC}"
+    else
+        echo -e "${RED}✗ UI tests failed${NC}"
+        "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_FUNCTIONAL_RESULT" \
+            | tee "$RESULTS_DIR/ui-failures.txt" || true
+        grep -E "(failed|error:)" /tmp/ui_functional_tests.log | head -20 || true
+    fi
 
     # The monkey runs AFTER the functional suite and does not gate it (AITD-530). It used to run
     # first and block it: one slow action on a loaded runner — a hang threshold measuring the
     # runner, not the app — kept every journey test from running, which is how the UI job was red
     # from 2026-10-15. It still runs alone (competing clones make false hangs) and its result is
     # still reported; it just cannot fail the gate.
-    run_ui_batch \
-        /tmp/ui_monkey_tests.log \
-        "$UI_MONKEY_RESULT" \
-        -only-testing:"Astrid AppUITests/MonkeyUITests" \
-        -parallel-testing-enabled NO
-    MONKEY_EXIT=$?
-    cat /tmp/ui_monkey_tests.log /tmp/ui_functional_tests.log 2>/dev/null > /tmp/ui_tests.log
-    set -e
-
-    if [[ $MONKEY_EXIT -ne 0 ]]; then
-        echo ""
-        echo -e "${YELLOW}⚠ Monkey did not pass (non-blocking, AITD-530):${NC}"
-        "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_MONKEY_RESULT" | head -10 || true
+    if [[ "$RUN_MONKEY" == "true" ]]; then
+        set +e
+        run_monkey
+        MONKEY_EXIT=$?
+        set -e
+        if [[ $MONKEY_EXIT -ne 0 ]]; then
+            echo ""
+            echo -e "${YELLOW}⚠ Monkey did not pass (non-blocking, AITD-530):${NC}"
+            "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_MONKEY_RESULT" | head -10 || true
+        fi
     fi
 
-    if [[ $UI_EXIT -eq 0 ]]; then
-        echo ""
-        echo -e "${GREEN}✓ UI tests passed ($("$PROJECT_DIR/scripts/xcresult-summary.sh" counts "$UI_MONKEY_RESULT" "$UI_FUNCTIONAL_RESULT"))${NC}"
-    else
-        echo ""
-        echo -e "${RED}✗ UI tests failed${NC}"
-        "$PROJECT_DIR/scripts/xcresult-summary.sh" failures "$UI_MONKEY_RESULT" "$UI_FUNCTIONAL_RESULT" \
-            | tee "$RESULTS_DIR/ui-failures.txt" || true
-        grep -E "(failed|error:)" /tmp/ui_tests.log | head -20 || true
-        exit 1
-    fi
+    [[ $UI_EXIT -eq 0 ]] || exit 1
     echo ""
 fi
 

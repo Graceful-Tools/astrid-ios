@@ -353,15 +353,7 @@ struct UserProfileView: View {
             // `CompactTaskRow`, with a different title size and a checkbox that did nothing.
             VStack(spacing: Theme.spacing8) {
                 ForEach(Self.sharedTaskRows(profileTasks: tasks, liveTasks: taskService.tasks)) { task in
-                    TaskRowView(task: task, onToggle: {
-                        _Concurrency.Task {
-                            do {
-                                _ = try await taskService.completeTask(id: task.id, completed: !task.completed, task: task)
-                            } catch {
-                                // Completion errors surface via the service's own state.
-                            }
-                        }
-                    })
+                    TaskRowView(task: task, onToggle: { AppActions.toggleCompleted(task) })
                     .environmentObject(authManager)
                     .padding(.horizontal, Theme.spacing8)
                 }

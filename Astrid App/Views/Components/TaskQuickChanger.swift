@@ -92,17 +92,8 @@ struct TaskQuickChanger: View {
                         completed: task.completed),
                     assigneeLabel: CompletionConfirmation.assigneeLabel(for: task))) {
                 onDismiss()
-                complete()
+                AppActions.toggleCompleted(task)
             }
-        }
-    }
-
-    /// Completion goes through `completeTask`, never `updateTask(completed:)` — that is the only
-    /// path that rolls a repeating task forward (ASTRID.md rule 2).
-    private func complete() {
-        _Concurrency.Task {
-            _ = try? await taskService.completeTask(id: task.id,
-                                                    completed: !task.completed, task: task)
         }
     }
 }

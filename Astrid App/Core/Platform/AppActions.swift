@@ -15,8 +15,9 @@
 //  asymmetry is deliberate. Most iOS writes go through the Outbox: they write optimistically,
 //  enqueue, and drain on reconnect, so a network failure is a queued row rather than an error.
 //  Reporting those would tell someone editing offline that their edit was lost when it was not.
-//  Only the writes with no Outbox behind them — list and member writes, which hit the API
-//  directly — reach this banner on iOS. `IOSSilentWriteGuardTests` pins both halves of that.
+//  List and member writes, which hit the API directly, reach this banner on iOS. So does completing
+//  or reopening a task (ADEV-1590): offline it is queued and does not throw, so an error there means
+//  the tap did nothing. `check:contracts` (`silent-writes`) holds the call sites to it.
 
 import Foundation
 import Combine
@@ -75,7 +76,7 @@ enum FailureCopy {
             return NSLocalizedString("mac.failed.complete", comment: "")
         case "add", "create", "register", "invite", "post", "attach", "link", "enable":
             return NSLocalizedString("mac.failed.create", comment: "")
-        case "save", "update", "rename", "change", "set", "reorder", "edit", "move", "make", "disable":
+        case "save", "update", "rename", "change", "set", "reorder", "edit", "move", "make", "disable", "reopen":
             return NSLocalizedString("mac.failed.save", comment: "")
         default:
             return NSLocalizedString("mac.failed.generic", comment: "")
@@ -92,4 +93,23 @@ enum AppActions {
             catch { AppErrorCenter.shared.report(context, error) }
         }
     }
+
+    /// Complete or reopen a task because a person asked, and say so if it fails (ADEV-1590).
+    /// Returns the task as it now is, or nil after a failure the banner has reported.
+    @discardableResult
+    static func setCompleted(_ task: Task, _ completed: Bool) async -> Task? {
+        do {
+            return try await TaskService.shared.completeTask(id: task.id, completed: completed, task: task)
+        } catch {
+            AppErrorCenter.shared.report(completionContext(completed), error)
+            return nil
+        }
+    }
+
+    /// A tap on a task's checkbox: finish an open task, reopen a finished one.
+    static func toggleCompleted(_ task: Task) {
+        _Concurrency.Task { await setCompleted(task, !task.completed) }
+    }
+
+    static func completionContext(_ completed: Bool) -> String { completed ? "Complete task" : "Reopen task" }
 }

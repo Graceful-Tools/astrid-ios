@@ -247,9 +247,7 @@ struct MacProjectBoardView: View {
         // The cached task, not the chip-carrying copy: completion goes through the one door.
         let held = taskService.tasksById[task.id] ?? task
         MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: [held.id: held.completed], to: !held.completed))
-        AppActions.perform("Complete task") {
-            _ = try await TaskService.shared.completeTask(id: held.id, completed: !held.completed, task: held)
-        }
+        AppActions.toggleCompleted(held)
     }
 
     /// What is left over the board once the view controls moved to the title bar (ADEV-876): a

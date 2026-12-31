@@ -160,7 +160,7 @@ class ReminderPresenter: ObservableObject {
                     _ = try await taskService.updateTask(taskId: task.id, assigneeId: assistantId, task: task)
                 }
             } catch {
-                AppLog.debug("❌ [ReminderPresenter] Triage \(action) failed: \(error)")
+                AppErrorCenter.shared.report(action == .complete ? "Complete task" : "Update task", error)
             }
         }
     }
@@ -170,19 +170,11 @@ class ReminderPresenter: ObservableObject {
         guard let task = taskToShow else { return }
 
         _Concurrency.Task {
-            do {
-                // Pass `task` so the rollover uses the latest known state
-                // instead of relying on whatever happens to be in the
-                // in-memory cache at notification time (which may be empty
-                // if the app was just launched from the banner).
-                _ = try await taskService.completeTask(id: task.id, completed: true, task: task)
-                await MainActor.run {
-                    self.isShowingReminder = false
-                    self.taskToShow = nil
-                }
-            } catch {
-                AppLog.debug("❌ Failed to complete task: \(error)")
-            }
+            // The task goes along, so the rollover uses the latest known state rather than the
+            // in-memory cache, which may be empty if the app was just launched from the banner.
+            guard await AppActions.setCompleted(task, true) != nil else { return }
+            self.isShowingReminder = false
+            self.taskToShow = nil
         }
     }
 
@@ -232,25 +224,28 @@ struct ReminderPresentationModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: $presenter.isShowingReminder) {
-                if !presenter.triageDeck.isEmpty {
-                    ReminderTriageView(
-                        deck: presenter.triageDeck,
-                        assistantName: presenter.triageAssistantName,
-                        onDecide: { task, action in
-                            presenter.triage(task, action)
-                        }
-                    )
-                } else if let task = presenter.taskToShow {
-                    ReminderView(
-                        task: task,
-                        onComplete: {
-                            presenter.completeTask()
-                        },
-                        onSnooze: { minutes in
-                            presenter.snoozeTask(minutes: minutes)
-                        }
-                    )
+                Group {
+                    if !presenter.triageDeck.isEmpty {
+                        ReminderTriageView(
+                            deck: presenter.triageDeck,
+                            assistantName: presenter.triageAssistantName,
+                            onDecide: { task, action in
+                                presenter.triage(task, action)
+                            }
+                        )
+                    } else if let task = presenter.taskToShow {
+                        ReminderView(
+                            task: task,
+                            onComplete: {
+                                presenter.completeTask()
+                            },
+                            onSnooze: { minutes in
+                                presenter.snoozeTask(minutes: minutes)
+                            }
+                        )
+                    }
                 }
+                .overlay { AppErrorBanner() }   // the app's own is under this cover (ADEV-1590)
             }
     }
 }

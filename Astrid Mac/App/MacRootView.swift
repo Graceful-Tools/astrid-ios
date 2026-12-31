@@ -941,9 +941,7 @@ struct MacRootView: View {
         // Surface failures instead of swallowing them with `try?` — a silently-failing completion
         // is indistinguishable from a dead checkbox (task 652edb22).
         MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: [t.id: t.completed], to: !t.completed))
-        AppActions.perform("Complete task") {
-            _ = try await TaskService.shared.completeTask(id: t.id, completed: !t.completed, task: t)
-        }
+        AppActions.toggleCompleted(t)
     }
 
     // MARK: bare-key shortcuts (web-parity scheme, Task cdfbd79f)

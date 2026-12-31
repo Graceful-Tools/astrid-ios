@@ -287,7 +287,9 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         switch ReminderAction.route(actionIdentifier: response.actionIdentifier) {
         case .complete:
             if let id = taskIdForAction {
-                _ = try? await TaskService.shared.completeTask(id: id, completed: true)
+                do { _ = try await TaskService.shared.completeTask(id: id, completed: true) } catch {
+                    await AppErrorCenter.shared.report("Complete task", error)
+                }
             }
             return
         case .snooze:
