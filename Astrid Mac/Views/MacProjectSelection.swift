@@ -129,7 +129,7 @@ struct MacProjectsSidebarSection<ListRow: View>: View {
                                                   offered: MacListProjectControl.isOffered) {
                 Divider()
                 Button(NSLocalizedString("projects.delete_project", comment: ""), role: .destructive) {
-                    deletingProject = project
+                    ProjectPeople.askToDelete(projectId: project.id) { deletingProject = project }
                 }
                 .accessibilityIdentifier("sidebar.project.delete")
             }
@@ -145,17 +145,19 @@ struct MacProjectsSidebarSection<ListRow: View>: View {
             }
             Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
         } message: {
-            Text(NSLocalizedString("projects.delete_confirm_detail", comment: ""))
+            Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                              projectId: deletingProject?.id))
         }
         // Drop a sidebar list here to move it into this project (AITD-681) — only where the
         // core allows; anything else is refused and the list stays where it was.
         .dropDestination(for: String.self) { payloads, _ in
-            let moved = payloads.compactMap(ProjectBoardListDrag.listId(from:)).filter { id in
-                guard let list = lists.first(where: { $0.id == id }) else { return false }
-                return MacListProjectControl.acceptsDrop(
-                    of: list, onto: project.id, moves: ListService.shared.projectMoves(listId: id))
+            let moved = payloads.compactMap(ProjectBoardListDrag.listId(from:)).compactMap { id in
+                lists.first { $0.id == id }
+            }.filter {
+                MacListProjectControl.acceptsDrop(
+                    of: $0, onto: project.id, moves: ListService.shared.projectMoves(listId: $0.id))
             }
-            moved.forEach { MacListProjectControl.move(listId: $0, to: project.id) }
+            moved.forEach { MacListProjectControl.requestMove($0, to: project.id, projectName: project.name) }
             return !moved.isEmpty
         }
     }

@@ -61,9 +61,21 @@ final class ListProjectMovesRulesTests: XCTestCase {
         XCTAssertEqual(
             try ask(List(ownerId: "me", projectId: "run")),
             Moves(canLeave: true, destinations: ["mine"], creatableIn: ["mine", "run", "join"]))
-        let inJoin = try ask(List(ownerId: "me", projectId: "join"))
+        // A list they only administer, in a project where they are a plain member.
+        let inJoin = try ask(List(ownerId: "someone", projectId: "join",
+                                  listMembers: [Member(userId: "me", role: "admin")]))
         XCTAssertFalse(inJoin.canLeave)
         XCTAssertEqual(inJoin.destinations, [])
+    }
+
+    /// Matrix row M4 (core `an_owner_always_takes_their_own_list_out_adev_1579`): the list is
+    /// theirs, so its project asks nothing of them.
+    func testAnOwnerAlwaysTakesTheirOwnListOut_ADEV1583() throws {
+        for project in ["join", "look", "away"] {
+            let mine = try ask(List(ownerId: "me", projectId: project))
+            XCTAssertTrue(mine.canLeave, project)
+            XCTAssertEqual(mine.destinations, ["mine", "run"], project)
+        }
     }
 
     func testAStatusListNeverMoves_AITD680() throws {

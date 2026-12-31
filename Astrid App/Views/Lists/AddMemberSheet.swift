@@ -22,6 +22,15 @@ struct AddMemberSheet: View {
     /// Whether to auto-dismiss after adding (true for existing lists, false for new list creation)
     let autoDismiss: Bool
 
+    /// The project this list is in, when the person may add to all of it (ADEV-1583). The sheet
+    /// then asks where, with this list chosen first.
+    struct WholeProject {
+        let name: String
+        let onAdd: (String, String) -> Void
+    }
+    let project: WholeProject?
+    @State private var wholeProject = false
+
     @State private var email = ""
     @State private var role = "member"
     @State private var isProcessing = false
@@ -42,8 +51,10 @@ struct AddMemberSheet: View {
         excludeListId: String? = nil,
         excludeEmails: Set<String>? = nil,
         showRolePicker: Bool = true,
-        autoDismiss: Bool = true
+        autoDismiss: Bool = true,
+        project: WholeProject? = nil
     ) {
+        self.project = project
         self.onAdd = onAdd
         self.excludeListId = excludeListId
         self.excludeEmails = excludeEmails
@@ -78,6 +89,7 @@ struct AddMemberSheet: View {
                         .keyboardType(.emailAddress)
                         .foregroundColor(palette.textPrimary)
                         .tint(Theme.accent)
+                        .accessibilityIdentifier("addMember.email")
                         .onChange(of: email) { _, newValue in
                             searchContacts(query: newValue)
                         }
@@ -103,6 +115,10 @@ struct AddMemberSheet: View {
                                 .foregroundColor(palette.textMuted)
                         }
                     }
+                }
+
+                if let project {
+                    Section { ProjectAddScopePicker(projectName: project.name, wholeProject: $wholeProject) }
                 }
 
                 if showRolePicker {
@@ -190,6 +206,7 @@ struct AddMemberSheet: View {
                         addMember()
                     }
                     .disabled(email.isEmpty || isProcessing)
+                    .accessibilityIdentifier("addMember.add")
                 }
             }
             .task {
@@ -413,7 +430,11 @@ struct AddMemberSheet: View {
         guard !trimmedEmail.isEmpty else { return }
 
         // Call the onAdd callback
-        onAdd(trimmedEmail, role)
+        if let project, wholeProject {
+            project.onAdd(trimmedEmail, role)
+        } else {
+            onAdd(trimmedEmail, role)
+        }
 
         // Reset form
         email = ""

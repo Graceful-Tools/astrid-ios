@@ -68,7 +68,9 @@ struct ListProjectAgentsTab: View {
                 disableBoard()
             }
         } message: {
-            Text("This removes the project and its status columns. The list keeps its tasks, but completed tasks stay completed and active tasks lose any status.")
+            Text(ProjectPeople.deletionDetail(
+                "This removes the project and its status columns. The list keeps its tasks, but completed tasks stay completed and active tasks lose any status.",
+                projectId: showingDisableBoardConfirmation ? list.projectId : nil))
         }
     }
 
@@ -80,7 +82,7 @@ struct ListProjectAgentsTab: View {
             // Which project the list is in, and where it may move (AITD-682).
             ListProjectSettingsRow(list: list)
             if list.projectId != nil {
-                Button(action: { showingDisableBoardConfirmation = true }) {
+                Button(action: { ProjectPeople.askToDelete(projectId: list.projectId) { showingDisableBoardConfirmation = true } }) {
                     HStack {
                         Image(systemName: "rectangle.split.3x1")
                         Text("Disable Board")

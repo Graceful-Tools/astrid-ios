@@ -21,6 +21,7 @@ struct ListMembershipTab: View {
 
     // AI Agents state - now stores full User objects with profile photos
     @StateObject private var ownAgents = CustomAgentsModel()
+    @StateObject private var projectPeople = ProjectPeopleService.shared
     @State private var availableAiAgents: [User] = []
     @State private var loadingAiProviders = false
     @State private var removingAgents = Set<String>()
@@ -48,8 +49,25 @@ struct ListMembershipTab: View {
     }
 
     /// Invites, roles and removals. Not on a GitHub board, whose roster is GitHub's (AITD-491).
+    /// In a project the core's roster says, because a project's owner and admins count (ADEV-1583).
     private var canManageMembers: Bool {
-        ListPermissions.canManageMembers(list, userId: AuthManager.shared.userId)
+        roster?.canAddToList ?? ListPermissions.canManageMembers(list, userId: AuthManager.shared.userId)
+    }
+
+    /// Who is here through the project and who is on this list only, or nil outside a project.
+    private var roster: ProjectPeople.Roster? { projectPeople.roster(for: list) }
+
+    private var leaveOption: ListMembershipRoster.LeaveOption {
+        ListMembershipRoster.leaveOption(for: list, userId: AuthManager.shared.userId, roster: roster)
+    }
+
+    /// The Add sheet's second choice, for those who may add to the project.
+    private var wholeProject: AddMemberSheet.WholeProject? {
+        guard let roster, roster.canAddToProject, let name = roster.projectName,
+              let projectId = list.projectId else { return nil }
+        return .init(name: name) { email, role in
+            _Concurrency.Task { await projectPeople.add(email: email, role: role, to: projectId, from: list.id) }
+        }
     }
 
     /// Invitations nobody has accepted yet.
@@ -116,10 +134,64 @@ struct ListMembershipTab: View {
         }
     }
 
+    // MARK: - Pending Invitations
+
+    /// Invited to this list and not joined yet: under the members, or under the two groups.
+    private var pendingInvitationRows: some View {
+        ForEach(pendingInvitations) { invitation in
+            HStack(spacing: Theme.spacing12) {
+                Circle()
+                    .fill(palette.bgTertiary)
+                    .frame(width: 32, height: 32)
+                    .overlay {
+                        Image(systemName: "envelope")
+                            .font(.system(size: 14))
+                            .foregroundColor(palette.textMuted)
+                    }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(invitation.email)
+                        .font(Theme.Typography.body())
+                        .foregroundColor(palette.textPrimary)
+                    HStack(spacing: 4) {
+                        Text(NSLocalizedString("lists.pending", comment: "Pending"))
+                            .font(Theme.Typography.caption2())
+                            .foregroundColor(.orange)
+                        Text("·")
+                            .foregroundColor(palette.textSecondary)
+                        Text(invitation.role == "admin" ? NSLocalizedString("lists.admin_role", comment: "") : NSLocalizedString("lists.member_role", comment: ""))
+                            .font(Theme.Typography.caption2())
+                            .foregroundColor(palette.textSecondary)
+                    }
+                }
+
+                Spacer()
+
+                Button(role: .destructive) {
+                    removeInvitation(invitationId: invitation.id, email: invitation.email)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundColor(.gray)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     // MARK: - Regular Membership Form
 
     private var membershipForm: some View {
         Form {
+            if let roster, let projectId = list.projectId {
+                // In a project: its people and the list's own (ADEV-1583).
+                ProjectPeopleGroups(list: list, projectId: projectId, roster: roster) {
+                    _Concurrency.Task { _ = try? await listService.fetchLists() }
+                }
+                if canManageMembers && !pendingInvitations.isEmpty {
+                    Section(NSLocalizedString("lists.pending_invitations", comment: "")) { pendingInvitationRows }
+                }
+            } else {
             // Members Section
             Section(NSLocalizedString("lists.members", comment: "")) {
                 // Debug: log member data sources
@@ -251,46 +323,9 @@ struct ListMembershipTab: View {
 
                 // Pending Invitations (only show to admins/owners)
                 if canManageMembers && !pendingInvitations.isEmpty {
-                    ForEach(pendingInvitations) { invitation in
-                        HStack(spacing: Theme.spacing12) {
-                            Circle()
-                                .fill(Color.gray.opacity(0.3))
-                                .frame(width: 32, height: 32)
-                                .overlay {
-                                    Image(systemName: "envelope")
-                                        .font(.system(size: 14))
-                                        .foregroundColor(.gray)
-                                }
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(invitation.email)
-                                    .font(Theme.Typography.body())
-                                    .foregroundColor(palette.textPrimary)
-                                HStack(spacing: 4) {
-                                    Text(NSLocalizedString("lists.pending", comment: "Pending"))
-                                        .font(Theme.Typography.caption2())
-                                        .foregroundColor(.orange)
-                                    Text("·")
-                                        .foregroundColor(palette.textSecondary)
-                                    Text(invitation.role == "admin" ? NSLocalizedString("lists.admin_role", comment: "") : NSLocalizedString("lists.member_role", comment: ""))
-                                        .font(Theme.Typography.caption2())
-                                        .foregroundColor(palette.textSecondary)
-                                }
-                            }
-
-                            Spacer()
-
-                            Button(role: .destructive) {
-                                removeInvitation(invitationId: invitation.id, email: invitation.email)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 20))
-                                    .foregroundColor(.gray)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    pendingInvitationRows
                 }
+            }
             }
 
             // Add Member Section - Only for admins/owners, and not on a GitHub board
@@ -304,6 +339,7 @@ struct ListMembershipTab: View {
                                 .foregroundColor(Theme.accent)
                         }
                     }
+                    .accessibilityIdentifier("membership.addMember")
                 }
             }
 
@@ -505,10 +541,18 @@ struct ListMembershipTab: View {
             // parent happened to pass a closure (ASTRID.md §0 rule 8). This tab used to be handed
             // `onLeave` only for non-owners, so an owner saw nothing at all and there was nowhere
             // for Transfer Ownership to live.
-            switch ListMembershipRoster.leaveOption(for: list,
-                                                    userId: AuthManager.shared.userId) {
+            switch leaveOption {
             case .none:
                 EmptyView()
+
+            case .leaveProject:
+                if let projectId = list.projectId {
+                    Section {
+                        LeaveProjectButton(list: list, projectId: projectId, projectName: roster?.projectName) {
+                            onListRelinquished?()
+                        }
+                    }
+                }
 
             case .leave:
                 Section {
@@ -530,13 +574,12 @@ struct ListMembershipTab: View {
         .task {
             await loadAiProviders()
         }
+        .task(id: list.projectId) { await projectPeople.load(list) }
         .task(id: list.id) {
             // Only an OWNER is ever offered a transfer, and the endpoint answers 403 to anyone
             // else — probing for every member would buy a guaranteed rejection on every visit to
             // this tab. The roster already knows, so ask it first.
-            guard ListMembershipRoster.leaveOption(for: list,
-                                                   userId: AuthManager.shared.userId)
-                    == .transferOwnership else { return }
+            guard leaveOption == .transferOwnership else { return }
             transferAvailability = await listService.ownershipTransferAvailability(listId: list.id)
         }
         .sheet(isPresented: $showingShareList) {
@@ -549,7 +592,8 @@ struct ListMembershipTab: View {
                 },
                 excludeListId: list.id,
                 showRolePicker: true,
-                autoDismiss: true
+                autoDismiss: true,
+                project: wholeProject
             )
             .keyboardAwareModal()
         }

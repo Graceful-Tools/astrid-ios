@@ -61,8 +61,9 @@ struct ProjectsSettingsView: View {
                 ListProjectControl.deleteProject(id: project.id) {}
             }
             Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
-        } message: { _ in
-            Text(NSLocalizedString("projects.delete_confirm_detail", comment: ""))
+        } message: { project in
+            Text(ProjectPeople.deletionDetail(NSLocalizedString("projects.delete_confirm_detail", comment: ""),
+                                              projectId: project.id))
         }
     }
 
@@ -77,7 +78,7 @@ struct ProjectsSettingsView: View {
                     .accessibilityIdentifier("settings.projects.edit")
             }
             if row.canDelete {
-                Button(role: .destructive) { deleting = row.project } label: {
+                Button(role: .destructive) { ProjectPeople.askToDelete(projectId: row.project.id) { deleting = row.project } } label: {
                     Image(systemName: "trash")
                 }
                 .accessibilityLabel(NSLocalizedString("projects.delete_project", comment: ""))

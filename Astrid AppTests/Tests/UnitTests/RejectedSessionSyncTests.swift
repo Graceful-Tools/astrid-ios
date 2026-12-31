@@ -49,6 +49,32 @@ final class RejectedSessionSyncTests: XCTestCase {
         XCTAssertEqual(broken, 0, "a broken server says nothing about the session")
     }
 
+    // MARK: ADEV-1583 — removed from a project while offline
+
+    /// Matrix row L1: the lists that came with the project go on the first pass after reconnecting.
+    func testADEV1583_somebodyRemovedWhileOfflineLosesTheListsOnTheNextPass() async throws {
+        let server = try await OneAnswerServer(
+            status: "200 OK",
+            body: #"{"lists":[],"tasks":[],"projects":[],"deletedIds":["web"],"serverTime":"2026-12-31T00:00:00.000Z"}"#)
+        defer { server.stop() }
+        let core = try CoreSession(cachePath: ":memory:", baseURL: server.baseURL,
+                                   credentials: SignedInCredentials(), background: false)
+        var web = TaskList(id: "web", name: "Web", ownerId: "lou")
+        web.projectId = "p1"
+        var seed = CoreCommand(kind: "seedCache")
+        seed.set("currentUser", User(id: "me", email: "me@example.com", name: "Me", image: nil))
+        seed.set("lists", [web])
+        seed.set("projects", [Project(id: "p1", name: "Alpha", ownerId: "boss",
+                                      members: [ProjectMember(id: "pm", userId: "me", role: "member")])])
+        try await core.run(seed)
+        let before = try await core.run(CoreCommand(kind: "lists"), as: [TaskList].self)
+        XCTAssertEqual(before.map(\.id), ["web"], "offline, the cache still holds it")
+
+        try await SyncManager(core: core, recheckSession: {}).performFullSync()
+        let after = try await core.run(CoreCommand(kind: "lists"), as: [TaskList].self)
+        XCTAssertEqual(after.map(\.id), [])
+    }
+
     // MARK: ADEV-1336 — refused where nobody asked
 
     /// The core's own loops, against a server that refuses the session, say so without a refresh.

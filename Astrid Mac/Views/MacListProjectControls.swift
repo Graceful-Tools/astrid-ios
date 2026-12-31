@@ -24,6 +24,9 @@ struct MacListProjectRow: View {
     @StateObject private var projectService = ProjectService.shared
     @StateObject private var listService = ListService.shared
     @State private var confirmingLeave = false
+    @State private var leaveDetail = ""
+    /// This window's own: the main window's would show behind it.
+    @StateObject private var movePrompt = ListMovePrompt()
 
     /// Whether the row draws anything: Project Mode is on and the core offers a move, or shows
     /// the project read-only. List Settings asks it too, so its Project card is never empty.
@@ -71,8 +74,9 @@ struct MacListProjectRow: View {
                 }
                 Button(NSLocalizedString("actions.cancel", comment: ""), role: .cancel) {}
             } message: {
-                Text(NSLocalizedString("projects.leave_confirm_detail", comment: ""))
+                Text(leaveDetail)
             }
+            .listMoveConfirmation(movePrompt)
         }
     }
 
@@ -87,8 +91,13 @@ struct MacListProjectRow: View {
     private func choose(_ option: MacListProjectControl.Option, current: MacListProjectControl.Option) {
         switch MacListProjectControl.action(choosing: option, current: current) {
         case .nothing: break
-        case let .move(projectId): MacListProjectControl.move(listId: list.id, to: projectId)
-        case .confirmLeave: confirmingLeave = true
+        case let .move(projectId):
+            MacListProjectControl.requestMove(list, to: projectId, projectName: label(option), prompt: movePrompt)
+        case .confirmLeave:
+            _Concurrency.Task {
+                leaveDetail = await ProjectPeople.leaveProjectDetail(listId: list.id)
+                confirmingLeave = true
+            }
         case .createProject:
             let list = list
             AppActions.perform("Create board") {
