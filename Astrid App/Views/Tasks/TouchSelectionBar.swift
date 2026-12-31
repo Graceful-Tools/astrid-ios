@@ -7,7 +7,7 @@
 import SwiftUI
 
 struct TouchSelectionBar: View {
-    @Binding var selection: TouchSelection
+    let selection: TouchSelection
     let rows: [Task]
 
     @State private var showingQuickSet = false

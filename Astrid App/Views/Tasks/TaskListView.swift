@@ -703,7 +703,7 @@ struct TaskListView: View {
 
     // MARK: - Task List
 
-    private var touchScope: TouchSelectionScope { TouchSelectionScope($touchSelection, rows: filteredTasks) }
+    private var touchScope: TouchSelectionScope { TouchSelectionScope(touchSelection, rows: filteredTasks) }
 
     @ViewBuilder
     private var composer: some View {

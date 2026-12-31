@@ -10,14 +10,14 @@ final class TouchSelectionTests: XCTestCase {
     private let shown = ["a", "b", "c", "d"]
 
     func testADEV750_withNothingSelected_aTapOpensTheTask() {
-        var s = TouchSelection()
+        let s = TouchSelection()
         XCTAssertEqual(s.tap("b", displayed: shown), .open)
         XCTAssertTrue(s.ids.isEmpty)
         XCTAssertFalse(s.isActive)
     }
 
     func testADEV750_aLongPressSelects_thenTapsAddAndRemove_untilEmpty() {
-        var s = TouchSelection()
+        let s = TouchSelection()
         s.select("b", displayed: shown)
         XCTAssertEqual(s.ids, ["b"])
         XCTAssertTrue(s.isActive)
@@ -34,7 +34,7 @@ final class TouchSelectionTests: XCTestCase {
     }
 
     func testADEV750_deselectAllEmptiesIt() {
-        var s = TouchSelection()
+        let s = TouchSelection()
         s.select("a", displayed: shown)
         _ = s.tap("c", displayed: shown)
         s.clear()
@@ -42,7 +42,7 @@ final class TouchSelectionTests: XCTestCase {
     }
 
     func testADEV750_tasksThatLeaveTheListLeaveTheSelection() {
-        var s = TouchSelection()
+        let s = TouchSelection()
         s.select("a", displayed: shown)
         _ = s.tap("c", displayed: shown)
         s.prune(displayed: ["c", "d"])
@@ -50,7 +50,7 @@ final class TouchSelectionTests: XCTestCase {
     }
 
     func testADEV1327_aRowPickedUpAndDraggedIsNotLeftSelected_butASelectionOfSeveralIs() {
-        var s = TouchSelection()
+        let s = TouchSelection()
         s.select("a", displayed: shown)
         s.dropped("a")
         XCTAssertFalse(s.isActive)
@@ -63,7 +63,7 @@ final class TouchSelectionTests: XCTestCase {
 
     func testADEV1327_deleteAlwaysWaitsForConfirmation_oneTaskIncluded() {
         let rows = shown.map { TestHelpers.createTestTask(id: $0) }
-        var s = TouchSelection()
+        let s = TouchSelection()
         s.select("c", displayed: shown)
         s.askToDelete(rows: rows)
         XCTAssertEqual(s.pendingDelete.map(\.id), ["c"])
@@ -75,6 +75,23 @@ final class TouchSelectionTests: XCTestCase {
         XCTAssertFalse(TouchSelection.deleteTitle(count: 1).contains("tasks.delete"))
         XCTAssertTrue(TouchSelection.deleteTitle(count: 2).contains("2"))
         XCTAssertTrue(TouchSelection.countLabel(3).contains("3"))
+    }
+
+    /// ADEV-1646: the alert dismisses twice, and SwiftUI answers the second one's read with the
+    /// selection as it was last drawn: still two tasks, 80 ms after they were deleted. Writing that
+    /// back left "2 selected" up with nothing selected.
+    func testADEV1646_aLateDismissalDoesNotBringTheSelectionBack() {
+        var stored = TouchSelection()
+        stored.select("a", displayed: shown)
+        _ = stored.tap("b", displayed: shown)
+        stored.askToDelete(rows: shown.map { TestHelpers.createTestTask(id: $0) })
+        let drawn = stored
+        let late = Binding(get: { drawn }, set: { stored = $0 })
+
+        stored.clear()  // what confirming does once the tasks are on their way
+        late.wrappedValue.pendingDelete = []
+        XCTAssertFalse(stored.isActive, "selected again: \(stored.ids)")
+        XCTAssertTrue(stored.pendingDelete.isEmpty)
     }
 
     // MARK: one wiring for lists, projects and boards (ADEV-1439)
@@ -91,10 +108,9 @@ final class TouchSelectionTests: XCTestCase {
     }
 
     func testADEV1439_aScopeReadsAndWritesTheSurfacesOwnSelection() {
-        var stored = TouchSelection()
-        let binding = Binding(get: { stored }, set: { stored = $0 })
+        let stored = TouchSelection()
         let drawn = ["a", "b", "a"].map { TestHelpers.createTestTask(id: $0) }
-        let scope = TouchSelectionScope(binding, shown: drawn, held: [:])
+        let scope = TouchSelectionScope(stored, shown: drawn, held: [:])
         XCTAssertEqual(scope.displayed, ["a", "b"])
         XCTAssertFalse(scope.isActive)
         scope.selection.select("a", displayed: scope.displayed)
