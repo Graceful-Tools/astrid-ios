@@ -93,8 +93,8 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// Per-list "Recently completed" window config. `nil` falls back to
     /// the legacy 24h default. See `RecentlyCompletedWindow.swift`.
     var recentlyCompletedWindow: RecentlyCompletedWindow?
-    /// The board's own columns, on a public list, for someone outside its project (web ADEV-1334,
-    /// core ADEV-1335). **nil means the server did not say**, which is what the list collection
+    /// The board's own columns, for someone on the list who is outside its project (web ADEV-1624,
+    /// core ADEV-1630). **nil means the server did not say**, which is what the list collection
     /// always answers; `[]` means the board has none. Read through `BoardColumnStates`, where a held
     /// project wins.
     var boardStates: [ProjectCustomState]?

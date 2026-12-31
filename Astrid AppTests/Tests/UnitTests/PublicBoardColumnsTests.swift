@@ -73,23 +73,6 @@ final class PublicBoardColumnsTests: XCTestCase {
         XCTAssertNil(BoardColumnStates.of(projectId: "p9", projects: [], lists: [silent]))
     }
 
-    /// Only a public list on a board whose project is not held is read on opening.
-    func testADEV1349_onlyAnOutsidersPublicBoardIsReadOnOpening() {
-        let list = publicList(states: nil)
-        XCTAssertTrue(BoardColumnStates.comeFromTheList(list, projects: []))
-        XCTAssertFalse(BoardColumnStates.comeFromTheList(list, projects: [Project(id: "p9", name: "Dev")]))
-        var privateList = list
-        privateList.privacy = .PRIVATE
-        XCTAssertFalse(BoardColumnStates.comeFromTheList(privateList, projects: []))
-        XCTAssertFalse(BoardColumnStates.comeFromTheList(TaskList(id: "plain", name: "Plain", privacy: .PUBLIC), projects: []))
-    }
-
-    func testADEV1349_openingIsTheCoresPublicListCommand() throws {
-        let sent = try JSONSerialization.jsonObject(with: Data(CoreJSON.encode(PublicListCommands.open(listId: "pub")).utf8))
-        XCTAssertEqual((sent as? [String: Any])?["kind"] as? String, "publicList")
-        XCTAssertEqual((sent as? [String: Any])?["listId"] as? String, "pub")
-    }
-
     // MARK: The field
 
     /// Absent is not empty, and junk must not cost the list.

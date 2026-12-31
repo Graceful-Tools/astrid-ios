@@ -164,6 +164,45 @@ enum UITestAPI {
         }
     }
 
+    /// A list this run's user is on, in a project they are not in, with a column of its own.
+    struct NeighboursBoard {
+        let id: String
+        let name: String
+        let columnRole: String
+        let columnName: String
+    }
+
+    /// The run's second account names its board list, adds a column to the project and puts this run's
+    /// user on that one list (ADEV-1643). The user never holds the project, so the column can only
+    /// come from the list.
+    static func shareNeighboursBoard(tag: String) throws -> NeighboursBoard {
+        guard let neighbour = UITestSessionResource.neighbour, let board = neighbour.fixtures.lists.board,
+              let projectId = board.projectId, let email = UITestSessionResource.fixtures?.user?.email else {
+            throw UITestFailure("This run has no second account — scripts/lib/uitest-session.sh mints one")
+        }
+        let name = "Next door \(tag)", column = "Triage \(tag)"
+        let added = try send("POST", "/api/v1/projects/\(projectId)/statuses", body: ["name": column], as: neighbour.cookie)
+        guard let role = (added?["state"] as? [String: Any])?["role"] as? String else {
+            throw UITestFailure("The second account's project took no column")
+        }
+        guard try send("PUT", "/api/v1/lists/\(board.id)", body: ["name": name], as: neighbour.cookie) != nil else {
+            throw UITestFailure("The second account has no board list")
+        }
+        // Each test shares it; only the first has anybody to add.
+        let user = UITestSessionResource.fixtures?.user?.id
+        if try !lists(userId: user).contains(where: { $0.id == board.id }) {
+            _ = try send("POST", "/api/v1/lists/\(board.id)/members", body: ["email": email], as: neighbour.cookie)
+        }
+        guard let mine = try lists(userId: user).first(where: { $0.id == board.id }) else {
+            throw UITestFailure("The second account's list never reached this run's user")
+        }
+        let projects = try get("/api/v1/projects")?["projects"] as? [[String: Any]] ?? []
+        guard mine.memberRole == "member", !projects.contains(where: { $0["id"] as? String == projectId }) else {
+            throw UITestFailure("This run's user should be on that list only, not in its project")
+        }
+        return NeighboursBoard(id: board.id, name: name, columnRole: role, columnName: column)
+    }
+
     // MARK: - Transport
 
     /// Rename a task the way another of the account's apps would: the write names a client of
@@ -184,8 +223,9 @@ enum UITestAPI {
 
     private static func send(_ method: String, _ path: String,
                              body: [String: Any]? = nil,
-                             headers: [String: String] = [:]) throws -> [String: Any]? {
-        guard let cookie = UITestSessionResource.sessionCookie else {
+                             headers: [String: String] = [:],
+                             as account: String? = nil) throws -> [String: Any]? {
+        guard let cookie = account ?? UITestSessionResource.sessionCookie else {
             throw UITestFailure("UITestAPI needs a session — run `npm run test:ui`, which mints one")
         }
         guard let url = URL(string: UITestSessionResource.baseURL + path) else {

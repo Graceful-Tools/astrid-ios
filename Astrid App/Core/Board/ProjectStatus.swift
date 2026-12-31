@@ -51,7 +51,9 @@ struct ProjectCustomState: Codable, Equatable, Hashable {
 }
 
 /// Where this client learns a board's own columns (ADEV-1349). The server sends projects only to
-/// their members, so for anyone else a public list brings the columns itself (`TaskList.boardStates`).
+/// their members, so for anyone else the list brings the columns itself (`TaskList.boardStates`). The
+/// core reads them behind the commands that draw a list, then says `synced` with the list's id
+/// (ADEV-1643); nothing here asks for them.
 ///
 /// The board, the status menu and the row's pill get this from the core. This is the same lookup as
 /// its `board::custom_states_of`, for the two rules the app hands the columns to: a project's view
@@ -65,13 +67,6 @@ nonisolated enum BoardColumnStates {
             .filter { $0.projectId == projectId && $0.boardStates != nil }
             .max { ($0.updatedAt ?? .distantPast, $0.id) < ($1.updatedAt ?? .distantPast, $1.id) }?
             .boardStates
-    }
-
-    /// Must opening `list` read it on its own to learn its board's columns? Only a public list on a
-    /// board whose project is not held: the list collection never says.
-    static func comeFromTheList(_ list: TaskList, projects: [Project]) -> Bool {
-        guard list.privacy == .PUBLIC, let projectId = list.projectId else { return false }
-        return !projects.contains { $0.id == projectId }
     }
 }
 

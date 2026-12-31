@@ -1304,7 +1304,7 @@ struct MacRootView: View {
         }
         .onChange(of: selectedListId) { _, id in
             selectedTaskIds.removeAll()                        // close the detail panel when switching lists
-            if let id { _Concurrency.Task { await loadPublicListTasksIfNeeded(id); await listService.readBoardColumns(ofOpened: id) } }
+            if let id { _Concurrency.Task { await loadPublicListTasksIfNeeded(id) } }
             appModel.selectedListId = id                       // mirror selection for menu/shortcut commands
             // Refresh what is being viewed: one throttled delta pass (AITD-570). This used to be a
             // full-list fetch per click whose answer was thrown away.

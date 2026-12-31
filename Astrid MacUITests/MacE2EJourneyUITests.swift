@@ -277,13 +277,47 @@ final class MacE2EJourneyUITests: XCTestCase {
         XCTAssertEqual(closed, .completed, "a click outside the pop-out closes it")
     }
 
+    // MARK: - 10. A board next door
+
+    /// iOS's `test17` on the Mac (ADEV-1643): on one private list and not in its project, the board's
+    /// own column shows, and is still there offline after a sync and a restart.
+    @MainActor
+    func test10_ADEV1643_aListsBoardShowsItsProjectsOwnColumn() throws {
+        let board = try UITestAPI.shareNeighboursBoard(tag: tag)
+        let cache = ["-uiTestCacheName", "nextdoor-\(tag)"]
+
+        var app = try launchSignedIn(arguments: cache)
+        try openList(app, named: board.name)
+        try showBoardColumn(app, board, "opened for the first time")
+        app.terminate()
+
+        app = try launchSignedIn(arguments: cache)
+        try openList(app, named: fixtures.lists.main.name)
+        let title = "T-\(fixtures.runId)-synced-\(tag)"
+        try UITestAPI.createTask(titled: title, inList: fixtures.lists.main.id)
+        try waitForText(app, title, "a task only a sync brings", timeout: 90)
+        app.terminate()
+
+        app = try launchSignedIn(arguments: cache + ["-uiTestOffline"])
+        try openList(app, named: board.name)
+        try showBoardColumn(app, board, "after a sync and a restart")
+    }
+
+    @MainActor
+    private func showBoardColumn(_ app: XCUIApplication, _ board: UITestAPI.NeighboursBoard, _ when: String) throws {
+        app.menuBars.menuBarItems["View"].click()
+        app.menuItems["Board View"].click()
+        try waitForText(app, board.columnName, "the board's own column, \(when)")
+        attachScreenshot(app, "ADEV-1643 \(when)")
+    }
+
     // MARK: - Helpers
 
     /// Launch with this run's session and wait for the shell. Signed out WITH a session is the
     /// app failing to sign in — a failure, never a skip (AITD-525).
     @MainActor
-    private func launchSignedIn(selecting taskId: String? = nil) throws -> XCUIApplication {
-        let args = taskId.map { ["-uiTestSelectTask=\($0)"] } ?? []
+    private func launchSignedIn(selecting taskId: String? = nil, arguments: [String] = []) throws -> XCUIApplication {
+        let args = arguments + (taskId.map { ["-uiTestSelectTask=\($0)"] } ?? [])
         let app = MacUITestLaunch.makeApp(arguments: args, signedIn: true)
         app.launch()
         let myTasks = app.descendants(matching: .any).matching(identifier: "sidebar.myTasks").firstMatch
