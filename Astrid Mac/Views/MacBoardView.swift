@@ -425,9 +425,7 @@ struct MacBoardCard: View {
         // an undo step is the same click with less of a way back (AITD-372).
         MacUndoCoordinator.shared.record(MacUndo.completeStep(previous: [t.id: t.completed],
                                                              to: !t.completed))
-        AppActions.perform("Complete task") {
-            _ = try await TaskService.shared.completeTask(id: t.id, completed: !t.completed, task: t)
-        }
+        AppActions.toggleCompleted(t)
     }
 
     /// The card menu on a card inside a multi-selection acts on all of it (ADEV-749) — the same

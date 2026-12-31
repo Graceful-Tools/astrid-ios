@@ -578,9 +578,7 @@ struct MacTaskDetailView: View {
     private func setCompleted(_ value: Bool) {
         // Surface failures instead of swallowing them with `try?` — a silently failing completion
         // is indistinguishable from a dead checkbox (652edb22).
-        AppActions.perform("Complete task") {
-            _ = try await TaskService.shared.completeTask(id: task.id, completed: value, task: task)
-        }
+        _Concurrency.Task { await AppActions.setCompleted(task, value) }
     }
 
     /// Close as won't-do, or reopen with `nil` (AITD-496) — never a completion, so a repeating
@@ -631,9 +629,9 @@ struct MacTaskDetailView: View {
     // MARK: subtasks + comments
 
     private func toggleSubtask(_ st: Task) {
-        AppActions.perform("Complete subtask") {
-            defer { load() }
-            _ = try await taskService.completeTask(id: st.id, completed: !st.completed, task: st)
+        _Concurrency.Task {
+            await AppActions.setCompleted(st, !st.completed)
+            load()
         }
     }
 
