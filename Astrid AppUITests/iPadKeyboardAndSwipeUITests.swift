@@ -297,6 +297,13 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
     private func openInPicker(_ listId: String) throws {
         let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.\(listId)").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for the list in the picker")
+        // Over the keyboard the user card covers a row this far down, and took the tap (ADEV-1577).
+        let hide = app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'hide keyboard'")).firstMatch
+        if hide.exists {
+            hide.tap()
+            UITestLaunch.waitForDisappearance(app.keyboards.firstMatch)
+            Thread.sleep(forTimeInterval: 1)
+        }
         UITestLaunch.tapCenter(row)
     }
 
