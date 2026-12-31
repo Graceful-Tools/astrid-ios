@@ -12,15 +12,12 @@ private struct BoardSidebarSwipe: ViewModifier {
     @Environment(\.usesSplitLayout) private var usesSplitLayout
     @Environment(\.splitSidebarReveal) private var splitSidebarReveal
     @State private var origin = BoardSwipeOrigin()
-    /// Goes back to false when the system cancels a swipe too, which `onEnded` never hears of.
-    @GestureState private var swiping = false
 
     func body(content: Content) -> some View {
         let action = sidebarSwipeAction(isSplitLayout: usesSplitLayout, splitReveal: splitSidebarReveal,
                                         onOpenSidebar: onOpenSidebar)
         content.simultaneousGesture(
             DragGesture(minimumDistance: 20)
-                .updating($swiping) { _, swiping, _ in swiping = true }
                 .onChanged { origin.note(start: $0.startLocation, atFirstColumn: atFirstColumn) }
                 .onEnded { value in
                     origin.note(start: value.startLocation, atFirstColumn: atFirstColumn)
@@ -38,11 +35,6 @@ private struct BoardSidebarSwipe: ViewModifier {
                     }
                 }
         )
-        // A cancelled swipe left its start behind, so the next one from the same spot was taken for
-        // it and did not open the sidebar (ADEV-1577).
-        .onChange(of: swiping) { _, swiping in
-            if !swiping { origin = BoardSwipeOrigin() }
-        }
     }
 }
 

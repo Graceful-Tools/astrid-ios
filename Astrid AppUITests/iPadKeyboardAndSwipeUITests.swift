@@ -511,7 +511,11 @@ final class iPadKeyboardAndSwipeUITests: XCTestCase {
         let inbox = app.staticTexts["Ideas/Inbox"].firstMatch
         let waiting = app.staticTexts["Waiting"].firstMatch
         attach("ADEV-1145 portrait board")
+        // The board can open on either of the two. From Inbox, every swipe below was one column out
+        // and the last turned the board instead of opening the drawer (ADEV-1577).
+        if waiting.frame.minX < 0 { swipe(from: width * 0.15, to: width * 0.5) }
         let columnX = waiting.frame.minX
+        XCTAssertGreaterThanOrEqual(columnX, 0, "the board is not at its first column")
 
         swipe(from: width * 0.5, to: width * 0.1)
         attach("ADEV-1145 portrait board turned")
