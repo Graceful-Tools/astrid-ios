@@ -75,6 +75,53 @@ final class RejectedSessionSyncTests: XCTestCase {
         XCTAssertEqual(after.map(\.id), [])
     }
 
+    // MARK: ADEV-1654 — somebody with no tasks of their own
+
+    /// A new collaborator: the only task on the shared list is another person's, assigned to
+    /// nobody. A full sync took that for a mixed-up account and emptied the app.
+    func testADEV1654_aFullSyncKeepsASharedListWhoseTasksAreAllOtherPeoples() async throws {
+        let server = try await OneAnswerServer(
+            status: "200 OK",
+            body: #"{"lists":[{"id":"team","name":"Team","ownerId":"lou"}],"#
+                + #""tasks":[{"id":"t1","title":"Lou's","creatorId":"lou","listIds":["team"],"#
+                + #""priority":0,"completed":false}],"projects":[],"deletedIds":[],"#
+                + #""serverTime":"2026-12-31T00:00:00.000Z"}"#)
+        defer { server.stop() }
+        let me = User(id: "me", email: "me@example.com", name: "Me", image: nil)
+        var team = TaskList(id: "team", name: "Team", ownerId: "lou")
+        team.listMembers = [ListMember(id: "m1", listId: "team", userId: "me", role: "member")]
+        let task = Task(id: "t1", title: "Lou's", creatorId: "lou", listIds: ["team"])
+        var seed = CoreCommand(kind: "seedCache")
+        seed.set("currentUser", me)
+        seed.set("lists", [team])
+        seed.set("tasks", [task])
+
+        // The screens read the app's own core; the pass runs on one that can reach the server.
+        let screens = AppCore.shared.session
+        try await screens.run(seed)
+        let core = try CoreSession(cachePath: ":memory:", baseURL: server.baseURL,
+                                   credentials: SignedInCredentials(), background: false)
+        try await core.run(seed)
+        let previous = AuthManager.shared.currentUser
+        AuthManager.shared.currentUser = me
+
+        let sync = SyncManager(core: core, recheckSession: {})
+        try await sync.performFullSync()
+        let tasks = TaskService.shared.tasks.map(\.id)
+        let lists = ListService.shared.lists.map(\.id)
+        let completed = sync.hasCompletedInitialSync
+
+        AuthManager.shared.currentUser = previous
+        try await screens.run(CoreCommand(kind: "clearCache"))
+        TaskService.shared.clearCache()
+        ListService.shared.clearCache()
+
+        XCTAssertNotNil(sync.lastSyncDate, "precondition: the pass fetched something")
+        XCTAssertTrue(tasks.contains("t1"), "another person's task on a shared list is theirs to see")
+        XCTAssertTrue(lists.contains("team"))
+        XCTAssertTrue(completed, "nor is the app sent back to loading")
+    }
+
     // MARK: ADEV-1336 — refused where nobody asked
 
     /// The core's own loops, against a server that refuses the session, say so without a refresh.

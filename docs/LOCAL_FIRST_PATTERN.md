@@ -114,8 +114,8 @@ wrong one is invisible until a user sees stale data.
 |---|---|
 | what it is | the core's cache, read into `[String: Task]` / `[TaskList]` for the views to bind to |
 | filled by | `reload` after every core change (`CoreChange.task` / `.list` / `.synced` / `.delivered`) and every write the service makes. `AppCore.audiences(for:)` decides which services hear a change: a delivered write names the rows it touched, so only those rows are read again (AITD-454). Only a change the core cannot describe reaches every service |
-| cleared by | sign-out (the core wipes its cache; the services clear theirs), and a failed data-isolation check in `SyncManager`, which also runs the core's `clearCache` so the next read cannot bring the rows straight back |
-| NOT cleared by | switching lists, backgrounding, or a sync pass |
+| cleared by | sign-out (the core wipes its cache; the services clear theirs), and somebody else signing in after an expired session: the core compares who it is told is here with whose cache it holds (ADEV-1260) |
+| NOT cleared by | switching lists, backgrounding, or a sync pass. A pass used to empty the app when no task was created by or assigned to the person, which is every new collaborator (ADEV-1654) |
 
 What a pass forgets, and what it keeps, is decided in the core — see "Reads and merges" above.
 The Swift arrays never prune on their own; a row leaves them when it leaves the core's cache.
