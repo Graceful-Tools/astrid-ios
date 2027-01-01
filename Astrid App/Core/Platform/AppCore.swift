@@ -276,6 +276,8 @@ final class AppCore: ObservableObject {
             if live {
                 // What happened while the stream was down reached no one: one pass catches up.
                 _Concurrency.Task { _ = try? await session.run(CoreCommand(kind: "sync")) }
+                // And the inbox: what was read elsewhere comes off this device's lock screen.
+                _Concurrency.Task { await NotificationsModel.shared.load() }
                 ChatService.shared.streamDidReconnect()
             } else {
                 // Nobody will say a reply finished while nothing is listening.

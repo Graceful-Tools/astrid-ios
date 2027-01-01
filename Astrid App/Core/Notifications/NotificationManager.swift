@@ -294,7 +294,17 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         // Handle the Complete / Snooze notification actions (previously ignored — the reminder's
         // action buttons did nothing on iOS OR Mac). Task 32c6f756. Falls through to open on tap.
         let taskIdForAction = userInfo["taskId"] as? String
-        switch ReminderAction.route(actionIdentifier: response.actionIdentifier) {
+        let action = ReminderAction.route(actionIdentifier: response.actionIdentifier)
+
+        // Tapped or dismissed, a "waiting on you" notification is read, here and on every other
+        // device; a tap opens the task itself, not the reminder card (ADEV-793, ADEV-1698).
+        if case .openTask(let taskId) = NotificationTapRoute.route(userInfo: userInfo) {
+            if action == .open { TaskOpening.open(taskId: taskId) }
+            await NotificationsModel.shared.markRead(taskId: taskId)
+            return
+        }
+
+        switch action {
         case .complete:
             if let id = taskIdForAction {
                 do { _ = try await TaskService.shared.completeTask(id: id, completed: true) } catch {
@@ -311,14 +321,10 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                 }
             }
             return
+        case .dismiss:
+            return
         case .open:
             break   // tap on the body → open the task (handled below)
-        }
-
-        // A "waiting on you" notification opens the task itself, not the reminder card (ADEV-793).
-        if case .openTask(let taskId) = NotificationTapRoute.route(userInfo: userInfo) {
-            TaskOpening.open(taskId: taskId)
-            return
         }
 
         // Extract task ID for deep linking
@@ -363,7 +369,8 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 /// Maps a notification `actionIdentifier` to what the app should do. Shared by iOS + Mac so the
 /// Complete / Snooze buttons behave identically (Task 32c6f756).
 enum ReminderAction: Equatable {
-    case complete, snooze, open
+    /// `dismiss`: swiped away or closed, which the OS reports for a category that asks.
+    case complete, snooze, dismiss, open
 
     static let snoozeMinutes = 60
 
@@ -371,6 +378,7 @@ enum ReminderAction: Equatable {
         switch actionIdentifier {
         case "COMPLETE_ACTION": return .complete
         case "SNOOZE_ACTION":   return .snooze
+        case UNNotificationDismissActionIdentifier: return .dismiss
         default:                return .open   // default/tap action + anything unrecognized
         }
     }
@@ -400,7 +408,7 @@ extension NotificationManager {
             options: .customDismissAction
         )
 
-        center.setNotificationCategories([taskReminderCategory])
+        center.setNotificationCategories([taskReminderCategory, WaitingOnYouNotifier.category])
         AppLog.debug("✅ Registered notification categories")
     }
 }

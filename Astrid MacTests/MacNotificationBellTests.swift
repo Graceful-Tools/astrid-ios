@@ -31,7 +31,8 @@ final class MacNotificationBellTests: XCTestCase {
                               taskTitle: "A title long enough that it has to end in an ellipsis on one line",
                               taskIdentifier: "AST-9", isRead: true, createdAt: "2026-09-07T11:00:00Z"),
         ])
-        let model = NotificationsModel(source: .init(cached: { inbox }, refresh: { inbox }, markAllRead: { inbox }))
+        let model = NotificationsModel(source: .init(cached: { inbox }, refresh: { inbox }, markAllRead: { inbox },
+                                                     markTaskRead: { _ in inbox }))
         await model.load()
 
         try attach(SidebarBrandHeader(primary: Theme.textPrimary, muted: Theme.textMuted, isSearchActive: false,

@@ -78,4 +78,55 @@ final class WaitingOnYouNotifierTests: XCTestCase {
         XCTAssertEqual(NotificationTapRoute.route(userInfo: ["taskId": "a", "type": "task_reminder"]),
                        .reminder("a"))
     }
+
+    // MARK: - ADEV-1698: one notification with the task's bell row
+
+    private func row(_ taskId: String = "a", read: Bool, minutesAfter: Double = 0) -> InboxNotification {
+        InboxNotification(id: UUID().uuidString, kind: "assigned", title: "Claude is waiting on you",
+                          body: "\"Which city?\" in Title a", taskId: taskId, taskTitle: "Title a", taskIdentifier: nil,
+                          isRead: read,
+                          createdAt: handedBackAt.addingTimeInterval(minutesAfter * 60).ISO8601Format())
+    }
+
+    private func isRead(_ rows: [InboxNotification]) -> Bool {
+        let item = WaitingOnYouNotifier.waiting(in: [task("a")], viewerId: "me")[0]
+        return WaitingOnYouNotifier.isRead(userInfo: WaitingOnYouNotifier.content(for: item).userInfo,
+                                           in: NotificationInbox(notifications: rows))
+    }
+
+    func testADEV1698_itSaysWhatItsBellRowSays() {
+        let item = WaitingOnYouNotifier.waiting(in: [task("a")], viewerId: "me")[0]
+        let content = WaitingOnYouNotifier.content(for: item, row: row(read: false))
+        XCTAssertEqual(content.title, "Claude is waiting on you")
+        XCTAssertEqual(content.subtitle, "")
+        XCTAssertEqual(content.body, "\"Which city?\" in Title a")
+    }
+
+    func testADEV1698_readElsewhereTakesItDown() {
+        XCTAssertTrue(isRead([row(read: true)]))
+        XCTAssertFalse(isRead([row(read: false)]))
+        XCTAssertFalse(isRead([row(read: false, minutesAfter: 5), row(read: true)]), "something newer is unread")
+        XCTAssertFalse(isRead([row("b", read: true)]), "another task")
+        XCTAssertFalse(isRead([]), "the inbox says nothing about it")
+    }
+
+    /// A second question, and the inbox still holds only the first one's row, read last week.
+    func testADEV1698_anOldReadRowDoesNotTakeDownANewQuestion() {
+        XCTAssertFalse(isRead([row(read: true, minutesAfter: -60)]))
+    }
+
+    func testADEV1698_aDueReminderIsNeverTakenDown() {
+        let reminder: [AnyHashable: Any] = ["taskId": "a", "type": "task_reminder",
+                                            "since": handedBackAt.timeIntervalSince1970]
+        XCTAssertFalse(WaitingOnYouNotifier.isRead(userInfo: reminder,
+                                                   in: NotificationInbox(notifications: [row(read: true)])))
+    }
+
+    func testADEV1698_theOSReportsItsDismissal() {
+        let item = WaitingOnYouNotifier.waiting(in: [task("a")], viewerId: "me")[0]
+        XCTAssertEqual(WaitingOnYouNotifier.content(for: item).categoryIdentifier,
+                       WaitingOnYouNotifier.category.identifier)
+        XCTAssertTrue(WaitingOnYouNotifier.category.options.contains(.customDismissAction))
+        XCTAssertEqual(ReminderAction.route(actionIdentifier: UNNotificationDismissActionIdentifier), .dismiss)
+    }
 }
