@@ -144,15 +144,6 @@ final class BoardFollowsListViewTests: XCTestCase {
         XCTAssertTrue(ListViewFilters.hidesTasks(MyTasksPreferences(filterCompletion: "incomplete")))
     }
 
-    /// VoiceOver hears "Filtered" (core key `filter.button.active`) only while a filter is on.
-    func testADEV740_filteredAccessibilityValue() {
-        XCTAssertEqual(ListViewFilters.accessibilityValue(filtered: true),
-                       NSLocalizedString("filter.button.active", comment: ""))
-        XCTAssertNotEqual(ListViewFilters.accessibilityValue(filtered: true), "filter.button.active",
-                          "the key is in Localizable.strings")
-        XCTAssertEqual(ListViewFilters.accessibilityValue(filtered: false), "")
-    }
-
     func testADEV702_inListsOffersOtherRealListsAndLabelsByName() {
         var label = TaskList(id: "label", name: "urgent"); label.listType = "label"
         var status = TaskList(id: "status", name: "Doing"); status.listType = "status"

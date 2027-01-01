@@ -16,11 +16,11 @@ enum ListDefaultView {
 
     /// What the existing clear control does on this list.
     enum ClearAction: Equatable {
+        /// What the "Filtered" line's Clear does (ADEV-1708): the core turns the filters off or goes
+        /// back to the list's default, and the sort stays.
+        case clearFilters
         /// Delete my own view so I follow the list's default (`returnToListDefaultView`).
         case returnToDefault
-        /// Today's clearing: write "no sort, no filters" as my view. A server older than the
-        /// default (it never says `followsDefaultView`), and My Tasks, which has no list row.
-        case clearFilters
     }
 
     /// Is `list` a real list row, not My Tasks or another synthesised id?
@@ -35,7 +35,12 @@ enum ListDefaultView {
         return ListPermissions.canSetDefaultView(list, userId: userId)
     }
 
-    static func clearAction(for list: TaskList) -> ClearAction {
-        hasListRow(list) && list.followsDefaultView != nil ? .returnToDefault : .clearFilters
+    /// Nil when there is nothing to clear. With no filter on, the control is still the way back to
+    /// the default for somebody whose own view is "no filters", unless they chose a sort: going back
+    /// deletes it, and Clear keeps the sort.
+    static func clearAction(for list: TaskList, line: FilteredLine?) -> ClearAction? {
+        if let line { return line.clear == nil ? nil : .clearFilters }
+        let hasOwnSort = ![nil, "", SortFilterField.sortBy.off].contains(list.sortBy)
+        return hasListRow(list) && list.followsDefaultView == false && !hasOwnSort ? .returnToDefault : nil
     }
 }

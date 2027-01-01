@@ -92,7 +92,7 @@ struct MacListSortFiltersContent: View {
 
             HStack {
                 Button(NSLocalizedString("mac.clear_filters", comment: "")) { clearFilters() }
-                    .disabled(!canClear)
+                    .disabled(clearAction == nil)
                 // The one new control of the list's shared default view (ADEV-698): shown only
                 // to whom core allows, and not while already looking at the default.
                 if ListDefaultView.offersMakeDefault(currentList, userId: AuthManager.shared.userId) {
@@ -118,22 +118,23 @@ struct MacListSortFiltersContent: View {
 
     /// Clear is offered with something to clear — or, on a list with a default, while the person
     /// has a view of their own to leave.
-    private var canClear: Bool {
-        ListViewFilters.hidesTasksInList(view)
-            || (ListDefaultView.clearAction(for: currentList) == .returnToDefault
-                && currentList.followsDefaultView == false)
+    private var clearAction: ListDefaultView.ClearAction? {
+        ListDefaultView.clearAction(for: currentList, line: FilteredLineRule.list(
+            currentList, live: view, onBoard: false, lists: [], projects: []))
     }
 
     private func clearFilters() {
-        switch ListDefaultView.clearAction(for: currentList) {
+        switch clearAction {
+        case nil:
+            break
         case .returnToDefault:
             AppActions.perform("Return to list default view") {
                 _ = try await ListService.shared.returnToListDefaultView(listId: list.id)
             }
         case .clearFilters:
-            // Clears every row the sheet draws — leaving repeating and assigned-by behind made
-            // "Clear filters" a half-truth (task 70d849f8). The sort hides nothing, so it stays.
-            editor.write(ListSortFilterChoices.clearing(rows, keepingSort: true), listId: list.id)
+            // As the "Filtered" line's Clear (ADEV-1708): every filter (task 70d849f8), not the
+            // sort, which hides nothing.
+            editor.clearFilters(listId: list.id)
         }
     }
 

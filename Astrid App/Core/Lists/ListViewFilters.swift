@@ -3,8 +3,9 @@
 //  and the board (ADEV-702).
 //
 //  Since core ADEV-695 (CONTRACTS D76) the board follows the opened list's filters, so a board
-//  with hidden cards would otherwise look complete. The header's settings button tells VoiceOver
-//  in both modes; it looks the same either way (ADEV-1165). The board ignores the completion filter (Done and its window decide), so
+//  with hidden cards would otherwise look complete. The "Filtered" line under the header says so, to
+//  VoiceOver too (`FilteredLineRule`, ADEV-1708); the header's buttons look and read the same either
+//  way (ADEV-1165). The board ignores the completion filter (Done and its window decide), so
 //  `hidesTasksOnBoard` leaves it out; the list view counts it.
 
 import Foundation
@@ -41,12 +42,6 @@ enum ListViewFilters {
     /// nor tint it: "hide completed" counts only on the list, so either changed with the view.
     /// `check:contracts` (`settings-gear-one-colour`) holds the colour.
     static let settingsSymbol = "gearshape"
-
-    /// The header button's accessibility value: "Filtered" (core key `filter.button.active`, as
-    /// Windows ADEV-704 and Android ADEV-739 say it) while filters are on, nothing otherwise.
-    static func accessibilityValue(filtered: Bool) -> String {
-        filtered ? NSLocalizedString("filter.button.active", comment: "Header filter button is narrowing the view") : ""
-    }
 
     /// One "in lists" choice that names a list: the card must also be in it (core D76).
     struct InListChoice: Identifiable, Equatable {

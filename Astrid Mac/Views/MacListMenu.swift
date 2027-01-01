@@ -92,30 +92,24 @@ struct MacListSettingsButton: View {
     /// same popover from elsewhere.
     @Binding var isPresented: Bool
     var initialTab: MacListSettingsWindow.Tab = .sortFilters
-    /// Whether the list is drawn as a board, which ignores the completion filter (ADEV-702).
-    var onBoard = false
     var onDelete: (TaskList) -> Void = { _ in }
-    @ObservedObject private var listService = ListService.shared
 
     /// A gear, the Mac's settings glyph (AITD-522). It was `slider.horizontal.3`, which beside
     /// the filter button read as a second filter.
     /// Filters that hide tasks (ADEV-702) change neither glyph nor colour, as on iOS (ADEV-1165);
-    /// VoiceOver says "Filtered".
+    /// the "Filtered" line says they are on (ADEV-1708).
     static let symbol = ListViewFilters.settingsSymbol
 
     /// A plain button, not a `Menu` (AITD-553).
     static let isMenu = false
 
     var body: some View {
-        let current = listService.lists.first { $0.id == list.id } ?? list
-        let filtered = ListViewFilters.hidesTasks(current, onBoard: onBoard)
         Button { isPresented.toggle() } label: {
             Label(NSLocalizedString("lists.list_settings", comment: ""), systemImage: Self.symbol)
                 .foregroundStyle(.primary)
         }
         .help(NSLocalizedString("lists.list_settings", comment: ""))
         .accessibilityIdentifier("board.listSettings")
-        .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
         // A popover, so a click outside closes it (AITD-553) — the sheet it was needed Done.
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             MacListSettingsWindow(list: list, initialTab: initialTab, onDelete: onDelete)

@@ -8,25 +8,18 @@
 #if os(macOS)
 import SwiftUI
 
-/// The title bar's filter button: the glyph fills while filters hide tasks, as My Tasks' does.
+/// The title bar's filter button. It looks the same whether or not filters hide tasks, as My Tasks'
+/// does: the "Filtered" line says so (ADEV-1708).
 struct MacProjectFilterButton: View {
     let projectId: String
-    /// Whether the board is drawn, where completion does not count.
-    let onBoard: Bool
 
-    @StateObject private var rows = ProjectBoardRowsService.shared
     @State private var showing = false
 
     var body: some View {
-        let filtered = ListViewFilters.hidesTasks(
-            rows.savedView(projectId: projectId, sortBy: rows.sortBy(projectId: projectId)), onBoard: onBoard)
         Button { showing = true } label: {
-            Label(NSLocalizedString("actions.filter", comment: ""),
-                  systemImage: filtered ? "line.3.horizontal.decrease.circle.fill"
-                                        : "line.3.horizontal.decrease.circle")
+            Label(NSLocalizedString("actions.filter", comment: ""), systemImage: "line.3.horizontal.decrease.circle")
         }
         .help(NSLocalizedString("mac.filter_tasks", comment: ""))
-        .accessibilityValue(ListViewFilters.accessibilityValue(filtered: filtered))
         .accessibilityIdentifier("projectView.filter")
         .popover(isPresented: $showing, arrowEdge: .bottom) { MacProjectSortFilters(projectId: projectId) }
     }
@@ -64,7 +57,7 @@ struct MacProjectSortFilters: View {
             HStack {
                 // Clears the filters, not the sort, as a list's Clear does here.
                 Button(NSLocalizedString("mac.clear_filters", comment: "")) {
-                    _Concurrency.Task { await rows.clearFilters(projectId: projectId, keepingSort: true) }
+                    _Concurrency.Task { await rows.clearFilters(projectId: projectId) }
                 }
                 .disabled(!isFiltered)
                 .accessibilityIdentifier("projectSortFilters.clear")
