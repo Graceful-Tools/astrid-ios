@@ -29,3 +29,15 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 echo "✓ ci-scripts: entitlements paths are absolute"
+
+# ADEV-1718: Xcode Cloud runs the Mac unit tests inside the sandbox of AstridMacCI.entitlements,
+# while `npm run test:mac` runs them with the sandbox off. TestSupport/LoopbackServer.swift listens
+# on 127.0.0.1, which the sandbox refuses without network.server, so every Mac run from 1904 to
+# 1922 read Failed while the local gates passed.
+entitlements=ci_scripts/AstridMacCI.entitlements
+if grep -rqs 'NWListener' TestSupport "Astrid MacTests" \
+  && [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.network.server' "$entitlements" 2>/dev/null)" != "true" ]; then
+  echo "✗ a Mac test opens a local server, and $entitlements does not allow one (com.apple.security.network.server)"
+  exit 1
+fi
+echo "✓ ci-scripts: the Mac tests may open the local servers they use"
