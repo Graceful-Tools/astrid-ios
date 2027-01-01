@@ -30,6 +30,8 @@ class CommentService: ObservableObject {
     /// When each task's comments were last asked of the server, so opening a task twice in a
     /// minute does not fetch twice.
     private var lastFetchTime: [String: Date] = [:]
+    /// Tasks whose thread is on screen, once for each view showing it.
+    private var openThreads: [String] = []
     /// Temp comment ids the views may still hold, and the real ids they became.
     private var tempCommentIdMapping: [String: String] = [:]
 
@@ -94,6 +96,22 @@ class CommentService: ObservableObject {
             try? await core.run(CoreCommand(kind: "refreshComments", taskId: taskId))
             await read(taskId: taskId)
         }
+    }
+
+    /// Know that `taskId`'s thread is on screen. Runs until it is cancelled, as a view's `.task`.
+    func keepOpen(taskId: String) async {
+        openThreads.append(taskId)
+        defer { openThreads.firstIndex(of: taskId).map { _ = openThreads.remove(at: $0) } }
+        while !_Concurrency.Task.isCancelled {
+            try? await _Concurrency.Task.sleep(for: .seconds(3600))
+        }
+    }
+
+    /// The server no longer has everything this device missed (ADEV-1676): fetch the threads on
+    /// screen now, and any other when it is next opened, however recently it was asked for.
+    func rereadFromServer() {
+        lastFetchTime = [:]
+        for taskId in Set(openThreads) { backgroundRefresh(taskId: taskId) }
     }
 
     /// The core says a task's comments moved: read back the ones a view is showing.

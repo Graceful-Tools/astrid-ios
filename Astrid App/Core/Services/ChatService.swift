@@ -257,6 +257,15 @@ class ChatService: ObservableObject {
     /// The live stream is back: whatever moved meanwhile told no one.
     func streamDidReconnect() { refreshOpenComputers() }
 
+    /// The server no longer has everything this device missed (ADEV-1676): fetch the conversations
+    /// on screen now, and any other when it is next opened, however recently it was asked for.
+    func rereadFromServer() {
+        lastFetchTime = [:]
+        for channelId in Set(openChannels) {
+            _Concurrency.Task { _ = try? await self.refreshMessagesFromServer(channelId: channelId) }
+        }
+    }
+
     /// The live stream dropped: nobody will say a reply finished while nothing is listening.
     func streamDidDrop() { typingAgent = [:] }
 

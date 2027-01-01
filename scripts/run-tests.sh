@@ -281,6 +281,7 @@ if [[ "$RUN_UI_TESTS" == "true" ]]; then
     # ParityTourUITests is a screenshot tool, not a test: it runs on its own -only-testing
     # invocation (see its header) and would only add a skip here (AITD-525).
     # UIKitMotionMeasurementUITests is a measuring tool: 3.5 minutes that gate nothing (ADEV-1577).
+    # LiveConnectionReturnUITests leaves the app for 27 minutes in all (ADEV-1676).
     # Serial, not parallel clones: every clone of one run signs in to the SAME account, so two
     # of them ticked "the first open row" at once and testCompleteTask failed on a row its
     # neighbour had already completed (AITD-525). The account is per RUN since AITD-527, not
@@ -292,6 +293,7 @@ if [[ "$RUN_UI_TESTS" == "true" ]]; then
         -skip-testing:"Astrid AppUITests/MonkeyUITests" \
         -skip-testing:"Astrid AppUITests/ParityTourUITests" \
         -skip-testing:"Astrid AppUITests/UIKitMotionMeasurementUITests" \
+        -skip-testing:"Astrid AppUITests/LiveConnectionReturnUITests" \
         -parallel-testing-enabled NO
     UI_EXIT=$?
     set -e

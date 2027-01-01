@@ -124,7 +124,7 @@ struct MacAuthGateView: View {
         // next line. Both used to run, so every launch with a stored session pulled all lists and
         // all tasks twice and hit GitHub twice. Whoever gets here first owns the startup.
         guard MacSessionStart.claim() else { return }
-        AppCore.shared.networkRestored()                 // queued writes and live updates, now
+        AppCore.shared.signInConfirmed()                 // queued writes and live updates, now
 
         // Full task+list sync via the SHARED SyncManager (same path as iOS): fetches every list
         // and every task (paginated) into the global stores; astrid-core keeps them fresh after.
