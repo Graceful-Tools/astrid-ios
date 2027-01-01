@@ -52,8 +52,13 @@ final class WebKeyboardCheckUITests: XCTestCase {
     func testADEV984_listQuickAdd() throws {
         let taskTitle = try openTask().title
         let app = try open("/lists/\(fixtures.lists.main.id)", waitingFor: taskTitle)
-        let field = try input(app, where: "elementType == %d", XCUIElement.ElementType.textView.rawValue,
-                              named: "the list's quick add")
+        // By its placeholder: an iPad's first text view is the messages panel's, and this passed by
+        // typing there while the add bar was under the keys (ADEV-1672).
+        let field = UITestLaunch.webQuickAddField(app)
+        guard field.waitForExistence(timeout: 10) else {
+            attach(app, "the list's quick add not found")
+            throw UITestFailure("Could not find the list's quick add")
+        }
         try check(app, named: "list quick add", tap: { UITestLaunch.tapCenter(field) }) {
             XCTAssertTrue(self.onScreen(app, app.webViews.staticTexts[self.fixtures.lists.main.name].firstMatch)
                           || app.webViews.staticTexts[taskTitle].exists,
@@ -172,7 +177,9 @@ final class WebKeyboardCheckUITests: XCTestCase {
             attach(app, "no web view")
             throw UITestFailure("The keyboard check's web view did not appear — is this a Debug build?")
         }
-        guard app.webViews.staticTexts[text].firstMatch.waitForExistence(timeout: 30) else {
+        // Of any type: a board card is neither a text nor a button to WebKit (ADEV-1235, ADEV-1672).
+        guard UITestLaunch.webElements(app, NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            .waitForExistence(timeout: 30) else {
             attach(app, "page did not load")
             // The app writes why a page did not load into its URL line (a failed load, an HTTP
             // error, a blocked navigation), so the failure names the cause.
