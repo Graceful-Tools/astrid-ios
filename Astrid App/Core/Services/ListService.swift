@@ -290,11 +290,24 @@ class ListService: ObservableObject {
         try await runListCommand(CoreCommand(kind: "setListDefaultView", ["listId": .value(listId)]))
     }
 
-    /// Drop my own view and follow the list's default again — the clear control on a list whose
-    /// server knows about defaults (`ListDefaultView.clearAction`). Any member. Journaled.
+    /// Drop my own view and follow the list's default again — the clear control while no filter is
+    /// on but my view is my own (`ListDefaultView.clearAction`). Any member. Journaled.
     @discardableResult
     func returnToListDefaultView(listId: String) async throws -> TaskList {
         try await runListCommand(CoreCommand(kind: "returnToListDefaultView", ["listId": .value(listId)]))
+    }
+
+    /// Take a list's filters off, as its "Filtered" line says to (ADEV-1708): the core turns them
+    /// off or returns to the list's default, keeps the sort, and takes them out of the cache at once,
+    /// offline too. `onBoard` leaves the completion filter, which a board does not apply. Journaled.
+    @discardableResult
+    func clearFilters(listId: String, onBoard: Bool = false) async throws -> TaskList? {
+        try await core.run(CoreCommand(kind: "clearFilters", [
+            "listId": .value(listId), "view": .value(onBoard ? "board" : "list"),
+        ]))
+        await reload()
+        LocalMutation.note()
+        return listsById[listId]
     }
 
     /// Move ADEV-969's device-kept board-state filters up to their lists, once each (ADEV-993).

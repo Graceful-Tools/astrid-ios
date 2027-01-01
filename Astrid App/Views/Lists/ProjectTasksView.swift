@@ -50,7 +50,12 @@ struct ProjectTasksView: View {
             let touch = touchScope(view)
             content(view, touch: touch)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .top) { header }
+                .safeAreaInset(edge: .top) {
+                    VStack(spacing: .zero) {
+                        header
+                        filteredLine
+                    }
+                }
                 // List view's composer (ADEV-765); the board adds from each column's footer. The
                 // selection bar takes the place of either (ADEV-1439).
                 .safeAreaInset(edge: .bottom) {
@@ -156,8 +161,21 @@ struct ProjectTasksView: View {
         }
     }
 
-    /// Opens the project's Sort & Filters (ADEV-1440). It says "Filtered" to VoiceOver while filters
-    /// hide tasks, and looks the same either way, as a list's settings button does (ADEV-1165).
+    /// Which filters are on, under the header, as a list's (ADEV-1708).
+    @ViewBuilder
+    private var filteredLine: some View {
+        let onBoard = viewSegment == .board
+        if let line = FilteredLineRule.project(projectId, view: savedView, onBoard: onBoard,
+                                               lists: listService.lists, projects: projectService.projects) {
+            FilteredLineBar(line: line, onOpen: { showingSortFilters = true }) {
+                _Concurrency.Task { await boardRows.clearFilters(projectId: projectId, onBoard: onBoard) }
+            }
+            .underSurfaceHeader()
+        }
+    }
+
+    /// Opens the project's Sort & Filters (ADEV-1440). It looks the same whether or not filters hide
+    /// tasks, as a list's settings button does (ADEV-1165).
     private var sortFiltersButton: some View {
         Button {
             showingSortFilters = true
@@ -169,8 +187,6 @@ struct ProjectTasksView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(NSLocalizedString("lists.sort_and_filters", comment: ""))
-        .accessibilityValue(ListViewFilters.accessibilityValue(
-            filtered: ListViewFilters.hidesTasks(savedView, onBoard: viewSegment == .board)))
         .accessibilityIdentifier("projectView.sort")
         .sheet(isPresented: $showingSortFilters) { ProjectSortFiltersSheet(projectId: projectId) }
     }

@@ -164,7 +164,11 @@ struct ListSortFiltersTab: View {
     }
 
     private func clearFilters() {
-        switch ListDefaultView.clearAction(for: currentList) {
+        let line = FilteredLineRule.list(currentList, live: editor.view(of: currentList), onBoard: false,
+                                         lists: [], projects: [])
+        switch ListDefaultView.clearAction(for: currentList, line: line) {
+        case nil:
+            break
         case .returnToDefault:
             _Concurrency.Task {
                 do {
@@ -175,8 +179,8 @@ struct ListSortFiltersTab: View {
                 }
             }
         case .clearFilters:
-            // Every row, Board State included; favorite is not one, so it stays.
-            editor.write(ListSortFilterChoices.clearing(rows, keepingSort: false), listId: list.id, saved: onUpdate)
+            // As the "Filtered" line's Clear (ADEV-1708): every filter, not the sort.
+            editor.clearFilters(listId: list.id, saved: onUpdate)
         }
     }
 

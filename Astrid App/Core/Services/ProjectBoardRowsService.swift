@@ -181,15 +181,15 @@ final class ProjectBoardRowsService: ObservableObject {
         await saveView([field: off ? nil : value], projectId: projectId)
     }
 
-    /// Clear every filter in one write, one this build has no name for included, and the sort unless
-    /// `keepingSort`.
-    func clearFilters(projectId: String, keepingSort: Bool) async {
-        let saved = (views[projectId]?.fields.keys).map(Array.init) ?? []
-        var patch: SortFilterPatch = [:]
-        for field in SortFilterField.onAList + saved.filter(\.isFilter) where !(keepingSort && field == .sortBy) {
-            patch.updateValue(nil, forKey: field)
-        }
-        await saveView(patch, projectId: projectId)
+    /// Clear the filters in one write, as the project's "Filtered" line says to (ADEV-1708): the sort
+    /// stays, and `onBoard` leaves the completion filter, which a board does not apply.
+    func clearFilters(projectId: String, onBoard: Bool = false) async {
+        let view = savedView(projectId: projectId, sortBy: sortBy(projectId: projectId))
+        // No names are drawn from this answer, so no lists are handed over.
+        guard let clear = FilteredLineRule.project(projectId, view: view, onBoard: onBoard,
+                                                   lists: [], projects: [])?.clear else { return }
+        let patch = clear.action.patch.map { field, value in (field, value == field.off ? nil : value) }
+        await saveView(SortFilterPatch(uniqueKeysWithValues: patch), projectId: projectId)
     }
 
     /// Read the rows. Failure leaves what was there.

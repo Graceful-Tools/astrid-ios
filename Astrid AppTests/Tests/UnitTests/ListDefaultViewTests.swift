@@ -49,16 +49,32 @@ final class ListDefaultViewTests: XCTestCase {
 
     // MARK: - The clear control
 
-    func testADEV698_clearReturnsToTheDefaultWhenTheServerKnowsDefaults() {
-        XCTAssertEqual(ListDefaultView.clearAction(for: list(follows: false)), .returnToDefault)
-        XCTAssertEqual(ListDefaultView.clearAction(for: list(follows: true)), .returnToDefault)
+    @MainActor
+    private func clearAction(_ list: TaskList) -> ListDefaultView.ClearAction? {
+        ListDefaultView.clearAction(for: list, line: FilteredLineRule.list(list, onBoard: false, lists: [], projects: []))
     }
 
-    /// A server older than the default never says: clearing works exactly as it did.
-    func testADEV698_clearClearsFiltersWhenTheServerIsSilent() {
-        XCTAssertEqual(ListDefaultView.clearAction(for: list(follows: nil)), .clearFilters)
-        XCTAssertEqual(ListDefaultView.clearAction(for: list(follows: false, id: "virtual:my-tasks")),
-                       .clearFilters)
+    /// With filters on, Clear in settings is the "Filtered" line's (ADEV-1708): the core says
+    /// whether they go back to the default.
+    @MainActor
+    func test_adev1708_clearTakesTheFiltersOffWhateverTheServerSaysOfDefaults() {
+        for follows in [false, nil] as [Bool?] {
+            var filtered = list(follows: follows)
+            filtered.filterPriority = "3"
+            XCTAssertEqual(clearAction(filtered), .clearFilters)
+        }
+    }
+
+    /// With none on, it is the way back to the default for somebody with a view of their own.
+    @MainActor
+    func testADEV698_clearReturnsToTheDefaultWhenTheServerKnowsDefaults() {
+        XCTAssertEqual(clearAction(list(follows: false)), .returnToDefault)
+        XCTAssertNil(clearAction(list(follows: true)), "already there")
+        XCTAssertNil(clearAction(list(follows: nil)), "a server older than the default never says")
+        XCTAssertNil(clearAction(list(follows: false, id: "virtual:my-tasks")))
+        var sorted = list(follows: false)
+        sorted.sortBy = "priority"
+        XCTAssertNil(clearAction(sorted), "going back would lose the sort, which Clear keeps")
     }
 
     // MARK: - Wire

@@ -255,28 +255,28 @@ final class ProjectSortFiltersTests: XCTestCase {
         XCTAssertFalse(isFiltered())
 
         try await tap("QA")
-        await service.clearFilters(projectId: "p", keepingSort: true)
+        await service.clearFilters(projectId: "p")
         XCTAssertNil(server.saved[.filterHiddenStatuses])
         XCTAssertFalse(isFiltered())
     }
 
+    /// One write, and the sort stays: in the sheet and on the "Filtered" line alike (ADEV-1708).
     func testClearIsOneWriteOfEveryFilter_ADEV1440() async throws {
-        let filters: Set<String> = ["filterPriority", "filterAssignee", "filterDueDate", "filterCompletion",
-                                    "filterRepeating", "filterAssignedBy", "filterInLists", "filterHiddenStatuses"]
-        for (keepingSort, fields) in [(true, filters), (false, filters.union(["sortBy"]))] {
-            let server = Server()
-            server.saved = ProjectView(viewMode: "board", sortBy: "when").applying(Self.everyFilter)
-            let service = service(server)
-            await service.load(projectId: "p")
+        let server = Server()
+        server.saved = ProjectView(viewMode: "board", sortBy: "when").applying(Self.everyFilter)
+        let service = service(server)
+        await service.load(projectId: "p")
 
-            await service.clearFilters(projectId: "p", keepingSort: keepingSort)
+        await service.clearFilters(projectId: "p")
 
-            XCTAssertEqual(server.patches.count, 1)
-            let patch = try XCTUnwrap(server.patches.last)
-            XCTAssertEqual(Set(patch.keys), fields)
-            XCTAssertTrue(patch.values.allSatisfy { $0 is NSNull })
-            XCTAssertEqual(service.views["p"], ProjectView(viewMode: "board", sortBy: keepingSort ? "when" : nil))
-        }
+        XCTAssertEqual(server.patches.count, 1)
+        let patch = try XCTUnwrap(server.patches.last)
+        XCTAssertEqual(Set(patch.keys), Set(Self.everyFilter.keys.map(\.rawValue)))
+        XCTAssertTrue(patch.values.allSatisfy { $0 is NSNull })
+        XCTAssertEqual(service.views["p"], ProjectView(viewMode: "board", sortBy: "when"))
+
+        await service.clearFilters(projectId: "p")
+        XCTAssertEqual(server.patches.count, 1, "nothing left to clear, so nothing is sent")
     }
 
     /// Two quick changes: the first one's answer, which knows nothing of the second, does not put

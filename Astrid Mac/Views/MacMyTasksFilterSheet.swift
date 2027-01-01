@@ -9,6 +9,7 @@
 //  The sort is the header's menu (AITD-522), `MacSortMenu`, writing the same preferences (AITD-467).
 
 #if os(macOS)
+import AstridCore
 import SwiftUI
 import AppKit
 
@@ -38,9 +39,9 @@ struct MacMyTasksFilterSheet: View {
             HStack {
                 // Clears the filters, not the sort — as the list sheet's Clear does.
                 Button(NSLocalizedString("mac.clear_filters", comment: "")) {
-                    preferences.save(ListSortFilterChoices.clearing(rows, keepingSort: true))
+                    preferences.clearFilters()
                 }
-                .disabled(!ListViewFilters.hidesTasks(preferences.preferences))
+                .disabled(FilteredLineRule.myTasks(preferences.preferences, lists: [])?.clear == nil)
                 Spacer()
                 Button(NSLocalizedString("actions.done", comment: "")) { dismiss() }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.return)

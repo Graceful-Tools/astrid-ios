@@ -521,10 +521,17 @@ struct MacRootView: View {
     /// No floating quick-add under the whole board (e466eab8): each column draws the list's own
     /// bar (`MacQuickAddBar`), so two boxes no longer disagree about a new task (AITD-431).
     @ViewBuilder private func boardColumn(_ listId: String) -> some View {
-        MacBoardView(listId: listId,
-                     selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
-                     selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
-                     onOpenCard: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
+        VStack(spacing: .zero) {
+            filteredLine(onBoard: true)
+            MacBoardView(listId: listId,
+                         selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
+                         selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
+                         onOpenCard: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
+        }
+    }
+    private func filteredLine(onBoard: Bool) -> some View {   // ADEV-1708
+        MacFilteredLine(list: currentRealList, isMyTasks: selectedListId == Self.myTasksId, onBoard: onBoard,
+                        openListSettings: { settingsOpen = true }, openMyTasksFilters: { showMyTasksFilterSheet = true })
     }
     private var boardCardMove: MacBoardCardMove {  // list board and project lanes alike (ADEV-833)
         MacTaskDetailPopout.cardMove(opened: $openedBoardCard, reopen: $boardMoveReopen,
@@ -612,6 +619,7 @@ struct MacRootView: View {
         let showsQuickAdd = MacAddTaskBar.isVisible(isVirtualSelection: selectionIsVirtual, hasSelection: selectedListId != nil,
                                                     isMyTasks: selectedListId == Self.myTasksId, mayAdd: mayAdd)
         VStack(spacing: 0) {
+            filteredLine(onBoard: false)
             // The quick-add FLOATS as a lifted card, no divider — at the TOP of the list, where
             // the rule says (AITD-300); it used to trail the rows, the iPhone placement.
             if showsQuickAdd, MacAddTaskBar.placement == .top {
@@ -659,7 +667,7 @@ struct MacRootView: View {
         case .myTasksFilter: myTasksFilterButton
         case .listSettings:
             if let list = currentRealList, MacListMenu.offersListSettings(for: list, userId: auth.userId) {
-                MacListSettingsButton(list: list, isPresented: $settingsOpen, onBoard: contentMode == .board, onDelete: deleteList)
+                MacListSettingsButton(list: list, isPresented: $settingsOpen, onDelete: deleteList)
             }
         case .projectView:  // a project's List/Board and sort (ADEV-876)
             if let projectId = selectedProjectId { MacProjectViewControls(projectId: projectId) { selectedListId = MacProjectActions.selection(afterDeleting: projectId, current: selectedListId) } }
@@ -689,13 +697,9 @@ struct MacRootView: View {
     /// than on a list record.
     private var myTasksFilterButton: some View {
         Button { showMyTasksFilterSheet = true } label: {
-            Label(NSLocalizedString("actions.filter", comment: ""),
-                  systemImage: ListViewFilters.hidesTasks(myTasksPreferences.preferences)
-                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            Label(NSLocalizedString("actions.filter", comment: ""), systemImage: "line.3.horizontal.decrease.circle")
         }
         .help(NSLocalizedString("mac.filter_tasks", comment: ""))
-        .accessibilityValue(ListViewFilters.accessibilityValue(
-            filtered: ListViewFilters.hidesTasks(myTasksPreferences.preferences)))
         .accessibilityIdentifier("myTasks.filterButton")
         // A popover, so a click outside closes it (AITD-553).
         .popover(isPresented: $showMyTasksFilterSheet, arrowEdge: .bottom) { MacMyTasksFilterSheet() }
