@@ -2,6 +2,7 @@
 //  My Tasks offers the sort and filters a list does, in a list's rows (ADEV-1556): "doesn't have all
 //  the same filter and sort as other lists".
 
+import AstridCore
 import XCTest
 @testable import Astrid_App
 
@@ -51,15 +52,15 @@ final class MyTasksSortFiltersTests: XCTestCase {
         XCTAssertEqual(hidden.applying([.filterHiddenStatuses: nil]).filterHiddenStatuses, "")
     }
 
-    func testADEV1556_eachNewFilterHidesTasksAndClearTurnsThemAllOff() {
+    func testADEV1556_eachNewFilterHidesTasksAndClearTurnsThemAllOff() throws {
         let filtered: [MyTasksPreferences] = [
             .init(filterAssignedBy: "current_user"), .init(filterHiddenStatuses: "waiting"),
             .init(filterRepeating: "weekly"), .init(filterInLists: "list:home"),
         ]
         for prefs in filtered {
             XCTAssertTrue(ListViewFilters.hidesTasks(prefs), "\(prefs)")
-            let clear = ListSortFilterChoices.clearing(rows(prefs), keepingSort: false)
-            XCTAssertFalse(ListViewFilters.hidesTasks(prefs.applying(clear)), "\(prefs)")
+            let clear = try XCTUnwrap(FilteredLineRule.myTasks(prefs, lists: [])?.clear, "\(prefs)")
+            XCTAssertFalse(ListViewFilters.hidesTasks(prefs.applying(clear.action.patch)), "\(prefs)")
         }
     }
 

@@ -68,6 +68,7 @@ struct MacProjectBoardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            MacProjectFilteredLine(projectId: projectId, onBoard: plan.viewMode == ProjectViewMode.board)
             toolbar
             if plan.showsAddBar, MacProjectViewPlan.addBarPlacement == .top { addBar }
             switch plan {
@@ -350,7 +351,7 @@ struct MacProjectViewControls: View {
             }
             .help(NSLocalizedString("mac.sort_tasks", comment: ""))
             .accessibilityIdentifier("projectView.sort")
-            MacProjectFilterButton(projectId: projectId, onBoard: plan.viewMode == ProjectViewMode.board)
+            MacProjectFilterButton(projectId: projectId)
             MacProjectSettingsButton(projectId: projectId, onGone: onGone)   // ADEV-1679
         }
         .labelStyle(.iconOnly)

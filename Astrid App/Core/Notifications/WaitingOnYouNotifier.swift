@@ -107,12 +107,21 @@ final class WaitingOnYouNotifier {
         }
     }
 
-    /// Whether the person has read this on some device. A due reminder never is: it has no row.
+    /// Whether the person has read this on some device: nothing about its task or chat is unread, and
+    /// the inbox has caught up with it. A due reminder never is: it has no row.
     nonisolated static func isRead(userInfo: [AnyHashable: Any], in inbox: NotificationInbox) -> Bool {
-        guard userInfo["type"] as? String == notificationType, let taskId = userInfo["taskId"] as? String,
-              let since = userInfo["since"] as? TimeInterval else { return false }
-        return !rows(about: taskId, since: Date(timeIntervalSince1970: since), in: inbox).isEmpty
-            && !inbox.notifications.contains { $0.taskId == taskId && !$0.isRead }
+        guard case .open(let subject) = NotificationTapRoute.route(userInfo: userInfo) else { return false }
+        let hasItsRow = switch subject {
+        case .task(let id):
+            (userInfo["since"] as? TimeInterval).map {
+                !rows(about: id, since: Date(timeIntervalSince1970: $0), in: inbox).isEmpty
+            } ?? false
+        case .chat:
+            (userInfo["messageId"] as? String).map { messageId in
+                inbox.notifications.contains { subject.covers($0) && $0.chatMessageId == messageId }
+            } ?? false
+        }
+        return hasItsRow && !inbox.notifications.contains { subject.covers($0) && !$0.isRead }
     }
 
     // MARK: - Posting
@@ -155,15 +164,23 @@ final class WaitingOnYouNotifier {
     }
 }
 
-/// Where a tapped notification goes (ADEV-793). A "waiting on you" notification opens the task;
-/// a due-date reminder opens the reminder card, as before.
+/// Where a tapped notification goes (ADEV-793). A "waiting on you" notification opens the task, and
+/// the server's chat mention its list's messages (ADEV-1704); a due-date reminder opens the
+/// reminder card, as before.
 nonisolated enum NotificationTapRoute: Equatable {
-    case openTask(String)
+    /// `action` of the server's push for a mention in a list's messages. It carries `channelId`,
+    /// `messageId` and `listId`.
+    static let chatMentionAction = "chat_mention"
+
+    case open(NotificationSubject)
     case reminder(String)
 
     static func route(userInfo: [AnyHashable: Any]) -> NotificationTapRoute? {
+        if userInfo["action"] as? String == chatMentionAction, let channelId = userInfo["channelId"] as? String {
+            return .open(.chat(channelId: channelId, listId: userInfo["listId"] as? String))
+        }
         guard let taskId = userInfo["taskId"] as? String else { return nil }
-        if userInfo["type"] as? String == WaitingOnYouNotifier.notificationType { return .openTask(taskId) }
+        if userInfo["type"] as? String == WaitingOnYouNotifier.notificationType { return .open(.task(taskId)) }
         return .reminder(taskId)
     }
 }

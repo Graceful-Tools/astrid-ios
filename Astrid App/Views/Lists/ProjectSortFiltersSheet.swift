@@ -26,8 +26,9 @@ struct ProjectSortFiltersSheet: View {
                 }
 
                 Section {
+                    // The "Filtered" line's Clear (ADEV-1708): the filters, not the sort.
                     Button(NSLocalizedString("lists.clear_all_filters", comment: "")) {
-                        _Concurrency.Task { await boardRows.clearFilters(projectId: projectId, keepingSort: false) }
+                        _Concurrency.Task { await boardRows.clearFilters(projectId: projectId) }
                     }
                     .foregroundColor(palette.accent)
                     .accessibilityIdentifier("projectSortFilters.clear")

@@ -122,15 +122,6 @@ final class SortFilterRowsTests: XCTestCase {
         }
     }
 
-    func testADEV1451_clearingWritesEveryRow() {
-        let clearing = Rows.clearing(listRows(hiding: "waiting"), keepingSort: false)
-        XCTAssertEqual(Set(clearing.keys), Set(SortFilterField.onAList))
-        XCTAssertEqual(clearing[.filterHiddenStatuses], .some(nil), "every state shown is null")
-        XCTAssertEqual(clearing[.filterInLists], "dont_filter")
-        XCTAssertNil(Rows.clearing(listRows(), keepingSort: true)[.sortBy])
-        XCTAssertFalse(Rows.isFiltered(list("l1", hiding: "waiting").applying(clearing)))
-    }
-
     // MARK: - A filter this build has no name for (ADEV-1444)
 
     private let mood = SortFilterField(rawValue: "filterMood")

@@ -74,7 +74,7 @@ final class WaitingOnYouNotifierTests: XCTestCase {
 
     func testADEV793_aWaitingOnYouTapOpensTheTaskRatherThanTheReminder() {
         XCTAssertEqual(NotificationTapRoute.route(userInfo: ["taskId": "a", "type": WaitingOnYouNotifier.notificationType]),
-                       .openTask("a"))
+                       .open(.task("a")))
         XCTAssertEqual(NotificationTapRoute.route(userInfo: ["taskId": "a", "type": "task_reminder"]),
                        .reminder("a"))
     }
@@ -120,6 +120,36 @@ final class WaitingOnYouNotifierTests: XCTestCase {
                                             "since": handedBackAt.timeIntervalSince1970]
         XCTAssertFalse(WaitingOnYouNotifier.isRead(userInfo: reminder,
                                                    in: NotificationInbox(notifications: [row(read: true)])))
+    }
+
+    // MARK: - ADEV-1704: the server's push for a mention in a list's messages
+
+    private let mention: [AnyHashable: Any] = ["action": "chat_mention", "channelId": "c1", "messageId": "m1",
+                                               "listId": "l1", "url": "/lists/l1?messages=1"]
+
+    private func chatRow(_ messageId: String, in channelId: String = "c1", read: Bool) -> InboxNotification {
+        InboxNotification(id: messageId, kind: "mentioned", taskId: nil, taskTitle: nil, taskIdentifier: nil,
+                          isRead: read, createdAt: nil, chatChannelId: channelId, chatMessageId: messageId,
+                          chatListId: "l1")
+    }
+
+    func test_adev1704_aChatMentionTapOpensItsListsMessages() {
+        XCTAssertEqual(NotificationTapRoute.route(userInfo: mention), .open(.chat(channelId: "c1", listId: "l1")))
+        XCTAssertEqual(NotificationTapRoute.route(userInfo: ["action": "chat_mention", "channelId": "c1",
+                                                             "listId": NSNull()]),
+                       .open(.chat(channelId: "c1", listId: nil)), "read, with nothing to open")
+        XCTAssertNil(NotificationTapRoute.route(userInfo: ["action": "chat_mention"]))
+    }
+
+    func test_adev1704_aChatReadElsewhereTakesItsNotificationDown() {
+        func isRead(_ rows: [InboxNotification]) -> Bool {
+            WaitingOnYouNotifier.isRead(userInfo: mention, in: NotificationInbox(notifications: rows))
+        }
+        XCTAssertTrue(isRead([chatRow("m1", read: true), chatRow("m9", in: "c2", read: false)]))
+        XCTAssertFalse(isRead([chatRow("m1", read: false)]))
+        XCTAssertFalse(isRead([chatRow("m2", read: false), chatRow("m1", read: true)]), "a newer mention is unread")
+        XCTAssertFalse(isRead([chatRow("m0", read: true)]), "the inbox has not caught up with this one")
+        XCTAssertFalse(isRead([chatRow("m1", in: "c2", read: true)]), "another chat")
     }
 
     func testADEV1698_theOSReportsItsDismissal() {

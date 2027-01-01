@@ -431,8 +431,12 @@ final class E2EJourneyUITests: XCTestCase {
             for view in ["Board", "List", "Messages"] {
                 try switchView(to: view)
                 let gear = try element("listSettingsButton")
+                // The line says the filter is on (ADEV-1708), where the filter hides tasks.
+                let line = app.buttons["filteredLine"]
                 if view == "List" {
-                    XCTAssertEqual(gear.value as? String, "Filtered", "\(theme): the filter is on")
+                    XCTAssertTrue(line.waitForExistence(timeout: 5), "\(theme): the filter is on")
+                } else {
+                    XCTAssertTrue(UITestLaunch.waitForDisappearance(line), "\(theme) \(view): nothing is filtered here")
                 }
                 attachScreenshot("ADEV-1165 \(theme) \(view)")
                 let ink = try GearInk(gear.screenshot())

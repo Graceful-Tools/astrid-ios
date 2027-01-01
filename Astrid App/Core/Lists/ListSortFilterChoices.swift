@@ -57,11 +57,6 @@ enum ListSortFilterChoices {
 
         var id: String { field.rawValue }
         var title: String { NSLocalizedString(titleKey, comment: "") }
-        /// What clearing the row writes.
-        var cleared: String? {
-            if case .multi = control { return nil }
-            return field.off
-        }
         var accessibilityId: String {
             field == .filterHiddenStatuses ? "boardStateFilter" : "sortFilter.\(field.rawValue)"
         }
@@ -120,15 +115,6 @@ enum ListSortFilterChoices {
         }
     }
 
-    /// What clearing every filter writes, and the sort unless `keepingSort`.
-    static func clearing(_ rows: [Row], keepingSort: Bool) -> SortFilterPatch {
-        var patch: SortFilterPatch = [:]
-        for row in rows where !(keepingSort && row.field == .sortBy) {
-            patch.updateValue(row.cleared, forKey: row.field)
-        }
-        return patch
-    }
-
     // MARK: - One field's choices
 
     /// What `rows` offer for one field, people left out.
@@ -158,7 +144,15 @@ enum ListSortFilterChoices {
         "filter.states.show_all": "lists.board_state.show_all",
     ]
 
-    private static func key(_ coreKey: String) -> String { appKeys[coreKey] ?? coreKey }
+    static func key(_ coreKey: String) -> String { appKeys[coreKey] ?? coreKey }
+
+    /// A board column's name as the core says it: a built-in one's in the app's words, any other as
+    /// the board names it.
+    static func columnName(_ name: String) -> String {
+        let builtIn = options(for: TaskList(id: ListRowsModel.myTasksId, name: ""))?.groups
+            .compactMap(\.multi).flatMap(\.toggles).first { $0.title == name }
+        return builtIn.flatMap { builtInStates[$0.id] }.map { NSLocalizedString($0, comment: "") } ?? name
+    }
 
     /// The built-in columns' words. The core names them in English; a board's own name for one wins.
     private static let builtInStates = [

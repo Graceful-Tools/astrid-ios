@@ -49,6 +49,13 @@ enum MacDetailPresentation {
         mode == .chat ? .list : mode
     }
 
+    /// The content that shows a list's messages (ADEV-1704): what is there when the chat column shows
+    /// beside it, else the list with the column when that fits, else chat in the whole area.
+    static func mode(toShowMessagesFrom mode: MacRootView.ContentMode,
+                     columnShows: (MacRootView.ContentMode) -> Bool) -> MacRootView.ContentMode {
+        [mode == .chat ? .list : mode, .list].first(where: columnShows) ?? .chat
+    }
+
     /// Full screen centres in the content area it fills; the pop-out hugs the edge it docks on —
     /// trailing beside a list, either edge beside a board card (AITD-679).
     static func alignment(for style: Style, side: BoardCardCallout.Side = .trailing) -> Alignment {

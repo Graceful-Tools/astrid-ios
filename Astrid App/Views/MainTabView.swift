@@ -133,7 +133,9 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .taskDetailDidDisappear)) { _ in
             isShowingTaskDetail = false
         }
-        .onChange(of: listPresenter.listIdToShow) { _, newListId in
+        .onChange(of: selectedListId) { _, selection in listPresenter.selectionChanged(to: selection) }
+        // Initial too: an OS notification can ask before this view exists (ADEV-1704).
+        .onChange(of: listPresenter.listIdToShow, initial: true) { _, newListId in
             // Handle programmatic list navigation from ListPresenter
             if let listId = newListId {
                 AppLog.debug("🔄 [MainTabView] ListPresenter requesting navigation to: \(listId)")

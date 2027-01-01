@@ -24,8 +24,9 @@ struct MyTasksFilterSheet: View {
                 SortFilterPickers(rows: rows) { field, value in preferencesService.save([field: value]) }
 
                 Section {
+                    // The "Filtered" line's Clear (ADEV-1708): the filters, not the sort.
                     Button(NSLocalizedString("lists.clear_all_filters", comment: "")) {
-                        preferencesService.save(ListSortFilterChoices.clearing(rows, keepingSort: false))
+                        preferencesService.clearFilters()
                     }
                     .foregroundColor(palette.accent)
                     .accessibilityIdentifier("myTasks.clearFilters")

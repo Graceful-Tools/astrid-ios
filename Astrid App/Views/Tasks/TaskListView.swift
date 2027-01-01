@@ -437,8 +437,7 @@ struct TaskListView: View {
                 includesMessages: hasMessages && !messagesArePinnedBeside
             )
         case .myTasksFilter:
-            // "Filtered" is for VoiceOver (ADEV-740); the icon keeps the other icons' colour, as the gear (ADEV-1556).
-            let filtered = ListViewFilters.hidesTasks(myTasksPreferences.preferences)
+            // The icon keeps the other icons' colour, as the gear (ADEV-1556); `filteredLine` says what is on.
             Button {
                 showingMyTasksFilter = true
             } label: {
@@ -448,12 +447,10 @@ struct TaskListView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("myTasksFilterButton")
-            .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
         case .listSettings:
-            if let list = selectedList {
-                // "Filters are on" (ADEV-702) is for VoiceOver only. The gear looks the same in every
-                // view: a tint came and went with the view, as the board ignores one filter (ADEV-1165).
-                let filtered = ListViewFilters.hidesTasks(list, onBoard: taskViewMode == .board)
+            if selectedList != nil {
+                // The gear looks the same in every view: a tint came and went with the view, as the
+                // board ignores one filter (ADEV-1165).
                 Button {
                     showingListSettings = true
                 } label: {
@@ -462,11 +459,33 @@ struct TaskListView: View {
                         .foregroundColor(palette.textPrimary)
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("listSettingsButton")
-                .accessibilityValue(Text(ListViewFilters.accessibilityValue(filtered: filtered)))
             }
         }
     }
 
+    /// Which filters are on, under the header, where the header offers to change them (ADEV-1708).
+    @ViewBuilder
+    private var filteredLine: some View {
+        if taskViewMode != .messages, headerControls.contains(.myTasksFilter) {
+            if let line = FilteredLineRule.myTasks(myTasksPreferences.preferences, lists: listService.lists) {
+                FilteredLineBar(line: line, onOpen: { showingMyTasksFilter = true }) { myTasksPreferences.clearFilters() }
+                    .underSurfaceHeader()
+            }
+        } else if taskViewMode != .messages, headerControls.contains(.listSettings), let list = selectedList,
+                  let line = FilteredLineRule.list(list, onBoard: taskViewMode == .board, lists: listService.lists,
+                                                   projects: ProjectService.shared.projects) {
+            FilteredLineBar(line: line, onOpen: { showingListSettings = true }) { clearFilters(of: list) }
+                .underSurfaceHeader()
+        }
+    }
+
+    private func clearFilters(of list: TaskList) {
+        let onBoard = taskViewMode == .board
+        AppActions.perform("Clear filters") {
+            let cleared = try await listService.clearFilters(listId: list.id, onBoard: onBoard)
+            if let cleared, featuredList?.id == cleared.id { featuredList = cleared }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -478,6 +497,7 @@ struct TaskListView: View {
                 VStack(spacing: 0) {
                     // Custom floating header
                     floatingHeader
+                    filteredLine
 
                     // Main content — driven by `taskViewMode`. The rotator
                     // button in the header advances the mode.
@@ -621,6 +641,7 @@ struct TaskListView: View {
             // list has one, list otherwise. A fresh selection always
             // resets the default; within a list the user can rotate freely.
             taskViewMode = selectedList?.projectId != nil ? .board : .list
+            showMessagesIfAsked(for: ListPresenter.shared.messagesListId)
 
             if isViewingFromFeatured, let listId = newListId {
                 _Concurrency.Task {
@@ -631,10 +652,21 @@ struct TaskListView: View {
                 featuredListTasks = []
             }
         }
+        // Asked for while this list is already the selected one, or before this view existed.
+        .onReceive(ListPresenter.shared.$messagesListId) { showMessagesIfAsked(for: $0) }
         // NOTE: No onChange handler needed for featured lists!
         // User's tasks come from taskService.tasks (source of truth, like regular lists)
         // Other users' tasks come from featuredListTasks (refreshed on load/pull)
         // The merge happens in filteredTasks computed property
+    }
+
+    /// A chat mention was opened (ADEV-1704): this list's messages, with no task left over them.
+    /// Where messages have a pane beside the list, the container shows that.
+    private func showMessagesIfAsked(for listId: String?) {
+        guard let listId, listId == selectedListId, !messagesArePinnedBeside else { return }
+        taskToNavigateTo = nil
+        TaskPresenter.shared.dismiss()
+        taskViewMode = .messages
     }
 
     // MARK: - List Settings Sheet

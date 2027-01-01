@@ -525,6 +525,11 @@ struct MacRootView: View {
                      selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
                      selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
                      onOpenCard: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
+            .under(filteredLine(onBoard: true))
+    }
+    private func filteredLine(onBoard: Bool) -> MacFilteredLine {   // ADEV-1708
+        MacFilteredLine(list: currentRealList, isMyTasks: selectedListId == Self.myTasksId, onBoard: onBoard,
+                        openListSettings: { settingsOpen = true }, openMyTasksFilters: { showMyTasksFilterSheet = true })
     }
     private var boardCardMove: MacBoardCardMove {  // list board and project lanes alike (ADEV-833)
         MacTaskDetailPopout.cardMove(opened: $openedBoardCard, reopen: $boardMoveReopen,
@@ -612,6 +617,7 @@ struct MacRootView: View {
         let showsQuickAdd = MacAddTaskBar.isVisible(isVirtualSelection: selectionIsVirtual, hasSelection: selectedListId != nil,
                                                     isMyTasks: selectedListId == Self.myTasksId, mayAdd: mayAdd)
         VStack(spacing: 0) {
+            filteredLine(onBoard: false)
             // The quick-add FLOATS as a lifted card, no divider — at the TOP of the list, where
             // the rule says (AITD-300); it used to trail the rows, the iPhone placement.
             if showsQuickAdd, MacAddTaskBar.placement == .top {
@@ -659,7 +665,7 @@ struct MacRootView: View {
         case .myTasksFilter: myTasksFilterButton
         case .listSettings:
             if let list = currentRealList, MacListMenu.offersListSettings(for: list, userId: auth.userId) {
-                MacListSettingsButton(list: list, isPresented: $settingsOpen, onBoard: contentMode == .board, onDelete: deleteList)
+                MacListSettingsButton(list: list, isPresented: $settingsOpen, onDelete: deleteList)
             }
         case .projectView:  // a project's List/Board and sort (ADEV-876)
             if let projectId = selectedProjectId { MacProjectViewControls(projectId: projectId) { selectedListId = MacProjectActions.selection(afterDeleting: projectId, current: selectedListId) } }
@@ -689,13 +695,9 @@ struct MacRootView: View {
     /// than on a list record.
     private var myTasksFilterButton: some View {
         Button { showMyTasksFilterSheet = true } label: {
-            Label(NSLocalizedString("actions.filter", comment: ""),
-                  systemImage: ListViewFilters.hidesTasks(myTasksPreferences.preferences)
-                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            Label(NSLocalizedString("actions.filter", comment: ""), systemImage: "line.3.horizontal.decrease.circle")
         }
         .help(NSLocalizedString("mac.filter_tasks", comment: ""))
-        .accessibilityValue(ListViewFilters.accessibilityValue(
-            filtered: ListViewFilters.hidesTasks(myTasksPreferences.preferences)))
         .accessibilityIdentifier("myTasks.filterButton")
         // A popover, so a click outside closes it (AITD-553).
         .popover(isPresented: $showMyTasksFilterSheet, arrowEdge: .bottom) { MacMyTasksFilterSheet() }
@@ -1315,6 +1317,9 @@ struct MacRootView: View {
             appModel.refreshOnView()
         }
         .modifier(MacDetailSelectionSync(selection: selectedTaskIds, appModel: appModel))
+        .modifier(MacMessagesOpening(appModel: appModel, selectedListId: $selectedListId, contentMode: $contentMode,
+                                     selectedTaskIds: $selectedTaskIds, windowWidth: windowWidth,
+                                     contentWidth: contentWidth, chatColumnHidden: chatColumnHidden))
         // Apply selection requested by the command palette, then clear the request (Task 5003c622).
         // A list without a board must not leave the pane showing one the picker is hiding.
         .onChange(of: selectedListId) { _, _ in
