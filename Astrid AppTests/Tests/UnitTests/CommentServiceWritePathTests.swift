@@ -128,6 +128,25 @@ final class CommentServiceWritePathTests: XCTestCase {
         XCTAssertEqual(added, 2, "the upload and the comment that waits on it are both journaled")
     }
 
+    /// ADEV-1656: a shared file goes the same way, not to a per-task upload route the server does
+    /// not have, and its copy in the App Group is removed once the core holds the bytes.
+    func testASharedFileIsAttachedThroughTheJournal_ADEV1656() async throws {
+        let taskId = try await makeTask()
+        let copy = caches.appendingPathComponent("\(UUID().uuidString).jpg")
+        try Data("jpeg".utf8).write(to: copy)
+        let before = try await queuedWrites()
+
+        try await service.attachSharedFile(copy, fileName: "photo.jpg", mimeType: "image/jpeg", taskId: taskId)
+
+        let posted = try XCTUnwrap(service.cachedComments[taskId]?.first)
+        XCTAssertEqual(posted.id, "temp_\(copy.deletingPathExtension().lastPathComponent)",
+                       "the same share tried again is the same comment")
+        XCTAssertEqual(posted.secureFiles?.map(\.name), ["photo.jpg"])
+        let added = try await queuedWrites() - before
+        XCTAssertEqual(added, 2, "the upload and the comment that carries it")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+    }
+
     // MARK: Outbox counts
 
     func testShowOutboxCountsPublishesWhatTheCoreGave_AITD535() {

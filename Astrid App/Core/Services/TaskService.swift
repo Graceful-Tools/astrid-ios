@@ -271,6 +271,12 @@ class TaskService: ObservableObject {
         return task
     }
 
+    /// The task as the core holds it now, a temporary id as the task it became; nil when it is gone.
+    /// Asks the core rather than `cachedTasks`, which can trail a create that was just delivered.
+    func currentTask(id: String) async throws -> Task? {
+        try await core.run(CoreCommand.tasks(ids: [id]), as: [Task].self).first
+    }
+
     /// A task someone asked to open, which may be newer than anything this device has synced
     /// (ADEV-1407): when it is not here, sync once and look again.
     func taskToOpen(id: String) async throws -> Task {

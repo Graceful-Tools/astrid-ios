@@ -70,6 +70,8 @@ final class UITestOfflineTests: XCTestCase {
                      "a stray argument must never queue a share in the real app")
         XCTAssertNil(UITestSession.sharePayload(arguments: ["-uiTesting", "-uiTestSharePayload"]))
         XCTAssertNil(UITestSession.sharePayload(arguments: ["-uiTesting", "-uiTestSharePayload", "  "]))
+        XCTAssertNil(UITestSession.sharePayload(arguments: ["-uiTestShareInBackground", "Read later"],
+                                                named: UITestSession.backgroundSharePayloadArgument))
         let task = UITestSession.sharePayloadTask(title: "Read later")
         XCTAssertEqual(task.title, "Read later")
         XCTAssertEqual(task.description, UITestSession.sharePayloadURL)
