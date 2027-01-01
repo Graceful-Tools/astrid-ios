@@ -65,6 +65,16 @@ struct MacProjectFilteredLine: View {
     }
 }
 
+extension View {
+    /// This, with the line over it.
+    func under(_ line: MacFilteredLine) -> some View {
+        VStack(spacing: .zero) {
+            line
+            self
+        }
+    }
+}
+
 private extension View {
     func macFilteredLineMargins() -> some View { modifier(MacFilteredLineMargins()) }
 }

@@ -521,15 +521,13 @@ struct MacRootView: View {
     /// No floating quick-add under the whole board (e466eab8): each column draws the list's own
     /// bar (`MacQuickAddBar`), so two boxes no longer disagree about a new task (AITD-431).
     @ViewBuilder private func boardColumn(_ listId: String) -> some View {
-        VStack(spacing: .zero) {
-            filteredLine(onBoard: true)
-            MacBoardView(listId: listId,
-                         selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
-                         selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
-                         onOpenCard: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
-        }
+        MacBoardView(listId: listId,
+                     selectedTaskId: selectedTaskIds.count == 1 ? selectedTaskIds.first : nil,
+                     selectedTaskIds: selectedTaskIds, selectionEnds: selectionEnds, onSelectionChange: applySelection,
+                     onOpenCard: { openBoardCard($0, frame: $1) }, cardMove: boardCardMove)
+            .under(filteredLine(onBoard: true))
     }
-    private func filteredLine(onBoard: Bool) -> some View {   // ADEV-1708
+    private func filteredLine(onBoard: Bool) -> MacFilteredLine {   // ADEV-1708
         MacFilteredLine(list: currentRealList, isMyTasks: selectedListId == Self.myTasksId, onBoard: onBoard,
                         openListSettings: { settingsOpen = true }, openMyTasksFilters: { showMyTasksFilterSheet = true })
     }
