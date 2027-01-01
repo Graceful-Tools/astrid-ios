@@ -38,6 +38,8 @@ final class WebParityCaptureUITests: XCTestCase {
     static let watchIdentifier = "keyboardCheck.watch"
     /// Must match `WebKeyboardCheck.errorsIdentifier`.
     static let errorsIdentifier = "keyboardCheck.errors"
+    /// Must match `WebKeyboardCheck.metricsIdentifier`.
+    static let metricsIdentifier = "keyboardCheck.metrics"
     /// Must match `WebKeyboardCheck.viewportIdentifier`.
     static let viewportIdentifier = "keyboardCheck.viewport"
     /// Must match `Brand.urlScheme` for the stock app.
@@ -575,6 +577,12 @@ final class WebParityCaptureUITests: XCTestCase {
             verdict.lifetime = .keepAlways
             add(verdict)
             capture(web, "\(screen)-web")
+            // What the page measured from the tap to now, past the capture's own wait (ADEV-1671).
+            let metrics = web.staticTexts[Self.metricsIdentifier].firstMatch
+            let readings = XCTAttachment(string: metrics.exists ? metrics.label : "no readings")
+            readings.name = "\(screen) web keyboard readings"
+            readings.lifetime = .keepAlways
+            add(readings)
             web.terminate()
         }
     }
