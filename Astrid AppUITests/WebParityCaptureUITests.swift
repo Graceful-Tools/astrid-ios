@@ -38,6 +38,8 @@ final class WebParityCaptureUITests: XCTestCase {
     static let watchIdentifier = "keyboardCheck.watch"
     /// Must match `WebKeyboardCheck.errorsIdentifier`.
     static let errorsIdentifier = "keyboardCheck.errors"
+    /// Must match `WebKeyboardCheck.metricsIdentifier`.
+    static let metricsIdentifier = "keyboardCheck.metrics"
     /// Must match `WebKeyboardCheck.viewportIdentifier`.
     static let viewportIdentifier = "keyboardCheck.viewport"
     /// Must match `Brand.urlScheme` for the stock app.
@@ -575,6 +577,12 @@ final class WebParityCaptureUITests: XCTestCase {
             verdict.lifetime = .keepAlways
             add(verdict)
             capture(web, "\(screen)-web")
+            // What the page measured from the tap to now, past the capture's own wait (ADEV-1671).
+            let metrics = web.staticTexts[Self.metricsIdentifier].firstMatch
+            let readings = XCTAttachment(string: metrics.exists ? metrics.label : "no readings")
+            readings.name = "\(screen) web keyboard readings"
+            readings.lifetime = .keepAlways
+            add(readings)
             web.terminate()
         }
     }
@@ -854,10 +862,7 @@ final class WebParityCaptureUITests: XCTestCase {
     private func webQuickAdd(_ app: XCUIApplication,
                              _ screen: String) throws -> (field: XCUIElement, options: XCUIElement) {
         let options = app.webViews.buttons["Select priority or assignee"].firstMatch
-        let field = app.webViews.textViews
-            // "Add a task to <list>", or "Add task" where the column is narrow (an iPad in portrait).
-            .matching(NSPredicate(format: "placeholderValue BEGINSWITH %@ AND placeholderValue CONTAINS %@",
-                                  "Add", "task")).firstMatch
+        let field = UITestLaunch.webQuickAddField(app)
         guard waitUntilHittable(options), waitUntilHittable(field) else {
             capture(app, "\(screen)-web-unreached")
             throw UITestFailure("The web's list shows no quick add")
@@ -978,14 +983,9 @@ final class WebParityCaptureUITests: XCTestCase {
         while Date() < deadline, !contentIsShowing(app) { Thread.sleep(forTimeInterval: 0.25) }
     }
 
-    /// What the page shows that matches, whatever its type. WebKit reports an element that opens a
-    /// dialog (`aria-haspopup="dialog"`: a board card, the time in task details) as neither a button
-    /// nor a text, so asking for those two missed a card in plain sight (ADEV-1235). Not the web view
-    /// itself, which is named after the page's title before the page has drawn anything.
     @MainActor
     private func webElements(_ app: XCUIApplication, _ predicate: NSPredicate) -> XCUIElementQuery {
-        app.webViews.descendants(matching: .any).matching(predicate).matching(
-            NSPredicate(format: "elementType != %d", XCUIElement.ElementType.webView.rawValue))
+        UITestLaunch.webElements(app, predicate)
     }
 
     @MainActor
