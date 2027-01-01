@@ -662,7 +662,7 @@ struct MacRootView: View {
                 MacListSettingsButton(list: list, isPresented: $settingsOpen, onBoard: contentMode == .board, onDelete: deleteList)
             }
         case .projectView:  // a project's List/Board and sort (ADEV-876)
-            if let projectId = selectedProjectId { MacProjectViewControls(projectId: projectId) }
+            if let projectId = selectedProjectId { MacProjectViewControls(projectId: projectId) { selectedListId = MacProjectActions.selection(afterDeleting: projectId, current: selectedListId) } }
         }
     }
 

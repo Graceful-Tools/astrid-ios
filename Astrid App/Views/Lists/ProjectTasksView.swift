@@ -93,7 +93,13 @@ struct ProjectTasksView: View {
             await boardRows.load(projectId: projectId)
         }
         .sheet(isPresented: $showingSettings) {
-            if let project { ProjectSettingsSheet(project: project) }
+            if let project {
+                ProjectSettingsSheet(project: project, onLeft: {
+                    // Closed from here: the sheet's own content went with the project (ADEV-1679).
+                    showingSettings = false
+                    ListPresenter.shared.showMyTasks()
+                })
+            }
         }
         // A container, so the identifier is its own and not written over every control inside it.
         .accessibilityElement(children: .contain)

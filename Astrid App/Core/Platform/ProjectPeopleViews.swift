@@ -9,9 +9,10 @@ import SwiftUI
 
 // MARK: - The two groups
 
-/// "From Launch" and "Only on this list". Each person is in one of them.
+/// "From Launch" and "Only on this list". Each person is in one of them. In project settings there is
+/// no list, and the project's people are one group with no heading (ADEV-1679).
 struct ProjectPeopleGroups: View {
-    let list: TaskList
+    let list: TaskList?
     let projectId: String
     let roster: ProjectPeople.Roster
     /// The list's people changed, so the copy of the list the screen holds is behind.
@@ -22,36 +23,34 @@ struct ProjectPeopleGroups: View {
     @State private var profileTarget: MacProfileTarget?
     #endif
 
+    /// What the service knows this tab by.
+    private var tab: String { list?.id ?? projectId }
+
     var body: some View {
-        let fromTitle = ProjectPeople.groupTitle(projectName: roster.projectName)
-        let onlyTitle = NSLocalizedString("project_people.group.only_on_list", comment: "")
-        #if os(macOS)
-        MacSettingsCard(systemImage: "person.3", title: fromTitle) { projectRows }
+        let fromTitle = list == nil ? nil : ProjectPeople.groupTitle(projectName: roster.projectName)
+        SettingsGroup(title: fromTitle, systemImage: "person.3") { projectRows }
+            #if os(macOS)
             .sheet(item: $profileTarget) { MacUserProfileView(userId: $0.id) }
+            #endif
         if !roster.onlyOnList.isEmpty {
-            MacSettingsCard(systemImage: "person.2", title: onlyTitle) { rows(roster.onlyOnList) }
+            SettingsGroup(title: NSLocalizedString("project_people.group.only_on_list", comment: ""),
+                          systemImage: "person.2") { rows(roster.onlyOnList) }
         }
-        #else
-        Section(fromTitle) { projectRows }
-        if !roster.onlyOnList.isEmpty {
-            Section(onlyTitle) { rows(roster.onlyOnList) }
-        }
-        #endif
     }
 
     @ViewBuilder private var projectRows: some View {
-        if let message = service.errors[list.id] {
+        if let message = service.errors[tab] {
             Text(message).font(Theme.Typography.caption1()).foregroundStyle(palette.errorInk)
                 .accessibilityIdentifier("projectPeople.error")
         }
         rows(roster.fromProject)
-        ForEach(service.invitations[projectId] ?? []) { invitationRow($0) }
+        ForEach(service.invitations(in: projectId)) { invitationRow($0) }
     }
 
     private func rows(_ people: [ProjectPeople.Person]) -> some View {
         ForEach(people) { person in
             ProjectPersonRow(person: person, projectName: roster.projectName,
-                             isBusy: service.changing == list.id, face: { face(person) },
+                             isBusy: service.changing == tab, face: { face(person) },
                              act: { act($0, on: person) },
                              preview: { await service.previewDeparture(projectId: projectId, userId: person.userId) })
         }
@@ -83,7 +82,7 @@ struct ProjectPeopleGroups: View {
             Text(ProjectPeople.roleLabel(invitation.role))
                 .font(Theme.Typography.caption1()).foregroundStyle(palette.textMuted)
             Button(role: .destructive) {
-                _Concurrency.Task { await service.cancelInvitation(invitation.id, in: projectId, from: list.id) }
+                _Concurrency.Task { await service.cancelInvitation(invitation.id, in: projectId, from: list?.id) }
             } label: {
                 Image(systemName: "xmark.circle.fill").foregroundStyle(palette.textMuted)
             }
@@ -97,15 +96,18 @@ struct ProjectPeopleGroups: View {
         _Concurrency.Task {
             let done: Bool
             switch action {
+            // The two about a list are offered only on one (`ProjectPeople.Members.roster`).
             case .listRole(let role):
+                guard let list else { return }
                 done = await service.setListRole(role, userId: userId, on: list.id, projectId: projectId)
             case .projectRole(let role):
-                done = await service.setProjectRole(role, userId: userId, in: projectId, from: list.id)
+                done = await service.setProjectRole(role, userId: userId, in: projectId, from: list?.id)
             case .removeFromList:
+                guard let list else { return }
                 done = await service.removeFromList(userId: userId, on: list.id, projectId: projectId)
             case .removeFromProject(let alsoFromLists):
                 done = await service.removeFromProject(userId: userId, alsoFromLists: alsoFromLists,
-                                                       in: projectId, from: list.id)
+                                                       in: projectId, from: list?.id)
             }
             if done { onChange() }
         }
@@ -237,7 +239,6 @@ private struct ProjectPersonRow<Face: View>: View {
 struct ProjectAddScopePicker: View {
     let projectName: String
     @Binding var wholeProject: Bool
-    @ThemedPalette private var palette
 
     var body: some View {
         Picker("", selection: $wholeProject) {
@@ -247,24 +248,34 @@ struct ProjectAddScopePicker: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .accessibilityIdentifier("projectPeople.addScope")
-        if wholeProject {
-            Text(String(format: NSLocalizedString("project_people.add.whole_project_note", comment: ""), projectName))
-                .font(Theme.Typography.caption1())
-                .foregroundStyle(palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        if wholeProject { WholeProjectNote(projectName: projectName) }
+    }
+}
+
+/// "They'll see every list in Launch, including lists added later." Project settings, where adding is
+/// always to the whole project, shows it alone.
+struct WholeProjectNote: View {
+    let projectName: String
+    @ThemedPalette private var palette
+
+    var body: some View {
+        Text(String(format: NSLocalizedString("project_people.add.whole_project_note", comment: ""), projectName))
+            .font(Theme.Typography.caption1())
+            .foregroundStyle(palette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("projectPeople.wholeProjectNote")
     }
 }
 
 // MARK: - Leaving
 
-/// "Leave project", for somebody who is on the list through it.
+/// "Leave project", for somebody who is on the list through it, or from the project's own settings.
 struct LeaveProjectButton: View {
-    let list: TaskList
+    let list: TaskList?
     let projectId: String
     let projectName: String?
-    /// They left, and this list went with the project.
-    var onListGone: () -> Void = {}
+    /// They left, and what this was drawn on went too: the list, or the project.
+    var onGone: () -> Void = {}
     @State private var departure: ProjectPeople.Departure?
     @State private var confirming = false
 
@@ -287,8 +298,8 @@ struct LeaveProjectButton: View {
 
     private func leave() {
         _Concurrency.Task {
-            guard await ProjectPeopleService.shared.leaveProject(projectId, from: list.id) else { return }
-            if ListService.shared.getList(id: list.id) == nil { onListGone() }
+            guard await ProjectPeopleService.shared.leaveProject(projectId, from: list?.id) else { return }
+            if list.flatMap({ ListService.shared.getList(id: $0.id) }) == nil { onGone() }
         }
     }
 }

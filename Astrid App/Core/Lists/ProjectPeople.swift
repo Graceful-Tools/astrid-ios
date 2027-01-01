@@ -57,6 +57,40 @@ enum ProjectPeople {
         let canAddToList: Bool
         let canAddToProject: Bool
         let leave: Leave?
+        /// Why somebody who manages the project still cannot add to it. Project settings only.
+        var cannotAddKey: String?
+    }
+
+    /// `projectMembers`: everybody in a project, and what the reader may do to each (ADEV-1679).
+    nonisolated struct Members: Decodable, Equatable {
+        struct Row: Decodable, Equatable {
+            let userId: String
+            let role: String?
+            let roleChoices: [String]
+            let canRemove: Bool
+            let initials: String
+            let user: User?
+        }
+
+        let members: [Row]
+        /// Nobody has accepted these. The core answers them to managers only.
+        let invitations: [Invitation]
+        let canAdd: Bool
+        let canLeave: Bool
+        let cannotAddKey: String?
+
+        /// Project settings' people, as the roster a list's Membership tab draws: one group, with
+        /// nothing about a list in it.
+        func roster(projectName: String?) -> Roster {
+            Roster(projectName: projectName,
+                   fromProject: members.map {
+                       Person(userId: $0.userId, role: $0.role, projectRole: $0.role, adminOnList: false,
+                              listRoleChoices: [], canRemove: false, projectRoleChoices: $0.roleChoices,
+                              canRemoveFromProject: $0.canRemove, initials: $0.initials, user: $0.user)
+                   },
+                   onlyOnList: [], canAddToList: false, canAddToProject: canAdd,
+                   leave: canLeave ? .project : nil, cannotAddKey: cannotAddKey)
+        }
     }
 
     /// Somebody a change concerns, by name.

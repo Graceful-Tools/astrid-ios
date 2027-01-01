@@ -1,8 +1,8 @@
 //  UITestProjectPeople.swift
 //  A stand-in signed-in person, project and list, for a UI test of the Membership tab's two groups
-//  (ADEV-1583), and of a project admin with no seat on the list (ADEV-1631). The groups and what may
-//  be done to each person are the real core's, asked of the run's scratch cache; only the server's
-//  part, adding somebody, is played here.
+//  (ADEV-1583), of a project admin with no seat on the list (ADEV-1631), and of Project settings'
+//  Members tab (ADEV-1679). The groups and what may be done to each person are the real core's, asked
+//  of the run's scratch cache; only the server's part, changing who is in the project, is played here.
 
 #if DEBUG
 import AstridCore
@@ -34,29 +34,41 @@ enum UITestProjectPeople {
         return list
     }()
 
-    private static func project(adding added: [User] = []) -> Project {
+    /// Everybody in the project but its owner, as the server holds them during the run.
+    private static var seats: [(user: User, role: String)] = {
         let cathy = User(id: "ui-test-cathy", email: "cathy@example.com", name: "Cathy Project", image: nil)
-        var members = ([cathy] + added).map {
-            ProjectMember(id: "seat-\($0.id)", projectId: projectId, userId: $0.id, role: "member", user: $0)
-        }
-        if isProjectAdmin {
-            members.append(ProjectMember(id: "seat-me", projectId: projectId, userId: me.id, role: "admin", user: me))
-        }
-        return Project(id: projectId, name: "Launch", ownerId: owner.id, owner: owner, members: members)
+        return [(cathy, "member")] + (isProjectAdmin ? [(me, "admin")] : [])
+    }()
+
+    private static var project: Project {
+        Project(id: projectId, name: "Launch", ownerId: owner.id, owner: owner, members: seats.map {
+            ProjectMember(id: "seat-\($0.user.id)", projectId: projectId, userId: $0.user.id, role: $0.role, user: $0.user)
+        })
     }
 
     /// Put the project in the run's cache, before any service reads it.
     static func seed(_ session: CoreSession) {
         guard isOn else { return }
-        write(project(), to: session)
+        write(to: session)
     }
 
     /// Somebody added to the project, as the server would answer.
-    static func add(email: String, to session: CoreSession) {
-        write(project(adding: [User(id: "ui-test-added", email: email, name: email, image: nil)]), to: session)
+    static func add(email: String, role: String, to session: CoreSession) {
+        seats.append((User(id: "ui-test-added", email: email, name: email, image: nil), role))
+        write(to: session)
     }
 
-    private static func write(_ project: Project, to session: CoreSession) {
+    static func setRole(_ role: String, userId: String, to session: CoreSession) {
+        seats = seats.map { $0.user.id == userId ? ($0.user, role) : $0 }
+        write(to: session)
+    }
+
+    static func remove(userId: String, from session: CoreSession) {
+        seats.removeAll { $0.user.id == userId }
+        write(to: session)
+    }
+
+    private static func write(to session: CoreSession) {
         var command = CoreCommand(kind: "seedCache")
         command.set("currentUser", me)
         command.set("lists", [list])

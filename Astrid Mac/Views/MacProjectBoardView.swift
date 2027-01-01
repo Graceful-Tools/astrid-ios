@@ -315,6 +315,8 @@ struct MacProjectBoardView: View {
 /// over the board, with words, so a project's board did not look like a list's (ADEV-764, ADEV-788).
 struct MacProjectViewControls: View {
     let projectId: String
+    /// The project was left or deleted from its settings.
+    var onGone: () -> Void = {}
     @StateObject private var rows = ProjectBoardRowsService.shared
 
     private var plan: MacProjectViewPlan {
@@ -349,6 +351,7 @@ struct MacProjectViewControls: View {
             .help(NSLocalizedString("mac.sort_tasks", comment: ""))
             .accessibilityIdentifier("projectView.sort")
             MacProjectFilterButton(projectId: projectId, onBoard: plan.viewMode == ProjectViewMode.board)
+            MacProjectSettingsButton(projectId: projectId, onGone: onGone)   // ADEV-1679
         }
         .labelStyle(.iconOnly)
     }
