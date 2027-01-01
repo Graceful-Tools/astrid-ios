@@ -114,8 +114,8 @@ wrong one is invisible until a user sees stale data.
 |---|---|
 | what it is | the core's cache, read into `[String: Task]` / `[TaskList]` for the views to bind to |
 | filled by | `reload` after every core change (`CoreChange.task` / `.list` / `.synced` / `.delivered`) and every write the service makes. `AppCore.audiences(for:)` decides which services hear a change: a delivered write names the rows it touched, so only those rows are read again (AITD-454). Only a change the core cannot describe reaches every service |
-| cleared by | sign-out (the core wipes its cache; the services clear theirs), and a failed data-isolation check in `SyncManager`, which also runs the core's `clearCache` so the next read cannot bring the rows straight back |
-| NOT cleared by | switching lists, backgrounding, or a sync pass |
+| cleared by | sign-out (the core wipes its cache; the services clear theirs), and somebody else signing in after an expired session: the core compares who it is told is here with whose cache it holds (ADEV-1260) |
+| NOT cleared by | switching lists, backgrounding, or a sync pass. A pass used to empty the app when no task was created by or assigned to the person, which is every new collaborator (ADEV-1654) |
 
 What a pass forgets, and what it keeps, is decided in the core — see "Reads and merges" above.
 The Swift arrays never prune on their own; a row leaves them when it leaves the core's cache.
@@ -136,6 +136,27 @@ Two things to know:
 - `clearMemoryCache()` runs when the app becomes active (`AstridApp`), so a
   foreground re-reads images from disk or the server rather than serving a stale
   in-memory copy for the whole session.
+
+### `CommentService`, `ChatService` (memory)
+
+Comments by task, and chat messages, channels and typing state by list, read back from the core.
+Cleared by sign-out only; the core's own copy goes with its cache.
+
+### What waits outside the core: shares, the timer, local notifications (ADEV-1655)
+
+Each of these can show or create something after the person who left it is gone, so
+`AuthManager.clearDepartedUser` clears them on sign-out, and when somebody else signs in after an
+expired session. An expired session alone clears nothing: the same person may come back.
+
+| what | where | cleared by |
+|---|---|---|
+| waiting shares, their files, the share composer | the App Group (`ShareDataManager`) | `clearForSignOut()`; a share leaves the queue once it is a task |
+| the running timer, with its task's title | `UserDefaults` (`TimerBackgroundManager`) | `clearTimerState()`; also when the timer ends |
+| reminders, snoozes and timer alerts | the system's notification center | pending and delivered both removed |
+
+Each share also carries the id of whoever was signed in when it was made (`ShareDataManager.ownerId`,
+written by the app), and `SharedTaskInbox` skips one that names somebody else, in case a sign-out
+was interrupted. A share with no id, from an older build, still goes through.
 
 ### `ProfileCache`, `UserImageCache`
 

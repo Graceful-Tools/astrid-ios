@@ -147,6 +147,57 @@ final class SharedTaskInboxTests: XCTestCase {
         XCTAssertNil(plain.dueDate)
     }
 
+    // MARK: - Whose share it is (ADEV-1655)
+
+    private func drain(as userId: String?, into service: TaskService) async -> Int {
+        await SharedTaskInbox(shares: shares, tasks: service, assigneeId: { userId },
+                              upload: { _, _, _, _ in }).drain()
+    }
+
+    /// A sign-out cut short leaves the last person's share in the queue: the next one skips it.
+    func testADEV1655_aShareOfSomebodyElsesIsSkipped() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        shares.ownerId = "ada"
+        try shares.saveSharedTask(SharedTaskData(title: "Ada's"))
+
+        let asBob = await drain(as: "bob", into: service)
+        XCTAssertEqual(asBob, 0)
+        XCTAssertFalse(service.tasks.contains { $0.title == "Ada's" })
+        let signedOut = await drain(as: nil, into: service)
+        XCTAssertEqual(signedOut, 0, "nor while nobody is signed in")
+
+        let asAda = await drain(as: "ada", into: service)
+        XCTAssertEqual(asAda, 1, "it waits for her")
+    }
+
+    /// Somebody who used the app without an account and then signed in is the same person.
+    func testADEV1655_aShareFromBeforeSigningInIsStillTheirs() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        shares.ownerId = "local_1"
+        try shares.saveSharedTask(SharedTaskData(title: "Before the account"))
+        shares.ownerId = nil
+        try shares.saveSharedTask(SharedTaskData(title: "From an older build"))
+
+        let created = await drain(as: "ada", into: service)
+        XCTAssertEqual(created, 2)
+    }
+
+    /// Ada signs out while her first share is uploading: her second must not become a task.
+    func testADEV1655_sharesClearedDuringADrainAreNotCreated() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        shares.ownerId = "ada"
+        try shares.saveSharedTask(SharedTaskData(title: "First", fileURL: container, fileName: "a.jpg",
+                                                 mimeType: "image/jpeg"))
+        try shares.saveSharedTask(SharedTaskData(title: "Second"))
+        let queue = try XCTUnwrap(shares)
+
+        let inbox = SharedTaskInbox(shares: shares, tasks: service, assigneeId: { "ada" },
+                                    upload: { _, _, _, _ in queue.clearForSignOut() })
+        await inbox.drain()
+
+        XCTAssertFalse(service.tasks.contains { $0.title == "Second" })
+    }
+
     func testAnEmptyOrUnreachableQueueIsANoOp_AITD542() async throws {
         let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
         let empty = await SharedTaskInbox(shares: shares, tasks: service).drain()
