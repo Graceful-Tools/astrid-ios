@@ -44,10 +44,10 @@ class AuthManager: ObservableObject {
          journalFileURL: URL? = nil,
          isConnected: @escaping @MainActor () -> Bool = { NetworkMonitor.shared.isConnected },
          core: (@MainActor () -> CoreSession)? = nil,
-         shares: ShareDataManager = .shared,
-         notifications: LocalNotificationStore = UNUserNotificationCenter.current()) {
-        self.shares = shares
-        self.notifications = notifications
+         shares: ShareDataManager? = nil,
+         notifications: LocalNotificationStore? = nil) {
+        self.shares = shares ?? .shared
+        self.notifications = notifications ?? UNUserNotificationCenter.current()
         self.apiClient = apiClient
         self.keychainService = keychainService
         self.defaults = defaults
