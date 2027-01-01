@@ -10,6 +10,13 @@ import AstridCore
 import XCTest
 @testable import Astrid_App
 
+/// Records what sign-out removed, in order.
+private final class FakeNotificationStore: LocalNotificationStore {
+    private(set) var cleared: [String] = []
+    func removeAllPendingNotificationRequests() { cleared.append("pending") }
+    func removeAllDeliveredNotifications() { cleared.append("delivered") }
+}
+
 @MainActor
 final class AuthManagerSessionTests: XCTestCase {
     private var suiteName: String!
@@ -19,6 +26,9 @@ final class AuthManagerSessionTests: XCTestCase {
     private var journalURL: URL!
     private var core: CoreSession!
     private var connected = true
+    private var container: URL!
+    private var shares: ShareDataManager!
+    private var notifications: FakeNotificationStore!
     private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
 
     override func setUp() async throws {
@@ -31,9 +41,18 @@ final class AuthManagerSessionTests: XCTestCase {
             .appendingPathComponent("auth-outbox-\(UUID().uuidString).json")
         core = try CoreSearchFixture.session(seeding: [])
         connected = true
+        container = FileManager.default.temporaryDirectory
+            .appendingPathComponent("auth-shares-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
+        shares = ShareDataManager(containerURL: container)
+        notifications = FakeNotificationStore()
     }
 
     override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: container)
+        TimerBackgroundManager.shared.clearTimerState()
+        CommentService.shared.clearCache()
+        ChatService.shared.clearCache()
         try? keychain.deleteSessionCookie()
         keychain.deleteOAuthClientSecret()
         try? keychain.deleteOAuthAccessToken()
@@ -46,7 +65,8 @@ final class AuthManagerSessionTests: XCTestCase {
     private func manager() -> AuthManager {
         AuthManager(apiClient: AstridAPIClient(session: StubURLProtocol.session()), keychainService: keychain,
                     defaults: defaults, cookieStorage: cookies, journalFileURL: journalURL,
-                    isConnected: { [unowned self] in self.connected }, core: { [unowned self] in self.core })
+                    isConnected: { [unowned self] in self.connected }, core: { [unowned self] in self.core },
+                    shares: shares, notifications: notifications)
     }
 
     private func cookie(domain: String, name: String) throws -> HTTPCookie {
@@ -247,6 +267,66 @@ final class AuthManagerSessionTests: XCTestCase {
         let waiting = try await unsentWrites()
         XCTAssertEqual(waiting, 1)
         XCTAssertNotNil(defaults.object(forKey: "reminderPushEnabled"))
+    }
+
+    // MARK: - What the last person left on the device (ADEV-1655)
+
+    /// A photo Ada shared, a timer on her task, and her comments and chat in memory.
+    private func adaLeavesThingsBehind() throws -> URL {
+        let photo = container.appendingPathComponent("shared_files/ada.jpg")
+        try Data("photo".utf8).write(to: photo)
+        try shares.saveSharedTask(SharedTaskData(title: "Ada's photo", fileURL: photo,
+                                                 fileName: "ada.jpg", mimeType: "image/jpeg"))
+        TimerBackgroundManager.shared.saveTimerState(taskId: "t1", taskTitle: "Ada's task", durationSeconds: 600,
+                                                     remainingSeconds: 300, isPaused: false)
+        CommentService.shared.typingAgent["t1"] = "Ada's agent"
+        ChatService.shared.channelForList["l1"] = "ada-channel"
+        return photo
+    }
+
+    private func assertNothingOfAdasIsLeft(_ photo: URL, file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertEqual(try shares.loadPendingTasks().count, 0, "her share would become Bob's task", file: file, line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photo.path), "nor may her photo stay", file: file, line: line)
+        XCTAssertNil(TimerBackgroundManager.shared.loadTimerState(), file: file, line: line)
+        XCTAssertEqual(notifications.cleared, ["pending", "delivered"], "either shows a task's title", file: file, line: line)
+        XCTAssertTrue(CommentService.shared.typingAgent.isEmpty, file: file, line: line)
+        XCTAssertTrue(ChatService.shared.channelForList.isEmpty, file: file, line: line)
+    }
+
+    func testADEV1655_signingOutLeavesNoSharesTimerNotificationsOrCommentMemory() async throws {
+        let auth = manager()
+        auth.isAuthenticated = true
+        auth.currentUser = User(id: "usr_1", email: "ada@example.com", name: "Ada", image: nil)
+        XCTAssertEqual(shares.ownerId, "usr_1", "the extension knows whose share it is")
+        let photo = try adaLeavesThingsBehind()
+
+        try await auth.signOut()
+
+        try assertNothingOfAdasIsLeft(photo)
+        XCTAssertNil(shares.ownerId)
+    }
+
+    func testADEV1655_someoneElseSigningInAfterA401GetsNoneOfThemEither() async throws {
+        let auth = try await adaExpiresWithAnUnsentWrite()
+        let photo = try adaLeavesThingsBehind()
+        XCTAssertEqual(notifications.cleared, [], "an expired session alone clears nothing")
+
+        StubURLProtocol.respond = { _ in Self.sessionJSON(id: "usr_2", name: "Bob") }
+        try await auth.signUpPasswordless(email: "bob@example.com", name: "Bob")
+
+        try assertNothingOfAdasIsLeft(photo)
+        XCTAssertEqual(shares.ownerId, "usr_2", "what is shared from here on is Bob's")
+    }
+
+    func testADEV1655_theSamePersonSigningBackInKeepsTheirShare() async throws {
+        let auth = try await adaExpiresWithAnUnsentWrite()
+        _ = try adaLeavesThingsBehind()
+
+        StubURLProtocol.respond = { _ in Self.sessionJSON() }
+        try await auth.signUpPasswordless(email: "ada@example.com", name: "Ada")
+
+        XCTAssertEqual(try shares.loadPendingTasks().map(\.ownerId), ["usr_1"], "shared while expired, still hers")
+        XCTAssertNotNil(TimerBackgroundManager.shared.loadTimerState())
     }
 
     func testAServerErrorKeepsTheUserSignedIn_AITD535() async throws {

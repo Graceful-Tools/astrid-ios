@@ -65,8 +65,11 @@ struct SharedTaskItem: Codable {
     var taskId: String?        // Set after task is created
     var errorMessage: String?  // Set if processing fails
     var updatedAt: Date
+    /// Who was signed in when it was shared (ADEV-1655); nil from an older build, or signed out.
+    let ownerId: String?
 
-    init(data: SharedTaskData, status: SharedTaskStatus = .pending) {
+    init(data: SharedTaskData, status: SharedTaskStatus = .pending, ownerId: String? = nil) {
+        self.ownerId = ownerId
         self.data = data
         self.status = status
         self.taskId = nil

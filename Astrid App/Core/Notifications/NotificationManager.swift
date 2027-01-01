@@ -154,7 +154,8 @@ class NotificationManager {
         AppLog.debug("🗑️ Cancelled \(taskIds.count) notifications")
     }
 
-    /// Cancel all pending notifications
+    /// Cancel all pending notifications. Sign-out clears the delivered ones too, through
+    /// `LocalNotificationStore`.
     func cancelAllNotifications() async {
         center.removeAllPendingNotificationRequests()
         AppLog.debug("🗑️ Cancelled all pending notifications")
@@ -247,6 +248,15 @@ class NotificationManager {
         AppLog.debug("✅ Scheduled test notification (will fire in 5 seconds)")
     }
 }
+
+/// The device's local notifications, as sign-out needs them: a reminder, a snooze or a finished
+/// timer carries a task's title, waiting or already on the lock screen (ADEV-1655).
+protocol LocalNotificationStore: AnyObject {
+    func removeAllPendingNotificationRequests()
+    func removeAllDeliveredNotifications()
+}
+
+extension UNUserNotificationCenter: LocalNotificationStore {}
 
 enum NotificationError: LocalizedError {
     case permissionDenied

@@ -137,6 +137,27 @@ Two things to know:
   foreground re-reads images from disk or the server rather than serving a stale
   in-memory copy for the whole session.
 
+### `CommentService`, `ChatService` (memory)
+
+Comments by task, and chat messages, channels and typing state by list, read back from the core.
+Cleared by sign-out only; the core's own copy goes with its cache.
+
+### What waits outside the core: shares, the timer, local notifications (ADEV-1655)
+
+Each of these can show or create something after the person who left it is gone, so
+`AuthManager.clearDepartedUser` clears them on sign-out, and when somebody else signs in after an
+expired session. An expired session alone clears nothing: the same person may come back.
+
+| what | where | cleared by |
+|---|---|---|
+| waiting shares, their files, the share composer | the App Group (`ShareDataManager`) | `clearForSignOut()`; a share leaves the queue once it is a task |
+| the running timer, with its task's title | `UserDefaults` (`TimerBackgroundManager`) | `clearTimerState()`; also when the timer ends |
+| reminders, snoozes and timer alerts | the system's notification center | pending and delivered both removed |
+
+Each share also carries the id of whoever was signed in when it was made (`ShareDataManager.ownerId`,
+written by the app), and `SharedTaskInbox` skips one that names somebody else, in case a sign-out
+was interrupted. A share with no id, from an older build, still goes through.
+
 ### `ProfileCache`, `UserImageCache`
 
 Sign-out only. Both are read-through with no invalidation of individual entries,
