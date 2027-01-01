@@ -22,6 +22,13 @@ enum ProjectPeople {
 
     static func isOffered(projects: Bool, flagEnabled: Bool) -> Bool { projects && flagEnabled }
 
+    /// Is `list` in a project this person cannot see? They are a guest on the list, and who is in the
+    /// project comes only from the list's own member read.
+    static func isUnseen(_ list: TaskList, projects: [Project]) -> Bool {
+        guard let projectId = list.projectId else { return false }
+        return !projects.contains { $0.id == projectId && $0.members != nil }
+    }
+
     // MARK: - What the core answers
 
     /// One person on a list, and what the reader may do to them.

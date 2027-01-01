@@ -1,6 +1,6 @@
 //  CommandPaletteView.swift
 //  Astrid for Mac — ⌘K command palette / quick-open (M2, expanded in Task 5003c622).
-//  Searches registered commands, lists, and open tasks; tasks can be opened or completed.
+//  Searches registered commands, lists, projects (ADEV-1692), and open tasks; tasks can be opened or completed.
 
 #if os(macOS)
 import SwiftUI
@@ -9,6 +9,7 @@ struct CommandPaletteView: View {
     let registry: CommandRegistry
     @StateObject private var taskService = TaskService.shared
     @StateObject private var listService = ListService.shared
+    @StateObject private var projectService = ProjectService.shared
     @State private var query = ""
     @State private var selection: String?
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +18,9 @@ struct CommandPaletteView: View {
 
     private var rows: [Row] {
         CommandPaletteRow.rows(query: query, registry: registry, lists: listService.lists,
+                               projects: MacPaletteSearch.projects(offered: ListProjectControl.isOffered,
+                                                                   projects: projectService.projects,
+                                                                   lists: listService.lists),
                                tasks: MacGlanceTasks.all(lists: listService.lists,
                                                          tasksForList: taskService.getTasksForList))
     }
@@ -50,6 +54,9 @@ struct CommandPaletteView: View {
             }
         case .list(let l):
             Label { Text(l.name) } icon: { Image(systemName: "list.bullet") }
+        case .project(let p):
+            Label { Text(p.name) } icon: { Image(systemName: "rectangle.3.group") }
+                .accessibilityIdentifier("palette.project.\(p.project.id)")
         case .task(let t):
             HStack {
                 Label { Text(t.title) } icon: { Image(systemName: "circle") }
@@ -70,6 +77,7 @@ struct CommandPaletteView: View {
         switch row {
         case .command(let c): c.run()
         case .list(let l): MacAppModel.shared.openList(l.id)
+        case .project(let p): MacAppModel.shared.openProject(p.project.id)
         case .task(let t): MacAppModel.shared.openTask(listId: t.listIds?.first, taskId: t.id)
         }
         dismiss()
@@ -84,28 +92,32 @@ struct CommandPaletteView: View {
 enum CommandPaletteRow: Identifiable {
     case command(AppCommand)
     case list(TaskList)
+    case project(SidebarProjectEntry)
     case task(Task)
 
     var id: String {
         switch self {
         case .command(let c): return "cmd:\(c.id)"
         case .list(let l): return "list:\(l.id)"
+        case .project(let p): return "project:\(p.project.id)"
         case .task(let t): return "task:\(t.id)"
         }
     }
 
-    /// What the palette shows for `query`: commands, then lists, then tasks — each ranked by the
+    /// What the palette shows for `query`: commands, lists, projects, then tasks — each ranked by the
     /// core's `paletteRank` (AITD-667). A task id is the most specific thing the box can hold, so
     /// its task leads and Return opens it (AITD-565).
     static func rows(query: String, registry: CommandRegistry, lists: [TaskList],
+                     projects: [SidebarProjectEntry] = [],
                      tasks: [Task]) -> [CommandPaletteRow] {
         let commands = registry.search(query).map { CommandPaletteRow.command($0) }
         let listRows = MacPaletteSearch.matchingLists(query, lists: lists).map { CommandPaletteRow.list($0) }
+        let projectRows = MacPaletteSearch.matchingProjects(query, projects: projects).map { CommandPaletteRow.project($0) }
         let taskRows = MacPaletteSearch.matchingTasks(query, tasks: tasks).map { CommandPaletteRow.task($0) }
         if MacPaletteSearch.identifierMatch(query, tasks: tasks.filter { !$0.completed }) != nil {
-            return taskRows + commands + listRows
+            return taskRows + commands + listRows + projectRows
         }
-        return commands + listRows + taskRows
+        return commands + listRows + projectRows + taskRows
     }
 }
 

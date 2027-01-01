@@ -43,6 +43,33 @@ final class MentionCandidatesRulesTests: XCTestCase {
         XCTAssertEqual(try ask(.mention, "me"), [], "the reader is never offered, even when typed")
     }
 
+    /// ADEV-1692 (core ADEV-1690), the fixture's `mention/a-list-in-a-project-…` cases: Pia owns the
+    /// list's project, Mia is in it, Dana is on both, and nobody from another project is offered.
+    private func askThroughProject(_ query: String, projects: Bool = true) throws -> [MentionCandidate] {
+        func seat(_ id: String, _ name: String) -> MentionMemberInput {
+            MentionMemberInput(userId: id, role: "member", user: person(id, name))
+        }
+        let list = MentionListInput(id: "l1", name: "Work", projectId: "p1", owner: person("owen", "Owen"),
+                                    listMembers: [seat("dana", "Dana")], admins: [person("carol", "Carol")])
+        let launch = MentionProjectInput(id: "p1", name: "Launch", owner: person("pia", "Pia"),
+                                         members: [seat("dana", "Dana"), seat("mia", "Mia"), seat("me", "Me")])
+        let elsewhere = MentionProjectInput(id: "p2", name: "Elsewhere", owner: person("eve", "Eve"))
+        return try CoreRules.mentionCandidates(
+            kind: .mention, query: query,
+            task: MentionTaskInput(id: "t1", title: "Plan", listIds: ["l1"],
+                                   creator: person("carol", "Carol"), assignee: person("me", "Me")),
+            lists: [list], projects: projects ? [launch, elsewhere] : [],
+            users: [person("ai-agent-astrid", "Astrid", agent: true), person("me", "Me")], me: "me")
+    }
+
+    func test_ADEV1692_theProjectsPeopleComeAfterTheListsOwnEachOnce() throws {
+        XCTAssertEqual(try askThroughProject("").map(\.id),
+                       ["ai-agent-astrid", "carol", "owen", "dana", "pia", "mia"])
+        XCTAssertEqual(try askThroughProject("mi").map(\.id), ["mia"])
+        XCTAssertEqual(try askThroughProject("", projects: false).map(\.id),
+                       ["ai-agent-astrid", "carol", "owen", "dana"])
+    }
+
     private var manyLists: [MentionListInput] {
         (0..<12).map { MentionListInput(id: "l\($0)", name: "List \($0)") }
             + [MentionListInput(id: "today", name: "Today", isVirtual: true),

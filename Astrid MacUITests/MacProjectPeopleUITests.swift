@@ -115,6 +115,28 @@ final class MacProjectPeopleUITests: XCTestCase {
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-admin"))
     }
 
+    /// ADEV-1692: ⌘K finds a project by name, and Return opens it as its sidebar header does.
+    @MainActor
+    func testADEV1692_thePaletteOpensAProject() throws {
+        let app = MacUITestLaunch.makeApp(arguments: ["-uiTestProjectPeople", "-uiTestOffline"])
+        app.launch()
+        let list = app.staticTexts["Design"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 45), "the stand-in list is not in the sidebar")
+        list.click()
+        XCTAssertFalse(element(app, "projectView.settings").exists, "a project is open before one was chosen")
+
+        app.typeKey("k", modifierFlags: .command)
+        let box = app.sheets.textFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "⌘K opened nothing")
+        box.typeText("laun")
+        let row = element(app, "palette.project.ui-test-people-project")
+        let found = row.waitForExistence(timeout: 10)
+        add(MacWindowEvidence.attachment(of: app.sheets.firstMatch, name: "mac-palette-project"))
+        XCTAssertTrue(found, "the project is not found by name")
+        box.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(element(app, "projectView.settings").waitForExistence(timeout: 15), "the project did not open")
+    }
+
     @MainActor
     private func text(_ scope: XCUIElement, _ words: String) -> XCUIElement {
         scope.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch

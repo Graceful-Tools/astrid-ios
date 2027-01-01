@@ -96,7 +96,9 @@ func mentionAutocompleteItems(for type: AutocompleteItem.AutocompleteType, searc
     }
     let rows = MentionSuggestions.rows(kind: kind, query: search, task: task, listId: listId,
                                        members: members, tasks: TaskService.shared.tasks,
-                                       lists: lists, agents: agents, me: AuthManager.shared.userId)
+                                       lists: lists, projects: ProjectService.shared.projects,
+                                       rosters: ProjectPeopleService.shared.rosters,
+                                       agents: agents, me: AuthManager.shared.userId)
     return rows.map { row in
         switch row.kind {
         case .mention:
@@ -128,6 +130,14 @@ private func knownUser(_ id: String, agents: [User], members: [ListMember], list
     for list in lists {
         if let owner = list.owner, owner.id == id { return owner }
         if let user = list.listMembers?.first(where: { $0.userId == id })?.user { return user }
+    }
+    // On a list through its project only (ADEV-1692).
+    for project in ProjectService.shared.projects {
+        if let owner = project.owner, owner.id == id { return owner }
+        if let user = project.members?.first(where: { $0.userId == id })?.user { return user }
+    }
+    for roster in ProjectPeopleService.shared.rosters.values {
+        if let user = roster.fromProject.first(where: { $0.userId == id })?.user { return user }
     }
     return nil
 }

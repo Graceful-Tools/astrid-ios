@@ -71,13 +71,30 @@ final class ProjectPeopleService: ObservableObject {
         await read(listId: listId, projectId: projectId, refresh: true)
     }
 
-    func read(listId: String?, projectId: String, refresh: Bool) async {
-        struct Answer: Decodable { let roster: ProjectPeople.Roster? }
-        if let listId,
-           let answer = try? await core().run(ProjectPeople.rosterCommand(listId: listId, refresh: refresh),
-                                              as: Answer.self), let roster = answer.roster {
-            if rosters[listId] != roster { rosters[listId] = roster }
+    /// For a comment or chat box on `listIds`: who is in the projects behind them that this person
+    /// cannot see, so `@` can offer them (ADEV-1692). Anybody in the project has its people already.
+    func loadForMentions(listIds: [String]) async {
+        for id in listIds where rosters[id] == nil {
+            guard let list = ListService.shared.getList(id: id),
+                  ProjectPeople.isUnseen(list, projects: ProjectService.shared.projects) else { continue }
+            await readRoster(listId: id, refresh: false)
+            await readRoster(listId: id, refresh: true)
         }
+    }
+
+    func loadForMentions(taskId: String) async {
+        await loadForMentions(listIds: TaskService.shared.tasksById[taskId]?.listIds ?? [])
+    }
+
+    private func readRoster(listId: String, refresh: Bool) async {
+        struct Answer: Decodable { let roster: ProjectPeople.Roster? }
+        guard let answer = try? await core().run(ProjectPeople.rosterCommand(listId: listId, refresh: refresh),
+                                                 as: Answer.self), let roster = answer.roster else { return }
+        if rosters[listId] != roster { rosters[listId] = roster }
+    }
+
+    func read(listId: String?, projectId: String, refresh: Bool) async {
+        if let listId { await readRoster(listId: listId, refresh: refresh) }
         if let people = try? await core().run(ProjectPeople.membersCommand(projectId: projectId, refresh: refresh),
                                               as: ProjectPeople.Members.self) {
             if members[projectId] != people { members[projectId] = people }
