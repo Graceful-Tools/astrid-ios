@@ -19,6 +19,45 @@ final class MacNotificationBellTests: XCTestCase {
         XCTAssertEqual(MacDetailPresentation.mode(toShowTaskFrom: .board), .board)
     }
 
+    /// A tapped mention asks the window for that list's messages, and clears that chat alone.
+    func test_adev1704_openingAChatMentionAsksForItsListsMessages() async {
+        let lists = ListService.shared.lists
+        ListService.shared.lists = [TaskList(id: "l1", name: "Trips", ownerId: "u1")]
+        let user = AuthManager.shared.currentUser
+        AuthManager.shared.currentUser = User(id: "u1", email: "a@example.com")
+        defer {
+            ListService.shared.lists = lists
+            AuthManager.shared.currentUser = user
+            MacAppModel.shared.requestedMessagesListId = nil
+        }
+        func mention(_ id: String, _ channelId: String) -> InboxNotification {
+            InboxNotification(id: id, kind: "mentioned", taskId: nil, taskTitle: nil, taskIdentifier: nil, isRead: false,
+                              createdAt: nil, chatChannelId: channelId, chatMessageId: "m-\(id)", chatListId: "l1")
+        }
+        let inbox = NotificationInbox(unreadCount: 3, notifications: [mention("n1", "c1"), mention("n2", "c2"),
+                                                                      mention("n3", "c1")])
+        var sent: [NotificationSubject] = []
+        let model = NotificationsModel(source: .init(cached: { inbox }, refresh: { inbox }, markAllRead: { inbox },
+                                                     markRead: { sent.append($0); return inbox.read(where: $0.covers) }))
+        await model.load()
+        guard let subject = model.items[0].subjectToOpen(hasMessages: { $0 == "l1" }) else {
+            return XCTFail("the row opens nothing")
+        }
+        await model.open(subject).value
+        XCTAssertEqual(MacAppModel.shared.requestedMessagesListId, "l1")
+        XCTAssertEqual(sent, [.chat(channelId: "c1", listId: "l1")])
+        XCTAssertEqual(model.items.filter { !$0.isRead }.map(\.id), ["n2"])
+    }
+
+    /// The column beside what is there, else beside the list, else chat in the whole area.
+    func test_adev1704_messagesShowWhateverTheWindowHasRoomFor() {
+        let mode = MacDetailPresentation.mode(toShowMessagesFrom:columnShows:)
+        XCTAssertEqual(mode(.board, { _ in true }), .board)
+        XCTAssertEqual(mode(.chat, { _ in true }), .list, "chat mode draws no task details")
+        XCTAssertEqual(mode(.board, { $0 == .list }), .list)
+        for from in MacRootView.ContentMode.allCases { XCTAssertEqual(mode(from, { _ in false }), .chat) }
+    }
+
     func testADEV_1407Pictures() async throws {
         let previous = AuthManager.shared.currentUser
         AuthManager.shared.currentUser = User(id: "u1", email: "a@example.com")
@@ -32,7 +71,7 @@ final class MacNotificationBellTests: XCTestCase {
                               taskIdentifier: "AST-9", isRead: true, createdAt: "2026-09-07T11:00:00Z"),
         ])
         let model = NotificationsModel(source: .init(cached: { inbox }, refresh: { inbox }, markAllRead: { inbox },
-                                                     markTaskRead: { _ in inbox }))
+                                                     markRead: { _ in inbox }))
         await model.load()
 
         try attach(SidebarBrandHeader(primary: Theme.textPrimary, muted: Theme.textMuted, isSearchActive: false,

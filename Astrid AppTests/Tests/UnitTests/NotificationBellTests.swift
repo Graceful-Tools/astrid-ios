@@ -101,9 +101,88 @@ final class NotificationBellTests: XCTestCase {
     // MARK: - What a tap opens
 
     func testADEV_1407TapOpensTheTaskAndNothingWhenItIsGone() {
-        XCTAssertEqual(item(taskId: "t1", title: "Book flights").taskIdToOpen, "t1")
-        XCTAssertNil(item(taskId: "t1", title: nil).taskIdToOpen, "the task is gone")
-        XCTAssertNil(item(taskId: nil, title: nil).taskIdToOpen)
+        let none = { (_: String) in false }
+        XCTAssertEqual(item(taskId: "t1", title: "Book flights").subjectToOpen(hasMessages: none), .task("t1"))
+        XCTAssertNil(item(taskId: "t1", title: nil).subjectToOpen(hasMessages: none), "the task is gone")
+        XCTAssertNil(item(taskId: nil, title: nil).subjectToOpen(hasMessages: none))
+    }
+
+    // MARK: - A mention in a list's messages (ADEV-1704)
+
+    private func mention(_ id: String, in channelId: String, listId: String? = "l1") -> InboxNotification {
+        InboxNotification(id: id, kind: "mentioned", taskId: nil, taskTitle: nil, taskIdentifier: nil, isRead: false,
+                          createdAt: nil, chatChannelId: channelId, chatMessageId: "m-\(id)", chatListId: listId)
+    }
+
+    func test_adev1704_openingAChatMentionOpensItsMessagesAndClearsThatChatOnly() async throws {
+        let lists = ListService.shared.lists, user = AuthManager.shared.currentUser
+        ListService.shared.lists = [TaskList(id: "l1", name: "Trips", ownerId: "u1")]
+        AuthManager.shared.currentUser = User(id: "u1", email: "a@example.com")
+        defer {
+            ListService.shared.lists = lists
+            AuthManager.shared.currentUser = user
+            ListPresenter.shared.clearNavigation()
+            ListPresenter.shared.selectionChanged(to: nil)
+        }
+        let source = FakeSource(inbox: NotificationInbox(unreadCount: 4, notifications: [
+            mention("n1", in: "c1"), mention("n2", in: "c2"), mention("n3", in: "c1"),
+            item(id: "n4", taskId: "c1", title: "A task"),
+        ]))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+
+        let subject = try XCTUnwrap(model.items[0].subjectToOpen(hasMessages: { $0 == "l1" }), "the row opens nothing")
+        await model.open(subject).value
+
+        XCTAssertEqual(ListPresenter.shared.messagesListId, "l1")
+        XCTAssertEqual(source.markedSubjects, [.chat(channelId: "c1", listId: "l1")])
+        XCTAssertEqual(model.items.filter { !$0.isRead }.map(\.id), ["n2", "n4"])
+        XCTAssertEqual(model.unreadCount, 2)
+    }
+
+    func test_adev1704_aChatWithNoListLeftOpensNothing() {
+        XCTAssertNil(mention("n1", in: "c1").subjectToOpen(hasMessages: { _ in false }))
+        XCTAssertNil(mention("n1", in: "c1", listId: nil).subjectToOpen(hasMessages: { _ in true }))
+
+        let yours = [TaskList(id: "l1", name: "Trips", ownerId: "u1")]
+        XCTAssertTrue(MessagesOpening.isPossible(listId: "l1", lists: yours, userId: "u1"))
+        XCTAssertFalse(MessagesOpening.isPossible(listId: "gone", lists: yours, userId: "u1"))
+    }
+
+    /// The command the core takes, by the chat's channel.
+    func test_adev1704_theCoreIsToldWhichChat() throws {
+        func json(_ subject: NotificationSubject) throws -> NSDictionary {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(subject.markReadCommand)) as? NSDictionary)
+        }
+        XCTAssertEqual(try json(.chat(channelId: "c1", listId: "l1")),
+                       ["kind": "markChatNotificationsRead", "channelIds": ["c1"]])
+        XCTAssertEqual(try json(.task("t1")), ["kind": "markTaskNotificationsRead", "taskIds": ["t1"]])
+    }
+
+    func test_adev1704_readsTheCoresChatRow() throws {
+        let json = """
+        {"unreadCount": 2, "notifications": [
+          {"id": "n1", "kind": "mentioned", "taskId": null, "taskTitle": null, "taskIdentifier": null, "isRead": false,
+           "createdAt": null, "chatChannelId": "c1", "chatMessageId": "m1", "chatListId": "l1"},
+          {"id": "n2", "kind": "commented", "taskId": "t1", "taskTitle": "A", "taskIdentifier": null, "isRead": false,
+           "createdAt": null, "chatChannelId": null, "chatMessageId": null, "chatListId": null}]}
+        """
+        let rows = try JSONDecoder().decode(NotificationInbox.self, from: Data(json.utf8)).notifications
+        XCTAssertEqual(rows.map(\.subject), [.chat(channelId: "c1", listId: "l1"), .task("t1")])
+        XCTAssertEqual(rows[0].chatMessageId, "m1")
+    }
+
+    /// Held while its list is the selected one, whatever view asks for it; another selection ends it.
+    func test_adev1704_theRequestLastsAsLongAsItsList() {
+        let presenter = ListPresenter.shared
+        defer { presenter.clearNavigation() }
+        presenter.showMessages(listId: "l1")
+        XCTAssertEqual(presenter.listIdToShow, "l1")
+        XCTAssertFalse(presenter.isShowingFeaturedList)
+        presenter.selectionChanged(to: "l1")
+        XCTAssertEqual(presenter.messagesListId, "l1")
+        presenter.selectionChanged(to: "my-tasks")
+        XCTAssertNil(presenter.messagesListId)
     }
 
     /// Settings and the profile have no task stack on iPhone, so a task opened over them would
@@ -238,8 +317,8 @@ final class NotificationBellTests: XCTestCase {
         var heard: [NotificationInbox] = []
         let model = NotificationsModel(source: source.source, onInbox: { heard.append($0) })
         await model.load()
-        await model.markRead(taskId: "t1")
-        XCTAssertEqual(source.markedTasks, ["t1"])
+        await model.markRead(.task("t1"))
+        XCTAssertEqual(source.markedSubjects, [.task("t1")])
         XCTAssertEqual(model.unreadCount, 28)
         XCTAssertEqual(model.items.filter { !$0.isRead }.map(\.id), ["n2"])
         XCTAssertEqual(heard.last, source.inbox, "the OS notifications follow the same answer")
@@ -248,8 +327,8 @@ final class NotificationBellTests: XCTestCase {
     /// An OS notification can be tapped before this device has its row: the server still hears.
     func testADEV_1698ReadingATaskNotInTheListStillTellsTheServer() async {
         let source = FakeSource(inbox: NotificationInbox())
-        await NotificationsModel(source: source.source).markRead(taskId: "t9")
-        XCTAssertEqual(source.markedTasks, ["t9"])
+        await NotificationsModel(source: source.source).markRead(.task("t9"))
+        XCTAssertEqual(source.markedSubjects, [.task("t9")])
     }
 
     /// Nobody pressed a button that says "mark read", so a refusal is put back without a message.
@@ -258,11 +337,11 @@ final class NotificationBellTests: XCTestCase {
         let model = NotificationsModel(source: source.source)
         await model.load()
         source.fails = true
-        await model.markRead(taskId: "t1")
+        await model.markRead(.task("t1"))
         XCTAssertEqual(model.unreadCount, 2)
         XCTAssertNil(model.errorMessage)
         source.fails = false
-        await model.markRead(taskId: "t1")
+        await model.markRead(.task("t1"))
         XCTAssertEqual(model.unreadCount, 0, "and the next one works")
     }
 
@@ -283,6 +362,9 @@ final class NotificationBellTests: XCTestCase {
         XCTAssertEqual(UITestSession.notificationsTaskId(arguments: ["-uiTesting", "-uiTestNotifications", "t1"]), "t1")
         XCTAssertNil(UITestSession.notificationsTaskId(arguments: ["-uiTestNotifications", "t1"]))
         XCTAssertNil(UITestSession.notificationsTaskId(arguments: ["-uiTesting", "-uiTestNotifications"]))
+        XCTAssertEqual(UITestSession.notificationsChatListId(
+            arguments: ["-uiTesting", "-uiTestNotificationsChat", "l1"]), "l1")
+        XCTAssertNil(UITestSession.notificationsChatListId(arguments: ["-uiTestNotificationsChat", "l1"]))
     }
 
     // MARK: - What is drawn
@@ -382,7 +464,7 @@ private final class FakeSource {
     var cached = NotificationInbox()
     var fails = false
     var marked = 0
-    var markedTasks: [String] = []
+    var markedSubjects: [NotificationSubject] = []
     var beforeAnswer: () -> Void = {}
 
     init(inbox: NotificationInbox) { self.inbox = inbox }
@@ -405,10 +487,10 @@ private final class FakeSource {
                 })
                 return self.inbox
             },
-            markTaskRead: { taskId in
-                self.markedTasks.append(taskId)
+            markRead: { subject in
+                self.markedSubjects.append(subject)
                 if self.fails { throw URLError(.badServerResponse) }
-                self.inbox = self.inbox.read { $0.taskId == taskId }
+                self.inbox = self.inbox.read(where: subject.covers)
                 return self.inbox
             })
     }

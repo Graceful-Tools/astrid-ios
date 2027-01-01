@@ -20,6 +20,8 @@ final class MacAppModel: ObservableObject {
     /// Selection *requested* by the palette; MacRootView applies then clears these (Task 5003c622).
     @Published var requestedListId: String?
     @Published var requestedTaskId: String?
+    /// The list whose messages were asked for; `MacMessagesOpening` shows them, then clears it (ADEV-1704).
+    @Published var requestedMessagesListId: String?
 
     /// A view-level shortcut request (select/rename/open/cycle/focus). Carries a nonce so repeated
     /// identical requests still fire `onChange`. MacRootView + MacTaskDetailView observe it (9a60b697).
@@ -49,6 +51,8 @@ final class MacAppModel: ObservableObject {
 
     /// Navigate the main window to a list (from the command palette).
     @MainActor func openList(_ id: String) { requestedListId = id }
+    /// Navigate the main window to a list's messages (from the bell or a system notification).
+    @MainActor func openMessages(listId: String) { requestedMessagesListId = listId }
     /// Open a project (from the command palette), as its sidebar header does (ADEV-1692).
     @MainActor func openProject(_ id: String) { requestedListId = MacProjectSelection.tag(projectId: id) }
     /// Navigate to a task within its list (from the command palette).

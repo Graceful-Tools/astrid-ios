@@ -296,11 +296,15 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         let taskIdForAction = userInfo["taskId"] as? String
         let action = ReminderAction.route(actionIdentifier: response.actionIdentifier)
 
-        // Tapped or dismissed, a "waiting on you" notification is read, here and on every other
-        // device; a tap opens the task itself, not the reminder card (ADEV-793, ADEV-1698).
-        if case .openTask(let taskId) = NotificationTapRoute.route(userInfo: userInfo) {
-            if action == .open { TaskOpening.open(taskId: taskId) }
-            await NotificationsModel.shared.markRead(taskId: taskId)
+        // Tapped or dismissed, a "waiting on you" notification or a chat mention is read, here and on
+        // every other device; a tap opens the task itself, not the reminder card, or the list's
+        // messages (ADEV-793, ADEV-1698, ADEV-1704).
+        if case .open(let subject) = NotificationTapRoute.route(userInfo: userInfo) {
+            if action == .open {
+                await NotificationsModel.shared.open(subject).value
+            } else {
+                await NotificationsModel.shared.markRead(subject)
+            }
             return
         }
 

@@ -43,10 +43,48 @@ nonisolated struct InboxNotification: Decodable, Equatable, Identifiable, Sendab
     let taskIdentifier: String?
     var isRead: Bool
     let createdAt: String?
+    /// Set instead of the task for a mention in a list's messages (ADEV-1704). All nil on a task's
+    /// row and from an older server.
+    var chatChannelId: String?
+    var chatMessageId: String?
+    var chatListId: String?
 
-    /// The task a tap opens. A deleted task leaves its id behind with no title; there is nothing
-    /// to open then.
-    var taskIdToOpen: String? { taskTitle == nil ? nil : taskId }
+    var subject: NotificationSubject? {
+        if let chatChannelId { return .chat(channelId: chatChannelId, listId: chatListId) }
+        return taskId.map(NotificationSubject.task)
+    }
+
+    /// What a tap opens, or nil when it is gone. A deleted task leaves its id behind with no title;
+    /// a chat needs a list whose messages this person still has.
+    func subjectToOpen(hasMessages: (_ listId: String) -> Bool) -> NotificationSubject? {
+        switch subject {
+        case .task where taskTitle == nil: nil
+        case .chat(_, let listId): listId.map(hasMessages) == true ? subject : nil
+        default: subject
+        }
+    }
+}
+
+/// What a notification is about: what a tap opens, and what is read once it was opened.
+nonisolated enum NotificationSubject: Equatable, Sendable {
+    case task(String)
+    /// A list's messages. `listId` is nil when the server names no list for the chat.
+    case chat(channelId: String, listId: String?)
+
+    /// Everything about one task, or every mention in one chat.
+    func covers(_ row: InboxNotification) -> Bool {
+        switch self {
+        case .task(let id): row.taskId == id
+        case .chat(let channelId, _): row.chatChannelId == channelId
+        }
+    }
+
+    var markReadCommand: CoreCommand {
+        switch self {
+        case .task(let id): CoreCommand(kind: "markTaskNotificationsRead", ["taskIds": .value([id])])
+        case .chat(let id, _): CoreCommand(kind: "markChatNotificationsRead", ["channelIds": .value([id])])
+        }
+    }
 }
 
 @MainActor
@@ -68,31 +106,41 @@ final class NotificationsModel: ObservableObject {
         var cached: @MainActor () async throws -> NotificationInbox
         var refresh: @MainActor () async throws -> NotificationInbox
         var markAllRead: @MainActor () async throws -> NotificationInbox
-        var markTaskRead: @MainActor (_ taskId: String) async throws -> NotificationInbox
+        var markRead: @MainActor (_ subject: NotificationSubject) async throws -> NotificationInbox
 
         static let core = Source(
             cached: { try await run(CoreCommand(kind: "notifications")) },
             refresh: { try await run(CoreCommand(kind: "refreshNotifications")) },
             markAllRead: { try await run(CoreCommand(kind: "markAllNotificationsRead")) },
-            markTaskRead: { try await run(CoreCommand(kind: "markTaskNotificationsRead", ["taskIds": .value([$0])])) })
+            markRead: { try await run($0.markReadCommand) })
 
         #if DEBUG
-        /// A UI test's inbox, more rows than fit, all about one task.
-        static func standIn(taskId: String) -> Source {
-            let inbox = NotificationInbox(unreadCount: 12, notifications: (1...20).map {
+        /// A UI test's inbox, more rows than fit: all about one task, under a mention in
+        /// `chatListId`'s messages when there is one.
+        static func standIn(taskId: String, chatListId: String?) -> Source {
+            let mention = chatListId.map {
+                InboxNotification(id: "ui-test-chat", kind: "mentioned", title: "Claude mentioned you", body: "In messages",
+                                  taskId: nil, taskTitle: nil, taskIdentifier: nil, isRead: false,
+                                  createdAt: "2026-09-07T11:00:00Z", chatChannelId: "ui-test-chat",
+                                  chatMessageId: "ui-test-message", chatListId: $0)
+            }
+            let tasks = (1...20).map {
                 InboxNotification(id: "ui-test-\($0)", kind: "assigned", taskId: taskId, taskTitle: "Task \($0)",
                                   taskIdentifier: nil, isRead: $0 > 12, createdAt: "2026-09-07T11:00:00Z")
-            })
+            }
+            let inbox = NotificationInbox(unreadCount: mention == nil ? 12 : 13,
+                                          notifications: [mention].compactMap { $0 } + tasks)
             return Source(cached: { inbox }, refresh: { inbox }, markAllRead: { inbox.read { _ in true } },
-                          markTaskRead: { id in inbox.read { $0.taskId == id } })
+                          markRead: { inbox.read(where: $0.covers) })
         }
         #endif
 
         /// What the app itself uses: the core, except in a UI test that asked for a stand-in.
         static var live: Source {
             #if DEBUG
-            if let taskId = UITestSession.notificationsTaskId(arguments: ProcessInfo.processInfo.arguments) {
-                return standIn(taskId: taskId)
+            let arguments = ProcessInfo.processInfo.arguments
+            if let taskId = UITestSession.notificationsTaskId(arguments: arguments) {
+                return standIn(taskId: taskId, chatListId: UITestSession.notificationsChatListId(arguments: arguments))
             }
             #endif
             return core
@@ -148,12 +196,19 @@ final class NotificationsModel: ObservableObject {
         }
     }
 
-    /// A row was opened, or the task's OS notification was tapped or dismissed: everything about
-    /// that task is read, on every device (ADEV-1698). Sent even when nothing here is unread, since
-    /// the server can hold rows this device has not seen. A refusal is not worth a message: nobody
-    /// asked for this by name.
-    func markRead(taskId: String) async {
-        _ = await mark({ $0.taskId == taskId }, clearsAll: false) { try await self.source.markTaskRead(taskId) }
+    /// A row or an OS notification was tapped: what it is about opens, and is read.
+    @discardableResult
+    func open(_ subject: NotificationSubject) -> _Concurrency.Task<Void, Never> {
+        subject.open()
+        return _Concurrency.Task { await markRead(subject) }
+    }
+
+    /// A row was opened, or an OS notification was tapped or dismissed: everything about that task,
+    /// or every mention in that chat, is read on every device (ADEV-1698, ADEV-1704). Sent even when
+    /// nothing here is unread, since the server can hold rows this device has not seen. A refusal is
+    /// not worth a message: nobody asked for this by name.
+    func markRead(_ subject: NotificationSubject) async {
+        _ = await mark(subject.covers, clearsAll: false) { try await self.source.markRead(subject) }
     }
 
     /// False when the server refused, and what was on screen is back. Not when a later mark or a

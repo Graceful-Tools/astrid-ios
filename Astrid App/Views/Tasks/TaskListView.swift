@@ -621,6 +621,7 @@ struct TaskListView: View {
             // list has one, list otherwise. A fresh selection always
             // resets the default; within a list the user can rotate freely.
             taskViewMode = selectedList?.projectId != nil ? .board : .list
+            showMessagesIfAsked(for: ListPresenter.shared.messagesListId)
 
             if isViewingFromFeatured, let listId = newListId {
                 _Concurrency.Task {
@@ -631,10 +632,21 @@ struct TaskListView: View {
                 featuredListTasks = []
             }
         }
+        // Asked for while this list is already the selected one, or before this view existed.
+        .onReceive(ListPresenter.shared.$messagesListId) { showMessagesIfAsked(for: $0) }
         // NOTE: No onChange handler needed for featured lists!
         // User's tasks come from taskService.tasks (source of truth, like regular lists)
         // Other users' tasks come from featuredListTasks (refreshed on load/pull)
         // The merge happens in filteredTasks computed property
+    }
+
+    /// A chat mention was opened (ADEV-1704): this list's messages, with no task left over them.
+    /// Where messages have a pane beside the list, the container shows that.
+    private func showMessagesIfAsked(for listId: String?) {
+        guard let listId, listId == selectedListId, !messagesArePinnedBeside else { return }
+        taskToNavigateTo = nil
+        TaskPresenter.shared.dismiss()
+        taskViewMode = .messages
     }
 
     // MARK: - List Settings Sheet
