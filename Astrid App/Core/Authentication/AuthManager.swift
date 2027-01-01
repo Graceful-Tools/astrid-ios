@@ -773,6 +773,16 @@ class AuthManager: ObservableObject {
         ListTradeoffPolicyService.shared.clear()
         OrchestrationPolicyService.shared.clear()
         NotificationsModel.shared.clear()
+        CommentService.shared.clearCache()
+        ChatService.shared.clearCache()
+
+        // What would reach the next person by another door (ADEV-1655): shares waiting to become
+        // tasks, the running timer, and local notifications, waiting or on the lock screen. All
+        // three carry task titles.
+        shares.clearForSignOut()
+        TimerBackgroundManager.shared.clearTimerState()
+        notifications.removeAllPendingNotificationRequests()
+        notifications.removeAllDeliveredNotifications()
 
         // Clear user preferences and settings
         MyTasksPreferencesService.shared.clearData()

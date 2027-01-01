@@ -47,8 +47,10 @@ Connect rejects an extension that declares two entry points. This target uses th
    notes; text gives its first line as the title and the rest as notes (text that is only a
    link is a web page); an image or file is copied into the container as a pending attachment,
    titled from its file name.
-2. `ShareDataManager` writes the task and any file into the App Group container.
-3. The extension closes. Authentication state is not shared with the extension by design.
+2. `ShareDataManager` writes the task and any file into the App Group container, stamped with
+   the signed-in user's id, which the app leaves there (ADEV-1655).
+3. The extension closes. Beyond that id, authentication state is not shared with the extension,
+   by design.
 4. On next launch or foreground, `SharedTaskInbox.drain()` loads the pending tasks,
    creates them through `TaskService`, uploads files through `AttachmentService`, then
    removes the completed entries. A share that fails stays queued, marked failed with its
