@@ -56,7 +56,8 @@ final class MacAutocompleteTests: XCTestCase {
     // astrid-core's `mentionCandidates` since ADEV-1046, the answer iOS draws.
     private func suggestions(_ text: String, tasks: [Task] = [], lists: [TaskList] = []) -> [MacAutocomplete.Suggestion] {
         MacAutocomplete.suggestions(for: MacAutocomplete.detectTrigger(in: text)!, task: nil, listId: nil,
-                                    members: [], lists: lists, tasks: tasks, agents: [], me: nil)
+                                    members: [], lists: lists, tasks: tasks, projects: [], rosters: [:],
+                                    agents: [], me: nil)
     }
 
     /// The Mac dropped completed tasks; the core keeps them, after the unfinished ones (iOS).

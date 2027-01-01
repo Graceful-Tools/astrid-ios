@@ -30,5 +30,18 @@ enum MacPaletteSearch {
         guard !q.isEmpty else { return [] }
         return FuzzyMatch.ranked(q, lists, title: \.name).prefix(limit).map { $0 }
     }
+
+    /// The projects ⌘K can find, by the name the sidebar gives them: none without Project Mode, and
+    /// none with nothing to show (core `palette::search`, ADEV-1692).
+    static func projects(offered: Bool, projects: [Project], lists: [TaskList]) -> [SidebarProjectEntry] {
+        SidebarProjects.entries(offered: offered, projects: projects, lists: lists).filter { !$0.name.isEmpty }
+    }
+
+    /// Projects whose name fuzzy-matches the query, best first, capped at `limit`.
+    static func matchingProjects(_ query: String, projects: [SidebarProjectEntry], limit: Int = 6) -> [SidebarProjectEntry] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return [] }
+        return FuzzyMatch.ranked(q, projects, title: \.name).prefix(limit).map { $0 }
+    }
 }
 #endif

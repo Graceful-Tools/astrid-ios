@@ -52,6 +52,40 @@ final class MentionSuggestionsTests: XCTestCase {
         XCTAssertEqual(rows.map(\.label), ["Eve"])
     }
 
+    /// ADEV-1692: somebody on the list only through its project is offered, after the list's own
+    /// people; the people of another project are not.
+    func test_ADEV1692_aProjectsPeopleAreOfferedOnItsLists() {
+        var list = work
+        list.projectId = "p1"
+        let launch = Project(id: "p1", name: "Launch", owner: user("pia", "Pia"), members: [
+            ProjectMember(id: "pm1", userId: "dana", role: "member", user: user("dana", "Dana")),
+            ProjectMember(id: "pm2", userId: "mia", role: "member", user: user("mia", "Mia")),
+        ])
+        let other = Project(id: "p2", name: "Elsewhere", owner: user("eve", "Eve"))
+        let rows = MentionSuggestions.rows(kind: .mention, query: "", task: plan, listId: nil,
+                                           tasks: [], lists: [list], projects: [launch, other],
+                                           agents: [], me: "me")
+        XCTAssertEqual(rows.map(\.id), ["carol", "owen", "dana", "pia", "mia"])
+    }
+
+    /// ADEV-1692: a guest on one list cannot see its project. The people are the ones the list's own
+    /// member read named, and no address is shown for them (R9).
+    func test_ADEV1692_aGuestIsOfferedTheProjectsPeopleWithoutAddresses() throws {
+        var list = work
+        list.projectId = "p1"
+        let roster = try JSONDecoder().decode(ProjectPeople.Roster.self, from: Data("""
+        {"projectName":"Launch","onlyOnList":[],"canAddToList":false,"canAddToProject":false,
+         "fromProject":[{"userId":"mia","role":"member","projectRole":"member","adminOnList":false,
+          "listRoleChoices":[],"canRemove":false,"projectRoleChoices":[],"canRemoveFromProject":false,
+          "initials":"M","user":{"id":"mia","name":"Mia","email":"mia@x.io"}}]}
+        """.utf8))
+        let rows = MentionSuggestions.rows(kind: .mention, query: "mi", task: plan, listId: nil,
+                                           tasks: [], lists: [list], projects: [], rosters: ["l1": roster],
+                                           agents: [], me: "me")
+        XCTAssertEqual(rows.map(\.label), ["Mia"])
+        XCTAssertNil(rows.first?.secondary)
+    }
+
     /// Ten real lists at most; saved filters and status columns are not lists you can name.
     func test_ADEV1046_listsAreRealOnesTenAtMost() {
         var lists = (0..<12).map { TaskList(id: "l\($0)", name: "List \($0)") }

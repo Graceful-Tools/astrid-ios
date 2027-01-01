@@ -21,9 +21,12 @@ enum MentionSuggestions {
     /// - listId: the list open on screen; its tasks come first for `!`.
     /// - members: a `/members` fetch for the box's list, which can be fresher than the cached
     ///   list's `listMembers`.
+    /// - projects: the projects this person can see, for the people on a list through its project (ADEV-1692).
+    /// - rosters: listId → the people its member read named, for a guest who cannot see the project.
     /// - agents: the account's agents.
     static func rows(kind: MentionCandidate.Kind, query: String, task: Task?, listId: String?,
                      members: [ListMember] = [], tasks: [Task], lists: [TaskList],
+                     projects: [Project] = [], rosters: [String: ProjectPeople.Roster] = [:],
                      agents: [User], me: String?) -> [MentionCandidate] {
         let openList = realListId(listId, in: lists)
         var onLists: [String]
@@ -55,6 +58,7 @@ enum MentionSuggestions {
             ?? MentionTaskInput(id: "", title: "", listIds: onLists)
         return (try? CoreRules.mentionCandidates(
             kind: kind, query: query, task: context, lists: listInputs,
+            projects: kind == .mention ? projectInputs(projects, lists: lists.filter { onLists.contains($0.id) }, rosters: rosters) : [],
             tasks: kind == .task ? tasks.map { taskInput($0, listIds: $0.listIds ?? $0.lists?.map(\.id)) } : [],
             users: agents.map(userInput), me: me, selectedListId: openList)) ?? []
     }
@@ -81,8 +85,31 @@ enum MentionSuggestions {
         let rows = (list.listMembers ?? []) + extra
         return MentionListInput(
             id: list.id, name: list.name, privacy: list.privacy?.rawValue,
-            isVirtual: list.isVirtual, listType: list.listType, owner: list.owner.map(userInput),
+            isVirtual: list.isVirtual, listType: list.listType, projectId: list.projectId,
+            owner: list.owner.map(userInput),
             listMembers: rows.map(memberInput))
+    }
+
+    /// The projects the rule reads people from. Before the ones this person can see, one for each of
+    /// `lists` whose project they cannot: a guest on that list, who knows only the people its member
+    /// read named and is not shown their addresses (core `projects_behind`, R9).
+    private static func projectInputs(_ projects: [Project], lists: [TaskList],
+                                      rosters: [String: ProjectPeople.Roster]) -> [MentionProjectInput] {
+        let unseen = lists.compactMap { list -> MentionProjectInput? in
+            guard ProjectPeople.isUnseen(list, projects: projects), let projectId = list.projectId,
+                  let roster = rosters[list.id] else { return nil }
+            return MentionProjectInput(id: projectId, name: "", members: roster.fromProject.map { person in
+                MentionMemberInput(userId: person.userId, role: person.projectRole ?? "member", user: person.user.map {
+                    MentionUserInput(id: $0.id, name: $0.name, email: nil, isAIAgent: $0.isAIAgent)
+                })
+            })
+        }
+        return unseen + projects.map {
+            MentionProjectInput(id: $0.id, name: $0.name, owner: $0.owner.map(userInput),
+                                members: $0.members?.map {
+                MentionMemberInput(userId: $0.userId, role: $0.role, user: $0.user.map(userInput))
+            })
+        }
     }
 
     private static func memberInput(_ member: ListMember) -> MentionMemberInput {
