@@ -15,8 +15,12 @@ enum ListProjectControl {
     /// Projects are drawn only where Project Mode is on, as the sidebar's section is.
     @MainActor
     static var isOffered: Bool {
-        isOffered(deploymentShips: ServerCapabilityService.shared.capabilities.product.projectMode,
-                  flagEnabled: FeatureFlagService.shared.isEnabled(.projectMode))
+        #if DEBUG
+        // Offline there is no server to say so, and the stand-in project is opened (ADEV-1679).
+        if UITestProjectPeople.isOn { return true }
+        #endif
+        return isOffered(deploymentShips: ServerCapabilityService.shared.capabilities.product.projectMode,
+                         flagEnabled: FeatureFlagService.shared.isEnabled(.projectMode))
     }
 
     /// The deployment ships Project Mode AND this person has the `project_mode` flag

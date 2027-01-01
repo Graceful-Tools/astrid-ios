@@ -2,7 +2,6 @@ import SwiftUI
 
 /// List Settings Modal with 3 tabs (matching mobile web app)
 struct ListSettingsModal: View {
-    @ThemedPalette private var palette
     @Environment(\.dismiss) var dismiss
 
     let list: TaskList
@@ -41,7 +40,7 @@ struct ListSettingsModal: View {
         ListSettingsLayout.tabs(for: currentList, canEditSettings: canEditSettings)
     }
 
-    private static func icon(for tabId: String) -> String {
+    static func icon(for tabId: String) -> String {
         switch tabId {
         case ListSettingsLayout.TabId.filters: return "line.3.horizontal.decrease.circle"
         case ListSettingsLayout.TabId.membership: return "person.2"
@@ -112,36 +111,13 @@ struct ListSettingsModal: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                // The tabs and their order are astrid-core's `listSettings` answer (ADEV-529):
-                // Filters · Members · Insights (not on a saved filter) · Admin · Project & Agents,
-                // the last two for editors only.
-                Picker("", selection: $selectedTab) {
-                    ForEach(tabs) { tab in
-                        Label(NSLocalizedString(tab.titleKey ?? "", comment: ""), systemImage: Self.icon(for: tab.id))
-                            .tag(tab.id)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(Theme.spacing16)
-
-                Divider()
-
-                TabView(selection: $selectedTab) {
-                    ForEach(tabs) { tab in
-                        tabContent(tab)
-                            .tag(tab.id)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                // The tabs are pages of one TabView, so a field focused on Admin stays first
-                // responder after the user moves away: the keyboard sat over Filters with nothing
-                // to type into, and opening the Who menu over it stalled the app (AITD-524).
-                .onChange(of: selectedTab) {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                }
+            // The tabs and their order are astrid-core's `listSettings` answer (ADEV-529):
+            // Filters · Members · Insights (not on a saved filter) · Admin · Project & Agents,
+            // the last two for editors only.
+            SettingsTabs(tabs: tabs.map { .init(id: $0.id, titleKey: $0.titleKey ?? "", icon: Self.icon(for: $0.id)) },
+                         selection: $selectedTab) { id in
+                if let tab = tabs.first(where: { $0.id == id }) { tabContent(tab) }
             }
-            .background(palette.bgPrimary)
             .navigationTitle(NSLocalizedString("lists.list_settings", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

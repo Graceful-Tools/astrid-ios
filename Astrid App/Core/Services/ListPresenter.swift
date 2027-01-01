@@ -29,6 +29,13 @@ class ListPresenter: ObservableObject {
         self.listIdToShow = listId
     }
 
+    /// Navigate to My Tasks, when what was on screen is no longer yours.
+    func showMyTasks() {
+        isShowingFeaturedList = false
+        featuredListToShow = nil
+        listIdToShow = "my-tasks"
+    }
+
     /// Navigate to a public list by ID and name (creates minimal TaskList for display)
     func showPublicList(listId: String, name: String) {
         AppLog.debug("🔄 [ListPresenter] Navigating to public list: \(name) (\(listId))")

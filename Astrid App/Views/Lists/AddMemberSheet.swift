@@ -31,6 +31,10 @@ struct AddMemberSheet: View {
     let project: WholeProject?
     @State private var wholeProject = false
 
+    /// The project everybody added here joins, from its own settings (ADEV-1679). The sheet says what
+    /// that includes and does not ask where.
+    let projectName: String?
+
     @State private var email = ""
     @State private var role = "member"
     @State private var isProcessing = false
@@ -52,9 +56,11 @@ struct AddMemberSheet: View {
         excludeEmails: Set<String>? = nil,
         showRolePicker: Bool = true,
         autoDismiss: Bool = true,
-        project: WholeProject? = nil
+        project: WholeProject? = nil,
+        projectName: String? = nil
     ) {
         self.project = project
+        self.projectName = projectName
         self.onAdd = onAdd
         self.excludeListId = excludeListId
         self.excludeEmails = excludeEmails
@@ -119,6 +125,8 @@ struct AddMemberSheet: View {
 
                 if let project {
                     Section { ProjectAddScopePicker(projectName: project.name, wholeProject: $wholeProject) }
+                } else if let projectName {
+                    Section { WholeProjectNote(projectName: projectName) }
                 }
 
                 if showRolePicker {

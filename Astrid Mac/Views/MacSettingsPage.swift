@@ -123,7 +123,8 @@ enum MacSettingsCardTone: Equatable {
 /// A titled card: what a group of settings is, a muted line about it, then its controls.
 struct MacSettingsCard<Content: View>: View {
     var systemImage: String?
-    let title: String
+    /// Nil draws the controls alone.
+    var title: String?
     var description: String?
     var tone: MacSettingsCardTone = .standard
     @ViewBuilder var content: () -> Content
@@ -134,20 +135,24 @@ struct MacSettingsCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing12) {
-            VStack(alignment: .leading, spacing: Theme.spacing4) {
-                Label {
-                    Text(title).macFont(.headline).foregroundStyle(titleColor)
-                } icon: {
-                    if let systemImage {
-                        Image(systemName: systemImage).macFont(.headline).foregroundStyle(iconColor)
+            if title != nil || description != nil {
+                VStack(alignment: .leading, spacing: Theme.spacing4) {
+                    if let title {
+                        Label {
+                            Text(title).macFont(.headline).foregroundStyle(titleColor)
+                        } icon: {
+                            if let systemImage {
+                                Image(systemName: systemImage).macFont(.headline).foregroundStyle(iconColor)
+                            }
+                        }
+                        .accessibilityAddTraits(.isHeader)
                     }
-                }
-                .accessibilityAddTraits(.isHeader)
-                if let description, !description.isEmpty {
-                    Text(description)
-                        .macFont(.callout)
-                        .foregroundStyle(Theme.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let description, !description.isEmpty {
+                        Text(description)
+                            .macFont(.callout)
+                            .foregroundStyle(Theme.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             // The controls take the Mac text size too: a Picker, Toggle or LabeledContent sets no
@@ -181,6 +186,39 @@ struct MacSettingsField<Content: View>: View {
         }
     }
 }
+
+/// A settings popover in tabs: header, tab strip, the tab's own content and Done. List Settings and
+/// Project settings (ADEV-1679) are both this one. The header, the strip and Done take what they need
+/// and the content takes the rest, scrolling inside it — never the reverse (AITD-483).
+struct MacSettingsTabs<Tab: Hashable, Content: View>: View {
+    let systemImage: String
+    let title: String
+    var subtitle: String?
+    let tabs: [(tab: Tab, title: String)]
+    @Binding var selection: Tab
+    let stripIdentifier: String
+    let onDone: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.spacing12) {
+            MacSettingsHeader(systemImage: systemImage, title: title, subtitle: subtitle)
+            // A strip that shares the width, not a segmented control: that one would not shrink
+            // below its labels and pushed the window's content off both sides (ADEV-605).
+            MacSettingsTabStrip(tabs: tabs, selection: $selection)
+                .accessibilityIdentifier(stripIdentifier)
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            HStack {
+                Spacer()
+                Button(NSLocalizedString("actions.done", comment: ""), action: onDone)
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.return)
+            }
+        }
+        .padding(Theme.spacing20)
+    }
+}
+
 /// A settings window's tabs (ADEV-605): one row, each tab an equal share of the width, the chosen
 /// one filled with the selection colour. A tab's label shrinks a little before it would overflow.
 ///

@@ -101,26 +101,18 @@ struct MacListSettingsWindow: View {
             }
     }
 
-    /// Everything inside the window's frame. The title, the tabs and Done take what they need
-    /// and the tab's own content takes the rest, scrolling inside it — never the reverse.
+    /// Everything inside the window's frame, in the tabbed window Project settings shares
+    /// (`MacSettingsTabs`).
     var content: some View {
-        VStack(alignment: .leading, spacing: Theme.spacing12) {
-            // The shared settings header (ADEV-395, `MacSettingsPage`): Project Settings opens
-            // with the same one, so the two read as one design.
-            MacSettingsHeader(systemImage: "list.bullet.rectangle",
-                              title: String(format: NSLocalizedString("mac.list_settings_title", comment: ""),
-                                            currentList.name))
-
+        MacSettingsTabs(
+            systemImage: "list.bullet.rectangle",
+            title: String(format: NSLocalizedString("mac.list_settings_title", comment: ""), currentList.name),
             // Core's tabs and order (ADEV-529): Filters · Members · Insights (not on a saved
             // filter) · Admin · Project & Agents, the last two for editors only.
-            // A strip that shares the width, not a segmented control: that one would not shrink
-            // below its labels and pushed the window's content off both sides (ADEV-605).
-            MacSettingsTabStrip(tabs: Self.tabs(for: currentList, canEditSettings: canEditSettings).map {
+            tabs: Self.tabs(for: currentList, canEditSettings: canEditSettings).map {
                 ($0.tab, NSLocalizedString($0.layout.titleKey ?? "", comment: ""))
-            }, selection: $tab)
-            .accessibilityIdentifier("listSettings.tabs")
-
-            Group {
+            },
+            selection: $tab, stripIdentifier: "listSettings.tabs", onDone: { dismiss() }) {
                 switch tab {
                 case .sortFilters:
                     // Scrolls only on a screen too short for the popover's full height; anywhere
@@ -164,15 +156,6 @@ struct MacListSettingsWindow: View {
                     MacListProjectAgentsTab(list: currentList)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            HStack {
-                Spacer()
-                Button(NSLocalizedString("actions.done", comment: "")) { dismiss() }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.return)
-            }
-        }
-        .padding(Theme.spacing20)
     }
 }
 

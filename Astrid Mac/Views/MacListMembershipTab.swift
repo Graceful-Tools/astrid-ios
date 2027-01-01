@@ -33,11 +33,8 @@ struct MacListMembershipTab: View {
     @StateObject private var projectPeople = ProjectPeopleService.shared
     /// Invite to the whole project rather than this list (ADEV-1583).
     @State private var wholeProject = false
-    @State private var email = ""
-    @State private var inviteRole = "member"
     @State private var privacy = "PRIVATE"
     @State private var publicType = "collaborative"
-    @State private var contactSuggestions: [ContactSearchResult] = []
     @State private var loadingMembers = true
     @State private var profileTarget: MacProfileTarget?
     @StateObject private var ownAgents = CustomAgentsModel()
@@ -228,40 +225,12 @@ struct MacListMembershipTab: View {
     // MARK: - Invite
 
     private var inviteSection: some View {
-        MacSettingsCard(systemImage: "envelope", title: NSLocalizedString("mac.invite", comment: "")) {
-            if !contactSuggestions.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(contactSuggestions) { c in
-                        Button { email = c.email; contactSuggestions = [] } label: {
-                            Text(MacContactPick.display(name: c.name, email: c.email))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                    }
-                }
-                .background(Theme.bgSecondary).clipShape(RoundedRectangle(cornerRadius: 6))
-            }
-            HStack {
-                TextField(NSLocalizedString("members.invite_email", comment: ""), text: $email)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(invite)
-                    .onChange(of: email) { searchContacts() }
-                Picker("", selection: $inviteRole) {
-                    ForEach(Self.roles, id: \.self) {
-                        Text(MacMemberRoleLabel.title(for: $0)).tag($0)
-                    }
-                }.labelsHidden().frame(width: 110)
-                Button(NSLocalizedString("mac.invite", comment: ""), action: invite)
-                    .disabled(!canInvite)
-            }
+        MacInviteCard(excludeListId: list.id, invite: invite) {
             if let roster, roster.canAddToProject, let projectName = roster.projectName {
                 ProjectAddScopePicker(projectName: projectName, wholeProject: $wholeProject)
             }
         }
     }
-
-    private var canInvite: Bool { EmailAddress.isPlausible(email) }
 
     // MARK: - AI agents
 
@@ -434,16 +403,6 @@ struct MacListMembershipTab: View {
 
     // MARK: - Actions
 
-    private func searchContacts() {
-        let q = email.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2, !q.contains("@") else { contactSuggestions = []; return }
-        _Concurrency.Task {
-            let hits = (try? await ContactsService.shared.searchContacts(query: q,
-                                                                        excludeListId: list.id)) ?? []
-            contactSuggestions = Array(hits.prefix(5))
-        }
-    }
-
     /// Shared with iOS (AITD-399). The cache WRITE came with it: this side only ever read
     /// `AIAgentCache`, so the offline fallback was empty unless the phone had filled it.
     private func loadAgents() async {
@@ -461,21 +420,18 @@ struct MacListMembershipTab: View {
         }
     }
 
-    private func invite() {
-        guard canInvite else { return }
-        let e = EmailAddress.trimmed(email)
-        let role = inviteRole
+    private func invite(_ e: String, role: String, clear: @escaping () -> Void) {
         if wholeProject, roster?.canAddToProject == true, let projectId = currentList.projectId {
             _Concurrency.Task {
                 guard await projectPeople.add(email: e, role: role, to: projectId, from: list.id) else { return }
-                email = ""
+                clear()
                 wholeProject = false
             }
             return
         }
         AppActions.perform("Invite \(e)") {
             _ = try await ListMembershipActions.addMember(listId: list.id, email: e, role: role)
-            email = ""
+            clear()
             try? await svc.fetchMembers(listId: list.id)
             _ = try? await ListService.shared.fetchLists()   // picks up the new invitation row
         }

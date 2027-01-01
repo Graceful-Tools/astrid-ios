@@ -12,7 +12,28 @@ import Foundation
 
 enum ProjectSettings {
 
-    /// The sheet's sections, in order.
+    /// Its tabs (ADEV-1679), by List Settings' ids and in its order: Members first, so it opens there.
+    enum Tab: String {
+        case members, admin
+
+        var titleKey: String {
+            switch self {
+            case .members: return "list_settings.tab.members"
+            case .admin: return "list_settings.tab.admin"
+            }
+        }
+    }
+
+    /// While a project's people are not offered there is one tab, drawn without a strip.
+    static func tabs(showsPeople: Bool) -> [Tab] { showsPeople ? [.members, .admin] : [.admin] }
+
+    /// The Mac has a gear for Project settings only while there are people to show in it: the rest is
+    /// on the sidebar's right-click and the board, as it was.
+    static func showsMacGear(project: Project?, offered: Bool, showsPeople: Bool) -> Bool {
+        showsGear(project: project, offered: offered) && showsPeople
+    }
+
+    /// The Admin tab's sections, in order.
     enum Section: String, Equatable {
         /// Where a task added in the project view goes. The person's own choice, saved with their
         /// project view (ADEV-765/766), so anyone who sees the project picks theirs.
