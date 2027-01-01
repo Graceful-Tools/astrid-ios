@@ -121,7 +121,6 @@ class SyncManager: ObservableObject {
             if let failure = answer.failure { await passFailed(failure) }
             return
         }
-        guardDataIsolation()
 
         // Pictures for the people on screen, off the critical path.
         let lists = ListService.shared.lists
@@ -201,23 +200,6 @@ class SyncManager: ObservableObject {
         return !isSyncing
     }
 
-    /// A pull that brought tasks none of which belong to the signed-in person is a server mixing
-    /// up accounts, not data to show. Hide it and say so; the next pass decides again.
-    private func guardDataIsolation() {
-        guard let userId = AuthManager.shared.userId else { return }
-        let tasks = TaskService.shared.tasks
-        guard !tasks.isEmpty,
-              !tasks.contains(where: { $0.creatorId == userId || $0.assigneeId == userId }) else { return }
-        AppLog.debug("❌ [SyncManager] \(SyncError.dataIsolationViolation(expectedUserId: userId, receivedTaskCount: tasks.count).localizedDescription)")
-        // The rows are in the core's cache, not only on screen: clearing the arrays alone let the
-        // next change read them straight back. The core forgets them and the next pass is full.
-        _Concurrency.Task { _ = try? await core.run(CoreCommand(kind: "clearCache")) }
-        TaskService.shared.clearCache()
-        ListService.shared.clearCache()
-        hasCompletedInitialSync = false
-        hasLoadedOnce = false
-    }
-
     // MARK: - The background pass
 
     /// Forget when the last pass ran (sign-out). The core resets its own cursor with its cache.
@@ -230,25 +212,6 @@ class SyncManager: ObservableObject {
         for key in ["last_task_sync_timestamp", "last_list_sync_timestamp",
                     "last_comment_sync_timestamp", "last_project_sync_timestamp"] {
             UserDefaults.standard.removeObject(forKey: key)
-        }
-    }
-}
-
-// MARK: - Sync Errors
-
-enum SyncError: LocalizedError {
-    case dataIsolationViolation(expectedUserId: String, receivedTaskCount: Int)
-    case unauthorized
-    case networkError(Error)
-
-    var errorDescription: String? {
-        switch self {
-        case .dataIsolationViolation(let expectedUserId, let receivedTaskCount):
-            return "Data isolation violation: Received \(receivedTaskCount) tasks that don't belong to user \(expectedUserId). Please sign out and sign in again."
-        case .unauthorized:
-            return "Session expired. Please sign in again."
-        case .networkError(let error):
-            return "Network error: \(error.localizedDescription)"
         }
     }
 }
