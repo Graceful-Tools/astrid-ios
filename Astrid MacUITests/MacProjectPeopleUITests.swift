@@ -48,6 +48,73 @@ final class MacProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(joined, "the person added to the project is not in its group")
     }
 
+    /// Project settings ▸ Members, from the gear in the project's title bar: add somebody to the whole
+    /// project, make them an admin, remove them.
+    @MainActor
+    func testADEV1679_projectSettingsAddsChangesAndRemovesAPerson() throws {
+        let app = MacUITestLaunch.makeApp(arguments: ["-uiTestProjectPeople", "-uiTestOffline"])
+        app.launch()
+        let project = element(app, "sidebar.project.ui-test-people-project")
+        XCTAssertTrue(project.waitForExistence(timeout: 45), "the stand-in project is not in the sidebar")
+        project.click()
+        let gear = element(app, "projectView.settings")
+        XCTAssertTrue(gear.waitForExistence(timeout: 15), "the project has no settings button")
+        gear.click()
+        let settings = app.popovers.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "the gear opened nothing")
+
+        let opened = text(settings, "Cathy Project").waitForExistence(timeout: 15)
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-members"))
+        XCTAssertTrue(opened, "it does not open on Members")
+        XCTAssertFalse(text(settings, "Sam Guest").exists, "somebody on one list only is not in the project")
+        XCTAssertFalse(text(settings, "From Launch").exists, "one group needs no heading")
+
+        let email = settings.textFields.firstMatch
+        XCTAssertTrue(email.waitForExistence(timeout: 5), "there is nowhere to invite")
+        email.click()
+        email.typeText("new@example.com")
+        XCTAssertTrue(element(app, "projectPeople.wholeProjectNote").exists, "it does not say what the whole project includes")
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-add"))
+        settings.buttons["Invite"].firstMatch.click()
+
+        let actions = element(app, "projectPeople.actions.ui-test-added")
+        let joined = actions.waitForExistence(timeout: 15)
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-added"))
+        XCTAssertTrue(joined, "the person added is not in the group")
+
+        let admins = settings.staticTexts.matching(NSPredicate(format: "label == 'Admin' OR value == 'Admin'"))
+        let before = admins.count
+        actions.click()
+        let role = app.menuItems["Launch"].firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 5), "the menu has no role to change")
+        role.hover()
+        let admin = role.menuItems["Admin"].firstMatch
+        XCTAssertTrue(admin.waitForExistence(timeout: 5), "Admin is not offered")
+        admin.click()
+        let changed = expectation(for: NSPredicate { _, _ in admins.count > before }, evaluatedWith: nil)
+        wait(for: [changed], timeout: 15)
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-admin-role"))
+
+        actions.click()
+        let remove = app.menuItems["Remove from Launch"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the menu has no removal")
+        remove.click()
+        let confirm = app.buttons["Remove from Launch"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "removing did not ask first")
+        confirm.click()
+        XCTAssertTrue(actions.waitForNonExistence(timeout: 15), "the person is still in the project")
+        XCTAssertTrue(text(settings, "Cathy Project").exists)
+
+        let adminTab = settings.descendants(matching: .any).matching(identifier: "projectSettings.tabs").firstMatch
+            .descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Admin' OR title == 'Admin'")).firstMatch
+        XCTAssertTrue(adminTab.waitForExistence(timeout: 5), "project settings has no Admin tab")
+        adminTab.click()
+        XCTAssertTrue(element(app, "projectSettings.edit").waitForExistence(timeout: 10),
+                      "Admin has not what project settings had")
+        add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-admin"))
+    }
+
     @MainActor
     private func text(_ scope: XCUIElement, _ words: String) -> XCUIElement {
         scope.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch

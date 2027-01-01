@@ -72,6 +72,88 @@ final class ProjectPeopleUITests: XCTestCase {
         attach(app, "project-people-added")
     }
 
+    /// Project settings ▸ Members: add somebody to the whole project, make them an admin, remove them.
+    @MainActor
+    func testADEV1679_projectSettingsAddsChangesAndRemovesAPerson() throws {
+        let app = UITestLaunch.makeApp(offline: true)
+        app.launchArguments += [UITestLaunch.projectPeopleArgument]
+        openProjectSettings(app)
+
+        XCTAssertTrue(app.staticTexts["Cathy Project"].waitForExistence(timeout: 15), "it does not open on Members")
+        XCTAssertFalse(app.staticTexts["Sam Guest"].exists, "somebody on one list only is not in the project")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ==[c] 'From Launch'")).firstMatch.exists,
+                       "one group needs no heading")
+        attach(app, "project-settings-members")
+
+        app.buttons["membership.addMember"].firstMatch.tap()
+        let email = app.textFields["addMember.email"].firstMatch
+        XCTAssertTrue(email.waitForExistence(timeout: 10), "Add opened nothing")
+        email.tap()
+        email.typeText("new@example.com")
+        XCTAssertFalse(app.buttons["Only this list"].exists, "there is no list to choose")
+        XCTAssertTrue(app.staticTexts["projectPeople.wholeProjectNote"].firstMatch.exists,
+                      "it does not say what the whole project includes")
+        attach(app, "project-settings-add")
+        app.buttons["addMember.add"].firstMatch.tap()
+
+        let actions = app.buttons["projectPeople.actions.ui-test-added"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 15), "the person added is not in the group")
+        attach(app, "project-settings-added")
+
+        let admins = app.staticTexts.matching(NSPredicate(format: "label == 'Admin'"))
+        let before = admins.count
+        actions.tap()
+        let role = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Launch'")).firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 5), "the menu has no role to change")
+        attach(app, "project-settings-actions")
+        role.tap()
+        // The tab strip has an Admin of its own; the menu's is the last drawn.
+        let choices = app.buttons.matching(NSPredicate(format: "label == 'Admin'"))
+        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        try XCTUnwrap(choices.allElementsBoundByIndex.last { $0.isHittable }, "Admin is not offered").tap()
+        let changed = expectation(for: NSPredicate { _, _ in admins.count > before }, evaluatedWith: nil)
+        wait(for: [changed], timeout: 15)
+        attach(app, "project-settings-admin-role")
+
+        actions.tap()
+        let remove = app.buttons["Remove from Launch"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the menu has no removal")
+        remove.tap()
+        // The menu's closes before the question's, which has the same words, opens.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "removing did not ask first")
+        attach(app, "project-settings-remove")
+        remove.tap()
+        XCTAssertTrue(actions.waitForNonExistence(timeout: 15), "the person is still in the project")
+        XCTAssertTrue(app.staticTexts["Cathy Project"].exists)
+
+        let admin = app.buttons["Admin"].firstMatch
+        admin.tap()
+        XCTAssertTrue(app.buttons["projectSettings.edit"].firstMatch.waitForExistence(timeout: 10),
+                      "Admin has not what project settings had")
+        attach(app, "project-settings-admin")
+    }
+
+    /// Launches the app, opens the stand-in project from the sidebar and its settings from the gear.
+    @MainActor
+    private func openProjectSettings(_ app: XCUIApplication) {
+        app.launch()
+        let menu = app.buttons["taskList.menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 30), "the app never reached its lists")
+        let row = app.buttons["sidebar.project.open.ui-test-people-project"].firstMatch
+        let gear = app.buttons["projectView.settings"].firstMatch
+        for _ in 0..<4 where !gear.exists {
+            if !row.exists || !row.isHittable { menu.tap() }
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the stand-in project is not in the sidebar")
+            Thread.sleep(forTimeInterval: 1)
+            UITestLaunch.tapCenter(row)
+            _ = gear.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(gear.exists, "the project has no settings button")
+        gear.tap()
+    }
+
     /// Launches the app and opens the stand-in list's settings from its header.
     @MainActor
     private func openListSettings(_ app: XCUIApplication) {

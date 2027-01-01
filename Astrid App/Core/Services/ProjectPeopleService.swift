@@ -1,6 +1,7 @@
 //  ProjectPeopleService.swift
 //  The people a list's Membership tab draws when the list is in a project, and every way to change
-//  who is in the project (ADEV-1583) — through astrid-core.
+//  who is in the project (ADEV-1583) — through astrid-core. Project settings' Members tab draws the
+//  same people with no list (ADEV-1679): `listId` is then nil, and the project's id stands for the tab.
 //
 //  A change to a project's people goes to the server at once and is never queued: a removal that only
 //  looked done would leave somebody reading every list (core ADEV-1579). So nothing is drawn before
@@ -16,11 +17,11 @@ final class ProjectPeopleService: ObservableObject {
 
     /// listId → its two groups, for the lists a screen has asked about.
     @Published private(set) var rosters: [String: ProjectPeople.Roster] = [:]
-    /// projectId → invitations nobody has accepted. The core answers them to managers only.
-    @Published private(set) var invitations: [String: [ProjectPeople.Invitation]] = [:]
-    /// listId → why the last change made from its tab failed.
+    /// projectId → its people and the invitations nobody has accepted, for the same screens.
+    @Published private(set) var members: [String: ProjectPeople.Members] = [:]
+    /// listId, or projectId for project settings → why the last change made from its tab failed.
     @Published private(set) var errors: [String: String] = [:]
-    /// The list whose tab is waiting for the server.
+    /// The list, or the project, whose tab is waiting for the server.
     @Published private(set) var changing: String?
 
     private let core: @MainActor () -> CoreSession
@@ -49,26 +50,40 @@ final class ProjectPeopleService: ObservableObject {
         return rosters[list.id]
     }
 
-    /// Draw what the cache holds, then what the server says.
-    func load(_ list: TaskList) async {
-        guard ProjectPeople.isOffered, let projectId = list.projectId else { return }
-        await read(listId: list.id, projectId: projectId, refresh: false)
-        await read(listId: list.id, projectId: projectId, refresh: true)
+    /// The people project settings draws, or nil until they are read.
+    func roster(for project: Project) -> ProjectPeople.Roster? {
+        members[project.id]?.roster(projectName: project.name)
     }
 
-    func read(listId: String, projectId: String, refresh: Bool) async {
+    func invitations(in projectId: String) -> [ProjectPeople.Invitation] { members[projectId]?.invitations ?? [] }
+
+    /// Draw what the cache holds, then what the server says.
+    func load(_ list: TaskList) async {
+        guard let projectId = list.projectId else { return }
+        await load(listId: list.id, projectId: projectId)
+    }
+
+    func load(_ project: Project) async { await load(listId: nil, projectId: project.id) }
+
+    private func load(listId: String?, projectId: String) async {
+        guard ProjectPeople.isOffered else { return }
+        await read(listId: listId, projectId: projectId, refresh: false)
+        await read(listId: listId, projectId: projectId, refresh: true)
+    }
+
+    func read(listId: String?, projectId: String, refresh: Bool) async {
         struct Answer: Decodable { let roster: ProjectPeople.Roster? }
-        struct Members: Decodable { let invitations: [ProjectPeople.Invitation] }
-        if let answer = try? await core().run(ProjectPeople.rosterCommand(listId: listId, refresh: refresh),
+        if let listId,
+           let answer = try? await core().run(ProjectPeople.rosterCommand(listId: listId, refresh: refresh),
                                               as: Answer.self), let roster = answer.roster {
             if rosters[listId] != roster { rosters[listId] = roster }
         }
-        if let members = try? await core().run(ProjectPeople.membersCommand(projectId: projectId, refresh: refresh),
-                                               as: Members.self) {
-            if invitations[projectId] != members.invitations { invitations[projectId] = members.invitations }
+        if let people = try? await core().run(ProjectPeople.membersCommand(projectId: projectId, refresh: refresh),
+                                              as: ProjectPeople.Members.self) {
+            if members[projectId] != people { members[projectId] = people }
         } else if !refresh {
             // Not in the project, as far as this device knows.
-            invitations[projectId] = nil
+            members[projectId] = nil
         }
     }
 
@@ -78,14 +93,19 @@ final class ProjectPeopleService: ObservableObject {
     func coreDidChange(_ change: CoreChange) { rereadAll() }
 
     private func rereadAll() {
-        guard !rosters.isEmpty else { return }
+        guard !rosters.isEmpty || !members.isEmpty else { return }
         _Concurrency.Task {
+            var reread: Set<String> = []
             for id in rosters.keys {
                 guard let projectId = ListService.shared.getList(id: id)?.projectId else {
                     rosters[id] = nil
                     continue
                 }
                 await read(listId: id, projectId: projectId, refresh: false)
+                reread.insert(projectId)
+            }
+            for id in members.keys where !reread.contains(id) {
+                await read(listId: nil, projectId: id, refresh: false)
             }
         }
     }
@@ -94,33 +114,39 @@ final class ProjectPeopleService: ObservableObject {
 
     /// Add somebody to the whole project, by address.
     @discardableResult
-    func add(email: String, role: String, to projectId: String, from listId: String) async -> Bool {
+    func add(email: String, role: String, to projectId: String, from listId: String?) async -> Bool {
         await change(listId: listId, projectId: projectId) {
             let command = ProjectPeople.inviteCommand(projectId: projectId, email: email, role: role)
             #if DEBUG
-            if UITestProjectPeople.isOn { return UITestProjectPeople.add(email: email, to: self.core()) }
+            if UITestProjectPeople.isOn { return UITestProjectPeople.add(email: email, role: role, to: self.core()) }
             #endif
             try await self.core().run(command)
         }
     }
 
     @discardableResult
-    func setProjectRole(_ role: String, userId: String, in projectId: String, from listId: String) async -> Bool {
+    func setProjectRole(_ role: String, userId: String, in projectId: String, from listId: String?) async -> Bool {
         await change(listId: listId, projectId: projectId) {
+            #if DEBUG
+            if UITestProjectPeople.isOn { return UITestProjectPeople.setRole(role, userId: userId, to: self.core()) }
+            #endif
             try await self.core().run(ProjectPeople.setRoleCommand(projectId: projectId, userId: userId, role: role))
         }
     }
 
     @discardableResult
-    func removeFromProject(userId: String, alsoFromLists: Bool, in projectId: String, from listId: String) async -> Bool {
+    func removeFromProject(userId: String, alsoFromLists: Bool, in projectId: String, from listId: String?) async -> Bool {
         await change(listId: listId, projectId: projectId) {
+            #if DEBUG
+            if UITestProjectPeople.isOn { return UITestProjectPeople.remove(userId: userId, from: self.core()) }
+            #endif
             try await self.core().run(ProjectPeople.removeCommand(projectId: projectId, userId: userId,
                                                                   alsoFromLists: alsoFromLists))
         }
     }
 
     @discardableResult
-    func cancelInvitation(_ id: String, in projectId: String, from listId: String) async -> Bool {
+    func cancelInvitation(_ id: String, in projectId: String, from listId: String?) async -> Bool {
         await change(listId: listId, projectId: projectId) {
             try await self.core().run(ProjectPeople.cancelInvitationCommand(projectId: projectId, invitationId: id))
         }
@@ -143,7 +169,7 @@ final class ProjectPeopleService: ObservableObject {
 
     /// Leave the project. The core drops it and the lists that came only with it.
     @discardableResult
-    func leaveProject(_ projectId: String, from listId: String) async -> Bool {
+    func leaveProject(_ projectId: String, from listId: String?) async -> Bool {
         await change(listId: listId, projectId: projectId) {
             try await self.core().run(ProjectPeople.leaveCommand(projectId: projectId))
         }
@@ -151,14 +177,15 @@ final class ProjectPeopleService: ObservableObject {
 
     func clearError(listId: String) { errors[listId] = nil }
 
-    private func change(listId: String, projectId: String, _ op: () async throws -> Void) async -> Bool {
-        changing = listId
-        errors[listId] = nil
+    private func change(listId: String?, projectId: String, _ op: () async throws -> Void) async -> Bool {
+        let tab = listId ?? projectId
+        changing = tab
+        errors[tab] = nil
         defer { changing = nil }
         do {
             try await op()
         } catch {
-            errors[listId] = ProjectPeople.message(for: error)
+            errors[tab] = ProjectPeople.message(for: error)
             return false
         }
         await reloadLists()
