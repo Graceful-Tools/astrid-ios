@@ -159,6 +159,44 @@ enum WebKeyboardCheck {
     /// The last few errors, newest last: a crash is reported after whatever the page logged earlier.
     static func appending(_ error: String, to errors: [String]) -> [String] { Array((errors + [error]).suffix(4)) }
 
+    /// The accessibility identifier of the line with the page's own keyboard measurements.
+    static let metricsIdentifier = "keyboardCheck.metrics"
+
+    /// Posts what the page measures each time the keyboard moves it, and when a value changes between
+    /// events, so a page that never heard of the keyboard can be told from one that measured it
+    /// wrongly (ADEV-1671). `t` is milliseconds from the field taking focus.
+    static let metricsScript = """
+    (function () {
+      var vv = window.visualViewport, root = document.documentElement, began = null, last = '', log = [];
+      if (!vv) return;
+      function read() {
+        var shell = document.querySelector('.app-container'), meta = document.querySelector('meta[name="viewport"]');
+        return { innerHeight: window.innerHeight, clientHeight: root.clientHeight, vvHeight: vv.height,
+                 vvOffsetTop: vv.offsetTop, vvPageTop: vv.pageTop, scale: vv.scale, scrollY: window.scrollY,
+                 inset: getComputedStyle(root).getPropertyValue('--keyboard-inset'),
+                 shell: shell ? shell.getBoundingClientRect().height : null, meta: meta ? meta.content : null };
+      }
+      function note(why) {
+        var now = read(), text = JSON.stringify(now);
+        if (why === 'poll' && text === last) return;
+        last = text;
+        if (began === null) return;
+        log.push({ t: Math.round(performance.now() - began), why: why, now: now });
+        window.webkit.messageHandlers.\(viewportHandler).postMessage({ metrics: JSON.stringify(
+          { ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints, log: log.slice(-40) }) });
+      }
+      document.addEventListener('focusin', function () { if (began === null) began = performance.now(); note('focusin'); }, true);
+      document.addEventListener('focusout', function () { note('focusout'); }, true);
+      vv.addEventListener('resize', function () { note('vv.resize'); });
+      vv.addEventListener('scroll', function () { note('vv.scroll'); });
+      window.addEventListener('resize', function () { note('window.resize'); });
+      setInterval(function () { note('poll'); }, 100);
+    })();
+    """
+
+    /// The measurements in one page message, or nil when it is another report.
+    static func pageMetrics(_ body: Any) -> String? { (body as? [String: Any])?["metrics"] as? String }
+
     /// The accessibility identifier of the line saying whether the focused field is inside the
     /// page's visual viewport, the part the keyboard leaves showing.
     static let viewportIdentifier = "keyboardCheck.viewport"
@@ -395,6 +433,11 @@ struct WebKeyboardCheckView: View {
                     .lineLimit(1)
                     .accessibilityIdentifier(WebKeyboardCheck.errorsIdentifier)
             }
+            if configuration.fullBleed, !page.metrics.isEmpty {
+                Text(verbatim: page.metrics)
+                    .lineLimit(1)
+                    .accessibilityIdentifier(WebKeyboardCheck.metricsIdentifier)
+            }
         }
     }
 }
@@ -416,6 +459,8 @@ final class WebKeyboardCheckPage: ObservableObject {
     @Published var watch = "watch not found"
     /// The page's latest JavaScript errors (`WebKeyboardCheck.errorScript`).
     @Published var errors: [String] = []
+    /// The page's keyboard measurements so far, as JSON (`WebKeyboardCheck.metricsScript`).
+    @Published var metrics = ""
 }
 
 #if os(iOS)
@@ -445,6 +490,10 @@ private struct WebKeyboardCheckWebView {
             WKUserScript(source: WebKeyboardCheck.errorScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webConfiguration.userContentController.addUserScript(
             WKUserScript(source: WebKeyboardCheck.viewportScript(watch: configuration.watch), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        if configuration.fullBleed {
+            webConfiguration.userContentController.addUserScript(
+                WKUserScript(source: WebKeyboardCheck.metricsScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         if let themeScript = WebKeyboardCheck.themeScript(configuration.theme) {
             webConfiguration.userContentController.addUserScript(
                 WKUserScript(source: themeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -536,6 +585,10 @@ private struct WebKeyboardCheckWebView {
                                    didReceive message: WKScriptMessage) {
             if let error = WebKeyboardCheck.pageError(message.body) {
                 DispatchQueue.main.async { self.page.errors = WebKeyboardCheck.appending(error, to: self.page.errors) }
+                return
+            }
+            if let metrics = WebKeyboardCheck.pageMetrics(message.body) {
+                DispatchQueue.main.async { self.page.metrics = metrics }
                 return
             }
             let verdict = WebKeyboardCheck.viewportVerdict(message.body)

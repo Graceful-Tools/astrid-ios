@@ -325,6 +325,44 @@ final class WebKeyboardCheckTests: XCTestCase {
         XCTAssertTrue(WebKeyboardCheck.watchVerdict(body).hasPrefix("watch hidden: x 20–300, y -80–-50"))
     }
 
+    /// Measured on an iPad simulator, iOS 27.2: `innerHeight` reads 811 during the keyboard's own
+    /// event and 1128 just after, with no event to say so. Both readings have to be in the log.
+    func testADEV1671_theRecorderKeepsAValueThatChangesBetweenEvents() throws {
+        let context = try XCTUnwrap(JSContext())
+        context.exceptionHandler = { _, error in XCTFail("page script: \(error?.toString() ?? "nil")") }
+        context.evaluateScript("""
+            var posted = [], page = {}, viewport = {}, poll = null, clock = 0;
+            var performance = { now: function () { return clock; } };
+            var navigator = { userAgent: 'UA', platform: 'MacIntel', maxTouchPoints: 5 };
+            var window = { innerHeight: 1128, scrollY: 0, addEventListener: function () {},
+              visualViewport: { height: 1128, offsetTop: 0, pageTop: 0, scale: 1,
+                                addEventListener: function (name, f) { viewport[name] = f; } },
+              webkit: { messageHandlers: { \(WebKeyboardCheck.viewportHandler): { postMessage: function (m) { posted.push(m); } } } } };
+            var document = { documentElement: { clientHeight: 1128 }, querySelector: function () { return null; },
+              addEventListener: function (name, f) { page[name] = f; } };
+            function getComputedStyle() { return { getPropertyValue: function () { return '0px'; } }; }
+            function setInterval(f) { poll = f; }
+            """)
+        context.evaluateScript(WebKeyboardCheck.metricsScript)
+        context.evaluateScript("""
+            poll();
+            var before = posted.length;
+            page.focusin();
+            clock = 300; window.innerHeight = 811; window.visualViewport.height = 811; viewport.scroll();
+            clock = 400; window.innerHeight = 1128; poll();
+            clock = 500; poll();
+            """)
+        XCTAssertEqual(context.objectForKeyedSubscript("before")?.toInt32(), 0, "nothing before a field has focus")
+        let last = try XCTUnwrap((context.objectForKeyedSubscript("posted")?.toArray() as? [[String: Any]])?.last)
+        let metrics = try XCTUnwrap(WebKeyboardCheck.pageMetrics(last))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(metrics.utf8)) as? [String: Any])
+        let log = try XCTUnwrap(body["log"] as? [[String: Any]])
+        XCTAssertEqual(log.compactMap { $0["why"] as? String }, ["focusin", "vv.scroll", "poll"], "an unchanged poll adds nothing")
+        XCTAssertEqual(log.compactMap { ($0["now"] as? [String: Any])?["innerHeight"] as? Int }, [1128, 811, 1128])
+        XCTAssertEqual(log.compactMap { $0["t"] as? Int }, [0, 300, 400])
+        XCTAssertNil(WebKeyboardCheck.pageMetrics(["focused": true]), "a viewport report is not a measurement")
+    }
+
     /// A crashed page only says it couldn't load, so the script posts the error behind it.
     func testADEV1018_thePagesOwnErrorsArePosted() throws {
         let context = try XCTUnwrap(JSContext())

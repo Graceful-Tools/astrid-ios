@@ -254,6 +254,25 @@ enum UITestLaunch {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    /// What the web page shows that matches, whatever its type. WebKit reports an element that opens a
+    /// dialog (`aria-haspopup="dialog"`: a board card, the time in task details) as neither a button
+    /// nor a text, so asking for those two missed a card in plain sight (ADEV-1235). Not the web view
+    /// itself, which is named after the page's title before the page has drawn anything.
+    @MainActor
+    static func webElements(_ app: XCUIApplication, _ predicate: NSPredicate) -> XCUIElementQuery {
+        app.webViews.descendants(matching: .any).matching(predicate).matching(
+            NSPredicate(format: "elementType != %d", XCUIElement.ElementType.webView.rawValue))
+    }
+
+    /// The web list's quick add: "Add a task to <list>", "Add a task...", or "Add task" where the
+    /// column is narrow (an iPad in portrait).
+    @MainActor
+    static func webQuickAddField(_ app: XCUIApplication) -> XCUIElement {
+        app.webViews.textViews
+            .matching(NSPredicate(format: "placeholderValue BEGINSWITH %@ AND placeholderValue CONTAINS %@",
+                                  "Add", "task")).firstMatch
+    }
+
     /// The back-swipe, as a gesture iOS will actually recognise.
     ///
     /// The suite drove it as `press(forDuration: 0.05, thenDragTo:)` starting 5% in from the
