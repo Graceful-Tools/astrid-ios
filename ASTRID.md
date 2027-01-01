@@ -69,6 +69,10 @@ Distilled from recurring friction. Applies to every agent.
   other side changes too, or the twin's `platform` list gains a line that says why the
   difference belongs to the platform. The twin budget only goes down: merge a twin into one view,
   delete its entry and lower the budget.
+
+  **A list and a project are two sources for one settings pattern** (Jon, 2027-01-01). Write a
+  settings section once, for a `SettingsSubject`, and say whom it serves in `settingsViews` in
+  the same file (`settings-views-say-whom-they-serve`).
 - **Task tooling:** when filing/updating Astrid tasks via the `astrid-web` scripts,
   use the **`listIds`** array field (not `listId`), and confirm **list ID vs task ID**
   before closing a task — the wrong field orphans tasks and causes `400`s on comment

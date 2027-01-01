@@ -216,6 +216,35 @@ final class OwnAgentSetupTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
     }
 
+    /// In a project it joins the project, is opened to the project's lists, and leaves its lists alone.
+    func testADEV1685_yourAgentJoinsAProjectAndIsOpenedToIt() async throws {
+        let fake = FakeOwnAgentService()
+        let mine = try agent("a1", kind: "claude", lists: #"[{"id":"l1","name":"Home","workFrom":"onlyMe"}]"#)
+        fake.agents = [mine]
+        var changes: [String] = []
+        let model = CustomAgentsModel(service: fake, changeMembership: { _, _, _ in XCTFail("no list was asked about") },
+                                      changeProject: { projectId, agent, seated in
+            changes.append("\(projectId)/\(agent.id)/\(seated)")
+            return true
+        })
+        await model.load()
+        fake.failsToList = true
+        let launch = SettingsSubject.project(Project(id: "p1", name: "Launch"))
+        let added = await model.setSeat(mine, in: launch, seated: true)
+        XCTAssertTrue(added)
+        XCTAssertEqual(model.agents[0].projects?.map(\.id), ["p1"])
+        await model.setWorkFrom("everyoneOnList", for: "a1", on: "p1", scope: .project)
+        XCTAssertEqual(model.agents[0].projects?.first?.workFrom, "everyoneOnList")
+        XCTAssertEqual(model.agents[0].lists?.first?.workFrom, "onlyMe")
+        XCTAssertEqual(fake.choices, ["a1/project p1/everyoneOnList"])
+        let removed = await model.setSeat(mine, in: launch, seated: false)
+        XCTAssertTrue(removed)
+        XCTAssertEqual(model.agents[0].projects, [])
+        XCTAssertEqual(changes, ["p1/a1/true", "p1/a1/false"])
+        XCTAssertEqual(AgentWorkFrom.setting(chosen: nil, scope: .project)?.choices.map(\.titleKey)
+            .contains("agents.personal.work_from.everyone_in_project"), true)
+    }
+
     /// A refusal is said in the reader's language, in core's words.
     func testADEV1382ARefusalIsSaidInCoresWords() {
         let failure = AstridAPIError.httpError(statusCode: 403, message: """
@@ -257,6 +286,11 @@ private final class FakeOwnAgentService: CustomAgentsServicing {
     func setCustomAgentWorkFrom(id: String, listId: String, workFrom: String) async throws {
         if refuses { throw Refused() }
         choices.append("\(id)/\(listId)/\(workFrom)")
+    }
+
+    func setCustomAgentProjectWorkFrom(id: String, projectId: String, workFrom: String) async throws {
+        if refuses { throw Refused() }
+        choices.append("\(id)/project \(projectId)/\(workFrom)")
     }
 
     func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse {

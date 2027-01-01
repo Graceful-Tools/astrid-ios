@@ -19,6 +19,11 @@ enum ListSettingsLayout {
 
         var sectionIds: [String] { sections.map(\.id) }
         func has(_ section: String) -> Bool { sections.contains { $0.id == section } }
+
+        /// What the editor row named after its section offers.
+        func operations(_ section: String) -> [String] {
+            sections.first { $0.id == section }?.rows.first { $0.id == section }?.operations ?? []
+        }
     }
 
     struct Section: Decodable, Equatable {
@@ -70,8 +75,12 @@ enum ListSettingsLayout {
         static let projectAgents = "projectAgents"
     }
 
+    /// Whose settings: a list's or a project's (ADEV-1685). Core answers both from one table.
+    enum SettingsFor: String, Encodable { case list, project }
+
     struct Request: Encodable, Equatable {
         let kind = "listSettings"
+        var settingsFor = SettingsFor.list
         /// "regular", "status" or "savedFilter".
         let listKind: String
         let inProject: Bool
@@ -79,6 +88,48 @@ enum ListSettingsLayout {
         let canEditSettings: Bool
         /// Apple draws Filters as a tab; web keeps it in its toolbar.
         let filtersAsTab: Bool
+    }
+
+    // MARK: - What is inside Members and AI agent
+
+    /// One block inside a section, the same for a list and a project (core ADEV-1686).
+    struct Part: Decodable, Equatable {
+        let section: String
+        let id: String
+        let titleKey: String
+    }
+
+    /// The part ids this build draws.
+    enum PartId {
+        static let sharedAgents = "sharedAgents"
+        static let ownAgents = "ownAgents"
+    }
+
+    private struct PartsRequest: Encodable {
+        let kind = "settingsParts"
+        let settingsFor: SettingsFor
+        let listKind: String
+        let canEditSettings: Bool
+        let canEditTasks: Bool
+    }
+
+    static func parts(settingsFor: SettingsFor, listKind: String = "regular", canEditSettings: Bool,
+                      canEditTasks: Bool) -> [Part] {
+        do {
+            return try CoreRules.ask(PartsRequest(settingsFor: settingsFor, listKind: listKind,
+                                                  canEditSettings: canEditSettings, canEditTasks: canEditTasks),
+                                     as: [Part].self)
+        } catch {
+            AppLog.debug("⚠️ [ListSettingsLayout] core settingsParts failed: \(error)")
+            return []
+        }
+    }
+
+    /// Core's tabs for a project. A core older than the rule still opens on its people.
+    static func projectTabs(canEditSettings: Bool) -> [Tab] {
+        tabs(for: Request(settingsFor: .project, listKind: "regular", inProject: true, hasBoard: true,
+                          canEditSettings: canEditSettings, filtersAsTab: true))
+            .filter { $0.id != TabId.filters }
     }
 
     private struct Answer: Decodable { let tabs: [Tab] }

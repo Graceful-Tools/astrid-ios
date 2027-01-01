@@ -97,11 +97,12 @@ final class BoardRowsEditorTests: XCTestCase {
     }
 
     func testBothTabsDrawTheEditor_ADEV541() throws {
-        let ios = try RepositoryLocator.source(at: "Astrid App/Views/Lists/ListProjectAgentsTab.swift")
-        XCTAssertTrue(ios.contains("case \"boardRows\""))
-        XCTAssertTrue(ios.contains("BoardRowsEditor("))
-        let mac = try RepositoryLocator.source(at: "Astrid Mac/Views/MacListSettingsWindow.swift")
-        XCTAssertTrue(mac.contains("case \"boardRows\""))
-        XCTAssertTrue(mac.contains("BoardRowsEditor("))
+        // One page for both since ADEV-1685.
+        let page = try RepositoryLocator.source(at: "Astrid App/Core/Platform/ProjectAgentsPage.swift")
+        XCTAssertTrue(page.contains("case \"boardRows\""))
+        XCTAssertTrue(page.contains("BoardRowsEditor("))
+        for tab in ["Astrid App/Views/Lists/ListProjectAgentsTab.swift", "Astrid Mac/Views/MacListSettingsWindow.swift"] {
+            XCTAssertTrue(try RepositoryLocator.source(at: tab).contains("ProjectAgentsPage("), tab)
+        }
     }
 }

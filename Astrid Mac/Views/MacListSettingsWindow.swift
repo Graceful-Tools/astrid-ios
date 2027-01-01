@@ -231,51 +231,20 @@ struct MacListAdminTab: View {
     }
 }
 
-/// List Settings' Project & Agents tab (ADEV-529): the project and its board, the goals the list
-/// serves, the AI agent and the agent policy — out of Admin, in the order core's `listSettings`
-/// gives, board columns (ADEV-540) and board rows (ADEV-541) included. Connecting a service is a
-/// follow-up.
+/// List Settings' Project & Agents tab (ADEV-529): which project the list is in, and its board. The
+/// rest is `ProjectAgentsPage`, which iOS and Project settings draw too (ADEV-1685).
 struct MacListProjectAgentsTab: View {
     let list: TaskList
-    @State private var showingAgentPolicy = false
     @State private var boardBusy = false
     @State private var confirmingDisable = false
     /// Observed so the Project card appears once projects load (`MacListProjectRow.shows`).
     @ObservedObject private var projectService = ProjectService.shared
 
-    private var sections: [String] {
-        let canEdit = ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)
-        return ListSettingsLayout.tabs(for: list, canEditSettings: canEdit)
-            .first { $0.id == ListSettingsLayout.TabId.projectAgents }?.sectionIds ?? []
-    }
-
     var body: some View {
-        MacSettingsColumn(padding: 0) {
-            ForEach(sections, id: \.self) { section in
-                switch section {
-                case "project": projectCard
-                case "boardColumns": boardColumnsCard
-                case "boardRows": boardRowsCard
-                case "goals": goalsCard
-                case "aiAgent": aiCard
-                case "agentPolicy": policyCard
-                case "connectedServices": sourcesCard(section, kinds: [.metric], systemImage: "link",
-                                                      titleKey: "list_settings.section.connected_services")
-                case "ideas": sourcesCard(section, kinds: [.experiment, .estimator], systemImage: "lightbulb",
-                                          titleKey: "list_settings.section.ideas")
-                default: EmptyView()
-                }
-            }
-        }
-        .sheet(isPresented: $showingAgentPolicy) {
-            OrchestrationPolicyEditor(list: list)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(NSLocalizedString("actions.done", comment: "")) { showingAgentPolicy = false }
-                            .keyboardShortcut(.return)
-                    }
-                }
-                .frame(minWidth: MacLayout.formSheetMinWidth, minHeight: MacLayout.formSheetMinHeight)
+        let canEdit = ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)
+        if let tab = ListSettingsLayout.tabs(for: list, canEditSettings: canEdit)
+            .first(where: { $0.id == ListSettingsLayout.TabId.projectAgents }) {
+            ProjectAgentsPage(subject: .list(list), tab: tab) { projectCard }
         }
     }
 
@@ -292,80 +261,6 @@ struct MacListProjectAgentsTab: View {
                 MacListProjectRow(list: list)
                 if boardSwitch { boardSwitchControl }
             }
-        }
-    }
-
-    /// The board's columns (ADEV-540), the editor iOS draws, in a card.
-    private var boardColumnsCard: some View {
-        BoardColumnsEditor(list: list,
-                           operations: ListSettingsLayout.operations(
-                               for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
-                               section: "boardColumns")) { editor in
-            MacSettingsCard(systemImage: "rectangle.split.3x1",
-                            title: NSLocalizedString("list_settings.section.board_columns", comment: "")) {
-                editor
-            }
-        }
-    }
-
-    /// The lists the project's board shows as rows (ADEV-541), the editor iOS draws, in a card.
-    private var boardRowsCard: some View {
-        BoardRowsEditor(list: list,
-                        operations: ListSettingsLayout.operations(
-                            for: list, canEditSettings: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId),
-                            section: "boardRows")) { editor in
-            MacSettingsCard(systemImage: "rectangle.split.1x2",
-                            title: NSLocalizedString("list_settings.section.board_rows", comment: "")) {
-                editor
-            }
-        }
-    }
-
-    /// Connected services and How ideas are judged (ADEV-542), the editor iOS draws, in a card.
-    @ViewBuilder
-    private func sourcesCard(_ section: String, kinds: [ProjectSources.Kind], systemImage: String,
-                             titleKey: String) -> some View {
-        if let projectId = list.projectId {
-            ProjectSourcesEditor(projectId: projectId, kinds: kinds,
-                                 operations: ProjectSources.operations(for: list, section: section)) { editor in
-                MacSettingsCard(systemImage: systemImage, title: NSLocalizedString(titleKey, comment: "")) {
-                    editor
-                }
-            }
-        }
-    }
-
-    /// The goals every task on the list serves (ADEV-328), a list admin's to change.
-    @ViewBuilder
-    private var goalsCard: some View {
-        if ListProjectControl.isOffered, let projectId = list.projectId {
-            GoalChipsView(subject: .list(list.id), projectId: projectId,
-                          canEdit: ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)) { chips in
-                MacSettingsCard(systemImage: "target",
-                                title: NSLocalizedString("list_settings.section.goals", comment: "")) {
-                    chips
-                }
-            }
-        }
-    }
-
-    /// Which AI model answers in this list (AITD-380); it saves itself.
-    private var aiCard: some View {
-        MacSettingsCard(systemImage: "sparkles", title: NSLocalizedString("list_settings.section.ai_agent", comment: "")) {
-            MacListAgentSection(list: list, showsHeading: false)
-        }
-    }
-
-    /// The agent policy (ADEV-333), in its own sheet: a long form that saves each choice itself.
-    private var policyCard: some View {
-        MacSettingsCard(systemImage: "checkmark.shield",
-                        title: NSLocalizedString("list_settings.section.agent_policy", comment: "")) {
-            Button {
-                showingAgentPolicy = true
-            } label: {
-                Label(NSLocalizedString("orchestrationPolicy.open", comment: ""), systemImage: "checkmark.shield")
-            }
-            .accessibilityIdentifier("listSettings.agentPolicy")
         }
     }
 

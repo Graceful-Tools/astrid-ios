@@ -107,6 +107,7 @@ private final class FakeCustomAgentsService: CustomAgentsServicing {
     }
 
     func setCustomAgentWorkFrom(id: String, listId: String, workFrom: String) async throws {}
+    func setCustomAgentProjectWorkFrom(id: String, projectId: String, workFrom: String) async throws {}
 
     func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse {
         CustomAgentUpdateResponse(success: true, image: image)

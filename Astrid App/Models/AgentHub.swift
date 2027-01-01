@@ -237,10 +237,12 @@ struct AgentWorkFrom: Decodable, Equatable {
     private struct Question: Encodable {
         let kind = "personalAgentWorkFrom"
         let chosen: String?
+        let scope: ListSettingsLayout.SettingsFor
     }
 
-    static func setting(chosen: String?) -> AgentWorkFrom? {
-        try? CoreRules.ask(Question(chosen: chosen), as: AgentWorkFrom.self)
+    /// `scope` only changes the words: "everyone on the list" or "everyone in the project".
+    static func setting(chosen: String?, scope: ListSettingsLayout.SettingsFor = .list) -> AgentWorkFrom? {
+        try? CoreRules.ask(Question(chosen: chosen, scope: scope), as: AgentWorkFrom.self)
     }
 }
 

@@ -204,6 +204,38 @@ export function twinViolations(register, { changed, baseRegister, exists = () =>
   return out
 }
 
+/**
+ * The settings views that do not say whom they serve. `views` is the register's `settingsViews`;
+ * `sources` maps each Swift file to its text. A view counts once a registered one names it and it is
+ * called a tab, page, section, group, editor or row: that is how a new section gets on screen.
+ */
+export function settingsViewViolations(views, sources) {
+  const out = []
+  const declared = new Map()
+  for (const [file, text] of Object.entries(sources)) {
+    for (const match of text.matchAll(/^( *(?:private |fileprivate )?)struct (\w+)(?:<[^{]*>)?: View\b/gm)) {
+      if (!match[1].trim()) declared.set(match[2], file)
+    }
+  }
+  const registered = new Set(views.map((v) => v.view))
+  for (const { view, serves, reason } of views) {
+    const file = declared.get(view)
+    if (!file) { out.push({ file: TWIN_REGISTER, line: 0, message: `settingsViews names ${view}, which no file declares` }); continue }
+    if (!['both', 'list', 'project'].includes(serves)) out.push({ file: TWIN_REGISTER, line: 0, message: `${view} must serve "both", "list" or "project"` })
+    else if (serves !== 'both' && !reason?.trim()) out.push({ file: TWIN_REGISTER, line: 0, message: `${view} serves only a ${serves} and gives no reason — make it serve both (\`SettingsSubject\`), or say why it cannot` })
+    // Only this view's own body: a file can hold others (`ListProjectViews.swift` has the sidebar's).
+    const from = sources[file].search(new RegExp(`^(?:\\w+ )?struct ${view}\\b`, 'm'))
+    const end = sources[file].indexOf('\n}', from)
+    const code = sources[file].slice(from, end < 0 ? undefined : end).replace(/\/\/.*$/gm, '')
+    for (const [, name] of code.matchAll(/\b([A-Z]\w*(?:Tab|Page|Section|Sections|Groups|Editor|Row|Rows))\s*[({]/g)) {
+      if (registered.has(name) || !declared.has(name)) continue
+      registered.add(name)
+      out.push({ file: declared.get(name), line: 0, message: `${name} is drawn in settings (${view}) but is not in \`settingsViews\` in ${TWIN_REGISTER} — say whether it serves a list, a project or both` })
+    }
+  }
+  return out
+}
+
 // ─── The rules ──────────────────────────────────────────────────────────────────────────────────
 
 export const rules = [
@@ -1568,6 +1600,18 @@ export const rules = [
       const diff = twinDiff(ctx.root, this.register, options.twinBase ?? process.env.ASTRID_TWIN_BASE)
       const violations = twinViolations(register, { ...diff, exists: ctx.exists })
       return { violations, notes: diff.note ? [diff.note] : [] }
+    },
+  },
+  {
+    id: 'settings-views-say-whom-they-serve',
+    why: 'ADEV-1685: a list and a project are two sources for one settings pattern, but each section was written for a list and Project settings had none of them. Every view that List Settings or Project settings draws is in `settingsViews` in `scripts/twin-views.json` with whom it serves: "both", or "list" or "project" with a reason. A new one that is not there fails, so does one-sided with no reason.',
+    register: TWIN_REGISTER,
+    run(ctx) {
+      const text = ctx.tryRead(this.register)
+      if (text === null) return missingFile(ctx, this.register)
+      const sources = {}
+      for (const file of ctx.files(['Astrid App/Views', 'Astrid App/Core/Platform', 'Astrid Mac/Views'], ['.swift'])) sources[file] = ctx.read(file)
+      return settingsViewViolations(JSON.parse(text).settingsViews ?? [], sources)
     },
   },
   {

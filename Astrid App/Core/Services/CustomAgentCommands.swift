@@ -38,6 +38,14 @@ enum CustomAgentCommands {
         return command
     }
 
+    /// The same for one project (ADEV-1682).
+    static func setProjectWorkFrom(id: String, projectId: String, workFrom: String) -> CoreCommand {
+        var command = CoreCommand(kind: "updateCustomAgent")
+        command.set("agentId", id)
+        command.set("projectWorkFrom", [projectId: workFrom])
+        return command
+    }
+
     static func delete(id: String) -> CoreCommand {
         var command = CoreCommand(kind: "deleteCustomAgent")
         command.set("agentId", id)

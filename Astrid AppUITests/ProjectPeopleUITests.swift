@@ -135,10 +135,55 @@ final class ProjectPeopleUITests: XCTestCase {
         attach(app, "project-settings-admin")
     }
 
+    /// An agent added in Project settings is on both of the project's lists, where it is taken out in
+    /// the project and not on the list; taken out, it is on neither.
+    @MainActor
+    func testADEV1685_anAgentAddedToTheProjectIsOnItsListsUntilRemoved() throws {
+        let app = UITestLaunch.makeApp(offline: true)
+        app.launchArguments += [UITestLaunch.projectPeopleArgument]
+        openProjectSettings(app)
+
+        let add = app.buttons["sharedAgents.ui-test-agent.add"].firstMatch
+        let remove = app.buttons["sharedAgents.ui-test-agent.remove"].firstMatch
+        XCTAssertTrue(app.staticTexts["Cathy Project"].waitForExistence(timeout: 15))
+        for _ in 0..<4 where !add.exists || !add.isHittable { app.swipeUp() }
+        attach(app, "project-settings-agents")
+        add.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 15), "the agent did not join the project")
+        attach(app, "project-settings-agent-added")
+
+        app.buttons["Project & Agents"].firstMatch.tap()
+        attach(app, "project-settings-project-agents")
+        app.buttons["projectSettings.done"].firstMatch.tap()
+
+        for list in ["ui-test-people-list", "ui-test-people-copy"] {
+            openSettings(ofList: list, app)
+            XCTAssertTrue(app.staticTexts["Claude Shared"].waitForExistence(timeout: 15), "the agent is not on \(list)")
+            XCTAssertFalse(remove.exists, "an agent here through the project is not the list's to remove")
+            attach(app, "agent-on-\(list)")
+            app.buttons["Done"].firstMatch.tap()
+        }
+
+        openProject(app)
+        for _ in 0..<4 where !remove.exists || !remove.isHittable { app.swipeUp() }
+        remove.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "the agent is still in the project")
+        app.buttons["projectSettings.done"].firstMatch.tap()
+        openSettings(ofList: "ui-test-people-copy", app)
+        XCTAssertTrue(app.staticTexts["Cathy Project"].waitForExistence(timeout: 15))
+        for _ in 0..<4 where !add.exists { app.swipeUp() }
+        XCTAssertTrue(add.exists, "the list does not offer the agent again")
+    }
+
     /// Launches the app, opens the stand-in project from the sidebar and its settings from the gear.
     @MainActor
     private func openProjectSettings(_ app: XCUIApplication) {
         app.launch()
+        openProject(app)
+    }
+
+    @MainActor
+    private func openProject(_ app: XCUIApplication) {
         let menu = app.buttons["taskList.menu"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 30), "the app never reached its lists")
         let row = app.buttons["sidebar.project.open.ui-test-people-project"].firstMatch
@@ -158,14 +203,19 @@ final class ProjectPeopleUITests: XCTestCase {
     @MainActor
     private func openListSettings(_ app: XCUIApplication) {
         app.launch()
+        openSettings(ofList: "ui-test-people-list", app)
+    }
 
+    @MainActor
+    private func openSettings(ofList id: String, _ app: XCUIApplication) {
         // Opened from the header, unless an iPad shows the sidebar already. A tap can land while the
         // sidebar is still sliding in, so it is made again until the list is open.
         let menu = app.buttons["taskList.menu"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 30), "the app never reached its lists")
-        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.ui-test-people-list").firstMatch
+        let row = app.descendants(matching: .any).matching(identifier: "sidebar.list.\(id)").firstMatch
         let settings = app.buttons.matching(identifier: "listSettingsButton")
-        for _ in 0..<4 where !settings.firstMatch.exists {
+        // Once even when another list is open and has a gear of its own.
+        for attempt in 0..<4 where attempt == 0 || !settings.firstMatch.exists {
             if !row.exists || !row.isHittable { menu.tap() }
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the stand-in list is not in the sidebar")
             Thread.sleep(forTimeInterval: 1)

@@ -22,8 +22,10 @@ final class MacListAgentSectionTests: XCTestCase {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
+    /// The section in the sheet, and the rows in it, which every settings screen shares (ADEV-1685).
     private func sectionSource() throws -> String {
         try source("Astrid Mac/Views/MacListAgentSection.swift")
+            + source("Astrid App/Core/Platform/AgentSettingsRows.swift")
     }
 
     // MARK: - Reachable

@@ -113,6 +113,9 @@ enum ListMembershipActions {
     /// Every AI agent this account can add to a list, newest answer first and the cache behind it:
     /// the list the assignee pickers offer (`AssignableAgents`, ADEV-1123).
     static func availableAgents() async -> [User] {
+        #if DEBUG
+        if UITestProjectPeople.isOn { return [UITestProjectPeople.sharedAgent] }
+        #endif
         await AssignableAgents.shared.refresh()
         return AssignableAgents.shared.agents
     }

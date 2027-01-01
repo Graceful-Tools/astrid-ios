@@ -54,19 +54,19 @@ struct OwnAgentChoice: View {
 
 // MARK: - Your agents on a list
 
-/// "Your agents" in a list's Members settings, for anyone who can edit the list: add or remove each
+/// "Your agents" in the Members settings of a list or a project, for anyone who can change its tasks: add or remove each
 /// of your own, and say who may give it work there. Nothing is drawn for someone with none.
 struct YourAgentsSection: View {
-    let list: TaskList
+    let subject: SettingsSubject
     @ObservedObject var model: CustomAgentsModel
     /// An agent of theirs joined or left, so the roster on screen is behind.
     let onChange: (CustomAgent) -> Void
     @ThemedPalette private var palette
 
-    private var title: String { NSLocalizedString("agents.personal.your_agents", comment: "") }
+    private var title: String? { subject.titleKey(ofPart: ListSettingsLayout.PartId.ownAgents).map { NSLocalizedString($0, comment: "") } }
 
     var body: some View {
-        if !model.agents.isEmpty, ListPermissions.canAddOwnAgent(to: list, userId: AuthManager.shared.userId) {
+        if !model.agents.isEmpty, let title {
             #if os(macOS)
             MacSettingsCard(systemImage: "person", title: title) { rows }
             #else
@@ -77,14 +77,14 @@ struct YourAgentsSection: View {
 
     @ViewBuilder private var rows: some View {
         ForEach(model.agents) { agent in
-            let seat = agent.lists?.first { $0.id == list.id }
+            let seat = (subject.settingsFor == .project ? agent.projects : agent.lists)?.first { $0.id == subject.id }
             HStack(spacing: Theme.spacing12) {
                 CustomAgentAvatar(agent: agent)
                 Text(agent.shownName)
                 Spacer(minLength: 0)
                 Button(NSLocalizedString(seat == nil ? "lists.add_ai_agent" : "lists.remove_ai_agent", comment: "")) {
                     _Concurrency.Task {
-                        if await model.setSeat(agent, on: list, seated: seat == nil) { onChange(agent) }
+                        if await model.setSeat(agent, in: subject, seated: seat == nil) { onChange(agent) }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -100,11 +100,11 @@ struct YourAgentsSection: View {
     }
 
     @ViewBuilder private func workFrom(_ seat: CustomAgent.Seat, of agent: CustomAgent) -> some View {
-        if let setting = AgentWorkFrom.setting(chosen: seat.workFrom) {
+        if let setting = AgentWorkFrom.setting(chosen: seat.workFrom, scope: subject.settingsFor) {
             Picker(NSLocalizedString(setting.titleKey, comment: ""), selection: Binding(
                 get: { setting.selected ?? "" },
                 set: { choice in
-                    _Concurrency.Task { await model.setWorkFrom(choice, for: agent.id, on: seat.id) }
+                    _Concurrency.Task { await model.setWorkFrom(choice, for: agent.id, on: seat.id, scope: subject.settingsFor) }
                 }
             )) {
                 ForEach(setting.choices) { choice in
@@ -120,19 +120,19 @@ struct YourAgentsSection: View {
 extension View {
     /// Reads the person's own agents for `YourAgentsSection`, where this server has them and this
     /// list takes them. On the screen, not the section, which draws nothing until they are known.
-    func loadsOwnAgents(_ model: CustomAgentsModel, for list: TaskList) -> some View {
-        modifier(LoadsOwnAgents(model: model, list: list))
+    func loadsOwnAgents(_ model: CustomAgentsModel, for subject: SettingsSubject) -> some View {
+        modifier(LoadsOwnAgents(model: model, subject: subject))
     }
 }
 
 private struct LoadsOwnAgents: ViewModifier {
     let model: CustomAgentsModel
-    let list: TaskList
+    let subject: SettingsSubject
     @StateObject private var capabilities = ServerCapabilityService.shared
 
     func body(content: Content) -> some View {
         let takesThem = capabilities.capabilities.integrations.customAgents
-            && ListPermissions.canAddOwnAgent(to: list, userId: AuthManager.shared.userId)
+            && subject.canAddOwnAgent
         content.task(id: takesThem) {
             if takesThem { await model.load() }
         }

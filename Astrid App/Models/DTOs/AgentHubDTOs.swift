@@ -108,6 +108,8 @@ struct CustomAgent: Codable, Identifiable, Equatable {
     /// The name its owner gave it; nil when it goes by the usual one, which is in `name`.
     var chosenName: String?
     var lists: [Seat]?
+    /// The projects it is in (ADEV-1682). A server from before those sends none.
+    var projects: [Seat]?
 
     /// What to call it: its name, or its address where it has none.
     var shownName: String { name.isEmpty ? email : name }
@@ -115,7 +117,7 @@ struct CustomAgent: Codable, Identifiable, Equatable {
     /// The mark it wears with no picture of its own: its tool's, as on the list's roster.
     var markAsset: String { User.brandImageAsset(forAgentSlug: kind) ?? "ai-openclaw" }
 
-    /// A list it is on, and who may give it work there (`AgentWorkFrom`).
+    /// A list or project it is in, and who may give it work there (`AgentWorkFrom`).
     struct Seat: Codable, Identifiable, Equatable {
         let id: String
         let name: String
