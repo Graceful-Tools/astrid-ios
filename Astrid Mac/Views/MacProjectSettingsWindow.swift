@@ -10,10 +10,20 @@ import SwiftUI
 struct MacProjectSettingsWindow: View {
     let project: Project
     /// The reader left the project or deleted it, so the board behind this has nothing to show.
-    var onGone: () -> Void = {}
+    var onGone: () -> Void
+    /// Given by a test; otherwise the flag's answer.
+    private let showsPeople: Bool?
     @Environment(\.dismiss) private var dismiss
-    @State private var tab = ProjectSettings.Tab.members
+    @State private var tab: ProjectSettings.Tab
     @ThemedPalette private var palette
+
+    init(project: Project, initialTab: ProjectSettings.Tab = .members, showsPeople: Bool? = nil,
+         onGone: @escaping () -> Void = {}) {
+        self.project = project
+        self.onGone = onGone
+        self.showsPeople = showsPeople
+        _tab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         content
@@ -26,7 +36,7 @@ struct MacProjectSettingsWindow: View {
         MacSettingsTabs(
             systemImage: "folder",
             title: NSLocalizedString("project_mode.settings_title", comment: ""), subtitle: project.name,
-            tabs: ProjectSettings.tabs(showsPeople: ProjectPeople.isOffered).map {
+            tabs: ProjectSettings.tabs(showsPeople: showsPeople ?? ProjectPeople.isOffered).map {
                 ($0, NSLocalizedString($0.titleKey, comment: ""))
             },
             selection: $tab, stripIdentifier: "projectSettings.tabs", onDone: { dismiss() }) {
