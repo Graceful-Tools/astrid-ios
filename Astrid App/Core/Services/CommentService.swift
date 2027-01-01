@@ -182,6 +182,18 @@ class CommentService: ObservableObject {
         return comment
     }
 
+    /// Attach a file the Share Extension left in the App Group, then remove its copy (ADEV-1656).
+    /// The comment's id comes from the copy's own unique name, so a share tried twice is one comment.
+    func attachSharedFile(_ fileURL: URL, fileName: String, mimeType: String, taskId: String) async throws {
+        let fileId = attachments.saveLocallyAndUploadAsync(
+            fileData: try Data(contentsOf: fileURL), fileName: fileName, mimeType: mimeType, taskId: taskId)
+        guard attachments.pendingUploads[fileId] != nil else { throw AttachmentError.uploadFailed }
+        _ = try await createComment(
+            taskId: taskId, content: "", type: .ATTACHMENT, fileId: fileId,
+            clientRequestId: "temp_\(fileURL.deletingPathExtension().lastPathComponent)")
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+
     private static func attachFile(
         taskId: String, staged: PendingAttachment, content: String, commentId: String,
         parentCommentId: String?

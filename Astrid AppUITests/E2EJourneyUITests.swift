@@ -344,6 +344,25 @@ final class E2EJourneyUITests: XCTestCase {
         }
     }
 
+    /// A share made while Astrid is suspended is a task as soon as it is opened again, without a
+    /// relaunch (ADEV-1656).
+    @MainActor
+    func test18_APageSharedInTheBackgroundIsATaskOnReturn() throws {
+        let title = "T-\(fixtures.runId)-background-share-\(tag)"
+        app = UITestLaunch.makeApp()
+        app.launchArguments += [UITestLaunch.backgroundSharePayloadArgument, title]
+        try launchSignedIn()
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10)
+                        || app.state == .runningBackgroundSuspended, "the app is in the background")
+        app.activate()
+
+        try UITestAPI.waitForTask(titled: title, timeout: 45, "the page shared in the background, as a task") {
+            !$0.completed
+        }
+    }
+
     // MARK: - 12. Search, sign out
 
     /// Search finds a fixture by title; sign out returns to the welcome screen and stays there.

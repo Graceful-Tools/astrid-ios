@@ -198,6 +198,123 @@ final class SharedTaskInboxTests: XCTestCase {
         XCTAssertFalse(service.tasks.contains { $0.title == "Second" })
     }
 
+    // MARK: - Shares that got stuck (ADEV-1656)
+
+    private struct Offline: Error {}
+
+    private func queueFile(named name: String) throws -> URL {
+        let url = container.appendingPathComponent(name)
+        try Data("jpeg".utf8).write(to: url)
+        return url
+    }
+
+    /// A failed upload goes again on the next drain, to the task the share already has.
+    func testADEV1656_aFailedShareIsTriedAgainWithoutASecondTask() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        try shares.saveSharedTask(SharedTaskData(title: "Retry me", fileURL: try queueFile(named: "a.jpg"),
+                                                 fileName: "a.jpg", mimeType: "image/jpeg"))
+        var attempts: [String] = []
+        let inbox = SharedTaskInbox(shares: shares, tasks: service, assigneeId: { nil }, upload: { _, _, _, taskId in
+            attempts.append(taskId)
+            if attempts.count == 1 { throw Offline() }
+        })
+
+        let first = await inbox.drain()
+        XCTAssertEqual(first, 0)
+        XCTAssertEqual(try shares.loadPendingTasks().map(\.status), [.failed])
+        let second = await inbox.drain()
+
+        XCTAssertEqual(second, 1)
+        let made = service.tasks.filter { $0.title == "Retry me" }
+        XCTAssertEqual(made.count, 1, "no share makes two tasks")
+        XCTAssertEqual(attempts, [made[0].id, made[0].id])
+        XCTAssertEqual(try shares.loadPendingTasks().count, 0)
+    }
+
+    /// Killed before the task was made: the share is still to be created.
+    func testADEV1656_aShareStuckCreatingBecomesATask() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        let share = SharedTaskData(title: "Stuck", description: "https://example.com")
+        try shares.saveSharedTask(share)
+        try shares.updateTaskStatus(taskId: share.id, status: .creating)
+
+        let finished = await drain(as: nil, into: service)
+
+        XCTAssertEqual(finished, 1)
+        XCTAssertEqual(service.tasks.filter { $0.title == "Stuck" }.count, 1)
+        XCTAssertEqual(try shares.loadPendingTasks().count, 0)
+    }
+
+    /// Killed after the task was made but before its id was written down: that task is the share's.
+    func testADEV1656_aShareStuckAfterItsTaskWasMadeDoesNotMakeAnother() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        let share = SharedTaskData(title: "Made already", description: "https://example.com")
+        try shares.saveSharedTask(share)
+        try shares.updateTaskStatus(taskId: share.id, status: .creating)
+        _ = try await service.createTask(listIds: [], title: share.title, description: "https://example.com")
+
+        let finished = await drain(as: nil, into: service)
+
+        XCTAssertEqual(finished, 1)
+        XCTAssertEqual(service.tasks.filter { $0.title == "Made already" }.count, 1)
+    }
+
+    /// Killed after the file was attached: its copy is gone, so there is nothing left to send.
+    func testADEV1656_aShareWhoseFileWentAlreadyIsFinished() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        let task = try await service.createTask(listIds: [], title: "Attached")
+        let share = SharedTaskData(title: "Attached", fileURL: container.appendingPathComponent("gone.jpg"),
+                                   fileName: "gone.jpg", mimeType: "image/jpeg")
+        try shares.saveSharedTask(share)
+        try shares.updateTaskStatus(taskId: share.id, status: .uploading, createdTaskId: task.id)
+
+        let inbox = SharedTaskInbox(shares: shares, tasks: service, assigneeId: { nil },
+                                    upload: { _, _, _, _ in XCTFail("the file is already attached") })
+        let finished = await inbox.drain()
+
+        XCTAssertEqual(finished, 1)
+        XCTAssertEqual(try shares.loadPendingTasks().count, 0)
+    }
+
+    /// The person deleted the task before its file went: the share is over, not created afresh.
+    func testADEV1656_aShareWhoseTaskIsGoneLeavesTheQueue() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        let file = try queueFile(named: "b.jpg")
+        let share = SharedTaskData(title: "Deleted since", fileURL: file, fileName: "b.jpg", mimeType: "image/jpeg")
+        try shares.saveSharedTask(share)
+        try shares.updateTaskStatus(taskId: share.id, status: .failed, createdTaskId: "deleted-task", error: "offline")
+
+        _ = await drain(as: nil, into: service)
+
+        XCTAssertFalse(service.tasks.contains { $0.title == "Deleted since" })
+        XCTAssertEqual(try shares.loadPendingTasks().count, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// Launch, becoming active and the network returning come together: one drain at a time, and a
+    /// share that arrives during it is not left for the next.
+    func testADEV1656_overlappingDrainsMakeOneTaskEachAndMissNothing() async throws {
+        let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
+        try shares.saveSharedTask(SharedTaskData(title: "One", fileURL: try queueFile(named: "c.jpg"),
+                                                 fileName: "c.jpg", mimeType: "image/jpeg"))
+        let queue = try XCTUnwrap(shares)
+        var inbox: SharedTaskInbox!
+        var uploads = 0
+        inbox = SharedTaskInbox(shares: shares, tasks: service, assigneeId: { nil }, upload: { _, _, _, _ in
+            uploads += 1
+            try queue.saveSharedTask(SharedTaskData(title: "Two"))
+            let overlapping = await inbox.drain()
+            XCTAssertEqual(overlapping, 0, "the running drain has the queue")
+        })
+
+        let finished = await inbox.drain()
+
+        XCTAssertEqual(finished, 2)
+        XCTAssertEqual(uploads, 1)
+        XCTAssertEqual(service.tasks.filter { $0.title == "One" }.count, 1)
+        XCTAssertEqual(service.tasks.filter { $0.title == "Two" }.count, 1)
+    }
+
     func testAnEmptyOrUnreachableQueueIsANoOp_AITD542() async throws {
         let service = TaskService(core: try CoreSearchFixture.session(seeding: []))
         let empty = await SharedTaskInbox(shares: shares, tasks: service).drain()

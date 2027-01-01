@@ -274,10 +274,14 @@ enum UITestSession {
     /// at launch — exactly what the extension writes — and the ordinary drain makes it a task.
     static let sharePayloadArgument = "-uiTestSharePayload"
 
+    /// The same, queued when the app goes to the background: a share from Safari while Astrid is
+    /// suspended (ADEV-1656).
+    static let backgroundSharePayloadArgument = "-uiTestShareInBackground"
+
     /// The title to queue, only under the UI-test flag.
-    nonisolated static func sharePayload(arguments: [String]) -> String? {
+    nonisolated static func sharePayload(arguments: [String], named argument: String = sharePayloadArgument) -> String? {
         guard isUITesting(arguments: arguments),
-              let index = arguments.firstIndex(of: sharePayloadArgument),
+              let index = arguments.firstIndex(of: argument),
               index + 1 < arguments.count
         else { return nil }
         let value = arguments[index + 1].trimmingCharacters(in: .whitespacesAndNewlines)

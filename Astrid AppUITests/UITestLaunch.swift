@@ -91,6 +91,8 @@ enum UITestLaunch {
     static func messagesArgument(late seconds: Int) -> String { "-uiTestMessages=\(seconds)" }
     /// Queues a share in the App Group at launch. Must match `UITestSession.sharePayloadArgument`.
     static let sharePayloadArgument = "-uiTestSharePayload"
+    /// Queues one when the app goes to the background. Must match `UITestSession.backgroundSharePayloadArgument`.
+    static let backgroundSharePayloadArgument = "-uiTestShareInBackground"
 
     /// True when this run is expected to be signed in. Tests that assert signed-in behaviour
     /// use this to tell "no credential was supplied" (a fair skip) from "a credential was

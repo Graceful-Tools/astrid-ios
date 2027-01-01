@@ -94,44 +94,6 @@ final class AttachmentServiceNetworkTests: XCTestCase {
         XCTAssertNotEqual(service.uploadProgress, 1.0, "a failed upload does not report completion")
     }
 
-    func testUploadAttachmentPostsToTheTaskAndDecodesTheAttachment_AITD535() async throws {
-        StubURLProtocol.respond = { _ in
-            .json(#"{"id":"att-1","name":"n.pdf","url":"https://blob.example/n.pdf","type":"application/pdf","size":3,"taskId":"t-3"}"#)
-        }
-
-        let attachment = try await service.uploadAttachment(taskId: "t-3", fileData: Data("pdf".utf8),
-                                                            fileName: "n.pdf", mimeType: "application/pdf")
-
-        XCTAssertEqual(attachment.id, "att-1")
-        XCTAssertEqual(attachment.taskId, "t-3")
-        let sent = try onlyRequest()
-        XCTAssertEqual(sent.method, "POST")
-        XCTAssertEqual(sent.path, "/api/v1/tasks/t-3/attachments")
-        XCTAssertTrue(bodyText(sent).contains("Content-Type: application/pdf\r\n\r\npdf\r\n"))
-        XCTAssertFalse(service.isUploading)
-    }
-
-    func testUploadAttachmentOnA500ThrowsInvalidResponse_AITD535() async throws {
-        StubURLProtocol.respond = { _ in .json("{}", status: 500) }
-
-        do {
-            _ = try await service.uploadAttachment(taskId: "t-3", fileData: Data(), fileName: "n",
-                                                   mimeType: "text/plain")
-            XCTFail("a 500 must throw")
-        } catch AstridAPIError.invalidResponse {
-        }
-    }
-
-    func testUploadAttachmentRefusesATraversalTaskIdBeforeSending_AITD535() async throws {
-        do {
-            _ = try await service.uploadAttachment(taskId: "../admin", fileData: Data(), fileName: "n",
-                                                   mimeType: "text/plain")
-            XCTFail("a traversal id must throw")
-        } catch {
-        }
-        XCTAssertTrue(StubURLProtocol.requests.isEmpty)
-    }
-
     // MARK: Download and delete
 
     func testDownloadAttachmentReturnsTheBytesAndThrowsOnA404_AITD535() async throws {

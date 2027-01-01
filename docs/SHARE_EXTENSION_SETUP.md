@@ -16,12 +16,13 @@ and other apps.
 | `Astrid/Astrid.entitlements` | App Group entitlement |
 | `Shared/SharedContentLoader.swift` | Item provider → `SharedTaskDraft`: which representation to load, title and notes, file copy |
 | `Shared/SharedTaskData.swift`, `Shared/ShareDataManager.swift`, `Shared/AppLog.swift` | Compiled into both the app and the extension |
-| `Astrid App/Core/Services/SharedTaskInbox.swift` | Main app drains the container on launch / foreground (`AstridApp.processSharedTasks`) |
+| `Astrid App/Core/Services/SharedTaskInbox.swift` | Main app drains the container (`AstridApp.processSharedTasks`) |
 
 The extension's logic lives in `Shared/`, not `Astrid/`, because no test host loads the appex:
 `ShareDataManagerTests`, `SharedContentLoaderTests` and `SharedTaskInboxTests` reach it through
 the app target, and UI journey 13 (`E2EJourneyUITests`) seeds a share with
-`-uiTestSharePayload` and checks the server has the task (AITD-542).
+`-uiTestSharePayload` and checks the server has the task (AITD-542); journey 18 queues one while the
+app is in the background (ADEV-1656).
 
 Target membership is managed by the pbxproj exception sets for the `Astrid` target; files
 outside `Shared/` and `Astrid/` are not visible to the extension unless listed there.
@@ -51,10 +52,13 @@ Connect rejects an extension that declares two entry points. This target uses th
    the signed-in user's id, which the app leaves there (ADEV-1655).
 3. The extension closes. Beyond that id, authentication state is not shared with the extension,
    by design.
-4. On next launch or foreground, `SharedTaskInbox.drain()` loads the pending tasks,
-   creates them through `TaskService`, uploads files through `AttachmentService`, then
-   removes the completed entries. A share that fails stays queued, marked failed with its
-   reason. An unreadable queue file or entry is dropped rather than thrown on — before
+4. At launch, whenever the app becomes active, after sign-in and when the network returns,
+   `SharedTaskInbox.shared.drain()` loads the waiting shares, creates them through
+   `TaskService`, attaches files through `CommentService.attachSharedFile`, then removes the
+   completed entries. Both steps are journaled, so a drain works offline. Only one drain runs
+   at a time. A share that fails stays queued, marked failed with its reason, and the next
+   drain tries it again, as it does one an app that died left half done; neither makes a
+   second task (ADEV-1656). An unreadable queue file or entry is dropped rather than thrown on — before
    AITD-542 one corrupt file failed every later share.
 
 ## Troubleshooting

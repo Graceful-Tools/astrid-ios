@@ -163,7 +163,7 @@ struct AstridApp: App {
                             await ServerLocaleSync.shared.syncIfNeeded()
                         }
 
-                        // Process any pending shared tasks from Share Extension (requires network)
+                        // Process any pending shared tasks from Share Extension
                         await processSharedTasks()
 
                         // Update badge when app becomes foreground
@@ -181,6 +181,9 @@ struct AstridApp: App {
                         if newValue {
                             // Signed in: live updates now rather than on the core's retry.
                             await reviveLiveUpdates()
+
+                            // Shares made while signed out (ADEV-1656).
+                            await processSharedTasks()
 
                             // A new account's server has not been told the language (AITD-663).
                             await ServerLocaleSync.shared.syncIfNeeded()
@@ -212,6 +215,12 @@ struct AstridApp: App {
                             await reviveLiveUpdates()
                         }
 
+                        // Something shared while the app was suspended is a task now, not at the
+                        // next launch (ADEV-1656).
+                        _Concurrency.Task {
+                            await processSharedTasks()
+                        }
+
                         // Check for review prompt when app becomes active (good time to ask)
                         _Concurrency.Task {
                             await ReviewPromptManager.shared.checkAndPromptForReview()
@@ -223,7 +232,15 @@ struct AstridApp: App {
                         // A share happens while the app is away: leave the extension core's
                         // share composer for the lists as they are now (ADEV-962).
                         publishShareComposer()
+                        if let title = UITestSession.sharePayload(
+                            arguments: ProcessInfo.processInfo.arguments,
+                            named: UITestSession.backgroundSharePayloadArgument) {
+                            try? ShareDataManager.shared.saveSharedTask(UITestSession.sharePayloadTask(title: title))
+                        }
                     }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .networkDidBecomeAvailable)) { _ in
+                    _Concurrency.Task { await processSharedTasks() }
                 }
                 .alert("Enable Push Notifications", isPresented: $notificationPromptManager.showPromptAlert) {
                     Button("Not Now", role: .cancel) { }
@@ -409,20 +426,14 @@ struct AstridApp: App {
             currentUserId: authManager.isAuthenticated ? AuthManager.shared.userId : nil)
     }
 
+    /// Collect what the Share Extension left. Needs no connection: the tasks and their files are
+    /// journaled. A share made without an account waits for one, as it always has.
     private func processSharedTasks() async {
-        guard authManager.isAuthenticated else {
-            AppLog.debug("⚠️ [AstridApp] Not authenticated - skipping shared tasks processing")
+        guard authManager.isAuthenticated, connectionModeManager.currentMode != .offlineOnly else {
+            AppLog.debug("⚠️ [AstridApp] Not signed in - skipping shared tasks processing")
             return
         }
-
-        // Check network availability before attempting to process shared tasks
-        guard NetworkMonitor.shared.isConnected else {
-            AppLog.debug("⚠️ [AstridApp] No network connection - shared tasks will be processed when online")
-            return
-        }
-
-        AppLog.debug("📥 [AstridApp] Checking for shared tasks...")
-        await SharedTaskInbox(shares: .shared, tasks: .shared).drain()
+        await SharedTaskInbox.shared.drain()
     }
 
     private func updateAppBadge() async {

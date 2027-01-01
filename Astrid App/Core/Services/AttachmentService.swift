@@ -401,57 +401,6 @@ class AttachmentService: ObservableObject {
         }
     }
     
-    // MARK: - Upload
-
-    func uploadAttachment(taskId: String, fileData: Data, fileName: String, mimeType: String) async throws -> Attachment {
-        isUploading = true
-        uploadProgress = 0
-        errorMessage = nil
-
-        defer { isUploading = false }
-
-        // Create multipart form data
-        let boundary = UUID().uuidString
-        var body = Data()
-
-        // Add file data
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(AstridHTTP.multipartFilename(fileName))\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
-        body.append(fileData)
-        body.append("\r\n".data(using: .utf8)!)
-        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
-
-        // Create request
-        let url = try AstridHTTP.apiURL("/api/v1/tasks/\(taskId)/attachments")
-        var request = URLRequest(url: url)
-        AnalyticsPlatformHeader.apply(to: &request)
-        request.httpMethod = "POST"
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        // Note: Do NOT set httpBody when using upload(for:from:) - pass body data directly to upload method
-
-        // Add session cookie
-        if let sessionCookie = try? keychain.getSessionCookie() {
-            request.setValue(sessionCookie, forHTTPHeaderField: "Cookie")
-        }
-
-        // Upload with progress - body is passed here, not set on request.httpBody
-        let (data, response) = try await session.upload(for: request, from: body)
-
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200...299).contains(httpResponse.statusCode) else {
-            throw AstridAPIError.invalidResponse
-        }
-
-        // Parse response
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let attachment = try decoder.decode(Attachment.self, from: data)
-
-        uploadProgress = 1.0
-        return attachment
-    }
-
     // MARK: - Secure Upload (for comments)
 
     /// Upload file to secure storage endpoint for use with comments
@@ -903,31 +852,6 @@ class AttachmentService: ObservableObject {
         }
     }
     
-    // MARK: - Shared Files (from Share Extension)
-
-    /// Upload file from shared container (created by Share Extension)
-    /// Used by main app to process files shared via system share sheet
-    func uploadSharedFile(fileURL: URL, fileName: String, mimeType: String, taskId: String) async throws -> Attachment {
-        PrivacyLogger.debug("AttachmentService", "shared_upload=started")
-
-        // Read file data from shared container
-        let fileData = try Data(contentsOf: fileURL)
-
-        // Upload using standard method
-        let attachment = try await uploadAttachment(
-            taskId: taskId,
-            fileData: fileData,
-            fileName: fileName,
-            mimeType: mimeType
-        )
-
-        // Clean up shared file after successful upload
-        try? ShareDataManager.shared.deleteSharedFile(at: fileURL)
-        AppLog.debug("✅ [AttachmentService] Shared file uploaded and cleaned up")
-
-        return attachment
-    }
-
     // MARK: - Helpers
 
     func getMimeType(for fileExtension: String) -> String {
