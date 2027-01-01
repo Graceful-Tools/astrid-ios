@@ -29,6 +29,23 @@ class ListPresenter: ObservableObject {
         self.listIdToShow = listId
     }
 
+    /// The list whose messages were asked for, as long as it stays the selected one (ADEV-1704).
+    /// Held, not sent once: the list's view may not exist yet, and changing list resets its view.
+    @Published private(set) var messagesListId: String?
+
+    /// Navigate to one of the person's own lists, on its messages.
+    func showMessages(listId: String) {
+        messagesListId = listId
+        isShowingFeaturedList = false
+        featuredListToShow = nil
+        listIdToShow = listId
+    }
+
+    /// Another selection ends the request, or coming back to the list would open its messages again.
+    func selectionChanged(to selection: String?) {
+        if messagesListId != nil, messagesListId != selection { messagesListId = nil }
+    }
+
     /// Navigate to My Tasks, when what was on screen is no longer yours.
     func showMyTasks() {
         isShowingFeaturedList = false

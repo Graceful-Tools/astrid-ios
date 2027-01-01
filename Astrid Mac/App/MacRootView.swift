@@ -1315,6 +1315,9 @@ struct MacRootView: View {
             appModel.refreshOnView()
         }
         .modifier(MacDetailSelectionSync(selection: selectedTaskIds, appModel: appModel))
+        .modifier(MacMessagesOpening(appModel: appModel, selectedListId: $selectedListId, contentMode: $contentMode,
+                                     selectedTaskIds: $selectedTaskIds, windowWidth: windowWidth,
+                                     contentWidth: contentWidth, chatColumnHidden: chatColumnHidden))
         // Apply selection requested by the command palette, then clear the request (Task 5003c622).
         // A list without a board must not leave the pane showing one the picker is hiding.
         .onChange(of: selectedListId) { _, _ in

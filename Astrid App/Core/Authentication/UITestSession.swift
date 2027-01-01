@@ -240,8 +240,19 @@ enum UITestSession {
 
     /// The task id, only under the UI-test flag.
     nonisolated static func notificationsTaskId(arguments: [String]) -> String? {
+        value(of: notificationsArgument, in: arguments)
+    }
+
+    /// With it, a mention in this list's messages comes first (ADEV-1704).
+    static let notificationsChatArgument = "-uiTestNotificationsChat"
+
+    nonisolated static func notificationsChatListId(arguments: [String]) -> String? {
+        value(of: notificationsChatArgument, in: arguments)
+    }
+
+    nonisolated private static func value(of argument: String, in arguments: [String]) -> String? {
         guard isUITesting(arguments: arguments),
-              let index = arguments.firstIndex(of: notificationsArgument),
+              let index = arguments.firstIndex(of: argument),
               index + 1 < arguments.count, !arguments[index + 1].isEmpty
         else { return nil }
         return arguments[index + 1]

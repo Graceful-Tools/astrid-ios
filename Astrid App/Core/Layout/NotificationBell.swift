@@ -10,7 +10,7 @@ import SwiftUI
 struct NotificationBell: View {
     let muted: Color
     @ObservedObject var model: NotificationsModel
-    /// After a row opened its task: the drawer the bell sits in closes.
+    /// After a row opened its task or messages: the drawer the bell sits in closes.
     var onOpened: () -> Void = {}
 
     @ObservedObject private var auth = AuthManager.shared
@@ -69,10 +69,9 @@ struct NotificationBell: View {
         }
     }
 
-    private func open(_ taskId: String) {
+    private func open(_ subject: NotificationSubject) {
         isOpen = false
-        TaskOpening.open(taskId: taskId)
-        _Concurrency.Task { await model.markRead(taskId: taskId) }
+        model.open(subject)
         onOpened()
     }
 }
@@ -85,7 +84,9 @@ struct NotificationListContent: View {
     static let popoverHeight: CGFloat = 520
 
     @ObservedObject var model: NotificationsModel
-    let onOpen: (String) -> Void
+    let onOpen: (NotificationSubject) -> Void
+    /// Whose messages a chat mention can open.
+    @ObservedObject private var listService = ListService.shared
     @ThemedPalette private var palette
 
     var body: some View {
@@ -159,8 +160,8 @@ struct NotificationListContent: View {
     private var rows: some View {
         VStack(spacing: .zero) {
             ForEach(model.items) { item in
-                if let taskId = item.taskIdToOpen {
-                    Button { onOpen(taskId) } label: { NotificationRow(item: item) }
+                if let subject = item.subjectToOpen(hasMessages: hasMessages) {
+                    Button { onOpen(subject) } label: { NotificationRow(item: item) }
                         .buttonStyle(.plain)
                         #if os(macOS)
                         .macPointingHand()
@@ -171,6 +172,10 @@ struct NotificationListContent: View {
                 Divider()
             }
         }
+    }
+
+    private func hasMessages(listId: String) -> Bool {
+        MessagesOpening.isPossible(listId: listId, lists: listService.lists, userId: AuthManager.shared.userId)
     }
 
     private struct Notice: ViewModifier {

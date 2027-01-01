@@ -258,6 +258,12 @@ struct iPadTaskManagerView: View {
         .onChange(of: selectedListId) { _, _ in
             selectedTask = nil
         }
+        // A chat mention was opened (ADEV-1704): the messages pane, out from under any open task.
+        .onReceive(ListPresenter.shared.$messagesListId) { listId in
+            guard listId != nil else { return }
+            selectedTask = nil
+            messagesPaneHidden = false
+        }
     }
 
     // MARK: - 3-Column Landscape Layout (Sidebar permanently visible)
