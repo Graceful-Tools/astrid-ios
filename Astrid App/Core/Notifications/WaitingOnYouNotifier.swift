@@ -112,7 +112,7 @@ final class WaitingOnYouNotifier {
         guard userInfo["type"] as? String == notificationType, let taskId = userInfo["taskId"] as? String,
               let since = userInfo["since"] as? TimeInterval else { return false }
         return !rows(about: taskId, since: Date(timeIntervalSince1970: since), in: inbox).isEmpty
-            &&!inbox.notifications.contains { $0.taskId == taskId && !$0.isRead }
+            && !inbox.notifications.contains { $0.taskId == taskId && !$0.isRead }
     }
 
     // MARK: - Posting
