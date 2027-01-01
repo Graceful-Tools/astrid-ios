@@ -37,7 +37,9 @@ struct AstridApp: App {
         configureBadgeManagement()
         validateAppGroupAccess()
         if let title = UITestSession.sharePayload(arguments: ProcessInfo.processInfo.arguments) {
-            // Stands in for the Share Extension in a UI test (AITD-542)
+            // Stands in for the Share Extension in a UI test (AITD-542). Each run signs in a new
+            // account, so the share must not carry the last run's (ADEV-1655).
+            ShareDataManager.shared.ownerId = nil
             try? ShareDataManager.shared.saveSharedTask(UITestSession.sharePayloadTask(title: title))
         }
 

@@ -36,8 +36,14 @@ class ShareDataManager {
     }
 
     private convenience init() {
+        #if os(macOS)
+        // The Mac app has no Share Extension and no App Group entitlement. Unlike iOS, macOS
+        // answers with a path anyway, and touching it can ask the person about other apps' data.
+        self.init(containerURL: nil)
+        #else
         self.init(containerURL: FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier))
+        #endif
     }
 
     /// A manager over `containerURL` — a test's temporary directory, or nil for an App Group the
@@ -50,6 +56,41 @@ class ShareDataManager {
         }
     }
 
+    // MARK: - Whose shares these are (ADEV-1655)
+
+    private var ownerURL: URL? {
+        sharedContainerURL?.appendingPathComponent("share_owner.txt")
+    }
+
+    /// The person signed in to the app, left here by the app because the extension cannot ask.
+    /// Every share queued is stamped with it. Nil before anybody signed in, or after a sign-out.
+    var ownerId: String? {
+        get {
+            guard let url = ownerURL, let id = try? String(contentsOf: url, encoding: .utf8), !id.isEmpty else { return nil }
+            return id
+        }
+        set {
+            guard let url = ownerURL else { return }
+            if let newValue {
+                try? Data(newValue.utf8).write(to: url, options: .atomic)
+            } else {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
+    /// Forget everything the departing person left: waiting shares, their files, the composer's
+    /// lists and whose they were.
+    func clearForSignOut() {
+        if let url = pendingTasksURL { try? FileManager.default.removeItem(at: url) }
+        if let directory = sharedFilesDirectory,
+           let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            for file in files { try? FileManager.default.removeItem(at: file) }
+        }
+        clearComposer()
+        ownerId = nil
+    }
+
     // MARK: - Save Shared Task
 
     /// Save a new shared task from Share Extension
@@ -57,7 +98,7 @@ class ShareDataManager {
         AppLog.debug("📤 [ShareDataManager] Saving shared task: \(taskData.title)")
 
         var pendingTasks = try loadPendingTasks()
-        let item = SharedTaskItem(data: taskData, status: .pending)
+        let item = SharedTaskItem(data: taskData, status: .pending, ownerId: ownerId)
         pendingTasks.append(item)
 
         try savePendingTasks(pendingTasks)

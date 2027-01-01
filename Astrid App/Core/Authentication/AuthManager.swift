@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import AuthenticationServices
 import Combine
+import UserNotifications
 
 /// The core's answer to being told who is here: whether that is somebody else than last time.
 private nonisolated struct NamedUser: Decodable {
@@ -14,7 +15,11 @@ class AuthManager: ObservableObject {
     static let shared = AuthManager(apiClient: .shared, keychainService: .shared)
 
     @Published var isAuthenticated = false
-    @Published var currentUser: User?
+    @Published var currentUser: User? {
+        // The Share Extension stamps each share with this (ADEV-1655). Kept when a session merely
+        // expires: what is shared meanwhile is still theirs. `clearDepartedUser` removes it.
+        didSet { if let currentUser { shares.ownerId = currentUser.id } }
+    }
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var isCheckingAuth = true  // Track initial auth check for splash screen
@@ -26,17 +31,23 @@ class AuthManager: ObservableObject {
     private let journalFileURL: URL?
     private let isConnected: @MainActor () -> Bool
     private let coreSession: (@MainActor () -> CoreSession)?
+    private let shares: ShareDataManager
+    private let notifications: LocalNotificationStore
 
     /// Everything past `keychainService` defaults to the app's own state, so `shared` behaves as
     /// it always did. A test hands in a scratch keychain service, defaults suite, cookie jar,
-    /// journal file and in-memory core, and can run `signOut` end to end without wiping the host
-    /// app's session (AITD-535).
+    /// journal file, in-memory core, share container and notification store, and can run `signOut`
+    /// end to end without wiping the host app's session (AITD-535).
     init(apiClient: AstridAPIClient, keychainService: KeychainService,
          defaults: UserDefaults = .standard,
          cookieStorage: HTTPCookieStorage = .shared,
          journalFileURL: URL? = nil,
          isConnected: @escaping @MainActor () -> Bool = { NetworkMonitor.shared.isConnected },
-         core: (@MainActor () -> CoreSession)? = nil) {
+         core: (@MainActor () -> CoreSession)? = nil,
+         shares: ShareDataManager = .shared,
+         notifications: LocalNotificationStore = UNUserNotificationCenter.current()) {
+        self.shares = shares
+        self.notifications = notifications
         self.apiClient = apiClient
         self.keychainService = keychainService
         self.defaults = defaults
