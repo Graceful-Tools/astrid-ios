@@ -43,6 +43,8 @@ final class MacCommentDraft: ObservableObject {
         suggestions = MacAutocomplete.suggestions(for: found, task: tasks.first(where: { $0.id == taskId }),
                                                   listId: nil, members: members,
                                                   lists: ListService.shared.lists, tasks: tasks,
+                                                  projects: ProjectService.shared.projects,
+                                                  rosters: ProjectPeopleService.shared.rosters,
                                                   agents: AIAgentCache.known,
                                                   me: AuthManager.shared.userId)
     }
@@ -273,6 +275,7 @@ struct MacCommentComposerBar<Accessory: View, Idle: View>: View {
             }
             .padding(10)
         }
+        .task(id: taskId) { await ProjectPeopleService.shared.loadForMentions(taskId: taskId) }
         .onAppear(perform: installPasteMonitor)
         .onDisappear(perform: removePasteMonitor)
         .sheet(isPresented: $composingDecision) {

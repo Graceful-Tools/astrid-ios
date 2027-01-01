@@ -59,6 +59,7 @@ enum MacAutocomplete {
     /// list); `members` is the `/members` fetch for that list. Pure over the passed-in data.
     static func suggestions(for hit: MacAutocompleteHit, task: Task?, listId: String?,
                             members: [ListMember], lists: [TaskList], tasks: [Task],
+                            projects: [Project], rosters: [String: ProjectPeople.Roster],
                             agents: [User], me: String?) -> [Suggestion] {
         let kind: MentionCandidate.Kind
         switch hit.kind {
@@ -68,6 +69,7 @@ enum MacAutocomplete {
         }
         return MentionSuggestions.rows(kind: kind, query: hit.search, task: task, listId: listId,
                                        members: members, tasks: tasks, lists: lists,
+                                       projects: projects, rosters: rosters,
                                        agents: agents, me: me)
             .map { row in
                 let icon: String

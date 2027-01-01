@@ -248,6 +248,9 @@ struct RichTextInput: View {
                 }
             }
         }
+        .task(id: listId) {
+            if let listId { await ProjectPeopleService.shared.loadForMentions(listIds: [listId]) }
+        }
         .photosPicker(isPresented: $showingPhotoPicker,
                       selection: $selectedPhotoItems,
                       maxSelectionCount: AttachmentQueue.maxAttachments,

@@ -49,6 +49,8 @@ final class MacAppModel: ObservableObject {
 
     /// Navigate the main window to a list (from the command palette).
     @MainActor func openList(_ id: String) { requestedListId = id }
+    /// Open a project (from the command palette), as its sidebar header does (ADEV-1692).
+    @MainActor func openProject(_ id: String) { requestedListId = MacProjectSelection.tag(projectId: id) }
     /// Navigate to a task within its list (from the command palette).
     @MainActor func openTask(listId: String?, taskId: String) {
         if let listId { requestedListId = listId }

@@ -71,6 +71,31 @@ final class MacPaletteSearchTests: XCTestCase {
         XCTAssertEqual(rows.map(\.id), ["cmd:new", "cmd:today", "list:l1", "task:t1"])
     }
 
+    /// ADEV-1692 (core `palette.json`): projects are found by name, after lists and before tasks. One
+    /// with no name goes by its key, and one with neither has nothing to find.
+    func testProjectsComeAfterListsAndBeforeTasks_ADEV1692() {
+        let projects = [Project(id: "p1", name: "Zephyr launch"), Project(id: "p2", name: "Zephyr"),
+                        Project(id: "p3", name: "Garden"), Project(id: "p4", name: "")]
+        func ids(_ query: String, offered: Bool = true, projects: [Project]) -> [String] {
+            CommandPaletteRow.rows(query: query, registry: registry(), lists: [TaskList(id: "l1", name: "Zephyr list")],
+                                   projects: MacPaletteSearch.projects(offered: offered, projects: projects, lists: []),
+                                   tasks: [task("t1", "Zephyr party")]).map(\.id)
+        }
+        XCTAssertEqual(ids("zephyr", projects: projects), ["list:l1", "project:p2", "project:p1", "task:t1"])
+        XCTAssertEqual(ids("zephyr", offered: false, projects: projects), ["list:l1", "task:t1"],
+                       "no project rows without Project Mode")
+        XCTAssertEqual(ids("zzq", projects: [Project(id: "p5", name: "", key: "ZZQ")]), ["project:p5"])
+    }
+
+    /// Choosing a project selects what its sidebar header selects.
+    @MainActor
+    func testOpeningAProjectSelectsItsSidebarTag_ADEV1692() {
+        let model = MacAppModel.shared
+        defer { model.requestedListId = nil }
+        model.openProject("p1")
+        XCTAssertEqual(MacProjectSelection.projectId(from: model.requestedListId), "p1")
+    }
+
     /// A task id in the box puts its task first, so Return opens it (AITD-565).
     func testATaskIdPutsItsTaskFirst_AITD667() {
         var named = task("t1", "Fix the sync banner")

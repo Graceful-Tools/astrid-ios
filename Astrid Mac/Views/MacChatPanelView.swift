@@ -144,6 +144,8 @@ private struct MacListChatPanel: View {
         if case .list(let id) = source { listId = id } else { listId = nil }
         suggestions = MacAutocomplete.suggestions(for: hit, task: nil, listId: listId, members: members,
                                                   lists: ListService.shared.lists, tasks: TaskService.shared.tasks,
+                                                  projects: ProjectService.shared.projects,
+                                                  rosters: ProjectPeopleService.shared.rosters,
                                                   agents: AIAgentCache.known,
                                                   me: AuthManager.shared.userId)
     }
@@ -290,6 +292,7 @@ private struct MacListChatPanel: View {
         guard let id = source.listIdForMembers else { return }
         try? await ListMemberService.shared.fetchMembers(listId: id)
         members = ListMemberService.shared.membersByList[id] ?? []
+        await ProjectPeopleService.shared.loadForMentions(listIds: [id])
     }
 
     private func loadEarlier() {
