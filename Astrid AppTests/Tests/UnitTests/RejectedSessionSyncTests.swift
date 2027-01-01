@@ -97,8 +97,12 @@ final class RejectedSessionSyncTests: XCTestCase {
         seed.set("tasks", [task])
 
         // The screens read the app's own core; the pass runs on one that can reach the server.
+        // The core seeds an empty cache only, and another test may have left rows in this one.
+        struct Seeded: Decodable { let seeded: Bool }
         let screens = AppCore.shared.session
-        try await screens.run(seed)
+        try await screens.run(CoreCommand(kind: "clearCache"))
+        let onScreen = try await screens.run(seed, as: Seeded.self)
+        XCTAssertTrue(onScreen.seeded, "precondition: the screens have something to lose")
         let core = try CoreSession(cachePath: ":memory:", baseURL: server.baseURL,
                                    credentials: SignedInCredentials(), background: false)
         try await core.run(seed)
