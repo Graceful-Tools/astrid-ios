@@ -9,14 +9,14 @@ import Foundation
 /// Lifted out of `AstridApp` so a test can run a queued share into an in-memory core (AITD-542).
 @MainActor
 final class SharedTaskInbox {
-    typealias Upload = (_ fileURL: URL, _ fileName: String, _ mimeType: String, _ taskId: String) async throws -> Void
+    typealias Upload = @MainActor (_ fileURL: URL, _ fileName: String, _ mimeType: String, _ taskId: String) async throws -> Void
 
     /// The app's one inbox: its guard is what keeps two drains off the same queue.
     static let shared = SharedTaskInbox(shares: .shared, tasks: .shared)
 
     private let shares: ShareDataManager
     private let tasks: TaskService
-    private let assigneeId: () -> String?
+    private let assigneeId: @MainActor () -> String?
     private let upload: Upload
 
     private var isDraining = false
@@ -25,7 +25,7 @@ final class SharedTaskInbox {
 
     init(
         shares: ShareDataManager, tasks: TaskService,
-        assigneeId: @escaping () -> String? = { AuthManager.shared.userId },
+        assigneeId: @escaping @MainActor () -> String? = { AuthManager.shared.userId },
         upload: @escaping Upload = { fileURL, fileName, mimeType, taskId in
             try await CommentService.shared.attachSharedFile(
                 fileURL, fileName: fileName, mimeType: mimeType, taskId: taskId)
