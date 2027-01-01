@@ -37,14 +37,14 @@ final class LiveConnectionReturnUITests: XCTestCase {
     @MainActor
     private func leaveAndReturn(after away: TimeInterval) throws {
         let fixtures = try XCTUnwrap(UITestLaunch.fixtures, "needs a per-run account: npm run test:ui")
+        let task = try XCTUnwrap(fixtures.tasks["withComment"], "the run's seeded task with a comment")
         app.launch()
         try UITestLaunch.skipUnlessSignedIn(app)
-        let row = try XCTUnwrap(UITestLaunch.waitForFirstVisibleRow(app, timeout: 20), "a task to open")
-        let title = row.label
+        XCTAssertNotNil(UITestLaunch.waitForFirstVisibleRow(app, timeout: 20), "the seeded tasks are listed")
+        let row = try XCTUnwrap(UITestLaunch.waitForCreatedTask(app, titled: task.title, timeout: 15),
+                                "\(task.title) is on screen")
         UITestLaunch.tapCenter(row)
         XCTAssertTrue(UITestLaunch.waitForTaskDetail(app), "the task is open")
-        let task = try XCTUnwrap(UITestAPI.allTasks().first { title.contains($0.title) },
-                                 "the server's copy of the row labelled \(title)")
 
         XCUIDevice.shared.press(.home)
         let left = Date()
