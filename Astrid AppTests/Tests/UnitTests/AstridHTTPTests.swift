@@ -12,7 +12,7 @@ final class AstridHTTPTests: XCTestCase {
     //   Content-Disposition: form-data; name="file"; filename="<name>"
     // A name carrying `"` ends the quoted string early; one carrying CR/LF ends the HEADER and
     // lets the rest of the name be read as further headers or as part content. This path is live:
-    // the Share Extension hands `uploadSharedFile` a name chosen by whatever app shared the file.
+    // the Share Extension hands the app a name chosen by whatever app shared the file.
 
     func testMultipartFilenameEscapesAnEmbeddedQuote() {
         let escaped = AstridHTTP.multipartFilename(#"in"jected.png"#)

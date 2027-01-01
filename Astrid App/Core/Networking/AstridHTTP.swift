@@ -85,7 +85,7 @@ enum AstridHTTP {
     ///
     /// A `"` closes the quoted string early and a CR or LF ends the header outright, letting the
     /// rest of the name be read as further headers. The name arrives from whatever app shared the
-    /// file (Share Extension → `uploadSharedFile` → `uploadAttachment`), so it is genuinely
+    /// file (Share Extension → `CommentService.attachSharedFile`), so it is genuinely
     /// attacker-influenced.
     static func multipartFilename(_ name: String) -> String {
         // Filter SCALARS, not Characters. Swift treats CRLF as one grapheme cluster, so
