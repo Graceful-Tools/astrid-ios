@@ -72,6 +72,7 @@ struct NotificationBell: View {
     private func open(_ taskId: String) {
         isOpen = false
         TaskOpening.open(taskId: taskId)
+        _Concurrency.Task { await model.markRead(taskId: taskId) }
         onOpened()
     }
 }
@@ -198,7 +199,7 @@ struct NotificationRow: View {
                 .fontWeight(.medium)
                 .foregroundColor(palette.textPrimary)
                 .multilineTextAlignment(.leading)
-            Text(verbatim: NotificationsWording.task(item))
+            Text(verbatim: NotificationsWording.detail(item))
                 .foregroundColor(palette.textMuted)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)

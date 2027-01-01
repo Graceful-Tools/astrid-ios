@@ -15,6 +15,17 @@ nonisolated struct NotificationInbox: Decodable, Equatable, Sendable {
     var unreadCount = 0
     /// Newest first.
     var notifications: [InboxNotification] = []
+
+    /// The inbox with the rows that match read.
+    func read(where matches: (InboxNotification) -> Bool) -> NotificationInbox {
+        var inbox = self
+        for index in inbox.notifications.indices
+        where !inbox.notifications[index].isRead && matches(inbox.notifications[index]) {
+            inbox.notifications[index].isRead = true
+            inbox.unreadCount = max(0, inbox.unreadCount - 1)
+        }
+        return inbox
+    }
 }
 
 nonisolated struct InboxNotification: Decodable, Equatable, Identifiable, Sendable {
@@ -23,6 +34,9 @@ nonisolated struct InboxNotification: Decodable, Equatable, Identifiable, Sendab
     let kind: String
     /// Who did it, as the server names them for this reader. Nil when it cannot say.
     var actorName: String?
+    /// What the row says, in the server's words. Nil from an older server; the app words it then.
+    var title: String?
+    var body: String?
     let taskId: String?
     /// Nil when the task is gone.
     let taskTitle: String?
@@ -37,7 +51,9 @@ nonisolated struct InboxNotification: Decodable, Equatable, Identifiable, Sendab
 
 @MainActor
 final class NotificationsModel: ObservableObject {
-    static let shared = NotificationsModel()
+    static let shared = NotificationsModel(onInbox: { inbox in
+        _Concurrency.Task { await WaitingOnYouNotifier.shared.takeDownRead(in: inbox) }
+    })
 
     /// Web asks for the latest 20; the core keeps 50.
     static let shownLimit = 20
@@ -52,11 +68,13 @@ final class NotificationsModel: ObservableObject {
         var cached: @MainActor () async throws -> NotificationInbox
         var refresh: @MainActor () async throws -> NotificationInbox
         var markAllRead: @MainActor () async throws -> NotificationInbox
+        var markTaskRead: @MainActor (_ taskId: String) async throws -> NotificationInbox
 
         static let core = Source(
-            cached: { try await run("notifications") },
-            refresh: { try await run("refreshNotifications") },
-            markAllRead: { try await run("markAllNotificationsRead") })
+            cached: { try await run(CoreCommand(kind: "notifications")) },
+            refresh: { try await run(CoreCommand(kind: "refreshNotifications")) },
+            markAllRead: { try await run(CoreCommand(kind: "markAllNotificationsRead")) },
+            markTaskRead: { try await run(CoreCommand(kind: "markTaskNotificationsRead", ["taskIds": .value([$0])])) })
 
         #if DEBUG
         /// A UI test's inbox, more rows than fit, all about one task.
@@ -65,13 +83,8 @@ final class NotificationsModel: ObservableObject {
                 InboxNotification(id: "ui-test-\($0)", kind: "assigned", taskId: taskId, taskTitle: "Task \($0)",
                                   taskIdentifier: nil, isRead: $0 > 12, createdAt: "2026-09-07T11:00:00Z")
             })
-            return Source(cached: { inbox }, refresh: { inbox }, markAllRead: {
-                NotificationInbox(unreadCount: 0, notifications: inbox.notifications.map {
-                    var read = $0
-                    read.isRead = true
-                    return read
-                })
-            })
+            return Source(cached: { inbox }, refresh: { inbox }, markAllRead: { inbox.read { _ in true } },
+                          markTaskRead: { id in inbox.read { $0.taskId == id } })
         }
         #endif
 
@@ -85,18 +98,21 @@ final class NotificationsModel: ObservableObject {
             return core
         }
 
-        private static func run(_ kind: String) async throws -> NotificationInbox {
-            try await AppCore.shared.session.run(CoreCommand(kind: kind), as: NotificationInbox.self)
+        private static func run(_ command: CoreCommand) async throws -> NotificationInbox {
+            try await AppCore.shared.session.run(command, as: NotificationInbox.self)
         }
     }
 
     private let source: Source
+    /// Told of every inbox the core answers with, all of its rows: the OS notifications follow it.
+    private let onInbox: (NotificationInbox) -> Void
     /// Moves on when what is on its way no longer belongs here: a sign-out, or Mark all read.
     private var generation = 0
     private var isMarking = false
 
-    init(source: Source? = nil) {
+    init(source: Source? = nil, onInbox: @escaping (NotificationInbox) -> Void = { _ in }) {
         self.source = source ?? .live
+        self.onInbox = onInbox
     }
 
     /// No account, or no server: nothing to be told about, so no bell.
@@ -114,7 +130,7 @@ final class NotificationsModel: ObservableObject {
         do {
             let inbox = try await source.refresh()
             guard asked == generation else { return }
-            show(inbox)
+            receive(inbox)
             errorMessage = nil
         } catch {
             guard asked == generation else { return }
@@ -126,26 +142,44 @@ final class NotificationsModel: ObservableObject {
 
     func markAllRead() async {
         guard unreadCount > 0, !isMarking else { return }
+        errorMessage = nil
+        if await !mark({ _ in true }, clearsAll: true, send: source.markAllRead) {
+            errorMessage = NSLocalizedString("notificationBell.updateFailed", comment: "")
+        }
+    }
+
+    /// A row was opened, or the task's OS notification was tapped or dismissed: everything about
+    /// that task is read, on every device (ADEV-1698). Sent even when nothing here is unread, since
+    /// the server can hold rows this device has not seen. A refusal is not worth a message: nobody
+    /// asked for this by name.
+    func markRead(taskId: String) async {
+        _ = await mark({ $0.taskId == taskId }, clearsAll: false) { try await self.source.markTaskRead(taskId) }
+    }
+
+    /// False when the server refused, and what was on screen is back. Not when a later mark or a
+    /// sign-out took over: that one answers for the screen.
+    private func mark(_ matches: (InboxNotification) -> Bool, clearsAll: Bool,
+                      send: () async throws -> NotificationInbox) async -> Bool {
         let before = NotificationInbox(unreadCount: unreadCount, notifications: items)
         generation += 1
         let asked = generation
         isMarking = true
         isLoading = false
-        errorMessage = nil
         // The badge clears on the tap, as the core's own cache does.
-        unreadCount = 0
-        items = items.map { var read = $0; read.isRead = true; return read }
+        var marked = before.read(where: matches)
+        if clearsAll { marked.unreadCount = 0 }
+        show(marked)
+        defer { if asked == generation { isMarking = false } }
         do {
-            let inbox = try await source.markAllRead()
-            guard asked == generation else { return }
-            show(inbox)
+            let inbox = try await send()
+            if asked == generation { receive(inbox) }
+            return true
         } catch {
-            guard asked == generation else { return }
-            AppLog.debug("❌ [Notifications] mark all read failed: \((error as NSError).localizedDescription)")
+            guard asked == generation else { return true }
+            AppLog.debug("❌ [Notifications] mark read failed: \((error as NSError).localizedDescription)")
             show(before)
-            errorMessage = NSLocalizedString("notificationBell.updateFailed", comment: "")
+            return false
         }
-        isMarking = false
     }
 
     /// Sign-out, or somebody else signing in.
@@ -162,8 +196,13 @@ final class NotificationsModel: ObservableObject {
         _Concurrency.Task {
             guard !isMarking else { return }
             let asked = generation
-            if let kept = try? await source.cached(), asked == generation { show(kept) }
+            if let kept = try? await source.cached(), asked == generation { receive(kept) }
         }
+    }
+
+    private func receive(_ inbox: NotificationInbox) {
+        show(inbox)
+        onInbox(inbox)
     }
 
     private func show(_ inbox: NotificationInbox) {
@@ -201,8 +240,10 @@ enum NotificationsWording {
         }
     }
 
-    /// What happened and who did it: "Comment from Claude". The kind's plain words without a name.
+    /// What happened and who did it, in the server's words, which are its push's too (ADEV-1698).
+    /// From an older server "Comment from Claude", or the kind's plain words without a name.
     static func headline(_ item: InboxNotification) -> String {
+        if let title = item.title { return title }
         guard let name = item.actorName, !name.isEmpty else { return kind(item.kind) }
         let from: String
         switch item.kind {
@@ -213,6 +254,11 @@ enum NotificationsWording {
         default: return kind(item.kind)
         }
         return String(format: from, name)
+    }
+
+    /// Under the headline: the server's body, or the task from an older server.
+    static func detail(_ item: InboxNotification) -> String {
+        item.title == nil ? task(item) : item.body ?? task(item)
     }
 
     /// "AST-142 · Book flights", or "Task update" when the task is gone.

@@ -210,6 +210,62 @@ final class NotificationBellTests: XCTestCase {
         XCTAssertTrue(model.items.isEmpty)
     }
 
+    // MARK: - One notification everywhere (ADEV-1698)
+
+    /// The server's words are drawn as sent; an older server's row keeps the app's.
+    func testADEV_1698RowDrawsTheServersWords() throws {
+        let json = """
+        {"unreadCount": 2, "notifications": [
+          {"id": "n1", "kind": "assigned", "actorName": "Claude", "title": "Claude is waiting on you",
+           "body": "\\"Which city?\\" in AST-142 · Book flights", "taskId": "t1", "taskTitle": "Book flights",
+           "taskIdentifier": "AST-142", "isRead": false, "createdAt": "2026-09-07T11:00:00.000Z"},
+          {"id": "n2", "kind": "status_changed", "title": null, "body": null, "taskId": "t1",
+           "taskTitle": "Book flights", "taskIdentifier": "AST-142", "isRead": false, "createdAt": null}]}
+        """
+        let rows = try JSONDecoder().decode(NotificationInbox.self, from: Data(json.utf8)).notifications
+        XCTAssertEqual(NotificationsWording.headline(rows[0]), "Claude is waiting on you")
+        XCTAssertEqual(NotificationsWording.detail(rows[0]), "\"Which city?\" in AST-142 · Book flights")
+        XCTAssertEqual(NotificationsWording.headline(rows[1]), NotificationsWording.kind("status_changed"))
+        XCTAssertEqual(NotificationsWording.detail(rows[1]), "AST-142 · Book flights")
+    }
+
+    /// Opening a row reads everything about its task, and nothing else.
+    func testADEV_1698ReadingATaskClearsItsRowsAndTellsTheServer() async {
+        let source = FakeSource(inbox: NotificationInbox(unreadCount: 30, notifications: [
+            item(id: "n1", taskId: "t1", title: "A"), item(id: "n2", taskId: "t2", title: "B"),
+            item(id: "n3", taskId: "t1", title: "A"), item(id: "n4", isRead: true, taskId: "t1", title: "A"),
+        ]))
+        var heard: [NotificationInbox] = []
+        let model = NotificationsModel(source: source.source, onInbox: { heard.append($0) })
+        await model.load()
+        await model.markRead(taskId: "t1")
+        XCTAssertEqual(source.markedTasks, ["t1"])
+        XCTAssertEqual(model.unreadCount, 28)
+        XCTAssertEqual(model.items.filter { !$0.isRead }.map(\.id), ["n2"])
+        XCTAssertEqual(heard.last, source.inbox, "the OS notifications follow the same answer")
+    }
+
+    /// An OS notification can be tapped before this device has its row: the server still hears.
+    func testADEV_1698ReadingATaskNotInTheListStillTellsTheServer() async {
+        let source = FakeSource(inbox: NotificationInbox())
+        await NotificationsModel(source: source.source).markRead(taskId: "t9")
+        XCTAssertEqual(source.markedTasks, ["t9"])
+    }
+
+    /// Nobody pressed a button that says "mark read", so a refusal is put back without a message.
+    func testADEV_1698RefusedReadPutsTheRowBackQuietly() async {
+        let source = FakeSource(inbox: inbox(unread: 2, rows: 2))
+        let model = NotificationsModel(source: source.source)
+        await model.load()
+        source.fails = true
+        await model.markRead(taskId: "t1")
+        XCTAssertEqual(model.unreadCount, 2)
+        XCTAssertNil(model.errorMessage)
+        source.fails = false
+        await model.markRead(taskId: "t1")
+        XCTAssertEqual(model.unreadCount, 0, "and the next one works")
+    }
+
     /// Without a server there is nothing to notify about, so there is no bell.
     func testADEV_1407NoBellSignedOutOrLocalOnly() {
         XCTAssertTrue(NotificationsModel.isOffered(userId: "u1", isLocalOnly: false))
@@ -326,6 +382,7 @@ private final class FakeSource {
     var cached = NotificationInbox()
     var fails = false
     var marked = 0
+    var markedTasks: [String] = []
     var beforeAnswer: () -> Void = {}
 
     init(inbox: NotificationInbox) { self.inbox = inbox }
@@ -346,6 +403,12 @@ private final class FakeSource {
                     read.isRead = true
                     return read
                 })
+                return self.inbox
+            },
+            markTaskRead: { taskId in
+                self.markedTasks.append(taskId)
+                if self.fails { throw URLError(.badServerResponse) }
+                self.inbox = self.inbox.read { $0.taskId == taskId }
                 return self.inbox
             })
     }

@@ -6,6 +6,9 @@
 //  this posts a LOCAL notification instead, from the tasks a sync brings in: one per card that
 //  `TaskAttention` says waits on the viewer, the first time it is seen. A tap opens the task.
 //  Shared by iOS and Mac (TaskService publishes on both).
+//
+//  It and the task's bell row are one notification (ADEV-1698): the same words when the server
+//  sends them, and read in one place is gone from the other.
 
 import Foundation
 import UserNotifications
@@ -16,6 +19,9 @@ final class WaitingOnYouNotifier {
 
     /// `userInfo["type"]` of these notifications; the tap routes on it (`NotificationTapRoute`).
     nonisolated static let notificationType = "waiting_on_you"
+    /// The OS reports a dismissal only for a category that asks for it.
+    nonisolated static let category = UNNotificationCategory(
+        identifier: "WAITING_ON_YOU", actions: [], intentIdentifiers: [], options: .customDismissAction)
     nonisolated static let defaultsKey = "waitingOnYou.seenKeys"
 
     /// A card waiting on the viewer, and why.
@@ -63,24 +69,50 @@ final class WaitingOnYouNotifier {
         return Plan(notify: items.filter { !seen.contains($0.key) }, seen: keys)
     }
 
-    /// "Waiting on you", the card's reason, the task's title. The copy is the board card's.
-    nonisolated static func content(for item: Item) -> UNMutableNotificationContent {
+    /// The server's words when it sent some for this (`row`). Otherwise "Waiting on you", the
+    /// card's reason and the task's title, in the board card's copy.
+    nonisolated static func content(for item: Item, row: InboxNotification? = nil) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = withoutAge(NSLocalizedString("board.card.waiting_on_you", comment: ""))
-        if let key = item.reason.copyKey {
-            content.subtitle = withoutAge(NSLocalizedString(key, comment: ""))
+        if let row, let title = row.title {
+            content.title = title
+            content.body = row.body ?? item.task.title
         } else {
-            content.subtitle = NSLocalizedString("board.card.new_question", comment: "")
+            content.title = withoutAge(NSLocalizedString("board.card.waiting_on_you", comment: ""))
+            if let key = item.reason.copyKey {
+                content.subtitle = withoutAge(NSLocalizedString(key, comment: ""))
+            } else {
+                content.subtitle = NSLocalizedString("board.card.new_question", comment: "")
+            }
+            content.body = item.task.title
         }
-        content.body = item.task.title
         content.sound = .default
+        content.categoryIdentifier = category.identifier
         content.userInfo = ["taskId": item.task.id, "type": notificationType]
+        if let since = item.task.attentionAt { content.userInfo["since"] = since.timeIntervalSince1970 }
         return content
     }
 
     /// The card copy carries " · <how long ago>"; a notification is now.
     nonisolated private static func withoutAge(_ copy: String) -> String {
         copy.replacingOccurrences(of: " · %@", with: "")
+    }
+
+    /// The task's rows from this hand-back on. Empty until the inbox has caught up with it: older
+    /// rows, read long ago, say nothing about a new question.
+    nonisolated static func rows(about taskId: String, since: Date, in inbox: NotificationInbox) -> [InboxNotification] {
+        inbox.notifications.filter { row in
+            guard row.taskId == taskId, let createdAt = row.createdAt.flatMap(WireDate.date(from:)) else { return false }
+            // `since` has been through the task's own date form, which may drop the fraction.
+            return createdAt >= since.addingTimeInterval(-1)
+        }
+    }
+
+    /// Whether the person has read this on some device. A due reminder never is: it has no row.
+    nonisolated static func isRead(userInfo: [AnyHashable: Any], in inbox: NotificationInbox) -> Bool {
+        guard userInfo["type"] as? String == notificationType, let taskId = userInfo["taskId"] as? String,
+              let since = userInfo["since"] as? TimeInterval else { return false }
+        return !rows(about: taskId, since: Date(timeIntervalSince1970: since), in: inbox).isEmpty
+            &&!inbox.notifications.contains { $0.taskId == taskId && !$0.isRead }
     }
 
     // MARK: - Posting
@@ -96,15 +128,30 @@ final class WaitingOnYouNotifier {
 
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
+        let inbox = (try? await NotificationsModel.Source.live.refresh()) ?? NotificationInbox()
         for item in plan.notify {
-            let request = UNNotificationRequest(identifier: "waiting_\(item.task.id)",
-                                                content: Self.content(for: item), trigger: nil)
+            let row = item.task.attentionAt.flatMap { Self.rows(about: item.task.id, since: $0, in: inbox).first }
+            let content = Self.content(for: item, row: row)
+            guard !Self.isRead(userInfo: content.userInfo, in: inbox) else { continue }
+            let request = UNNotificationRequest(identifier: "waiting_\(item.task.id)", content: content, trigger: nil)
             do {
                 try await center.add(request)
             } catch {
                 AppLog.debug("❌ [WaitingOnYou] Failed to post for task \(item.task.id): \(error)")
             }
         }
+    }
+
+    // MARK: - Taking down
+
+    /// Take down what was read elsewhere.
+    func takeDownRead(in inbox: NotificationInbox) async {
+        guard !inbox.notifications.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        let read = await center.deliveredNotifications().map(\.request)
+            .filter { Self.isRead(userInfo: $0.content.userInfo, in: inbox) }
+            .map(\.identifier)
+        if !read.isEmpty { center.removeDeliveredNotifications(withIdentifiers: read) }
     }
 }
 
