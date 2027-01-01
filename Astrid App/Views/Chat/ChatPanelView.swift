@@ -207,7 +207,7 @@ private struct ListChatPanel: View {
         .onDisappear {
             stopPolling()
         }
-        .onChange(of: core.isStreamLive) { _, _ in
+        .onChange(of: core.streamState) { _, _ in
             updatePolling()
         }
         .onChange(of: chatService.cachedMessages) { _, newValue in
@@ -288,7 +288,7 @@ private struct ListChatPanel: View {
     /// stream transition, so a chat left open on a healthy connection fetches nothing at all.
     private func updatePolling() {
         let shouldPoll = ChatPollingPolicy.shouldPoll(
-            isStreamLive: core.isStreamLive,
+            stream: core.streamState,
             hasChannel: channelId != nil,
             isAuthenticated: AuthManager.shared.isAuthenticated
         )

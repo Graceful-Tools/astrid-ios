@@ -24,10 +24,14 @@ final class AppCore: ObservableObject {
 
     private let relay = ChangeRelay()
 
+    /// The session the core started with, and so connected with at launch (ADEV-1676).
+    private let sessionAtStart: String?
+
     private init() {
         // Before the core starts and sends the saved session anywhere: if the server changed
         // while the app was not running, that session belongs to the old one (ADEV-122).
         let serverChanged = Self.wipeSignInIfServerChanged()
+        sessionAtStart = try? KeychainService.shared.getSessionCookie()
         let session = Self.makeSession()
         #if DEBUG
         UITestProject.seed(session)
@@ -37,10 +41,14 @@ final class AppCore: ObservableObject {
         session.subscribe(relay)
         // The one answer to the network coming back: writes that waited for it go now, delivery
         // wakes, and the live stream starts over rather than waiting out a backoff chosen offline.
+        // iOS also reports a path that only changed its details; that one keeps its stream (ADEV-1676).
         networkObserver = NotificationCenter.default.addObserver(
             forName: .networkDidBecomeAvailable, object: nil, queue: .main
-        ) { _ in
-            _Concurrency.Task { @MainActor in AppCore.shared.networkRestored() }
+        ) { note in
+            let broken = note.userInfo?[NetworkMonitor.brokeConnectionsKey] as? Bool ?? true
+            _Concurrency.Task { @MainActor in
+                AppCore.shared.tellCore([broken ? .reconnect : .sendWaiting])
+            }
         }
         if serverChanged {
             // The rest of a sign-out (caches, preferences, the services' memory) needs the app up.
@@ -223,7 +231,7 @@ final class AppCore: ObservableObject {
             return Set(Audience.allCases)
         case .notifications:
             return [.notifications]
-        case .remindersDue, .stream, .sessionRefused:
+        case .remindersDue, .stream, .streamResumed, .sessionRefused:
             return []
         }
     }
@@ -263,8 +271,8 @@ final class AppCore: ObservableObject {
             NotificationCenter.default.post(name: .externalSyncRefresh, object: nil)
         case .sessionRefused:
             _Concurrency.Task { await SyncManager.shared.sessionRefusedInBackground() }
-        case .stream(let live):
-            isStreamLive = live
+        case .stream(let live, let paused):
+            streamState = live ? .live : paused ? .paused : .down
             if live {
                 // What happened while the stream was down reached no one: one pass catches up.
                 _Concurrency.Task { _ = try? await session.run(CoreCommand(kind: "sync")) }
@@ -274,13 +282,26 @@ final class AppCore: ObservableObject {
                 ChatService.shared.streamDidDrop()
                 CommentService.shared.typingAgent = [:]
             }
+        case .streamResumed(let readEverything) where readEverything:
+            // Away for longer than the server keeps changes. The pass above brings tasks and lists;
+            // threads and chats are in no pass (ADEV-1676).
+            CommentService.shared.rereadFromServer()
+            ChatService.shared.rereadFromServer()
         default:
             break
         }
     }
 
-    /// Whether the core's live stream is connected — what a chat panel's fallback poll waits on.
-    @Published private(set) var isStreamLive = false
+    /// The core's live stream — what a chat panel's fallback poll waits on.
+    enum StreamState: Equatable {
+        case live
+        /// Not connected, and trying.
+        case down
+        /// Closed because nobody is using the app (ADEV-1676). It opens by itself on the next use.
+        case paused
+    }
+
+    @Published private(set) var streamState = StreamState.down
 
     /// Send what is waiting in the core's journal now, rather than at its delivery loop's next turn.
     func drainJournal() async {
@@ -291,13 +312,43 @@ final class AppCore: ObservableObject {
 
     /// The device is back online: send what waited for the network, and restart the stream.
     func networkRestored() {
-        _Concurrency.Task { _ = try? await session.run(CoreCommand(kind: "networkRestored")) }
+        tellCore([.reconnect])
     }
 
-    /// Drop the live stream and connect again now: the machine woke, the network came back, or
-    /// somebody signed in. The core keeps it connected otherwise; there is nothing to start.
-    func reconnectStream() {
-        _Concurrency.Task { try? await session.run(CoreCommand(kind: "reconnectStream")) }
+    /// A sign-in was confirmed: send what waited for it, and connect as the new session if it is
+    /// one. At launch it is the session the core has already connected with (ADEV-1676).
+    func signInConfirmed() {
+        let now = try? KeychainService.shared.getSessionCookie()
+        tellCore([SignInConnection.needsReconnect(sessionAtStart: sessionAtStart, sessionNow: now)
+            ? .reconnect : .sendWaiting])
+    }
+
+    private var telling: _Concurrency.Task<Void, Never>?
+
+    /// Tell the core these things, in this order and after whatever it is being told already:
+    /// "shown" overtaking "hidden" would close the connection of an app in use.
+    func tellCore(_ steps: [LiveConnectionStep]) {
+        let before = telling
+        telling = _Concurrency.Task {
+            await before?.value
+            for step in steps {
+                if step == .sendWaiting {
+                    // Delivers over the network, and the next report must not wait for that.
+                    _Concurrency.Task { await drainJournal() }
+                } else {
+                    _ = try? await session.run(Self.command(for: step))
+                }
+            }
+        }
+    }
+
+    nonisolated static func command(for step: LiveConnectionStep) -> CoreCommand {
+        switch step {
+        case .reconnect: return CoreCommand(kind: "networkRestored")
+        case .sendWaiting: return CoreCommand(kind: "drain")
+        case .report(let activity):
+            return CoreCommand(kind: "reportActivity", ["activity": .value(activity.rawValue)])
+        }
     }
 }
 

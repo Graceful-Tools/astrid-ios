@@ -217,6 +217,15 @@ enum UITestAPI {
         }
     }
 
+    /// Comment as another of the account's devices would, so this one hears it live (ADEV-1676).
+    static func addCommentFromAnotherDevice(_ content: String, taskId: String) throws {
+        let device = "uitest_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        guard try send("POST", "/api/v1/tasks/\(taskId)/comments", body: ["content": content, "type": "TEXT"],
+                       headers: ["x-astrid-client-id": device]) != nil else {
+            throw UITestFailure("POST /api/v1/tasks/\(taskId)/comments found no task")
+        }
+    }
+
     private static func get(_ path: String) throws -> [String: Any]? {
         try send("GET", path)
     }

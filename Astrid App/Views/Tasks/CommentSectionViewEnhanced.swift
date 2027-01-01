@@ -426,6 +426,7 @@ struct CommentSectionViewEnhanced: View {
         .task {
             await loadComments()
         }
+        .task(id: taskId) { await commentService.keepOpen(taskId: taskId) }
         .onChange(of: networkMonitor.isConnected) { oldValue, newValue in
             if newValue && !oldValue {
                 // Connection restored - sync pending comments first, then reload

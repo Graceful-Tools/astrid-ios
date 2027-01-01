@@ -38,8 +38,13 @@ What each outcome means:
 
 When the Swift side calls in:
 
-- `AppCore.networkRestored()` — on `.networkDidBecomeAvailable`, on sign-in and session start, and
-  on wake (Mac). Wakes parked writes, drains, and restarts the live stream.
+- `AppCore.networkRestored()` — when the network comes back or changes to another one, on a new
+  sign-in, on wake (Mac), and on return from 30 seconds or more in the background (iPhone, iPad).
+  Wakes parked writes, drains, and restarts the live stream. Only for those: it drops a working
+  connection, and the server holds each one for 285 seconds (`LiveConnectionPolicy`, ADEV-1676).
+- `reportActivity` — `AppActivityMonitor` (iPhone, iPad) says shown, used or hidden. The core closes
+  the live stream after 5 minutes hidden or 30 untouched, and opens it again on the next use. Back
+  after longer than the server keeps changes (15 minutes), open comments and chats are fetched again.
 - The stream coming back up runs one `sync`: whatever happened while it was down reached nobody.
 - `drain` — pull-to-refresh / "Sync now" (`SyncManager.performQuickSync`).
 

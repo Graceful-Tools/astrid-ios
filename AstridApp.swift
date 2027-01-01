@@ -180,7 +180,7 @@ struct AstridApp: App {
                     _Concurrency.Task {
                         if newValue {
                             // Signed in: live updates now rather than on the core's retry.
-                            await reviveLiveUpdates()
+                            confirmLiveUpdates()
 
                             // Shares made while signed out (ADEV-1656).
                             await processSharedTasks()
@@ -210,10 +210,9 @@ struct AstridApp: App {
                         // This ensures web-updated images show on iOS
                         ImageCache.shared.clearMemoryCache()
 
-                        // A suspended app's stream is dead whatever it looks like: start it over.
-                        _Concurrency.Task {
-                            await reviveLiveUpdates()
-                        }
+                        // Live updates are `AppActivityMonitor`'s: this runs once per iPad window,
+                        // and after Control Center too, and dropped a working connection each time
+                        // (ADEV-1676).
 
                         // Something shared while the app was suspended is a task now, not at the
                         // next launch (ADEV-1656).
@@ -442,14 +441,14 @@ struct AstridApp: App {
         await BadgeManager.shared.updateBadge(with: taskService.tasks)
     }
 
-    private func reviveLiveUpdates() async {
+    private func confirmLiveUpdates() {
         guard authManager.isAuthenticated else { return }
         // Only with a real server session (not local-only mode).
         guard (try? KeychainService.shared.getSessionCookie()) != nil else { return }
 
-        // The core keeps its live stream connected while signed in; this only says "now".
-        // Writes queued before signing in, or across an expiry, go now; the stream starts over.
-        AppCore.shared.networkRestored()
+        // Writes queued before signing in, or across an expiry, go now, and a new session gets a
+        // stream at once.
+        AppCore.shared.signInConfirmed()
     }
 
     /// Updates all UIKit windows to use the specified user interface style
