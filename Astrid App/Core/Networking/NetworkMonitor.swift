@@ -13,6 +13,11 @@ class NetworkMonitor: ObservableObject {
     /// Low Data Mode (or another constrained path). Optional downloads wait it out (ADEV-127).
     @Published var isConstrained = false
 
+    /// In `.networkDidBecomeAvailable`'s userInfo: whether connections opened before it are dead
+    /// (`NetworkPathState.breaksConnections`). iOS reports a path again for smaller changes too.
+    nonisolated static let brokeConnectionsKey = "brokeConnections"
+
+    private var lastPath: NetworkPathState?
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "NetworkMonitor")
 
@@ -64,9 +69,17 @@ class NetworkMonitor: ObservableObject {
                 strongSelf.updateConnectionQuality(path)
                 strongSelf.isConstrained = path.isConstrained
 
+                let state = NetworkPathState(
+                    isConnected: path.status == .satisfied,
+                    interface: path.availableInterfaces.first?.name,
+                    gateways: Set(path.gateways.map(\.debugDescription)))
+                let brokeConnections = state.breaksConnections(from: strongSelf.lastPath)
+                strongSelf.lastPath = state
+
                 if path.status == .satisfied {
                     AppLog.debug("🌐 [NetworkMonitor] Network connection restored (quality: \(strongSelf.connectionQuality))")
-                    NotificationCenter.default.post(name: .networkDidBecomeAvailable, object: nil)
+                    NotificationCenter.default.post(name: .networkDidBecomeAvailable, object: nil,
+                                                    userInfo: [Self.brokeConnectionsKey: brokeConnections])
                 } else {
                     AppLog.debug("📵 [NetworkMonitor] Network connection lost")
                     // Track disconnection for flaky detection

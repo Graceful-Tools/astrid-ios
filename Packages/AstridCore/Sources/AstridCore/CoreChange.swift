@@ -25,8 +25,12 @@ public enum CoreChange: Equatable, Sendable {
     /// touched, with the journal's counts (AITD-454).
     case delivered(CoreDelivery)
     case notifications
-    /// The live stream connected (`true`) or dropped.
-    case stream(live: Bool)
+    /// The live stream connected (`true`) or dropped. `paused` means it is down because nobody is
+    /// using the app (core ADEV-1673), not because it failed: poll nothing.
+    case stream(live: Bool, paused: Bool)
+    /// The stream is connected again and has asked for what it missed (core ADEV-1673).
+    /// `readEverything` means some of that is gone from the server: read open threads and chats again.
+    case streamResumed(readEverything: Bool)
     /// A task's goal links, estimate or experiment results moved in the cache (core ADEV-285):
     /// ask `getTaskGoalLinks`, `getTaskEstimate` or `getTaskExperiment` again.
     case taskGoalSignals(taskId: String)
@@ -48,6 +52,8 @@ public enum CoreChange: Equatable, Sendable {
             let taskIds: [String]?
             let listIds: [String]?
             let live: Bool?
+            let paused: Bool?
+            let readEverything: Bool?
             let commentTaskIds: [String]?
             let channelIds: [String]?
             let undescribed: Bool?
@@ -81,7 +87,9 @@ public enum CoreChange: Equatable, Sendable {
                 undescribed: wire.undescribed ?? true,
                 pending: wire.pending ?? 0, running: wire.running ?? 0, failed: wire.failed ?? 0))
         case "notifications": self = .notifications
-        case "stream": self = .stream(live: wire.live ?? false)
+        case "stream": self = .stream(live: wire.live ?? false, paused: wire.paused ?? false)
+        // Unsaid, it could not say: reading too much is the safe answer.
+        case "streamResumed": self = .streamResumed(readEverything: wire.readEverything ?? true)
         case "taskGoalSignals": self = wire.id.map { .taskGoalSignals(taskId: $0) } ?? .unknown(json)
         case "sessionRefused": self = .sessionRefused
         default: self = .unknown(json)

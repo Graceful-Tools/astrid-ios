@@ -64,8 +64,15 @@ enum OrientationLock {
     }
 }
 
-/// Exists only to answer which way the app may face; everything else stays on SwiftUI's side.
+/// Answers which way the app may face, and starts what has to listen before the first window is
+/// shown; everything else stays on SwiftUI's side.
 final class AstridAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        if !AppCore.isRunningUnitTests { AppActivityMonitor.shared.start() }
+        return true
+    }
+
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         OrientationLock.current

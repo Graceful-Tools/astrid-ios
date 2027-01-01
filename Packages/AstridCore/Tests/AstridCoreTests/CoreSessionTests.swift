@@ -108,7 +108,18 @@ final class CoreChangeTests: XCTestCase {
         XCTAssertEqual(
             CoreChange(json: #"{"change":"agentTyping","channelId":null,"taskId":"t","agentName":"Claude","active":false}"#),
             .agentTyping(channelId: nil, taskId: "t", agentName: "Claude", active: false))
-        XCTAssertEqual(CoreChange(json: #"{"change":"stream","live":true}"#), .stream(live: true))
+        XCTAssertEqual(CoreChange(json: #"{"change":"stream","live":true}"#), .stream(live: true, paused: false))
+    }
+
+    /// Unread, a pause looked like a failure (and a chat polled), and a return was `unknown`,
+    /// which reads everything again every time.
+    func testAPauseAndAReturnAreRead_ADEV1676() {
+        XCTAssertEqual(CoreChange(json: #"{"change":"stream","live":false,"paused":true}"#),
+                       .stream(live: false, paused: true))
+        XCTAssertEqual(CoreChange(json: #"{"change":"streamResumed","readEverything":false}"#),
+                       .streamResumed(readEverything: false))
+        XCTAssertEqual(CoreChange(json: #"{"change":"streamResumed","readEverything":true}"#),
+                       .streamResumed(readEverything: true))
     }
 
     /// Unread, it was `unknown`, and every service read everything again on each step.

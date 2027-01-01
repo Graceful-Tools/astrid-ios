@@ -10,14 +10,14 @@ import XCTest
 final class ChatPollingPolicyTests: XCTestCase {
     func testDoesNotPollWhileTheStreamIsLive() {
         XCTAssertFalse(
-            ChatPollingPolicy.shouldPoll(isStreamLive: true, hasChannel: true, isAuthenticated: true),
+            ChatPollingPolicy.shouldPoll(stream: .live, hasChannel: true, isAuthenticated: true),
             "A live stream already delivers created/updated/deleted; polling on top of it is 20 redundant fetches a minute"
         )
     }
 
     func testPollsWhenTheStreamIsDown() {
         XCTAssertTrue(
-            ChatPollingPolicy.shouldPoll(isStreamLive: false, hasChannel: true, isAuthenticated: true),
+            ChatPollingPolicy.shouldPoll(stream: .down, hasChannel: true, isAuthenticated: true),
             "The fallback exists for exactly this case"
         )
     }
@@ -25,12 +25,12 @@ final class ChatPollingPolicyTests: XCTestCase {
     /// Both of these were already guarded inside the timer body, which meant the
     /// timer still woke up 20 times a minute to decide to do nothing.
     func testNeverPollsWithoutAResolvedChannel() {
-        XCTAssertFalse(ChatPollingPolicy.shouldPoll(isStreamLive: false, hasChannel: false, isAuthenticated: true))
-        XCTAssertFalse(ChatPollingPolicy.shouldPoll(isStreamLive: true, hasChannel: false, isAuthenticated: true))
+        XCTAssertFalse(ChatPollingPolicy.shouldPoll(stream: .down, hasChannel: false, isAuthenticated: true))
+        XCTAssertFalse(ChatPollingPolicy.shouldPoll(stream: .live, hasChannel: false, isAuthenticated: true))
     }
 
     func testNeverPollsWhileSignedOut() {
-        XCTAssertFalse(ChatPollingPolicy.shouldPoll(isStreamLive: false, hasChannel: true, isAuthenticated: false))
+        XCTAssertFalse(ChatPollingPolicy.shouldPoll(stream: .down, hasChannel: true, isAuthenticated: false))
     }
 
     /// The interval is the fallback's cost when it does run, so it is worth pinning
@@ -43,7 +43,7 @@ final class ChatPollingPolicyTests: XCTestCase {
     /// stream has actually said it is live (`Change::Stream`), never on an optimistic guess.
     @MainActor
     func testTheStreamStateStartsDownSoTheFallbackRunsUntilTheStreamIsProven() {
-        XCTAssertTrue(ChatPollingPolicy.shouldPoll(isStreamLive: AppCore.shared.isStreamLive,
+        XCTAssertTrue(ChatPollingPolicy.shouldPoll(stream: AppCore.shared.streamState,
                                                    hasChannel: true, isAuthenticated: true),
                       "the unit-test core has no stream, so the poll must be on")
     }

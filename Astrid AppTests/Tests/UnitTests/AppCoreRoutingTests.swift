@@ -67,6 +67,7 @@ final class AppCoreRoutingTests: XCTestCase {
         XCTAssertEqual(AppCore.audiences(for: .needsSync), [.tasks])
         XCTAssertEqual(AppCore.audiences(for: .notifications), [.notifications], "ADEV-1407")
         XCTAssertEqual(AppCore.audiences(for: .remindersDue), [])
-        XCTAssertEqual(AppCore.audiences(for: .stream(live: true)), [])
+        XCTAssertEqual(AppCore.audiences(for: .stream(live: true, paused: false)), [])
+        XCTAssertEqual(AppCore.audiences(for: .streamResumed(readEverything: false)), [], "ADEV-1676")
     }
 }

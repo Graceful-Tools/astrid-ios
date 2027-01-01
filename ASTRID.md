@@ -283,7 +283,7 @@ Details: `docs/SYNC_ARCHITECTURE.md`.
 Every list (including My Tasks) has a chat channel via the header chat toggle. Chat
 supports @mentions (`@[Name](id)`), #list / !task refs (`#[Name](id)`, `![Name](id)`),
 file attachments (offline-queued), AI agent responses (@mention Astrid or a configured
-agent; server-side `processAstridMessage`), and real-time updates (astrid-core's live stream; `ChatPollingPolicy` polls a panel only while the stream is down).
+agent; server-side `processAstridMessage`), and real-time updates (astrid-core's live stream; `ChatPollingPolicy` polls a panel only while the stream is down, not while it is paused because nobody is using the app).
 
 **Key files:**
 
