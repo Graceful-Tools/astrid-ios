@@ -171,6 +171,22 @@ globalThis.fetch = async (url, options = {}) => {
   assert.match(run.stderr, /Deleted the old "Astrid Mac Developer ID" profile/);
   assert.match(run.stderr, /Profile "Astrid Mac Developer ID"/);
 
+  // ADEV-1745: turning a capability on makes the profile INVALID. It is named, and replaced only on request.
+  const invalidState = join(dir, 'mock-asc-invalid.mjs');
+  writeFileSync(invalidState, readFileSync(mock, 'utf8').replace("profileState: 'ACTIVE' } }] });", "profileState: 'INVALID' } }] });"));
+  const runInvalid = (...args) => spawnSync(process.execPath, ['--import', invalidState, script, '--print-path', ...args], {
+    env: { ...process.env, HOME: dir, ASC_ENV_FILE: envFile, NODE_OPTIONS: '' },
+    encoding: 'utf8',
+  });
+  const refused = runInvalid();
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /is INVALID.*--recreate/);
+  assert.doesNotMatch(refused.stderr, /Deleted/);
+  const replaced = runInvalid('--recreate');
+  assert.equal(replaced.status, 0, replaced.stderr);
+  assert.equal(replaced.stdout.trim(), profilePath);
+  assert.match(replaced.stderr, /Deleted the old/);
+
   writeFileSync(mock, readFileSync(mock, 'utf8').replace(
     "uuid: '7bba23d7-553e-42b0-aa64-2f98b596a04a'",
     "uuid: '../invalid'",

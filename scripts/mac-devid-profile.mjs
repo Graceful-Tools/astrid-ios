@@ -39,8 +39,24 @@ const install = p => {
 const recreate = process.argv.includes('--recreate');
 const cert = pickDeveloperIdCert((await api('/v1/certificates?limit=200')).body?.data);
 
-let existing = (await api('/v1/profiles?limit=200')).body?.data
-  ?.find(p => p.attributes.name === NAME && p.attributes.profileState === 'ACTIVE');
+const removeProfile = async id => {
+  const removed = await api(`/v1/profiles/${id}`, { method: 'DELETE' });
+  if (removed.status !== 204) { console.error('Profile delete failed', removed.status); process.exit(1); }
+  report(`✓ Deleted the old "${NAME}" profile`);
+};
+
+const named = ((await api('/v1/profiles?limit=200')).body?.data ?? []).filter(p => p.attributes.name === NAME);
+let existing = named.find(p => p.attributes.profileState === 'ACTIVE');
+if (!existing && named.length) {
+  // A capability turned on or off for the App ID makes the profile INVALID, and Apple refuses a second
+  // one of the same name (ADEV-1745).
+  if (!recreate || !cert) {
+    console.error(`"${NAME}" is ${named[0].attributes.profileState}, so nothing can be signed with it. ` +
+      (cert ? 'Rerun with --recreate to replace it.' : 'There is no Developer ID certificate to replace it with.'));
+    process.exit(1);
+  }
+  for (const stale of named) await removeProfile(stale.id);
+}
 if (existing && cert) {
   // A profile on the old certificate stops working with it; say so, and replace it on request.
   const onCerts = (await api(`/v1/profiles/${existing.id}/certificates?limit=50`)).body?.data ?? [];
@@ -49,9 +65,7 @@ if (existing && cert) {
       console.warn(`! "${NAME}" is not built on the newest Developer ID certificate (${cert.attributes.certificateType}, ` +
         `expires ${cert.attributes.expirationDate}). Rerun with --recreate to replace it.`);
     } else {
-      const removed = await api(`/v1/profiles/${existing.id}`, { method: 'DELETE' });
-      if (removed.status !== 204) { console.error('Profile delete failed', removed.status); process.exit(1); }
-      report(`✓ Deleted the old "${NAME}" profile`);
+      await removeProfile(existing.id);
       existing = null;
     }
   }

@@ -14,13 +14,14 @@
 //   node scripts/asc-appstore.mjs version-state <ios|mac> <x.y.z> → one version's state, or NOT_FOUND
 //   node scripts/asc-appstore.mjs live    <ios|mac>              → live version, build, commit, phased state
 //   node scripts/asc-appstore.mjs capabilities <bundle id>       → what its App ID may be signed for
+//   node scripts/asc-appstore.mjs enable-capability <bundle id> <TYPE> → turn one on (changes the Apple account)
 // Credentials, signing and the env-file lookup (ASC_ENV_FILE) live in lib/asc-jwt.mjs.
 import { pick, ascRequest } from './lib/asc-jwt.mjs';
 
 const die = m => { console.error(m); process.exit(1); };
 
-const api = async path => {
-  const { status, body } = await ascRequest(path).catch(e => die(e.message));
+const api = async (path, options) => {
+  const { status, body } = await ascRequest(path, options).catch(e => die(e.message));
   if (status >= 300) die(`ASC ${status}: ${JSON.stringify(body?.errors ?? body).slice(0, 400)}`);
   return body;
 };
@@ -107,6 +108,27 @@ if (process.argv[2] === 'capabilities') {
     const caps = await api(`/v1/bundleIds/${b.id}/bundleIdCapabilities`);
     console.log(`${b.attributes.platform}\t${caps.data.map(c => c.attributes.capabilityType).sort().join(' ')}`);
   }
+  process.exit(0);
+}
+
+// Turns one capability on for an App ID. It changes the Apple developer account and makes existing
+// manual profiles invalid, so run it only when asked to (ADEV-1745).
+if (process.argv[2] === 'enable-capability') {
+  const [want, type] = process.argv.slice(3);
+  if (!want || !type) die('enable-capability needs a bundle id and a capability type, e.g. PUSH_NOTIFICATIONS');
+  const res = await api(`/v1/bundleIds?filter[identifier]=${encodeURIComponent(want)}&limit=50`);
+  const hit = (res.data ?? []).find(b => b.attributes.identifier === want) ?? die('NOT_FOUND');
+  const caps = await api(`/v1/bundleIds/${hit.id}/bundleIdCapabilities`);
+  if (caps.data.some(c => c.attributes.capabilityType === type)) {
+    console.log(`ALREADY_ON\t${type}`);
+    process.exit(0);
+  }
+  await api('/v1/bundleIdCapabilities', { method: 'POST', body: JSON.stringify({ data: {
+    type: 'bundleIdCapabilities',
+    attributes: { capabilityType: type },
+    relationships: { bundleId: { data: { type: 'bundleIds', id: hit.id } } },
+  } }) });
+  console.log(`ENABLED\t${type}`);
   process.exit(0);
 }
 
