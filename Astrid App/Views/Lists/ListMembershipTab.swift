@@ -22,11 +22,9 @@ struct ListMembershipTab: View {
     // AI Agents state - now stores full User objects with profile photos
     @StateObject private var ownAgents = CustomAgentsModel()
     @StateObject private var projectPeople = ProjectPeopleService.shared
-    @State private var availableAiAgents: [User] = []
-    @State private var loadingAiProviders = false
+    @StateObject private var sharedAgents = SharedAgentsModel()
     @State private var removingAgents = Set<String>()
     @State private var showingShareList = false
-    @State private var isGitHubConnected = false
 
     // Transfer Ownership & Leave (AITD-392). `.unavailable` is the starting state on purpose:
     // astrid-web deploys by hand, so a build can meet a server with no such route, and the
@@ -38,7 +36,6 @@ struct ListMembershipTab: View {
 
     private let listService = ListService.shared
     private let memberService = ListMemberService.shared
-    private let apiClient = RemoteResourceService.shared
 
     /// Check if current user can edit settings (is owner or admin).
     /// Mirrors web's `canUserManageList` — only consults `listMembers`.
@@ -344,7 +341,7 @@ struct ListMembershipTab: View {
             }
 
             // The person's own agents, whoever manages the list (ADEV-1382)
-            YourAgentsSection(list: list, model: ownAgents) { agent in
+            YourAgentsSection(subject: .list(list), model: ownAgents) { agent in
                 removedMemberEmails.remove(agent.email)
                 _Concurrency.Task { _ = try? await listService.fetchLists() }
             }
@@ -367,131 +364,10 @@ struct ListMembershipTab: View {
                     .foregroundColor(palette.textSecondary)
             }
 
-            // AI Agents Section - Only show if user can edit AND has AI agents available
-            if canEditSettings && !availableAiAgents.isEmpty {
-                Section {
-                    VStack(alignment: .leading, spacing: Theme.spacing12) {
-                        Text(NSLocalizedString("lists.available_agents", comment: ""))
-                            .font(Theme.Typography.caption1())
-                            .foregroundColor(palette.textSecondary)
-
-                        if loadingAiProviders {
-                            HStack {
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                                Text(NSLocalizedString("lists.loading_ai_agents", comment: ""))
-                                    .font(Theme.Typography.caption2())
-                                    .foregroundColor(palette.textMuted)
-                            }
-                        } else {
-                            ForEach(availableAiAgents) { agent in
-                                let agentDescription: String = {
-                                    if isGitHubConnected {
-                                        switch agent.aiAgentType {
-                                        case "claude_agent":
-                                            return NSLocalizedString("lists.claude_coding_description", comment: "")
-                                        case "openai_agent":
-                                            return NSLocalizedString("lists.openai_coding_description", comment: "")
-                                        case "gemini_agent":
-                                            return NSLocalizedString("lists.gemini_coding_description", comment: "")
-                                        default:
-                                            return NSLocalizedString("lists.default_agent_description", comment: "")
-                                        }
-                                    } else {
-                                        switch agent.aiAgentType {
-                                        case "claude_agent":
-                                            return NSLocalizedString("lists.claude_task_description", comment: "")
-                                        case "openai_agent":
-                                            return NSLocalizedString("lists.openai_task_description", comment: "")
-                                        case "gemini_agent":
-                                            return NSLocalizedString("lists.gemini_task_description", comment: "")
-                                        default:
-                                            return NSLocalizedString("lists.default_agent_description", comment: "")
-                                        }
-                                    }
-                                }()
-                                let isMember = isAgentMember(agentEmail: agent.email)
-                                let isRemoving = removingAgents.contains(agent.id)
-
-                                HStack(spacing: Theme.spacing12) {
-                                    // Agent Profile Photo - same style as member photos
-                                    CachedAsyncImage(url: agent.cachedImageURL.flatMap { URL(string: $0) }) { image in
-                                        image
-                                            .resizable()
-                                            .aspectRatio(contentMode: .fill)
-                                    } placeholder: {
-                                        ZStack {
-                                            Circle()
-                                                .fill(palette.agentBubble)
-                                            Image(systemName: "cpu")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(palette.agentInk)
-                                        }
-                                    }
-                                    .frame(width: 40, height: 40)
-                                    .clipShape(Circle())
-
-                                    // Agent Info
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(agent.displayName)
-                                            .font(Theme.Typography.body())
-                                            .foregroundColor(palette.textPrimary)
-
-                                        Text(agentDescription)
-                                            .font(Theme.Typography.caption2())
-                                            .foregroundColor(palette.textMuted)
-                                            .lineLimit(2)
-                                    }
-
-                                    Spacer()
-
-                                    // Add/Remove Button
-                                    if isMember {
-                                        Button(action: {
-                                            removeCodingAgent(agent: agent)
-                                        }) {
-                                            Text(isRemoving ? NSLocalizedString("messages.deleting", comment: "") : NSLocalizedString("actions.remove", comment: ""))
-                                                .font(Theme.Typography.caption1())
-                                                .foregroundColor(.red)
-                                                .padding(.horizontal, 12)
-                                                .padding(.vertical, 6)
-                                                .background(Color.red.opacity(0.1))
-                                                .cornerRadius(6)
-                                        }
-                                        .disabled(isRemoving)
-                                        .buttonStyle(.plain)
-                                    } else {
-                                        Button(action: {
-                                            addCodingAgent(agent: agent)
-                                        }) {
-                                            Text(NSLocalizedString("actions.add", comment: ""))
-                                                .font(Theme.Typography.caption1())
-                                                .foregroundColor(Theme.accent)
-                                                .padding(.horizontal, 12)
-                                                .padding(.vertical, 6)
-                                                .background(Theme.accent.opacity(0.1))
-                                                .cornerRadius(6)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.vertical, Theme.spacing8)
-                            }
-                        }
-                    }
-                } header: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "cpu")
-                            .foregroundColor(palette.agentInk)
-                        Text(isGitHubConnected ? NSLocalizedString("lists.ai_coding_agents", comment: "") : NSLocalizedString("lists.ai_agents", comment: ""))
-                    }
-                } footer: {
-                    if !isGitHubConnected {
-                        Text(NSLocalizedString("lists.connect_github_description", comment: ""))
-                            .font(Theme.Typography.caption2())
-                    }
-                }
-            }
+            // The shared agents, for who may change the list (ADEV-1685: the section project settings draws)
+            SharedAgentsSection(subject: .list(list), model: sharedAgents, seat: agentSeat,
+                                isBusy: { removingAgents.contains($0.id) },
+                                add: addCodingAgent, remove: removeCodingAgent)
 
             // Privacy Section - Only for admins/owners
             if canEditSettings {
@@ -570,9 +446,9 @@ struct ListMembershipTab: View {
         }
         .scrollContentBackground(.hidden)
         .background(palette.bgPrimary)
-        .loadsOwnAgents(ownAgents, for: list)
+        .loadsOwnAgents(ownAgents, for: .list(list))
         .task {
-            await loadAiProviders()
+            await sharedAgents.load()
         }
         .task(id: list.projectId) { await projectPeople.load(list) }
         .task(id: list.id) {
@@ -816,21 +692,11 @@ struct ListMembershipTab: View {
 
     // MARK: - AI Agents Functions
 
-    /// The agent list itself — fetch, filter and the offline cache — is
-    /// `ListMembershipActions.availableAgents()`, shared with the Mac. Only the GitHub status is
-    /// iOS's own, because only iOS has somewhere to show it.
-    private func loadAiProviders() async {
-        loadingAiProviders = true
-        defer { loadingAiProviders = false }
-
-        availableAiAgents = ListMembershipActions.shared(await ListMembershipActions.availableAgents())
-        isGitHubConnected = (try? await apiClient.getGitHubStatus())?.isGitHubConnected ?? false
-    }
-
     /// The SHARED rule (AITD-399) — `removedMemberEmails` is why iOS passes `excluding:`: a row
     /// removed a moment ago must not come back looking like a member when stale list data lands.
-    private func isAgentMember(agentEmail: String?) -> Bool {
-        ListMembershipRoster.isMember(email: agentEmail, of: list, excluding: removedMemberEmails)
+    private func agentSeat(_ agent: User) -> SharedAgentSeat {
+        .on(roster: roster, email: agent.email,
+            isMember: ListMembershipRoster.isMember(email: agent.email, of: list, excluding: removedMemberEmails))
     }
 
     private func addCodingAgent(agent: User) {

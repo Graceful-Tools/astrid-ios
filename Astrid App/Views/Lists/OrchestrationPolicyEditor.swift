@@ -13,6 +13,8 @@ import SwiftUI
 
 struct OrchestrationPolicyEditor: View {
     let list: TaskList
+    /// From Project settings it is the project's part alone, asked through one of its lists (ADEV-1685).
+    var settingsFor = ListSettingsLayout.SettingsFor.list
 
     @ObservedObject private var service = OrchestrationPolicyService.shared
     @ObservedObject private var goalsService = ProjectGoalsService.shared
@@ -30,14 +32,16 @@ struct OrchestrationPolicyEditor: View {
                         .font(Theme.Typography.caption1())
                         .foregroundColor(palette.textMuted)
                 }
-                ForEach(view.scopes, id: \.self) { scope in
+                ForEach(view.scopes.filter { settingsFor == .list || $0 == .project }, id: \.self) { scope in
                     OrchestrationPolicyScopeSections(list: list, view: view, scope: scope,
                                                      goals: goals(view), saving: service.saving[list.id] != nil) { next in
                         save(scope: scope, policy: next)
                     }
                 }
-                Section(NSLocalizedString("orchestrationPolicy.effective", comment: "")) {
-                    effectiveLines(view)
+                if settingsFor == .list {
+                    Section(NSLocalizedString("orchestrationPolicy.effective", comment: "")) {
+                        effectiveLines(view)
+                    }
                 }
                 if failed {
                     Text(NSLocalizedString("orchestrationPolicy.saveFailed", comment: ""))

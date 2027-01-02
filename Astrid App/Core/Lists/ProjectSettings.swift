@@ -7,25 +7,22 @@
 //  settings. Default list, Add list, and rest of project settings from settings menu should be
 //  here." Who may edit or delete is not decided here: it is `ListProjectControl.offersEdit` /
 //  `offersDelete`, the server's bar, as in Settings ▸ Projects (`ProjectsSettings`).
+//
+//  Since ADEV-1685 the tabs and their sections are astrid-core's (`ListSettingsLayout.projectTabs`),
+//  as List Settings' are. What stays here is for while `project_members` is off.
 
 import Foundation
 
 enum ProjectSettings {
 
-    /// Its tabs (ADEV-1679), by List Settings' ids and in its order: Members first, so it opens there.
-    enum Tab: String {
-        case members, admin
-
-        var titleKey: String {
-            switch self {
-            case .members: return "list_settings.tab.members"
-            case .admin: return "list_settings.tab.admin"
-            }
+    /// Core's tabs: Members, then Admin and Project & Agents for who may edit. While a project's
+    /// people are not offered there is the Admin tab alone, drawn without a strip.
+    static func tabs(showsPeople: Bool, canEdit: Bool) -> [ListSettingsLayout.Tab] {
+        guard showsPeople else {
+            return [.init(id: ListSettingsLayout.TabId.admin, titleKey: "list_settings.tab.admin", sections: [])]
         }
+        return ListSettingsLayout.projectTabs(canEditSettings: canEdit)
     }
-
-    /// While a project's people are not offered there is one tab, drawn without a strip.
-    static func tabs(showsPeople: Bool) -> [Tab] { showsPeople ? [.members, .admin] : [.admin] }
 
     /// The Mac has a gear for Project settings only while there are people to show in it: the rest is
     /// on the sidebar's right-click and the board, as it was.
@@ -36,13 +33,16 @@ enum ProjectSettings {
     /// The Admin tab's sections, in order.
     enum Section: String, Equatable {
         /// Where a task added in the project view goes. The person's own choice, saved with their
-        /// project view (ADEV-765/766), so anyone who sees the project picks theirs.
+        /// project view (ADEV-765/766), so anyone who sees the project picks theirs. Core's layout
+        /// does not name it, because it is not the project's.
         case defaultList
-        /// The project's lists: the board-rows editor for whoever may edit the project, and
-        /// New List in Project… where the core offers it.
+        /// The board-rows editor for whoever may edit the project, and New List in Project… where
+        /// the core offers it. While `project_members` is off.
         case lists
-        /// Edit project… (name, description, colour, goals), for the owner or a project admin.
+        /// Edit project… (name and colour), for the owner or a project admin.
         case details
+        /// The project's lists: a new one, and taking one out.
+        case projectLists
         /// Delete project…, for the owner.
         case delete
     }
@@ -52,6 +52,20 @@ enum ProjectSettings {
         offered && project != nil
     }
 
+    /// Core's Admin sections, as this build draws them. Colour is edited where the name is, so
+    /// `appearance` has no row of its own.
+    static func sections(tab: ListSettingsLayout.Tab, offersDelete: Bool) -> [Section] {
+        [.defaultList] + tab.sectionIds.compactMap { id in
+            switch id {
+            case "nameAndDescription": return .details
+            case "projectLists": return .projectLists
+            case "dangerZone": return offersDelete ? .delete : nil
+            default: return nil
+            }
+        }
+    }
+
+    /// While `project_members` is off.
     static func sections(project: Project, userId: String?, offered: Bool, offersNewList: Bool) -> [Section] {
         guard offered else { return [] }
         let canEdit = ListProjectControl.offersEdit(of: project, userId: userId, offered: offered)

@@ -201,7 +201,7 @@ final class ProjectPeopleTests: XCTestCase {
 
     /// A refusal is said in the shared words, and one with none says what the server said (B3, R5).
     func testADEV1583_refusalsAreNamed() {
-        for code in ["PROJECT_MEMBERS_FORBIDDEN", "PROJECT_OWNER_FIXED", "AGENTS_JOIN_LISTS",
+        for code in ["PROJECT_MEMBERS_FORBIDDEN", "PROJECT_OWNER_FIXED", "AGENT_NOT_YOURS", "AGENTS_ARE_MEMBERS",
                      "PROJECT_MEMBERS_ON_GITHUB", "PROJECT_IS_GOALS_ONLY", "MEMBER_VIA_PROJECT"] {
             guard let key = ProjectPeople.refusalKey(for: code) else { return XCTFail(code) }
             XCTAssertNotEqual(NSLocalizedString(key, comment: ""), key, key)

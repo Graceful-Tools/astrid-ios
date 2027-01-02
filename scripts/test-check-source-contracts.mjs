@@ -12,7 +12,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { vendored } from './core/vendor-strings.mjs'
-import { coreWordViolations, LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules, twinViolations } from './check-source-contracts.mjs'
+import { coreWordViolations, LANGUAGES, macHelperLiteralViolations, macLiteralViolations, rules, runRules, settingsViewViolations, twinViolations } from './check-source-contracts.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STRINGS = 'Astrid App/Resources/Localizations'
@@ -374,6 +374,10 @@ const trips = {
     'Astrid Mac/Views/MacRow.swift': 'struct MacRow {}\n',
     'Astrid App/Views/Card.swift': 'struct Card {}\n',
   }),
+  'settings-views-say-whom-they-serve': () => fixture({
+    'scripts/twin-views.json': JSON.stringify({ budget: 0, twins: [], settingsViews: [{ view: 'PeopleTab', serves: 'list' }] }),
+    'Astrid App/Views/PeopleTab.swift': 'struct PeopleTab: View { var body: some View { Text("") } }\n',
+  }),
 }
 
 for (const [id, build] of Object.entries(trips)) {
@@ -577,6 +581,21 @@ test('ADEV-956 twins-change-together reads the diff from git: a Mac-only change 
   register.twins[0].platform.push('Mac rows show a hover state')
   fs.writeFileSync(path.join(root, 'scripts/twin-views.json'), JSON.stringify(register))
   assert.deepEqual(run().violations, [])
+})
+
+test('ADEV-1685 a new settings view says whom it serves, and one-sided says why', () => {
+  const sources = {
+    'Tab.swift': 'struct PeopleTab: View {\n  // OldRow() is gone\n  var body: some View { AgentsSection(); BotRows { }; HStack { SecretRow() } }\n}\nprivate struct SecretRow: View {}\nstruct OldRow: View {}\n',
+    'Agents.swift': 'struct AgentsSection: View {}\n',
+    'Bots.swift': 'struct BotRows<Content: View>: View {}\n',
+  }
+  const check = (...views) => settingsViewViolations(views, sources).map((v) => v.message.split(' — ')[0])
+  const tab = { view: 'PeopleTab', serves: 'both' }, agents = { view: 'AgentsSection', serves: 'both' }, bots = { view: 'BotRows', serves: 'both' }
+  assert.deepEqual(check(tab, agents, bots), [])
+  assert.deepEqual(check(tab, agents), ['BotRows is drawn in settings (PeopleTab) but is not in `settingsViews` in scripts/twin-views.json'])
+  assert.deepEqual(check(tab, bots, { view: 'AgentsSection', serves: 'list' }), ['AgentsSection serves only a list and gives no reason'])
+  assert.deepEqual(check(tab, bots, { view: 'AgentsSection', serves: 'list', reason: 'a project has none' }), [])
+  assert.deepEqual(check(tab, agents, bots, { view: 'GoneTab', serves: 'both' }), ['settingsViews names GoneTab, which no file declares'])
 })
 
 test('ADEV-956 the twin register names real files and only shrinks', () => {

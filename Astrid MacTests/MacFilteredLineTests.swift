@@ -29,7 +29,7 @@ final class MacFilteredLineTests: XCTestCase {
         XCTAssertTrue(long.words.contains("Ada Ada"), long.words)
 
         func height(_ line: FilteredLine, width: CGFloat) -> CGFloat {
-            NSHostingView(rootView: FilteredLineBar(line: line, onOpen: {}, onClear: {}).frame(width: width)).fittingSize.height
+            NSHostingView(rootView: FilteredLineBar(line: line, onOpen: {}, onHide: {}, onClear: {}).frame(width: width)).fittingSize.height
         }
         XCTAssertEqual(height(long, width: 240), height(short, width: 640), "long words truncate")
         XCTAssertLessThan(height(short, width: 640), 32, "a slim bar")
@@ -40,9 +40,9 @@ final class MacFilteredLineTests: XCTestCase {
             defaults.set(theme.rawValue, forKey: "themeMode")
             defer { defaults.removePersistentDomain(forName: suite) }
             try attachPicture(of: VStack(alignment: .leading) {
-                FilteredLineBar(line: short, onOpen: {}, onClear: {})
-                FilteredLineBar(line: long, onOpen: {}, onClear: {})
-                FilteredLineBar(line: long, onOpen: {}, onClear: {}).frame(width: 240)
+                FilteredLineBar(line: short, onOpen: {}, onHide: {}, onClear: {})
+                FilteredLineBar(line: long, onOpen: {}, onHide: {}, onClear: {})
+                FilteredLineBar(line: long, onOpen: {}, onHide: {}, onClear: {}).frame(width: 240)
             }
             .padding().frame(width: 640)
             .background(AstridTokens.palette(for: theme, colorScheme: .light).bgPrimary)

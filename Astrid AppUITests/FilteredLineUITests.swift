@@ -80,6 +80,7 @@ final class FilteredLineUITests: XCTestCase {
             XCTAssertTrue(clear.waitForExistence(timeout: 5))
             XCTAssertTrue(clear.isHittable)
             XCTAssertTrue(app.windows.firstMatch.frame.contains(clear.frame), "\(theme): Clear is cut off \(clear.frame)")
+            XCTAssertTrue(hide.isHittable, "\(theme): no Hide")
             attach("\(theme)\(size.isEmpty ? "" : " largest text")")
             clear.tap()
             XCTAssertTrue(UITestLaunch.waitForDisappearance(line))
@@ -87,15 +88,51 @@ final class FilteredLineUITests: XCTestCase {
         }
     }
 
+    /// ADEV-1740: Hide puts the line away and leaves the filter on; a pull shows it for a moment.
+    @MainActor
+    func test_adev1740_hideStaysUntilAPullShowsTheLineForAMoment() throws {
+        launch([UITestLaunch.projectBoardArgument, UITestLaunch.projectFiltersArgument])
+        XCTAssertTrue(app.buttons["projectView.sort"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["taskList.viewModeRotator"].firstMatch.tap()
+        XCTAssertTrue(text("Quiet web task").waitForExistence(timeout: 10), "the project drew no tasks")
+        app.buttons["projectView.sort"].firstMatch.tap()
+        pickHighest()
+        app.buttons["projectSortFilters.done"].firstMatch.tap()
+        checkTheLine(hides: "Quiet web task", "hide offered")
+        XCTAssertGreaterThanOrEqual(hide.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(hide.frame.width, 44)
+
+        hide.tap()
+        XCTAssertTrue(UITestLaunch.waitForDisappearance(line), "Hide left the line")
+        XCTAssertFalse(text("Quiet web task").exists, "Hide took the filter off")
+        attach("hidden")
+
+        // The board is the same project, so it is hidden there too.
+        app.buttons["taskList.viewModeRotator"].firstMatch.tap()
+        XCTAssertFalse(line.waitForExistence(timeout: 2), "the board has the line again")
+        app.buttons["taskList.viewModeRotator"].firstMatch.tap()
+
+        XCTAssertTrue(text("Urgent web task").waitForExistence(timeout: 5))
+        // A slow, held pull: a quick swipe lets go before the page has moved far enough to refresh.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(line.waitForExistence(timeout: 15), "a pull did not show the line")
+        attach("shown after a pull")
+        XCTAssertTrue(line.waitForNonExistence(timeout: 20), "the line stayed after the pull")
+    }
+
     // MARK: -
 
+    @MainActor private var hide: XCUIElement { app.buttons["filteredLine.hide"] }
     @MainActor private var line: XCUIElement { app.buttons["filteredLine"] }
     @MainActor private var clear: XCUIElement { app.buttons["filteredLine.clear"] }
 
     @MainActor
     private func launch(_ arguments: [String]) {
         app = UITestLaunch.makeApp(offline: true)
-        app.launchArguments += arguments
+        // Nothing hidden by an earlier test.
+        app.launchArguments += ["-filteredLine.hidden", "{}"] + arguments
         app.launch()
         let local = app.buttons[UITestLaunch.useWithoutAccountIdentifier]
         if local.waitForExistence(timeout: 10) { local.tap() }

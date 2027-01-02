@@ -38,8 +38,7 @@ struct MacListMembershipTab: View {
     @State private var loadingMembers = true
     @State private var profileTarget: MacProfileTarget?
     @StateObject private var ownAgents = CustomAgentsModel()
-    @State private var availableAgents: [User] = []
-    @State private var loadingAgents = false
+    @StateObject private var sharedAgents = SharedAgentsModel()
     @State private var confirmingLeave = false
     /// Starts `.unavailable` so a server that never answers shows the honest explanation
     /// rather than a control that cannot work (AITD-392).
@@ -94,7 +93,7 @@ struct MacListMembershipTab: View {
             }
             if canManageMembers { inviteSection }
             // The person's own agents, whoever manages the list (ADEV-1382)
-            YourAgentsSection(list: currentList, model: ownAgents) { _ in
+            YourAgentsSection(subject: .list(currentList), model: ownAgents) { _ in
                 _Concurrency.Task { try? await svc.fetchMembers(listId: list.id) }
             }
             if canManage { agentsSection }
@@ -102,11 +101,11 @@ struct MacListMembershipTab: View {
             leaveSection
         }
         .sheet(item: $profileTarget) { MacUserProfileView(userId: $0.id) }
-        .loadsOwnAgents(ownAgents, for: currentList)
+        .loadsOwnAgents(ownAgents, for: .list(currentList))
         .task {
             try? await svc.fetchMembers(listId: list.id)
             loadingMembers = false
-            await loadAgents()
+            await sharedAgents.load()
         }
         .task(id: currentList.projectId) { await projectPeople.load(currentList) }
         .onAppear {
@@ -234,47 +233,15 @@ struct MacListMembershipTab: View {
 
     // MARK: - AI agents
 
-    /// Agents you have keys for, added to or removed from the list like any other member — which
-    /// is what they are. Mac could only ever DISPLAY an agent that was already a member.
+    /// Agents you have keys for, added to or removed from the list like any other member (ADEV-1685: the
+    /// section iOS and project settings draw). Who is on it is the SHARED rule (AITD-399); the Mac's
+    /// roster is `ListMemberService.membersByList`, which iOS does not read, hence `roster:`.
     private var agentsSection: some View {
-        MacSettingsCard(systemImage: "sparkles", title: NSLocalizedString("lists.ai_agents", comment: "")) {
-
-            if loadingAgents {
-                Text(NSLocalizedString("lists.loading_ai_agents", comment: ""))
-                    .macFont(.caption).foregroundStyle(Theme.textMuted)
-            } else if availableAgents.isEmpty {
-                Text(NSLocalizedString("lists.no_ai_agents_hint", comment: ""))
-                    .macFont(.caption).foregroundStyle(Theme.textMuted)
-            } else {
-                ForEach(availableAgents) { agent in
-                    HStack {
-                        HStack(spacing: 8) {
-                            MacAuthorAvatar(display: MacAuthorDisplay.of(authorId: agent.id,
-                                                                         author: agent,
-                                                                         currentUser: nil),
-                                            size: 26)
-                            Text(agent.displayName).foregroundStyle(Theme.textPrimary)
-                        }
-                        Spacer()
-                        if isAgentMember(agent) {
-                            Button(NSLocalizedString("lists.remove_ai_agent", comment: "")) {
-                                removeAgent(agent)
-                            }
-                        } else {
-                            Button(NSLocalizedString("lists.add_ai_agent", comment: "")) {
-                                addAgent(agent)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// The SHARED rule (AITD-399). The Mac's roster is `ListMemberService.membersByList`, which
-    /// iOS does not read — hence `roster:`.
-    private func isAgentMember(_ agent: User) -> Bool {
-        ListMembershipRoster.isMember(email: agent.email, of: currentList, roster: members)
+        SharedAgentsSection(
+            subject: .list(currentList), model: sharedAgents,
+            seat: { .on(roster: roster, email: $0.email,
+                        isMember: ListMembershipRoster.isMember(email: $0.email, of: currentList, roster: members)) },
+            isBusy: { _ in false }, add: addAgent, remove: removeAgent)
     }
 
     // MARK: - Privacy
@@ -405,12 +372,6 @@ struct MacListMembershipTab: View {
 
     /// Shared with iOS (AITD-399). The cache WRITE came with it: this side only ever read
     /// `AIAgentCache`, so the offline fallback was empty unless the phone had filled it.
-    private func loadAgents() async {
-        loadingAgents = true
-        defer { loadingAgents = false }
-        availableAgents = ListMembershipActions.shared(await ListMembershipActions.availableAgents())
-    }
-
     private func savePrivacy() {
         AppActions.perform("Update list privacy") {
             _ = try await ListService.shared.updateListAdvanced(

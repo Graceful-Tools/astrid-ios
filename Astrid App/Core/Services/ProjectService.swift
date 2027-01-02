@@ -99,6 +99,7 @@ class ProjectService: ObservableObject {
         command.set("name", edit.name)
         command.set("description", edit.description)
         command.set("color", edit.color)
+        command.set("key", edit.key)
         do {
             let project = try await core.run(command, as: Project.self)
             await reload()
@@ -181,6 +182,8 @@ nonisolated struct ProjectEdit: Equatable {
     var name: String?
     var description: String?
     var color: String?
+    /// What its tasks are numbered with. The server lets only the owner change it.
+    var key: String?
 
-    var isEmpty: Bool { name == nil && description == nil && color == nil }
+    var isEmpty: Bool { name == nil && description == nil && color == nil && key == nil }
 }

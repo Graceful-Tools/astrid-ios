@@ -70,7 +70,7 @@ struct ListSettingsModal: View {
         case ListSettingsLayout.TabId.admin:
             ListAdminTab(list: currentList, onUpdate: handleUpdate, onDelete: onDelete)
         case ListSettingsLayout.TabId.projectAgents:
-            ListProjectAgentsTab(list: currentList, sections: tab.sectionIds, onUpdate: handleUpdate)
+            ListProjectAgentsTab(list: currentList, tab: tab, onUpdate: handleUpdate, onSaved: handleLocalUpdate)
         default:
             EmptyView()
         }

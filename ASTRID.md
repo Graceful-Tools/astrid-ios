@@ -69,6 +69,10 @@ Distilled from recurring friction. Applies to every agent.
   other side changes too, or the twin's `platform` list gains a line that says why the
   difference belongs to the platform. The twin budget only goes down: merge a twin into one view,
   delete its entry and lower the budget.
+
+  **A list and a project are two sources for one settings pattern** (Jon, 2027-01-01). Write a
+  settings section once, for a `SettingsSubject`, and say whom it serves in `settingsViews` in
+  the same file (`settings-views-say-whom-they-serve`).
 - **Task tooling:** when filing/updating Astrid tasks via the `astrid-web` scripts,
   use the **`listIds`** array field (not `listId`), and confirm **list ID vs task ID**
   before closing a task — the wrong field orphans tasks and causes `400`s on comment
@@ -349,7 +353,7 @@ local-only (chat has no server delete) and withdraws a message not yet sent.
 | Surface header order (list, project, Mac title bar: viewSwitch, funnel, gear; iOS wins on which controls show, divergences listed in the file) | astrid-core `surfaceHeader` rule (`crates/astrid-rules/src/surface_header.rs`, ADEV-945) | `SurfaceHeaderPlan` (`Core/Lists/SurfaceHeaderPlan.swift`) maps each core id onto the platform's own control; `TaskListView`, `ProjectTasksView`, `MacListChrome.titleBarGroups` draw in its order (ADEV-958) | `SurfaceHeaderPlanTests`, `MacSurfaceHeaderTests` |
 | Preferences + settings wire shape (`/api/v1/users/me/my-tasks-preferences`, `/api/v1/users/me/settings`) | web endpoints under `app/api/` | `MyTasksPreferences`, `UserSettings` structs | `CanonicalControlPointsTests` |
 | Keyboard shortcuts (bare-key scheme + input/modal guard) | `astrid-web/hooks/useKeyboardShortcuts.ts` (`KEYBOARD_SHORTCUTS`) | `Astrid Mac/Keyboard/KeyboardShortcuts.swift` (`KeyboardShortcuts`/`KeyboardShortcutHandler`) | `KeyboardShortcutsParityTests`, `KeyboardShortcutHandlerTests` |
-| The "Filtered" line under the header (list, project and My Tasks, in list and board view): which filters are on, and Clear, which keeps the sort (ADEV-1708). The header's filter and settings buttons look and read the same with filters on (ADEV-1165, ADEV-1556) | core `filteredLine` / `clearFilters` (`docs/CONTRACTS.md`, ADEV-1706; D76: the board follows the list's filters, minus completion) | `FilteredLineRule`, drawn by `FilteredLineBar` on iOS and Mac; a list clears through `ListService.clearFilters`, a project through `ProjectBoardRowsService.clearFilters`, My Tasks through `MyTasksPreferencesService.clearFilters`, and the Sort & Filters forms' Clear is the same | package `FilteredLineTests`, `FilteredLineRuleTests`, `FilteredLineUITests` |
+| The "Filtered" line under the header (list, project and My Tasks, in list and board view): which filters are on, and Clear, which keeps the sort (ADEV-1708). The header's filter and settings buttons look and read the same with filters on (ADEV-1165, ADEV-1556) | core `filteredLine` / `clearFilters` (`docs/CONTRACTS.md`, ADEV-1706; D76: the board follows the list's filters, minus completion) | `FilteredLineRule`, drawn by `FilteredLineBar` on iOS and Mac; Hide is `FilteredLineVisibility`, per list, project or My Tasks on this device, until a filter is added or changed, and a refresh shows the line for a moment (ADEV-1740); a list clears through `ListService.clearFilters`, a project through `ProjectBoardRowsService.clearFilters`, My Tasks through `MyTasksPreferencesService.clearFilters`, and the Sort & Filters forms' Clear is the same | package `FilteredLineTests`, `FilteredLineRuleTests`, `FilteredLineVisibilityTests`, `FilteredLineUITests` |
 
 **Cross-repo change order:** make the web API change first, deploy it, then update iOS
 to consume it. For breaking changes, add a new API/app version and keep the old one working.

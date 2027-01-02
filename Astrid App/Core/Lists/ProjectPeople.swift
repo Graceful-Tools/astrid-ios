@@ -83,8 +83,16 @@ enum ProjectPeople {
         /// Nobody has accepted these. The core answers them to managers only.
         let invitations: [Invitation]
         let canAdd: Bool
+        /// May the reader put an agent of their own in it (ADEV-1682)? Nil from an older core.
+        let canAddOwnAgent: Bool?
         let canLeave: Bool
         let cannotAddKey: String?
+
+        /// Somebody in the project, by address: what an agent is added by.
+        func userId(email: String?) -> String? {
+            guard let email, !email.isEmpty else { return nil }
+            return members.first { $0.user?.email == email }?.userId
+        }
 
         /// Project settings' people, as the roster a list's Membership tab draws: one group, with
         /// nothing about a list in it.
@@ -127,6 +135,8 @@ enum ProjectPeople {
         let stillOnLists: [ListName]
         let alsoRemovable: [ListName]
         let notRemovable: [ListName]
+        /// Their own agents, which leave the project with them (ADEV-1682).
+        var agents: [Affected]?
     }
 
     nonisolated struct Invitation: Decodable, Equatable, Identifiable {
@@ -242,11 +252,20 @@ enum ProjectPeople {
         if !departure.alsoRemovable.isEmpty {
             lines.append(("project_people.remove.not_removed", departure.notRemovable))
         }
-        return lines.filter { !$0.1.isEmpty }.map { text($0.0, listNames($0.1)) }.joined(separator: "\n")
+        return (lines.filter { !$0.1.isEmpty }.map { text($0.0, listNames($0.1)) } + agentsLeaving(departure))
+            .joined(separator: "\n")
     }
 
     static func leaveDetail(_ departure: Departure) -> String {
-        departure.stillOnLists.isEmpty ? "" : text("project_people.leave.still_on", listNames(departure.stillOnLists))
+        let stays = departure.stillOnLists
+        return ((stays.isEmpty ? [] : [text("project_people.leave.still_on", listNames(stays))]) + agentsLeaving(departure))
+            .joined(separator: "\n")
+    }
+
+    /// The agents that go with their owner, as a line, or nothing.
+    private static func agentsLeaving(_ departure: Departure) -> [String] {
+        guard let agents = departure.agents, !agents.isEmpty else { return [] }
+        return [text("project_people.remove.agents_leave", names(agents, shown: agents.count))]
     }
 
     private static func listNames(_ lists: [ListName]) -> String { lists.map(\.name).joined(separator: ", ") }
@@ -289,7 +308,8 @@ enum ProjectPeople {
         switch code {
         case "PROJECT_MEMBERS_FORBIDDEN": return "project_people.refused.forbidden"
         case "PROJECT_OWNER_FIXED": return "project_people.refused.owner_fixed"
-        case "AGENTS_JOIN_LISTS": return "project_people.refused.agent"
+        case "AGENT_NOT_YOURS": return "agents.personal.not_your_agent"
+        case "AGENTS_ARE_MEMBERS": return "project_people.refused.agent_role"
         case "PROJECT_MEMBERS_ON_GITHUB": return "project_people.refused.on_github"
         case "PROJECT_IS_GOALS_ONLY": return "project_people.refused.goals_only"
         case "MEMBER_VIA_PROJECT": return "project_people.here_through_project"

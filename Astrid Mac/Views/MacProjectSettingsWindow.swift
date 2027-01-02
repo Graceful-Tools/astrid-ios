@@ -1,6 +1,6 @@
 //  MacProjectSettingsWindow.swift
-//  Astrid for Mac — Project settings in tabs, Members then Admin (ADEV-1679), from a gear in the title
-//  bar where a list has its own. iPhone and iPad's is `ProjectSettingsSheet`; both draw the same tabs.
+//  Astrid for Mac — Project settings in tabs (ADEV-1679), from a gear in the title bar where a list has
+//  its own. iPhone and iPad's is `ProjectSettingsSheet`; both draw astrid-core's tabs (ADEV-1685).
 //
 //  The gear shows only while `project_members` is on (`ProjectSettings.showsMacGear`).
 
@@ -14,14 +14,16 @@ struct MacProjectSettingsWindow: View {
     /// Given by a test; otherwise the flag's answer.
     private let showsPeople: Bool?
     @Environment(\.dismiss) private var dismiss
-    @State private var tab: ProjectSettings.Tab
+    private let canEdit: Bool?
+    @State private var tab: String
     @ThemedPalette private var palette
 
-    init(project: Project, initialTab: ProjectSettings.Tab = .members, showsPeople: Bool? = nil,
-         onGone: @escaping () -> Void = {}) {
+    init(project: Project, initialTab: String = ListSettingsLayout.TabId.membership, showsPeople: Bool? = nil,
+         canEdit: Bool? = nil, onGone: @escaping () -> Void = {}) {
         self.project = project
         self.onGone = onGone
         self.showsPeople = showsPeople
+        self.canEdit = canEdit
         _tab = State(initialValue: initialTab)
     }
 
@@ -33,16 +35,21 @@ struct MacProjectSettingsWindow: View {
 
     /// Everything inside the window's frame.
     var content: some View {
-        MacSettingsTabs(
+        let showsPeople = showsPeople ?? ProjectPeople.isOffered
+        let tabs = ProjectSettings.tabs(showsPeople: showsPeople,
+                                        canEdit: canEdit ?? SettingsSubject.project(project).canEditSettings)
+        return MacSettingsTabs(
             systemImage: "folder",
             title: NSLocalizedString("project_mode.settings_title", comment: ""), subtitle: project.name,
-            tabs: ProjectSettings.tabs(showsPeople: showsPeople ?? ProjectPeople.isOffered).map {
-                ($0, NSLocalizedString($0.titleKey, comment: ""))
-            },
+            tabs: tabs.map { ($0.id, NSLocalizedString($0.titleKey ?? "", comment: "")) },
             selection: $tab, stripIdentifier: "projectSettings.tabs", onDone: { dismiss() }) {
-            switch tab {
-            case .members: ProjectMembersTab(project: project, onLeft: gone)
-            case .admin: ProjectAdminTab(project: project, onDeleted: gone)
+            if let shown = tabs.first(where: { $0.id == tab }) ?? tabs.first {
+                switch shown.id {
+                case ListSettingsLayout.TabId.admin:
+                    ProjectAdminTab(project: project, tab: showsPeople ? shown : nil, onDeleted: gone)
+                case ListSettingsLayout.TabId.projectAgents: ProjectAgentsTab(project: project, tab: shown)
+                default: ProjectMembersTab(project: project, showsDefaultList: tabs.count == 1, onLeft: gone)
+                }
             }
         }
     }

@@ -1,10 +1,11 @@
 //  FilteredLineBar.swift
-//  The thin line under a header that says which filters are on and takes them off (ADEV-1708):
+//  The thin line under a header that says which filters are on, and takes them or itself away:
 //
-//      Filtered: High priority, Assigned to me                    Clear
+//      Filtered: High priority, Assigned to me             Hide  Clear
 //
 //  One view for lists, projects and My Tasks, in list and board view, on iPhone, iPad and Mac. What
-//  it says and what Clear does is `FilteredLineRule`. Long words truncate; Clear never does.
+//  it says and what Clear does is `FilteredLineRule` (ADEV-1708); whether it is hidden,
+//  `FilteredLineVisibility` (ADEV-1740). Long words truncate; Hide and Clear never do.
 
 import AstridCore
 import SwiftUI
@@ -13,9 +14,11 @@ struct FilteredLineBar: View {
     let line: FilteredLine
     /// Opens Sort & Filters.
     let onOpen: () -> Void
+    let onHide: () -> Void
     let onClear: () -> Void
 
     @ThemedPalette private var palette
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: .zero) {
@@ -29,12 +32,22 @@ struct FilteredLineBar: View {
                 .foregroundStyle(palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, Theme.spacing12)
-                .padding(.trailing, line.clear == nil ? Theme.spacing12 : .zero)
                 .filteredLineTarget()
             }
             .accessibilityLabel(Text(verbatim: line.sentence))
             .accessibilityHint(NSLocalizedString("lists.sort_and_filters", comment: ""))
             .accessibilityIdentifier("filteredLine")
+
+            Button(action: onHide) {
+                hideLabel
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.leading, Theme.spacing12)
+                    .padding(.trailing, line.clear == nil ? Theme.spacing12 : .zero)
+                    .filteredLineTarget()
+            }
+            .layoutPriority(1)
+            .accessibilityLabel(NSLocalizedString("filtered.hide_sentence", comment: ""))
+            .accessibilityIdentifier("filteredLine.hide")
 
             if let clear = line.clear {
                 Button(action: onClear) {
@@ -55,6 +68,16 @@ struct FilteredLineBar: View {
         .background(palette.bgSecondary, in: RoundedRectangle(cornerRadius: Theme.radiusMedium))
         // The buttons reach past the bar, over the rows below it.
         .zIndex(1)
+    }
+
+    /// The word, or its symbol at the largest text sizes, where two words would push Clear off the edge.
+    @ViewBuilder
+    private var hideLabel: some View {
+        if textSize.isAccessibilitySize {
+            Image(systemName: "eye.slash")
+        } else {
+            Text(NSLocalizedString("filtered.hide", comment: "")).fixedSize()
+        }
     }
 }
 

@@ -34,6 +34,23 @@ enum UITestProjectPeople {
         return list
     }()
 
+    /// The project's second list, so an agent in the project can be seen on both (ADEV-1685).
+    static let secondList: TaskList = {
+        var list = TaskList(id: "ui-test-people-copy", name: "Copy")
+        list.ownerId = owner.id
+        list.owner = owner
+        list.projectId = projectId
+        return list
+    }()
+
+    /// The agent everybody shares, as the server would offer it.
+    static let sharedAgent: User = {
+        var agent = User(id: "ui-test-agent", email: "claude@example.com", name: "Claude Shared", image: nil)
+        agent.isAIAgent = true
+        agent.aiAgentType = "claude_agent"
+        return agent
+    }()
+
     /// Everybody in the project but its owner, as the server holds them during the run.
     private static var seats: [(user: User, role: String)] = {
         let cathy = User(id: "ui-test-cathy", email: "cathy@example.com", name: "Cathy Project", image: nil)
@@ -54,7 +71,8 @@ enum UITestProjectPeople {
 
     /// Somebody added to the project, as the server would answer.
     static func add(email: String, role: String, to session: CoreSession) {
-        seats.append((User(id: "ui-test-added", email: email, name: email, image: nil), role))
+        seats.append((email == sharedAgent.email ? sharedAgent
+            : User(id: "ui-test-added", email: email, name: email, image: nil), role))
         write(to: session)
     }
 
@@ -71,7 +89,7 @@ enum UITestProjectPeople {
     private static func write(to session: CoreSession) {
         var command = CoreCommand(kind: "seedCache")
         command.set("currentUser", me)
-        command.set("lists", [list])
+        command.set("lists", [list, secondList])
         command.set("projects", [project])
         struct Seeded: Decodable { let seeded: Bool }
         _ = try? session.runBlocking(command, as: Seeded.self)

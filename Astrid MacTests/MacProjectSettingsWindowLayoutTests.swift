@@ -41,11 +41,11 @@ final class MacProjectSettingsWindowLayoutTests: XCTestCase {
         let project = project()
         try await seed(project)
         let size = MacSettingsLayout.windowSize
-        for tab in [ProjectSettings.Tab.members, .admin] {
-            let window = MacProjectSettingsWindow(project: project, initialTab: tab, showsPeople: true)
+        for tab in [ListSettingsLayout.TabId.membership, ListSettingsLayout.TabId.admin, ListSettingsLayout.TabId.projectAgents] {
+            let window = MacProjectSettingsWindow(project: project, initialTab: tab, showsPeople: true, canEdit: true)
             let asked = NSHostingController(rootView: window.content).sizeThatFits(in: size).height
             XCTAssertLessThanOrEqual(asked, size.height, "\(tab) clips the title and Done")
-            try await attachPicture(of: window, size: size, name: "ADEV-1679-mac-\(tab.rawValue)")
+            try await attachPicture(of: window, size: size, name: "ADEV-1679-mac-\(tab)")
         }
         try await AppCore.shared.session.run(CoreCommand(kind: "clearCache"))
     }
