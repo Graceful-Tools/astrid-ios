@@ -4,6 +4,7 @@
 //  keeps what the core says to remember. A refresh shows a hidden line for a moment, as people refresh
 //  when they miss something the filters may be hiding. Hiding never takes a filter off.
 
+import AstridCore
 import Combine
 import Foundation
 import SwiftUI
@@ -55,13 +56,13 @@ final class FilteredLineVisibility: ObservableObject {
         return isPeeking || !answer.hidden
     }
 
-    /// Hide was tapped; `remember` is the line's own (`FilteredLine.HideLine`).
-    func hide(_ place: Place, remember: [String]) {
+    /// Hide was tapped; `line` is the one it was on.
+    func hide(_ place: Place, line: FilteredLine) {
         peekEnd?.cancel()
         withAnimation(ReducedMotion.standardSpring()) {
             objectWillChange.send()
             isPeeking = false
-            keep(remember, for: place)
+            keep(line.hide.remember, for: place)
         }
     }
 

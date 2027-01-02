@@ -27,7 +27,7 @@ struct MacFilteredLine: View {
             if visibility.shows(place),
                let line = FilteredLineRule.myTasks(preferences.preferences, lists: listService.lists) {
                 FilteredLineBar(line: line, onOpen: openMyTasksFilters,
-                                onHide: { visibility.hide(place, remember: line.hide.remember) }) {
+                                onHide: { visibility.hide(place, line: line) }) {
                     preferences.clearFilters()
                 }
                 .macFilteredLineMargins()
@@ -37,7 +37,7 @@ struct MacFilteredLine: View {
                   let line = FilteredLineRule.list(list, onBoard: onBoard, lists: listService.lists,
                                                    projects: projectService.projects) {
             FilteredLineBar(line: line, onOpen: openListSettings,
-                            onHide: { visibility.hide(.list(list), remember: line.hide.remember) }) {
+                            onHide: { visibility.hide(.list(list), line: line) }) {
                 AppActions.perform("Clear filters") {
                     _ = try await listService.clearFilters(listId: list.id, onBoard: onBoard)
                 }
@@ -66,7 +66,7 @@ struct MacProjectFilteredLine: View {
             if visibility.shows(place), let line = FilteredLineRule.project(
                 projectId, view: view, onBoard: onBoard, lists: listService.lists, projects: projectService.projects) {
                 FilteredLineBar(line: line, onOpen: { showing = true },
-                                onHide: { visibility.hide(place, remember: line.hide.remember) }) {
+                                onHide: { visibility.hide(place, line: line) }) {
                     _Concurrency.Task { await rows.clearFilters(projectId: projectId, onBoard: onBoard) }
                 }
                 .macFilteredLineMargins()

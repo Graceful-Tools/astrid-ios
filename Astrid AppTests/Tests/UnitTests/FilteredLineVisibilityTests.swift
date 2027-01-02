@@ -3,6 +3,7 @@
 //  for a moment after a refresh. Which filters count is the core's (ADEV-1754, package
 //  `FilteredLineTests`).
 
+import AstridCore
 import XCTest
 @testable import Astrid_App
 
@@ -35,7 +36,7 @@ final class FilteredLineVisibilityTests: XCTestCase {
     private func hide(_ place: Place, in visibility: FilteredLineVisibility) throws {
         let line = try XCTUnwrap(FilteredLineRule.list(place.view, onBoard: false, lists: [], projects: []))
         XCTAssertFalse(line.hide.remember.isEmpty)
-        visibility.hide(place, remember: line.hide.remember)
+        visibility.hide(place, line: line)
     }
 
     func test_adev1740_hideIsForOneListAndIsKept() throws {
@@ -91,7 +92,7 @@ final class FilteredLineVisibilityTests: XCTestCase {
                                            canAddRow: false, view: saved, fromCache: false)
         }
         func place() -> Place { .project("p", view: rows.savedView(projectId: "p", sortBy: nil), isLoaded: rows.isViewLoaded("p")) }
-        visibility().hide(place(), remember: ["filterPriority=3"])
+        try hide(.project("p", view: ProjectViewRule.savedView(saved, sortBy: nil), isLoaded: true), in: visibility())
         let visibility = visibility()
         _ = visibility.shows(place())
         await rows.load(projectId: "p")
@@ -111,7 +112,7 @@ final class FilteredLineVisibilityTests: XCTestCase {
     func test_adev1740_myTasksNoticesASecondPriority() throws {
         let visibility = visibility()
         let highest = MyTasksPreferences(filterPriority: [3])
-        visibility.hide(.myTasks(highest), remember: try XCTUnwrap(FilteredLineRule.myTasks(highest, lists: [])).hide.remember)
+        try hide(.myTasks(highest), in: visibility)
         XCTAssertFalse(visibility.shows(.myTasks(highest)))
         XCTAssertTrue(visibility.shows(.myTasks(MyTasksPreferences(filterPriority: [3, 2]))))
     }

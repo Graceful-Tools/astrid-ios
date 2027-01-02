@@ -172,7 +172,7 @@ struct ProjectTasksView: View {
            let line = FilteredLineRule.project(projectId, view: savedView, onBoard: onBoard,
                                                lists: listService.lists, projects: projectService.projects) {
             FilteredLineBar(line: line, onOpen: { showingSortFilters = true },
-                            onHide: { filteredLineVisibility.hide(place, remember: line.hide.remember) }) {
+                            onHide: { filteredLineVisibility.hide(place, line: line) }) {
                 _Concurrency.Task { await boardRows.clearFilters(projectId: projectId, onBoard: onBoard) }
             }
             .underSurfaceHeader()
