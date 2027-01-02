@@ -118,11 +118,12 @@ final class BoardColumnsEditorTests: XCTestCase {
     }
 
     func testBothTabsDrawTheEditor_ADEV540() throws {
-        let ios = try RepositoryLocator.source(at: "Astrid App/Views/Lists/ListProjectAgentsTab.swift")
-        XCTAssertTrue(ios.contains("case \"boardColumns\""))
-        XCTAssertTrue(ios.contains("BoardColumnsEditor("))
-        let mac = try RepositoryLocator.source(at: "Astrid Mac/Views/MacListSettingsWindow.swift")
-        XCTAssertTrue(mac.contains("case \"boardColumns\""))
-        XCTAssertTrue(mac.contains("BoardColumnsEditor("))
+        // One page for both since ADEV-1685.
+        let page = try RepositoryLocator.source(at: "Astrid App/Core/Platform/ProjectAgentsPage.swift")
+        XCTAssertTrue(page.contains("case \"boardColumns\""))
+        XCTAssertTrue(page.contains("BoardColumnsEditor("))
+        for tab in ["Astrid App/Views/Lists/ListProjectAgentsTab.swift", "Astrid Mac/Views/MacListSettingsWindow.swift"] {
+            XCTAssertTrue(try RepositoryLocator.source(at: tab).contains("ProjectAgentsPage("), tab)
+        }
     }
 }

@@ -15,6 +15,8 @@ import SwiftUI
 /// the server lets edit them, the project's goals and guardrails (ADEV-183), PUT as a whole.
 struct EditProjectSheet: View {
     let project: Project
+    /// Project settings has the goals on a tab of their own (ADEV-1685).
+    private let showsGoals: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var description: String
@@ -28,8 +30,9 @@ struct EditProjectSheet: View {
     @State private var goalsSaveFailed = false
     @State private var saving = false
 
-    init(project: Project) {
+    init(project: Project, showsGoals: Bool = true) {
         self.project = project
+        self.showsGoals = showsGoals
         _name = State(initialValue: project.name)
         _description = State(initialValue: project.description ?? "")
         _color = State(initialValue: project.color ?? "")
@@ -137,6 +140,7 @@ struct EditProjectSheet: View {
     private var goalsChanged: Bool { goalsDraft != nil && goalsDraft != goalsLoaded }
 
     private func loadGoals() async {
+        guard showsGoals else { return }
         await goalsService.load(projectId: project.id)
         guard goalsDraft == nil, let goals = goalsService.goals(projectId: project.id), goals.canEdit else { return }
         let draft = ProjectGoalsDraft(goals)

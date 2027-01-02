@@ -87,12 +87,9 @@ enum ProjectSources {
     /// What a section's editor offers. Connected services carries core's operations
     /// (`connect`, `test`, `remove`). Core's `ideas` row names none, and web's "How ideas are
     /// judged" connects and removes, so that is what it offers wherever core offers the section.
-    static func operations(for list: TaskList, section: String) -> [String] {
-        let canEdit = ListPermissions.canEditSettings(list, userId: AuthManager.shared.userId)
-        let tab = ListSettingsLayout.tabs(for: list, canEditSettings: canEdit)
-            .first { $0.id == ListSettingsLayout.TabId.projectAgents }
-        guard let offered = tab?.sections.first(where: { $0.id == section }) else { return [] }
-        let operations = offered.rows.first { $0.id == section }?.operations ?? []
+    static func operations(in tab: ListSettingsLayout.Tab, section: String) -> [String] {
+        guard tab.has(section) else { return [] }
+        let operations = tab.operations(section)
         return section == "ideas" && operations.isEmpty ? ["connect", "remove"] : operations
     }
 

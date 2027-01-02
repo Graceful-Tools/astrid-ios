@@ -38,6 +38,7 @@ protocol CustomAgentsServicing: AnyObject {
     func registerCustomAgent(name: String, listIds: [String]?) async throws -> CustomAgentRegistrationResult
     func registerOwnAgent(kind: String) async throws -> CustomAgentRegistrationResult
     func setCustomAgentWorkFrom(id: String, listId: String, workFrom: String) async throws
+    func setCustomAgentProjectWorkFrom(id: String, projectId: String, workFrom: String) async throws
     func updateCustomAgent(id: String, image: String?) async throws -> CustomAgentUpdateResponse
     func deleteCustomAgent(id: String) async throws
     func createCopilotCloudAgentToken() async throws -> MCPUserTokenResponse
@@ -466,6 +467,9 @@ final class CustomAgentsModel: ObservableObject {
     /// Puts one of the person's agents on a list, or takes it off.
     typealias MembershipChange = @MainActor (_ listId: String, _ agent: CustomAgent, _ seated: Bool) async throws -> Void
     private let changeMembership: MembershipChange
+    /// The same for a project. The project's people say a refusal themselves, so this only says whether.
+    typealias ProjectChange = @MainActor (_ projectId: String, _ agent: CustomAgent, _ seated: Bool) async -> Bool
+    private let changeProject: ProjectChange
     /// The server has said which agents there are.
     private var knowsAgents = false
 
@@ -476,9 +480,16 @@ final class CustomAgentsModel: ObservableObject {
              } else {
                  try await ListMembershipActions.removeMember(listId: listId, userId: agent.id)
              }
+         },
+         changeProject: @escaping ProjectChange = { projectId, agent, seated in
+             let people = ProjectPeopleService.shared
+             return seated
+                 ? await people.add(email: agent.email, role: "member", to: projectId, from: nil)
+                 : await people.removeFromProject(userId: agent.id, alsoFromLists: false, in: projectId, from: nil)
          }) {
         self.service = service
         self.changeMembership = changeMembership
+        self.changeProject = changeProject
     }
 
     // MARK: Your own agent (ADEV-1382)
@@ -531,26 +542,62 @@ final class CustomAgentsModel: ObservableObject {
         return own(kind: kind)
     }
 
-    /// Who may give the agent work on one list: shown at once, put back when the server refuses.
-    func setWorkFrom(_ choice: String, for agentId: String, on listId: String) async {
-        guard let seat = agents.first(where: { $0.id == agentId })?.lists?.first(where: { $0.id == listId }),
+    /// Where an agent's seats are kept: its lists, or its projects (ADEV-1685).
+    private func seats(_ scope: ListSettingsLayout.SettingsFor) -> WritableKeyPath<CustomAgent, [CustomAgent.Seat]?> {
+        scope == .project ? \.projects : \.lists
+    }
+
+    /// Who may give the agent work on one list, or in one project: shown at once, put back when the
+    /// server refuses.
+    func setWorkFrom(_ choice: String, for agentId: String, on placeId: String,
+                     scope: ListSettingsLayout.SettingsFor = .list) async {
+        guard let seat = agents.first(where: { $0.id == agentId })?[keyPath: seats(scope)]?.first(where: { $0.id == placeId }),
               seat.workFrom != choice else { return }
         errorMessage = nil
-        changingSeat = agentId + listId
+        changingSeat = agentId + placeId
         defer { changingSeat = nil }
-        showWorkFrom(choice, for: agentId, on: listId)
+        showWorkFrom(choice, for: agentId, on: placeId, scope: scope)
         do {
-            try await service.setCustomAgentWorkFrom(id: agentId, listId: listId, workFrom: choice)
+            switch scope {
+            case .list: try await service.setCustomAgentWorkFrom(id: agentId, listId: placeId, workFrom: choice)
+            case .project: try await service.setCustomAgentProjectWorkFrom(id: agentId, projectId: placeId, workFrom: choice)
+            }
         } catch {
-            showWorkFrom(seat.workFrom, for: agentId, on: listId)
+            showWorkFrom(seat.workFrom, for: agentId, on: placeId, scope: scope)
             errorMessage = AgentHubErrors.message(error)
         }
     }
 
-    private func showWorkFrom(_ choice: String?, for agentId: String, on listId: String) {
+    private func showWorkFrom(_ choice: String?, for agentId: String, on placeId: String,
+                              scope: ListSettingsLayout.SettingsFor) {
         guard let index = agents.firstIndex(where: { $0.id == agentId }),
-              let seat = agents[index].lists?.firstIndex(where: { $0.id == listId }) else { return }
-        agents[index].lists?[seat].workFrom = choice
+              let seat = agents[index][keyPath: seats(scope)]?.firstIndex(where: { $0.id == placeId }) else { return }
+        agents[index][keyPath: seats(scope)]?[seat].workFrom = choice
+    }
+
+    /// Put your own agent in what these settings are for, or take it out.
+    func setSeat(_ agent: CustomAgent, in subject: SettingsSubject, seated: Bool) async -> Bool {
+        switch subject {
+        case .list(let list): return await setSeat(agent, on: list, seated: seated)
+        case .project(let project):
+            errorMessage = nil
+            changingSeat = agent.id + project.id
+            defer { changingSeat = nil }
+            guard await changeProject(project.id, agent, seated) else { return false }
+            await showSeat(agent, in: CustomAgent.Seat(id: project.id, name: project.name), scope: .project, seated: seated)
+            return true
+        }
+    }
+
+    /// The change as made, then the server's word on where the agent is, when it can be had.
+    private func showSeat(_ agent: CustomAgent, in place: CustomAgent.Seat, scope: ListSettingsLayout.SettingsFor,
+                          seated: Bool) async {
+        if let index = agents.firstIndex(where: { $0.id == agent.id }) {
+            var now = (agents[index][keyPath: seats(scope)] ?? []).filter { $0.id != place.id }
+            if seated { now.append(place) }
+            agents[index][keyPath: seats(scope)] = now
+        }
+        agents = (try? await service.getCustomAgents()) ?? agents
     }
 
     /// Put your own agent on a list you can edit (`ListPermissions.canAddOwnAgent`), or take it off.
@@ -565,12 +612,7 @@ final class CustomAgentsModel: ObservableObject {
             errorMessage = AgentHubErrors.message(error)
             return false
         }
-        if let index = agents.firstIndex(where: { $0.id == agent.id }) {
-            var seats = (agents[index].lists ?? []).filter { $0.id != list.id }
-            if seated { seats.append(CustomAgent.Seat(id: list.id, name: list.name)) }
-            agents[index].lists = seats
-        }
-        agents = (try? await service.getCustomAgents()) ?? agents
+        await showSeat(agent, in: CustomAgent.Seat(id: list.id, name: list.name), scope: .list, seated: seated)
         return true
     }
 
