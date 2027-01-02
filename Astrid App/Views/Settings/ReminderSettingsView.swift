@@ -139,9 +139,8 @@ struct ReminderSettingsView: View {
     }
 
     private func requestNotificationPermission() async {
-        let center = UNUserNotificationCenter.current()
         do {
-            let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+            let granted = try await NotificationManager.shared.requestPermission()
             settings.pushEnabled = granted
             await checkNotificationPermission()
             await settings.save()

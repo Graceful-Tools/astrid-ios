@@ -21,7 +21,7 @@ final class MyTasksSortFiltersTests: XCTestCase {
         XCTAssertFalse(aLists.isEmpty)
         // A list on no board has no columns to hide; My Tasks holds tasks from every board.
         let shared = aLists.map(\.field).filter { $0 != .filterAssignee && $0 != .filterHiddenStatuses }
-        XCTAssertEqual(rows().map(\.field).filter { $0 != .filterHiddenStatuses }, shared)
+        XCTAssertEqual(rows().map(\.field).filter { $0 != .filterHiddenStatuses && $0 != .includeAssigned }, shared)
         XCTAssertTrue(rows().contains { $0.field == .filterHiddenStatuses })
     }
 
@@ -70,6 +70,73 @@ final class MyTasksSortFiltersTests: XCTestCase {
                                           filterRepeating: "all", filterInLists: "dont_filter")
         XCTAssertFalse(ListViewFilters.hidesTasks(defaults))
         XCTAssertNil(ListRowsModel.Query(listId: ListRowsModel.myTasksId, myTasks: defaults).withoutFilters)
+    }
+
+    // MARK: - Assigned to me by others (ADEV-1744)
+
+    /// Its row is under the date filter, in the app's languages, with the saved choice picked. A list
+    /// and a project have none.
+    func testADEV1744_myTasksOffersWhatOthersAssigned() throws {
+        func picked(_ prefs: MyTasksPreferences) throws -> String {
+            let row = try XCTUnwrap(rows(prefs).first { $0.field == .includeAssigned })
+            XCTAssertNotEqual(row.title, row.titleKey, "not in Localizable.strings")
+            guard case .single(let choices, _, let selected) = row.control else { XCTFail("not a picker"); return "" }
+            XCTAssertEqual(choices.map(\.value), ["none", "recent", "all"])
+            for choice in choices { XCTAssertNotEqual(choice.label, choice.titleKey, "not in Localizable.strings") }
+            return selected
+        }
+        XCTAssertEqual(try picked(.init()), "none")
+        XCTAssertEqual(try picked(.init(includeAssigned: "recent")), "recent")
+        let fields = rows().map(\.field)
+        XCTAssertEqual(fields.firstIndex(of: .includeAssigned), fields.firstIndex(of: .filterDueDate).map { $0 + 1 })
+        let aLists = ListSortFilterChoices.listRows(list("work", "Work"), lists: [], projects: [], people: [], policyStated: false)
+        XCTAssertFalse(aLists.contains { $0.field == .includeAssigned })
+    }
+
+    /// Set to Today and "recent", My Tasks shows the undated task an agent just handed back, and not
+    /// the one you made yourself.
+    func testADEV1744_todayStillShowsWhatAnAgentHandedBack() throws {
+        func mine(_ id: String, assignedBy: String, at: Date = Date()) -> Task {
+            var task = Task(id: id, title: id)
+            task.creatorId = "me"
+            task.assigneeId = "me"
+            task.assignedBy = User(id: assignedBy, email: "\(assignedBy)@example.com", name: assignedBy, image: nil)
+            task.assignedAt = at
+            return task
+        }
+        let tasks = [mine("handedBack", assignedBy: "agent"), mine("own", assignedBy: "me"),
+                     mine("lastWeek", assignedBy: "agent", at: Date().addingTimeInterval(-7 * 86_400))]
+        func shown(_ include: String?) throws -> Set<String> {
+            Set(try CoreRowsFixture.myTasks(tasks, userId: "me", preferences: .init(filterDueDate: "today", includeAssigned: include)))
+        }
+        XCTAssertEqual(try shown(nil), [])
+        XCTAssertEqual(try shown("recent"), ["handedBack"])
+        XCTAssertEqual(try shown("all"), ["handedBack", "lastWeek"])
+    }
+
+    /// It adds tasks, so it is no filter: nothing says "Filtered", a hidden line stays hidden, and
+    /// Clear leaves it.
+    func testADEV1744_itIsNotAFilter() throws {
+        let on = MyTasksPreferences(includeAssigned: "recent")
+        XCTAssertFalse(ListViewFilters.hidesTasks(on))
+        XCTAssertNil(FilteredLineRule.myTasks(on, lists: []))
+        XCTAssertEqual(FilteredLineVisibility.Place.myTasks(on), .myTasks(.init()))
+        let today = MyTasksPreferences(filterDueDate: "today", includeAssigned: "recent")
+        let clear = try XCTUnwrap(FilteredLineRule.myTasks(today, lists: [])?.clear)
+        XCTAssertEqual(today.applying(clear.action.patch).includeAssigned, "recent")
+    }
+
+    /// Read and written under the server's name, and left out of a write when never set.
+    func testADEV1744_itIsSavedWithTheOtherPreferences() throws {
+        let picked = MyTasksPreferences(filterDueDate: "today").applying([.includeAssigned: "all"])
+        XCTAssertEqual(picked, MyTasksPreferences(filterDueDate: "today", includeAssigned: "all"))
+        func json(_ prefs: MyTasksPreferences) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as? [String: Any])
+        }
+        XCTAssertEqual(try json(picked)["includeAssigned"] as? String, "all")
+        XCTAssertNil(try json(.init())["includeAssigned"])
+        let read = try JSONDecoder().decode(MyTasksPreferences.self, from: Data(#"{"includeAssigned":"recent"}"#.utf8))
+        XCTAssertEqual(read.includeAssigned, "recent")
     }
 
     /// The names the server and the core read.

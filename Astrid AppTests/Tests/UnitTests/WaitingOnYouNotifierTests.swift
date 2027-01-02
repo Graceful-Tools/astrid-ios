@@ -152,6 +152,35 @@ final class WaitingOnYouNotifierTests: XCTestCase {
         XCTAssertFalse(isRead([chatRow("m1", in: "c2", read: true)]), "another chat")
     }
 
+    // MARK: - ADEV-1745: the server's push for the same question
+
+    func testADEV1745_whereThePushArrivesNothingIsPostedAndTheQuestionStillCounts() {
+        let plan = WaitingOnYouNotifier.plan(tasks: [task("a")], viewerId: "me", seen: [], pushed: true)
+        XCTAssertTrue(plan.notify.isEmpty)
+        XCTAssertEqual(plan.seen.count, 1, "so it is not posted later, when pushes stop")
+    }
+
+    func testADEV1745_anAnsweredQuestionComesDown() {
+        let seen = WaitingOnYouNotifier.plan(tasks: [task("a"), task("b"), task("c")], viewerId: "me", seen: nil).seen
+        let later = task("b", at: handedBackAt.addingTimeInterval(3600))
+        let plan = WaitingOnYouNotifier.plan(tasks: [task("a", reason: nil), later], viewerId: "me", seen: seen)
+        XCTAssertEqual(plan.answered, ["a"], "b asks again, and c is only missing from this read")
+
+        XCTAssertTrue(WaitingOnYouNotifier.isAbout(["a"], userInfo: ["action": "waiting_on_you", "taskId": "a"]))
+        XCTAssertFalse(WaitingOnYouNotifier.isAbout(["a"], userInfo: ["type": "task_reminder", "taskId": "a"]))
+    }
+
+    func testADEV1745_aPushReadElsewhereComesDown() {
+        func isRead(_ rows: [InboxNotification]) -> Bool {
+            WaitingOnYouNotifier.isRead(userInfo: ["action": "waiting_on_you", "taskId": "a"],
+                                        deliveredAt: handedBackAt.addingTimeInterval(20),
+                                        in: NotificationInbox(notifications: rows))
+        }
+        XCTAssertTrue(isRead([row(read: true)]))
+        XCTAssertFalse(isRead([row(read: false)]))
+        XCTAssertFalse(isRead([row(read: true, minutesAfter: -60)]), "an older question's row")
+    }
+
     func testADEV1698_theOSReportsItsDismissal() {
         let item = WaitingOnYouNotifier.waiting(in: [task("a")], viewerId: "me")[0]
         XCTAssertEqual(WaitingOnYouNotifier.content(for: item).categoryIdentifier,

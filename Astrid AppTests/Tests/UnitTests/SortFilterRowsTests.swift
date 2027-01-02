@@ -193,7 +193,7 @@ final class SortFilterRowsTests: XCTestCase {
         "virtualListType":"x","sortBy":"auto","manualSortOrder":[],"showSubtasks":true,"supports":{},
         "backend":"x","followsDefaultView":true,"filterCompletion":"all","filterDueDate":"all",
         "filterAssignee":"all","filterAssignedBy":"all","filterRepeating":"all","filterPriority":"all",
-        "filterInLists":"x","filterHiddenStatuses":"x","projectId":"p","listType":"regular","statusRole":"x",
+        "filterInLists":"x","filterHiddenStatuses":"x","includeAssigned":"all","projectId":"p","listType":"regular","statusRole":"x",
         "statusOrder":1,"statusDescription":"x","statusCompleted":true,
         "recentlyCompletedWindow":{"kind":"since-weekday","weekday":1},"boardStates":[]
         """#)

@@ -1,7 +1,8 @@
 //  MyTasksView.swift
 //  My Tasks' sort and filters in a list's shape (ADEV-1556), so its Sort & Filters sheet draws the
 //  rows a list's does (`ListSortFilterChoices`), on iPhone, iPad and Mac. The rows are the core's
-//  answer for its My Tasks list: every filter a list has but Who, which is what My Tasks is.
+//  answer for its My Tasks list: every filter a list has but Who, which is what My Tasks is, and
+//  "Assigned to me by others" (ADEV-1744).
 
 import Foundation
 
@@ -19,6 +20,7 @@ extension MyTasksPreferences {
         view.filterHiddenStatuses = filterHiddenStatuses
         view.filterRepeating = filterRepeating
         view.filterInLists = filterInLists
+        view.includeAssigned = includeAssigned
         return view
     }
 
@@ -38,6 +40,7 @@ extension MyTasksPreferences {
             case .filterHiddenStatuses: prefs.filterHiddenStatuses = value
             case .filterRepeating: prefs.filterRepeating = value
             case .filterInLists: prefs.filterInLists = value
+            case .includeAssigned: prefs.includeAssigned = value
             default: break
             }
         }

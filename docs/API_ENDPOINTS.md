@@ -96,5 +96,6 @@ The app's client no longer reads it: a public list's tasks come from astrid-core
 
 - `/api/v1/users/me`
 - `/api/v1/users/me/ai-preferences`
+- `/api/v1/users/me/apns-tokens`
 - `/api/v1/users/me/settings`
 - `/api/v1/users/{id}/profile`
