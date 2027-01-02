@@ -26,11 +26,11 @@ final class MacProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(members.waitForExistence(timeout: 10), "list settings has no Members tab")
         members.click()
 
-        let cathy = text(settings, "Cathy Project")
+        let cathy = person(settings, "Cathy Project")
         let shown = cathy.waitForExistence(timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-people-groups"))
         XCTAssertTrue(shown, "nobody from the project")
-        XCTAssertTrue(text(settings, "Sam Guest").exists, "nobody from the list")
+        XCTAssertTrue(person(settings, "Sam Guest").exists, "nobody from the list")
 
         let email = settings.textFields.firstMatch
         XCTAssertTrue(email.waitForExistence(timeout: 5), "there is nowhere to invite")
@@ -43,7 +43,7 @@ final class MacProjectPeopleUITests: XCTestCase {
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-people-add"))
         settings.buttons["Invite"].firstMatch.click()
 
-        let joined = text(settings, "new@example.com").waitForExistence(timeout: 15)
+        let joined = person(settings, "new@example.com").waitForExistence(timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-people-added"))
         XCTAssertTrue(joined, "the person added to the project is not in its group")
     }
@@ -63,10 +63,10 @@ final class MacProjectPeopleUITests: XCTestCase {
         let settings = app.popovers.firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "the gear opened nothing")
 
-        let opened = text(settings, "Cathy Project").waitForExistence(timeout: 15)
+        let opened = person(settings, "Cathy Project").waitForExistence(timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-members"))
         XCTAssertTrue(opened, "it does not open on Members")
-        XCTAssertFalse(text(settings, "Sam Guest").exists, "somebody on one list only is not in the project")
+        XCTAssertFalse(person(settings, "Sam Guest").exists, "somebody on one list only is not in the project")
         XCTAssertFalse(text(settings, "From Launch").exists, "one group needs no heading")
 
         let email = settings.textFields.firstMatch
@@ -103,7 +103,7 @@ final class MacProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "removing did not ask first")
         confirm.click()
         XCTAssertTrue(actions.waitForNonExistence(timeout: 15), "the person is still in the project")
-        XCTAssertTrue(text(settings, "Cathy Project").exists)
+        XCTAssertTrue(person(settings, "Cathy Project").exists)
 
         let adminTab = settings.descendants(matching: .any).matching(identifier: "projectSettings.tabs").firstMatch
             .descendants(matching: .any)
@@ -135,6 +135,13 @@ final class MacProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(found, "the project is not found by name")
         box.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(element(app, "projectView.settings").waitForExistence(timeout: 15), "the project did not open")
+    }
+
+    /// Somebody's row. It is a button that opens their profile, read out as "CP, Cathy Project,
+    /// cathy@example.com", so the name is part of its label and not a text of its own (ADEV-1621).
+    @MainActor
+    private func person(_ scope: XCUIElement, _ nameOrEmail: String) -> XCUIElement {
+        scope.buttons.matching(NSPredicate(format: "label CONTAINS %@", nameOrEmail)).firstMatch
     }
 
     @MainActor
