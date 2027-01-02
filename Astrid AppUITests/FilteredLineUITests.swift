@@ -113,7 +113,10 @@ final class FilteredLineUITests: XCTestCase {
         app.buttons["taskList.viewModeRotator"].firstMatch.tap()
 
         XCTAssertTrue(text("Urgent web task").waitForExistence(timeout: 5))
-        app.swipeDown()
+        // A slow, held pull: a quick swipe lets go before the page has moved far enough to refresh.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertTrue(line.waitForExistence(timeout: 15), "a pull did not show the line")
         attach("shown after a pull")
         XCTAssertTrue(line.waitForNonExistence(timeout: 20), "the line stayed after the pull")
