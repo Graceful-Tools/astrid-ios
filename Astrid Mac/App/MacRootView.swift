@@ -278,8 +278,7 @@ struct MacRootView: View {
     // MARK: - Projects (AITD-674, web AWTD-1660)
 
     private var projectsOffered: Bool {
-        // The shared answer, as ⌘K and project settings ask it. `capabilities` and `featureFlags`
-        // are observed above, so the sidebar still redraws when either changes.
+        // As ⌘K and project settings ask it; both stores it reads are observed above.
         ListProjectControl.isOffered
     }
 
