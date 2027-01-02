@@ -4,6 +4,7 @@
 //  brings it back. A refresh shows a hidden line for a moment, as people refresh when they miss
 //  something the filters may be hiding. Hiding never takes a filter off.
 
+import Combine
 import Foundation
 import SwiftUI
 
@@ -29,7 +30,7 @@ final class FilteredLineVisibility: ObservableObject {
     }
 
     /// Long enough to read the line and tap Clear.
-    static let peekDuration: Duration = .seconds(8)
+    nonisolated static let peekDuration: Duration = .seconds(8)
     private static let storageKey = "filteredLine.hidden"
 
     /// The filters each hidden line was showing.

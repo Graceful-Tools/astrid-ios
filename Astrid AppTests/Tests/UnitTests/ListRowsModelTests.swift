@@ -97,6 +97,33 @@ final class ListRowsModelTests: XCTestCase {
         XCTAssertEqual(try CoreRowsFixture.answer([], query: query).ids, ["t2", "t1"])
     }
 
+    /// ADEV-1749: "Assigned by: Not me" shows a task you made and an agent handed back, in a list, a
+    /// saved filter and a public list whose tasks travel with the question. One you gave yourself stays
+    /// out, and so does one cached before its assigner was asked for, until it syncs.
+    func testADEV1749_notMeShowsWhatAnAgentHandedBack() throws {
+        func mine(_ id: String, assignedBy: String?) -> Task {
+            var t = task(id, listIds: ["l1"])
+            t.creatorId = "me"
+            t.assigneeId = "me"
+            t.assignedBy = assignedBy.map { User(id: $0, email: "\($0)@example.com", name: $0, image: nil) }
+            t.assignedAt = assignedBy.map { _ in Date() }
+            return t
+        }
+        let tasks = [mine("handedBack", assignedBy: "agent"), mine("mine", assignedBy: "me"), mine("oldCache", assignedBy: nil)]
+        func filtered(_ id: String) -> TaskList {
+            list(id).applying([.filterAssignee: "current_user", .filterAssignedBy: "not_current_user"])
+        }
+        let notMe = filtered("l1")
+        XCTAssertEqual(try CoreRowsFixture.rows(tasks, list: notMe, currentUserId: "me"), ["handedBack"])
+
+        var saved = filtered("saved")
+        saved.isVirtual = true
+        XCTAssertEqual(try CoreRowsFixture.rows(tasks, list: saved, currentUserId: "me"), ["handedBack"])
+
+        let carried = ListRowsModel.Query(listId: "l1", list: notMe, tasks: tasks, currentUserId: "me")
+        XCTAssertEqual(try CoreRowsFixture.answer([], query: carried).ids, ["handedBack"])
+    }
+
     // MARK: - Search splices like the list (iOS)
 
     func testAITD460_searchResultsCarryTheirSubtasksOnIOS() async throws {
