@@ -487,8 +487,8 @@
 "filtered.assignee.person" = "%1$@が担当";
 "filtered.clear" = "クリア";
 "filtered.clear_sentence" = "フィルターをクリア";
-"filtered.hide" = "隠す";
-"filtered.hide_sentence" = "フィルターの行を隠す";
+"filtered.hide" = "非表示";
+"filtered.hide_sentence" = "フィルターの行を非表示";
 "filtered.completion.all" = "未完了 + すべての完了済み";
 "filtered.due.this_month" = "今月が期限";
 "filtered.due.this_week" = "今週が期限";

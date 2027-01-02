@@ -166,12 +166,13 @@ struct ProjectTasksView: View {
     @ViewBuilder
     private var filteredLine: some View {
         let onBoard = viewSegment == .board
-        let place = FilteredLineVisibility.Place.project(projectId, view: savedView)
+        let place = FilteredLineVisibility.Place.project(projectId, view: savedView,
+                                                         isLoaded: boardRows.isViewLoaded(projectId))
         if filteredLineVisibility.shows(place),
            let line = FilteredLineRule.project(projectId, view: savedView, onBoard: onBoard,
                                                lists: listService.lists, projects: projectService.projects) {
             FilteredLineBar(line: line, onOpen: { showingSortFilters = true },
-                            onHide: { filteredLineVisibility.hide(place) }) {
+                            onHide: { filteredLineVisibility.hide(place, line: line) }) {
                 _Concurrency.Task { await boardRows.clearFilters(projectId: projectId, onBoard: onBoard) }
             }
             .underSurfaceHeader()
