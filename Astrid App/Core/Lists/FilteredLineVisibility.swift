@@ -1,8 +1,8 @@
 //  FilteredLineVisibility.swift
 //  Whether the "Filtered" line is drawn (ADEV-1740). Hide puts it away for one list, project or My
-//  Tasks on this device, for the filters it was showing: a filter added or changed since, by anybody,
-//  brings it back. A refresh shows a hidden line for a moment, as people refresh when they miss
-//  something the filters may be hiding. Hiding never takes a filter off.
+//  Tasks on this device. Whether it stays away is astrid-core's `filteredLineHidden` (ADEV-1754); this
+//  keeps what the core says to remember. A refresh shows a hidden line for a moment, as people refresh
+//  when they miss something the filters may be hiding. Hiding never takes a filter off.
 
 import Combine
 import Foundation
@@ -13,19 +13,18 @@ final class FilteredLineVisibility: ObservableObject {
     static let shared = FilteredLineVisibility()
 
     /// One view that has the line, and the filters it has on.
-    struct Place: Equatable {
+    struct Place {
         let key: String
-        let filters: Set<String>
+        let view: TaskList
+        /// False until the filters are read: none yet would look like all of them taken off.
+        var isLoaded = true
 
-        static func list(_ list: TaskList) -> Place { Place(key: "list:\(list.id)", filters: list.filtersOn) }
-        static func project(_ projectId: String, view: TaskList) -> Place {
-            Place(key: "project:\(projectId)", filters: view.filtersOn)
+        static func list(_ list: TaskList) -> Place { Place(key: "list:\(list.id)", view: list) }
+        static func project(_ projectId: String, view: TaskList, isLoaded: Bool) -> Place {
+            Place(key: "project:\(projectId)", view: view, isLoaded: isLoaded)
         }
         static func myTasks(_ preferences: MyTasksPreferences) -> Place {
-            var filters = preferences.asList.filtersOn
-            // `asList` holds the first priority only.
-            for priority in preferences.filterPriority ?? [] { filters.insert("filterPriority=\(priority)") }
-            return Place(key: "myTasks", filters: filters)
+            Place(key: "myTasks", view: FilteredLineRule.view(of: preferences))
         }
     }
 
@@ -33,8 +32,9 @@ final class FilteredLineVisibility: ObservableObject {
     nonisolated static let peekDuration: Duration = .seconds(8)
     private static let storageKey = "filteredLine.hidden"
 
-    /// The filters each hidden line was showing.
-    @Published private var hidden: [String: [String]]
+    /// What the core said to remember of each hidden line. Not published, because `shows` prunes it as
+    /// views draw, which changes no answer; `hide` says so itself.
+    private var hidden: [String: [String]]
     @Published private(set) var isPeeking = false
 
     private let defaults: UserDefaults
@@ -47,17 +47,22 @@ final class FilteredLineVisibility: ObservableObject {
         hidden = defaults.dictionary(forKey: Self.storageKey) as? [String: [String]] ?? [:]
     }
 
+    /// Ask it whenever the place is drawn, line or no line: it forgets the filters taken off since.
     func shows(_ place: Place) -> Bool {
-        isPeeking || !isHidden(place)
+        guard let kept = hidden[place.key], place.isLoaded,
+              let answer = FilteredLineRule.hidden(place.view, remembered: kept) else { return true }
+        if answer.remember != kept { keep(answer.remember, for: place) }
+        return isPeeking || !answer.hidden
     }
 
-    func hide(_ place: Place) {
+    /// Hide was tapped; `remember` is the line's own (`FilteredLine.HideLine`).
+    func hide(_ place: Place, remember: [String]) {
         peekEnd?.cancel()
         withAnimation(ReducedMotion.standardSpring()) {
+            objectWillChange.send()
             isPeeking = false
-            hidden[place.key] = place.filters.sorted()
+            keep(remember, for: place)
         }
-        defaults.set(hidden, forKey: Self.storageKey)
     }
 
     /// A refresh ended: every hidden line shows for a moment.
@@ -72,19 +77,8 @@ final class FilteredLineVisibility: ObservableObject {
         }
     }
 
-    /// Fewer filters than were hidden is nothing new to say.
-    private func isHidden(_ place: Place) -> Bool {
-        hidden[place.key].map { place.filters.isSubset(of: $0) } ?? false
-    }
-}
-
-private extension TaskList {
-    /// Each filter that is on, as "field=value".
-    var filtersOn: Set<String> {
-        var on = Set(otherFilters.map { "\($0.key)=\($0.value)" })
-        for field in SortFilterField.onAList where field != .sortBy {
-            if let value = self[field], !value.isEmpty, value != field.off { on.insert("\(field.rawValue)=\(value)") }
-        }
-        return on
+    private func keep(_ remember: [String], for place: Place) {
+        hidden[place.key] = remember.isEmpty ? nil : remember
+        defaults.set(hidden, forKey: Self.storageKey)
     }
 }

@@ -162,6 +162,10 @@ final class ProjectBoardRowsService: ObservableObject {
         ProjectViewRule.savedView(views[projectId], sortBy: sortBy)
     }
 
+    /// Whether the server's view of `projectId` has come: until then `savedView` has no filter it does
+    /// not know of yet (ADEV-1754).
+    func isViewLoaded(_ projectId: String) -> Bool { confirmedViews[projectId] != nil }
+
     /// The rows of the project's Sort & Filters, set as the view is saved now (ADEV-1451). `lists`
     /// and `projects` are the ones the person can see.
     func sortFilterRows(projectId: String, lists: [TaskList], projects: [Project], wide: Bool) -> [ListSortFilterChoices.Row] {

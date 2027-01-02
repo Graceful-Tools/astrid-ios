@@ -472,7 +472,7 @@ struct TaskListView: View {
             if filteredLineVisibility.shows(place),
                let line = FilteredLineRule.myTasks(myTasksPreferences.preferences, lists: listService.lists) {
                 FilteredLineBar(line: line, onOpen: { showingMyTasksFilter = true },
-                                onHide: { filteredLineVisibility.hide(place) }) { myTasksPreferences.clearFilters() }
+                                onHide: { filteredLineVisibility.hide(place, remember: line.hide.remember) }) { myTasksPreferences.clearFilters() }
                     .underSurfaceHeader()
             }
         } else if taskViewMode != .messages, headerControls.contains(.listSettings), let list = selectedList,
@@ -480,7 +480,7 @@ struct TaskListView: View {
                   let line = FilteredLineRule.list(list, onBoard: taskViewMode == .board, lists: listService.lists,
                                                    projects: ProjectService.shared.projects) {
             FilteredLineBar(line: line, onOpen: { showingListSettings = true },
-                            onHide: { filteredLineVisibility.hide(.list(list)) }) { clearFilters(of: list) }
+                            onHide: { filteredLineVisibility.hide(.list(list), remember: line.hide.remember) }) { clearFilters(of: list) }
                 .underSurfaceHeader()
         }
     }

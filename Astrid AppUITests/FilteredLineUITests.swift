@@ -120,6 +120,15 @@ final class FilteredLineUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 15), "a pull did not show the line")
         attach("shown after a pull")
         XCTAssertTrue(line.waitForNonExistence(timeout: 20), "the line stayed after the pull")
+
+        // ADEV-1754: the filter taken off, then added again, is an added filter.
+        app.buttons["projectView.sort"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["projectSortFilters.clear"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["projectSortFilters.clear"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["projectSortFilters.done"].firstMatch.waitForExistence(timeout: 5))
+        pickHighest()
+        app.buttons["projectSortFilters.done"].firstMatch.tap()
+        checkTheLine(hides: "Quiet web task", "added again")
     }
 
     // MARK: -

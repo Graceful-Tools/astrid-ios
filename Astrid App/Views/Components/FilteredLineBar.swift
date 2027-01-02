@@ -46,7 +46,7 @@ struct FilteredLineBar: View {
                     .filteredLineTarget()
             }
             .layoutPriority(1)
-            .accessibilityLabel(NSLocalizedString("filtered.hide_sentence", comment: ""))
+            .accessibilityLabel(Text(verbatim: line.hide.sentence))
             .accessibilityIdentifier("filteredLine.hide")
 
             if let clear = line.clear {
@@ -76,7 +76,7 @@ struct FilteredLineBar: View {
         if textSize.isAccessibilitySize {
             Image(systemName: "eye.slash")
         } else {
-            Text(NSLocalizedString("filtered.hide", comment: "")).fixedSize()
+            Text(verbatim: line.hide.title).fixedSize()
         }
     }
 }

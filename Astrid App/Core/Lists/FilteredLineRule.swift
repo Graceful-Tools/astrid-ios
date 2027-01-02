@@ -26,18 +26,40 @@ enum FilteredLineRule {
                    customStates: BoardColumnStates.of(projectId: projectId, projects: projects, lists: lists))
     }
 
-    /// The line over My Tasks, which has no board. Every saved priority is named, where its form
-    /// shows the first.
+    /// The line over My Tasks, which has no board.
     static func myTasks(_ preferences: MyTasksPreferences, lists: [TaskList]) -> FilteredLine? {
-        var view = preferences.asList
-        if let priorities = preferences.filterPriority, view.filterPriority != "all" {
-            view.filterPriority = priorities.map(String.init).joined(separator: ",")
-        }
+        let view = view(of: preferences)
         guard mayBeFiltered(view) else { return nil }
         return ask(view, live: nil, onBoard: false, named: lists, customStates: nil)
     }
 
+    /// My Tasks as the rule reads it: every saved priority, where its form shows the first.
+    static func view(of preferences: MyTasksPreferences) -> TaskList {
+        var view = preferences.asList
+        if let priorities = preferences.filterPriority, view.filterPriority != "all" {
+            view.filterPriority = priorities.map(String.init).joined(separator: ",")
+        }
+        return view
+    }
+
+    /// Whether the line over `list` stays hidden, given what was `remembered`, and what to remember
+    /// now (ADEV-1754). Nil when the core could not answer.
+    static func hidden(_ list: TaskList, remembered: [String]) -> HiddenLine? {
+        do {
+            return try CoreRules.ask(HiddenRequest(list: view(of: list), hidden: remembered), as: HiddenLine.self)
+        } catch {
+            AppLog.debug("❌ [FilteredLineRule] filteredLineHidden failed: \(error)")
+            return nil
+        }
+    }
+
     // MARK: - Asking the core
+
+    private struct HiddenRequest: Encodable {
+        let kind = "filteredLineHidden"
+        let list: TaskList
+        let hidden: [String]
+    }
 
     private struct Request: Encodable {
         let kind = "filteredLine"
@@ -123,6 +145,11 @@ extension FilteredLine.FilterName {
         if let shown, let total { return String(format: format, shown, total) }
         return title.map { String(format: format, $0) } ?? format
     }
+}
+
+extension FilteredLine.HideLine {
+    var title: String { NSLocalizedString(titleKey, comment: "") }
+    var sentence: String { NSLocalizedString(sentenceKey, comment: "") }
 }
 
 extension FilteredLine.ClearFilters {
