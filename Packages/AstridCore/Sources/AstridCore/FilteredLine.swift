@@ -15,8 +15,18 @@ public struct FilteredLine: Decodable, Equatable, Sendable {
     public let moreCount: Int?
     /// The whole sentence for VoiceOver, with the same arguments.
     public let sentenceKey: String
+    public let hide: HideLine
     /// Nil where there is nothing to clear.
     public let clear: ClearFilters?
+
+    public struct HideLine: Decodable, Equatable, Sendable {
+        public let titleKey: String
+        /// What VoiceOver says for the button.
+        public let sentenceKey: String
+        /// What to keep for this view after a tap, and hand back to `filteredLineHidden`. Stored,
+        /// never read.
+        public let remember: [String]
+    }
 
     /// One filter in words: `titleKey` with `title`, or with `shown` and `total`, as its arguments.
     /// With no `titleKey`, `title` is the words: a board column's own name.
@@ -51,5 +61,17 @@ public struct FilteredLine: Decodable, Equatable, Sendable {
             case .returnToDefaultView: self = .returnToDefaultView
             }
         }
+    }
+}
+
+/// Whether a line somebody hid stays hidden — astrid-core's `filteredLineHidden` rule (core ADEV-1751).
+public struct HiddenLine: Decodable, Equatable, Sendable {
+    public let hidden: Bool
+    /// What to keep for the view from now on, in place of what was handed in. Empty: keep nothing.
+    public let remember: [String]
+
+    public init(hidden: Bool, remember: [String]) {
+        self.hidden = hidden
+        self.remember = remember
     }
 }

@@ -91,6 +91,26 @@ final class FilteredLineTests: XCTestCase {
                        + " | filterAssignee=all filterPriority=all", "a chosen sort is kept")
     }
 
+    /// Hide's words and what it remembers, and whether a hidden line stays hidden.
+    func test_adev1754_hideAndWhetherTheLineStaysHidden() throws {
+        func ask<Answer: Decodable>(_ request: String, as type: Answer.Type) throws -> Answer {
+            try CoreRules.ask(JSONDecoder().decode(JSONValue.self, from: Data(request.utf8)), as: type)
+        }
+        let on = myTasks + #","filterPriority":"3,2","filterCompletion":"all""#
+        let hide = try XCTUnwrap(ask(#"{"kind":"filteredLine","list":{\#(on)}}"#, as: FilteredLine?.self)).hide
+        XCTAssertEqual(hide.titleKey, "filtered.hide")
+        XCTAssertEqual(hide.sentenceKey, "filtered.hide_sentence")
+        XCTAssertEqual(Set(hide.remember), ["filterCompletion=all", "filterPriority=3", "filterPriority=2"])
+
+        func hidden(_ list: String) throws -> HiddenLine {
+            try ask(#"{"kind":"filteredLineHidden","list":{\#(list)},"hidden":["filterPriority=3","filterPriority=2"]}"#,
+                    as: HiddenLine.self)
+        }
+        XCTAssertEqual(try hidden(myTasks + #","filterPriority":"3""#), HiddenLine(hidden: true, remember: ["filterPriority=3"]))
+        XCTAssertFalse(try hidden(on).hidden)
+        XCTAssertEqual(try hidden(myTasks), HiddenLine(hidden: false, remember: []))
+    }
+
     func test_adev1708_aSavedFilterNamesOnlyWhatDiffersFromItsOwn() throws {
         XCTAssertEqual(try ask(saved, live: #""id":"l1","name":"Work","filterPriority":"2","filterDueDate":"overdue""#),
                        "filtered.priority.high | filtered.sentence.one | filterPriority=3")
