@@ -54,7 +54,9 @@ final class MacProjectPeopleUITests: XCTestCase {
     func testADEV1679_projectSettingsAddsChangesAndRemovesAPerson() throws {
         let app = MacUITestLaunch.makeApp(arguments: ["-uiTestProjectPeople", "-uiTestOffline"])
         app.launch()
-        let project = element(app, "sidebar.project.ui-test-people-project")
+        // A list header reads out as one element, its name joined with its chevron's.
+        let project = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.project.ui-test-people-project'")).firstMatch
         XCTAssertTrue(project.waitForExistence(timeout: 45), "the stand-in project is not in the sidebar")
         project.click()
         let gear = element(app, "projectView.settings")
@@ -85,29 +87,22 @@ final class MacProjectPeopleUITests: XCTestCase {
         let admins = settings.staticTexts.matching(NSPredicate(format: "label == 'Admin' OR value == 'Admin'"))
         let before = admins.count
         actions.click()
-        let role = app.menuItems["Launch"].firstMatch
-        XCTAssertTrue(role.waitForExistence(timeout: 5), "the menu has no role to change")
-        role.hover()
-        let admin = role.menuItems["Admin"].firstMatch
-        XCTAssertTrue(admin.waitForExistence(timeout: 5), "Admin is not offered")
-        admin.click()
+        try XCTUnwrap(openMenuItem(app, "Launch"), "the menu has no role to change").hover()
+        try XCTUnwrap(openMenuItem(app, "Admin"), "Admin is not offered").click()
         let changed = expectation(for: NSPredicate { _, _ in admins.count > before }, evaluatedWith: nil)
         wait(for: [changed], timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-admin-role"))
 
         actions.click()
-        let remove = app.menuItems["Remove from Launch"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the menu has no removal")
-        remove.click()
+        try XCTUnwrap(openMenuItem(app, "Remove from Launch"), "the menu has no removal").click()
         let confirm = app.buttons["Remove from Launch"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "removing did not ask first")
         confirm.click()
         XCTAssertTrue(actions.waitForNonExistence(timeout: 15), "the person is still in the project")
         XCTAssertTrue(person(settings, "Cathy Project").exists)
 
-        let adminTab = settings.descendants(matching: .any).matching(identifier: "projectSettings.tabs").firstMatch
-            .descendants(matching: .any)
-            .matching(NSPredicate(format: "label == 'Admin' OR title == 'Admin'")).firstMatch
+        let adminTab = settings.buttons.matching(identifier: "projectSettings.tabs")
+            .matching(NSPredicate(format: "label == 'Admin'")).firstMatch
         XCTAssertTrue(adminTab.waitForExistence(timeout: 5), "project settings has no Admin tab")
         adminTab.click()
         XCTAssertTrue(element(app, "projectSettings.edit").waitForExistence(timeout: 10),
@@ -142,6 +137,18 @@ final class MacProjectPeopleUITests: XCTestCase {
     @MainActor
     private func person(_ scope: XCUIElement, _ nameOrEmail: String) -> XCUIElement {
         scope.buttons.matching(NSPredicate(format: "label CONTAINS %@", nameOrEmail)).firstMatch
+    }
+
+    /// An item of the menu that is open. The menu bar's closed menus hold items too, and the Window
+    /// menu lists the project's window by the same name, with no size until it is opened.
+    @MainActor
+    private func openMenuItem(_ app: XCUIApplication, _ title: String) -> XCUIElement? {
+        let named = app.menuItems.matching(NSPredicate(format: "title == %@", title))
+        let deadline = Date().addingTimeInterval(8)
+        repeat {
+            if let open = named.allElementsBoundByIndex.first(where: { $0.exists && !$0.frame.isEmpty }) { return open }
+        } while Date() < deadline
+        return nil
     }
 
     @MainActor
