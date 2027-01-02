@@ -158,10 +158,11 @@ final class ProjectPeopleUITests: XCTestCase {
 
         for list in ["ui-test-people-list", "ui-test-people-copy"] {
             openSettings(ofList: list, app)
+            openMembers(app)
             XCTAssertTrue(app.staticTexts["Claude Shared"].waitForExistence(timeout: 15), "the agent is not on \(list)")
             XCTAssertFalse(remove.exists, "an agent here through the project is not the list's to remove")
             attach(app, "agent-on-\(list)")
-            app.buttons["Done"].firstMatch.tap()
+            app.buttons["listSettings.done"].firstMatch.tap()
         }
 
         openProject(app)
@@ -170,9 +171,18 @@ final class ProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 15), "the agent is still in the project")
         app.buttons["projectSettings.done"].firstMatch.tap()
         openSettings(ofList: "ui-test-people-copy", app)
+        openMembers(app)
         XCTAssertTrue(app.staticTexts["Cathy Project"].waitForExistence(timeout: 15))
         for _ in 0..<4 where !add.exists { app.swipeUp() }
         XCTAssertTrue(add.exists, "the list does not offer the agent again")
+    }
+
+    /// A list's settings open on Filters.
+    @MainActor
+    private func openMembers(_ app: XCUIApplication) {
+        let members = app.buttons["Members"].firstMatch
+        XCTAssertTrue(members.waitForExistence(timeout: 10), "the list's settings have no Members tab")
+        members.tap()
     }
 
     /// Launches the app, opens the stand-in project from the sidebar and its settings from the gear.
