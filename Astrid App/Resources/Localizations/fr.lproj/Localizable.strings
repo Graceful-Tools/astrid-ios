@@ -510,6 +510,8 @@
 "filtered.assignee.person" = "Assignées à %1$@";
 "filtered.clear" = "Effacer";
 "filtered.clear_sentence" = "Effacer les filtres";
+"filtered.hide" = "Masquer";
+"filtered.hide_sentence" = "Masquer la ligne des filtres";
 "filtered.completion.all" = "À faire + toutes les terminées";
 "filtered.due.this_month" = "À échéance ce mois-ci";
 "filtered.due.this_week" = "À échéance cette semaine";

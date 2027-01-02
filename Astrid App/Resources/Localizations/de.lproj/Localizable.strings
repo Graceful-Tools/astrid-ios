@@ -196,6 +196,8 @@
 "filtered.assignee.person" = "%1$@ zugewiesen";
 "filtered.clear" = "Löschen";
 "filtered.clear_sentence" = "Filter löschen";
+"filtered.hide" = "Ausblenden";
+"filtered.hide_sentence" = "Filterzeile ausblenden";
 "filtered.completion.all" = "Offen + alle erledigten";
 "filtered.due.this_month" = "Diesen Monat fällig";
 "filtered.due.this_week" = "Diese Woche fällig";

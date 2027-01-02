@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "分配给 %1$@";
 "filtered.clear" = "清除";
 "filtered.clear_sentence" = "清除筛选";
+"filtered.hide" = "隐藏";
+"filtered.hide_sentence" = "隐藏筛选栏";
 "filtered.completion.all" = "待办 + 全部已完成";
 "filtered.due.this_month" = "本月到期";
 "filtered.due.this_week" = "本周到期";

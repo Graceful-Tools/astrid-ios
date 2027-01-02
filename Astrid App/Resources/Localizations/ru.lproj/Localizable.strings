@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "Назначено: %1$@";
 "filtered.clear" = "Очистить";
 "filtered.clear_sentence" = "Очистить фильтры";
+"filtered.hide" = "Скрыть";
+"filtered.hide_sentence" = "Скрыть строку фильтров";
 "filtered.completion.all" = "К выполнению + все выполненные";
 "filtered.due.this_month" = "Срок в этом месяце";
 "filtered.due.this_week" = "Срок на этой неделе";

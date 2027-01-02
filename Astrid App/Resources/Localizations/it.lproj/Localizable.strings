@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "Assegnate a %1$@";
 "filtered.clear" = "Cancella";
 "filtered.clear_sentence" = "Cancella i filtri";
+"filtered.hide" = "Nascondi";
+"filtered.hide_sentence" = "Nascondi la riga dei filtri";
 "filtered.completion.all" = "Da fare + tutte le completate";
 "filtered.due.this_month" = "In scadenza questo mese";
 "filtered.due.this_week" = "In scadenza questa settimana";

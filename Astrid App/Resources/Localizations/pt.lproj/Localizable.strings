@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "Atribuídas a %1$@";
 "filtered.clear" = "Limpar";
 "filtered.clear_sentence" = "Limpar os filtros";
+"filtered.hide" = "Ocultar";
+"filtered.hide_sentence" = "Ocultar a linha dos filtros";
 "filtered.completion.all" = "Por fazer + todas as concluídas";
 "filtered.due.this_month" = "Vencem este mês";
 "filtered.due.this_week" = "Vencem esta semana";

@@ -209,6 +209,8 @@
 "filtered.assignee.person" = "Assigned to %1$@";
 "filtered.clear" = "Clear";
 "filtered.clear_sentence" = "Clear filters";
+"filtered.hide" = "Hide";
+"filtered.hide_sentence" = "Hide the filter line";
 "filtered.completion.all" = "To-do + all Done";
 "filtered.due.this_month" = "Due this month";
 "filtered.due.this_week" = "Due this week";

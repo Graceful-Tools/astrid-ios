@@ -71,6 +71,7 @@ struct TaskListView: View {
 
     // My Tasks filter preferences (synced across devices via server)
     @StateObject private var myTasksPreferences = MyTasksPreferencesService.shared
+    @ObservedObject private var filteredLineVisibility = FilteredLineVisibility.shared
     /// The search box, answered by astrid-core (AITD-459) — the same model the Mac uses.
     @StateObject private var search = TaskSearchModel()
     /// The list's rows, answered by astrid-core (AITD-460) — the same model the Mac uses.
@@ -467,14 +468,19 @@ struct TaskListView: View {
     @ViewBuilder
     private var filteredLine: some View {
         if taskViewMode != .messages, headerControls.contains(.myTasksFilter) {
-            if let line = FilteredLineRule.myTasks(myTasksPreferences.preferences, lists: listService.lists) {
-                FilteredLineBar(line: line, onOpen: { showingMyTasksFilter = true }) { myTasksPreferences.clearFilters() }
+            let place = FilteredLineVisibility.Place.myTasks(myTasksPreferences.preferences)
+            if filteredLineVisibility.shows(place),
+               let line = FilteredLineRule.myTasks(myTasksPreferences.preferences, lists: listService.lists) {
+                FilteredLineBar(line: line, onOpen: { showingMyTasksFilter = true },
+                                onHide: { filteredLineVisibility.hide(place) }) { myTasksPreferences.clearFilters() }
                     .underSurfaceHeader()
             }
         } else if taskViewMode != .messages, headerControls.contains(.listSettings), let list = selectedList,
+                  filteredLineVisibility.shows(.list(list)),
                   let line = FilteredLineRule.list(list, onBoard: taskViewMode == .board, lists: listService.lists,
                                                    projects: ProjectService.shared.projects) {
-            FilteredLineBar(line: line, onOpen: { showingListSettings = true }) { clearFilters(of: list) }
+            FilteredLineBar(line: line, onOpen: { showingListSettings = true },
+                            onHide: { filteredLineVisibility.hide(.list(list)) }) { clearFilters(of: list) }
                 .underSurfaceHeader()
         }
     }
@@ -1063,6 +1069,7 @@ struct TaskListView: View {
             // Errors on refresh are less critical, don't show to user
         }
         PullToRefresh.nudgeSyncProviders()
+        filteredLineVisibility.peek()
     }
 
     private func loadData() async throws {

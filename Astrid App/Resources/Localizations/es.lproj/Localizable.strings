@@ -524,6 +524,8 @@
 "filtered.assignee.person" = "Asignadas a %1$@";
 "filtered.clear" = "Borrar";
 "filtered.clear_sentence" = "Borrar los filtros";
+"filtered.hide" = "Ocultar";
+"filtered.hide_sentence" = "Ocultar la línea de filtros";
 "filtered.completion.all" = "Pendientes + todas las hechas";
 "filtered.due.this_month" = "Vencen este mes";
 "filtered.due.this_week" = "Vencen esta semana";
