@@ -33,6 +33,7 @@ for _var in $(compgen -e | grep -E '^(ASTRID_FIXALL_|FIXALL_)'); do unset "$_var
 unset _var
 
 SOURCE_LOOP="$PWD/scripts/fixall-loop.sh"
+SOURCE_DIR="$PWD/scripts"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/astrid-fixall-test.XXXXXXXX") || exit 1
 if [[ "${ASTRID_KEEP_TEST_FIXTURES:-0}" != 1 ]]; then trap 'rm -rf "$TMP"' EXIT; fi
 mkdir -p "$TMP/bin" "$TMP/workspace/ios/scripts" "$TMP/workspace/astrid-web"
@@ -42,6 +43,9 @@ cp "${SOURCE_LOOP%/*}/run-fixall-loop.mjs" "${LOOP%/*}/"
 # The shim chains runs through this helper (scripts/lib/fixall-chain.mjs).
 mkdir -p "${LOOP%/*}/lib"
 cp "${SOURCE_LOOP%/*}/lib/fixall-chain.mjs" "${LOOP%/*}/lib/"
+cp "${SOURCE_LOOP%/*}/lib/claude-sign-in.sh" "${LOOP%/*}/lib/" 2>/dev/null
+SIGN_IN_DIR="$TMP/sign-in"
+unset CLAUDE_CODE_OAUTH_TOKEN
 chmod +x "$LOOP"
 export ASTRID_WEB_DIR="$TMP/workspace/astrid-web"
 export CALLS="$TMP/calls.log"
@@ -127,6 +131,7 @@ run() {  # run <claude-exit> <queue-exit>   → $OUT (loop output), $CALLS (argv
   FIXALL_NODE_STATE="$TMP/node.state" \
   FIXALL_RUN_STATE="$TMP/run-state" \
   FIXALL_FORCE=1 \
+  FIXALL_SIGN_IN_DIR="$SIGN_IN_DIR" \
   FIXALL_LOOP_TREE= \
   FIXALL_TSX="$TMP/bin/tsx" \
   FIXALL_PROD_SYNC= \
@@ -1039,6 +1044,68 @@ echo "1" > "$ASTRID_WEB_DIR/.nvmrc"
 run 0 3
 not_called "post-list-message.ts" "a current Node says nothing"
 rm -f "$ASTRID_WEB_DIR/.nvmrc"
+
+# --- ADEV-1719: the run uses the long-lived sign-in when one is saved, and never shows it --------
+SECRET="sk-ant-oat01-TESTONLY_notARealValue-1234567890abcdefghij"
+SIGN_IN="$SOURCE_DIR/fixall-sign-in.sh"
+cat > "$TMP/bin/claude-sign-in" <<'STUB'
+#!/bin/bash
+echo "claude $*" >> "$CALLS"
+echo "$$" > "$CLAUDE_PID_FILE"
+printf '%s' "${CLAUDE_CODE_OAUTH_TOKEN:-none}" > "$SEEN_SIGN_IN"
+printf '%s' "${CLAUDE_CONFIG_DIR:-default}" > "$SEEN_SIGN_IN.config"
+exit "${STUB_CLAUDE_EXIT:-0}"
+STUB
+chmod +x "$TMP/bin/claude-sign-in"
+export SEEN_SIGN_IN="$TMP/seen-sign-in"
+seen_is() { # seen_is <what> <want>
+  if [ "$(cat "$SEEN_SIGN_IN" 2>/dev/null)" = "$2" ]; then ok; else bad "$1" "saw a different sign-in than expected"; fi; }
+hidden() { if printf '%s' "$2" | grep -qF "$SECRET"; then bad "$1"; else ok; fi; }
+save() { CLAUDE_BIN="$TMP/bin/claude-sign-in" FIXALL_SIGN_IN_DIR="$SIGN_IN_DIR" "$SIGN_IN" save 2>&1; }
+
+TEST_CLAUDE_BIN="$TMP/bin/claude-sign-in" run 0 0
+seen_is "with nothing saved the run keeps the sign-in the Mac has" none
+
+: > "$CALLS"
+SAVED=$(printf '%s\n' "$SECRET" | save); SAVE_STATUS=$?
+if [ "$SAVE_STATUS" = 0 ]; then ok; else bad "a good value is saved" "$SAVED"; fi
+hidden "saving does not print it" "$SAVED"
+if [ "$(stat -f %Lp "$SIGN_IN_DIR/token" 2>/dev/null)" = 600 ]; then ok; else bad "only its owner can read the saved file"; fi
+seen_is "it is tried before it is saved" "$SECRET"
+if [ "$(cat "$SEEN_SIGN_IN.config")" != default ]; then ok
+else bad "it is tried apart from the Mac's own sign-in, which would hide a bad one"; fi
+
+TEST_CLAUDE_BIN="$TMP/bin/claude-sign-in" run 0 0
+seen_is "the run uses the saved one" "$SECRET"
+hidden "it is not in the log" "$OUT"
+hidden "it is not in any command line" "$(cat "$CALLS")"
+not_called "post-list-message.ts" "a fresh one says nothing on the board"
+
+chmod 644 "$SIGN_IN_DIR/token"
+TEST_CLAUDE_BIN="$TMP/bin/claude-sign-in" run 0 0
+seen_is "a file other accounts can read is not used" none
+if echo "$OUT" | grep -q "other accounts"; then ok; else bad "…and the log says why" "$OUT"; fi
+chmod 600 "$SIGN_IN_DIR/token"
+
+# A terminal wraps the long value, so a copy of it can hold line breaks.
+WRAPPED=$(printf '%s\n%s\n' "${SECRET:0:30}" "${SECRET:30}" | save)
+if [ "$(cat "$SIGN_IN_DIR/token")" = "$SECRET" ]; then ok; else bad "a value copied over two lines is joined" "$WRAPPED"; fi
+
+WRONG=$(printf 'not-a-token\n' | save); WRONG_STATUS=$?
+if [ "$WRONG_STATUS" != 0 ] && [ "$(cat "$SIGN_IN_DIR/token")" = "$SECRET" ]; then ok
+else bad "something else is refused and the saved one kept" "$WRONG"; fi
+REFUSED=$(printf '%s\n' "${SECRET}zz" | STUB_CLAUDE_EXIT=1 save); REFUSED_STATUS=$?
+if [ "$REFUSED_STATUS" != 0 ] && [ "$(cat "$SIGN_IN_DIR/token")" = "$SECRET" ]; then ok
+else bad "one Claude refuses is not saved" "$REFUSED"; fi
+hidden "a refusal does not print it" "$REFUSED"
+
+# It lasts a year. Said once on the board in the last month, and again only for the next one.
+touch -t "$(date -v-340d +%Y%m%d%H%M)" "$SIGN_IN_DIR/token"
+TEST_CLAUDE_BIN="$TMP/bin/claude-sign-in" run 0 0
+called "a sign-in near its end is said on the list chat" "post-list-message.ts" "fixall:sign-in"
+TEST_CLAUDE_BIN="$TMP/bin/claude-sign-in" run 0 0
+not_called "post-list-message.ts" "…once, not every run"
+rm -rf "$SIGN_IN_DIR"
 
 echo ""
 if [ "$FAIL" = 0 ]; then echo "✓ fixall-loop: $PASS checks passed"; exit 0; fi
