@@ -120,8 +120,8 @@ final class MyTasksSortFiltersTests: XCTestCase {
         let on = MyTasksPreferences(includeAssigned: "recent")
         XCTAssertFalse(ListViewFilters.hidesTasks(on))
         XCTAssertNil(FilteredLineRule.myTasks(on, lists: []))
-        XCTAssertEqual(FilteredLineVisibility.Place.myTasks(on), .myTasks(.init()))
         let today = MyTasksPreferences(filterDueDate: "today", includeAssigned: "recent")
+        XCTAssertEqual(FilteredLineRule.hidden(FilteredLineRule.view(of: today), remembered: ["filterDueDate=today"])?.hidden, true)
         let clear = try XCTUnwrap(FilteredLineRule.myTasks(today, lists: [])?.clear)
         XCTAssertEqual(today.applying(clear.action.patch).includeAssigned, "recent")
     }

@@ -26,7 +26,8 @@ struct MacFilteredLine: View {
             let place = FilteredLineVisibility.Place.myTasks(preferences.preferences)
             if visibility.shows(place),
                let line = FilteredLineRule.myTasks(preferences.preferences, lists: listService.lists) {
-                FilteredLineBar(line: line, onOpen: openMyTasksFilters, onHide: { visibility.hide(place) }) {
+                FilteredLineBar(line: line, onOpen: openMyTasksFilters,
+                                onHide: { visibility.hide(place, line: line) }) {
                     preferences.clearFilters()
                 }
                 .macFilteredLineMargins()
@@ -35,7 +36,8 @@ struct MacFilteredLine: View {
                   visibility.shows(.list(list)),
                   let line = FilteredLineRule.list(list, onBoard: onBoard, lists: listService.lists,
                                                    projects: projectService.projects) {
-            FilteredLineBar(line: line, onOpen: openListSettings, onHide: { visibility.hide(.list(list)) }) {
+            FilteredLineBar(line: line, onOpen: openListSettings,
+                            onHide: { visibility.hide(.list(list), line: line) }) {
                 AppActions.perform("Clear filters") {
                     _ = try await listService.clearFilters(listId: list.id, onBoard: onBoard)
                 }
@@ -60,10 +62,11 @@ struct MacProjectFilteredLine: View {
         // A container that stays when the line goes, so clearing in the popover does not close it.
         VStack(spacing: .zero) {
             let view = rows.savedView(projectId: projectId, sortBy: rows.sortBy(projectId: projectId))
-            let place = FilteredLineVisibility.Place.project(projectId, view: view)
+            let place = FilteredLineVisibility.Place.project(projectId, view: view, isLoaded: rows.isViewLoaded(projectId))
             if visibility.shows(place), let line = FilteredLineRule.project(
                 projectId, view: view, onBoard: onBoard, lists: listService.lists, projects: projectService.projects) {
-                FilteredLineBar(line: line, onOpen: { showing = true }, onHide: { visibility.hide(place) }) {
+                FilteredLineBar(line: line, onOpen: { showing = true },
+                                onHide: { visibility.hide(place, line: line) }) {
                     _Concurrency.Task { await rows.clearFilters(projectId: projectId, onBoard: onBoard) }
                 }
                 .macFilteredLineMargins()
