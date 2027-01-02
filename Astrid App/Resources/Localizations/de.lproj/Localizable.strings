@@ -967,6 +967,7 @@
 "chat.computer.server_note" = "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.";
 "chat.computer.step_run" = "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.";
 "chat.computer.step_test" = "Prüfe, ob dein Computer verbunden ist.";
+"chat.computer.still_answers" = "Dein Computer antwortet noch mit %1$@. Um das zu ändern, führe dort den Befehl unten aus.";
 "chat.computer.waiting" = "Warten auf deinen Computer…";
 "chat.computer.which_agent" = "Welcher Agent";
 

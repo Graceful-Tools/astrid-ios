@@ -983,6 +983,7 @@
 "chat.computer.server_note" = "Répond en quelques secondes. Utilise votre clé API.";
 "chat.computer.step_run" = "Créez des identifiants, puis lancez cette commande sur cet ordinateur et collez-les quand elle les demande.";
 "chat.computer.step_test" = "Vérifiez que votre ordinateur est connecté.";
+"chat.computer.still_answers" = "Votre ordinateur répond encore avec %1$@. Pour changer, lancez-y la commande ci-dessous.";
 "chat.computer.waiting" = "En attente de votre ordinateur…";
 "chat.computer.which_agent" = "Quel agent";
 

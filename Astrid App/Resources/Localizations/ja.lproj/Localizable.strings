@@ -967,6 +967,7 @@
 "chat.computer.server_note" = "数秒で返信します。あなたのAPIキーを使います。";
 "chat.computer.step_run" = "認証情報を作成し、そのコンピュータでこのコマンドを実行して、求められたら貼り付けます。";
 "chat.computer.step_test" = "コンピュータが接続されているか確認します。";
+"chat.computer.still_answers" = "コンピュータはまだ%1$@で返信しています。変更するには、そのコンピュータで下のコマンドを実行してください。";
 "chat.computer.waiting" = "あなたのコンピュータを待っています…";
 "chat.computer.which_agent" = "使用するエージェント";
 

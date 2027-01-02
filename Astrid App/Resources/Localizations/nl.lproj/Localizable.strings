@@ -967,6 +967,7 @@
 "chat.computer.server_note" = "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.";
 "chat.computer.step_run" = "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.";
 "chat.computer.step_test" = "Controleer of je computer verbonden is.";
+"chat.computer.still_answers" = "Je computer antwoordt nog met %1$@. Voer daar de opdracht hieronder uit om dat te wijzigen.";
 "chat.computer.waiting" = "Wachten op je computer…";
 "chat.computer.which_agent" = "Welke agent";
 
