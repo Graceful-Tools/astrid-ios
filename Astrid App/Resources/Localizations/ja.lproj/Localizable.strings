@@ -473,6 +473,10 @@
 "lists.in_any_list" = "リストに含まれる";
 "lists.not_in_any_list" = "リストに含まれない";
 "filter.lists.public" = "公開リスト内";
+"filter.include_assigned.title" = "他の人が自分に割り当て";
+"filter.include_assigned.none" = "日付フィルターに従う";
+"filter.include_assigned.recent" = "最近のものは常に表示";
+"filter.include_assigned.all" = "すべて常に表示";
 "filter.lists.also_in" = "%1$@ にも含まれる";
 "filter.lists.also_in_unavailable" = "表示できないリストにも含まれる";
 "filtered.assigned_by.me" = "自分が割り当て";

@@ -18,6 +18,9 @@ nonisolated struct MyTasksPreferences: Codable, Equatable {
     var filterHiddenStatuses: String?
     var filterRepeating: String?
     var filterInLists: String?
+    /// What others assigned to this person and the date filter must not hide: `none`, `recent` or
+    /// `all` (ADEV-1744). Nil when never set, and a write without it keeps the saved value.
+    var includeAssigned: String?
 
     init(
         filterPriority: [Int]? = [],
@@ -29,8 +32,10 @@ nonisolated struct MyTasksPreferences: Codable, Equatable {
         filterAssignedBy: String? = nil,
         filterHiddenStatuses: String? = nil,
         filterRepeating: String? = nil,
-        filterInLists: String? = nil
+        filterInLists: String? = nil,
+        includeAssigned: String? = nil
     ) {
+        self.includeAssigned = includeAssigned
         self.filterAssignedBy = filterAssignedBy
         self.filterHiddenStatuses = filterHiddenStatuses
         self.filterRepeating = filterRepeating
@@ -114,6 +119,7 @@ class MyTasksPreferencesService: ObservableObject {
             command.set("filterHiddenStatuses", updates.filterHiddenStatuses)
             command.set("filterRepeating", updates.filterRepeating)
             command.set("filterInLists", updates.filterInLists)
+            command.set("includeAssigned", updates.includeAssigned)
             do {
                 try await core().run(command)
             } catch {

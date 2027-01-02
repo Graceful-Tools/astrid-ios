@@ -473,6 +473,10 @@
 "lists.in_any_list" = "В любом списке";
 "lists.not_in_any_list" = "Не в списке";
 "filter.lists.public" = "В общедоступном списке";
+"filter.include_assigned.title" = "Назначено мне другими";
+"filter.include_assigned.none" = "По фильтру даты";
+"filter.include_assigned.recent" = "Всегда показывать недавние";
+"filter.include_assigned.all" = "Всегда показывать все";
 "filter.lists.also_in" = "Также в %1$@";
 "filter.lists.also_in_unavailable" = "Также в списке, который вам недоступен";
 "filtered.assigned_by.me" = "Назначено мной";
