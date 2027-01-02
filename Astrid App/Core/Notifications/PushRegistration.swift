@@ -76,10 +76,10 @@ final class PushRegistration {
     private var confirmedAt: Date?
     private var subscriptions: Set<AnyCancellable> = []
 
-    init(defaults: UserDefaults = .standard, actions: Actions = .live,
+    init(defaults: UserDefaults = .standard, actions: Actions? = nil,
          patience: TimeInterval = PushRegistration.signOutPatience, now: @escaping () -> Date = Date.init) {
         self.defaults = defaults
-        self.actions = actions
+        self.actions = actions ?? .live
         self.patience = patience
         self.now = now
     }
