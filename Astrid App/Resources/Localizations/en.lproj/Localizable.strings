@@ -199,6 +199,10 @@
 "lists.in_any_list" = "In Any List";
 "lists.not_in_any_list" = "Not in Any List";
 "filter.lists.public" = "In a public list";
+"filter.include_assigned.title" = "Assigned to me by others";
+"filter.include_assigned.none" = "Follow the date filter";
+"filter.include_assigned.recent" = "Always show recent";
+"filter.include_assigned.all" = "Always show all";
 "filter.lists.also_in" = "Also in %1$@";
 "filter.lists.also_in_unavailable" = "Also in a list you can't see";
 "filtered.assigned_by.me" = "Assigned by me";

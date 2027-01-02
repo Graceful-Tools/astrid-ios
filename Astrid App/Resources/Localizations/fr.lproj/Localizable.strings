@@ -500,6 +500,10 @@
 "lists.in_any_list" = "Dans une liste";
 "lists.not_in_any_list" = "Dans aucune liste";
 "filter.lists.public" = "Dans une liste publique";
+"filter.include_assigned.title" = "Assignées à moi par d’autres";
+"filter.include_assigned.none" = "Suivre le filtre de date";
+"filter.include_assigned.recent" = "Toujours afficher les récentes";
+"filter.include_assigned.all" = "Toujours tout afficher";
 "filter.lists.also_in" = "Aussi dans %1$@";
 "filter.lists.also_in_unavailable" = "Aussi dans une liste que vous ne pouvez pas voir";
 "filtered.assigned_by.me" = "Assignées par moi";

@@ -186,6 +186,10 @@
 "lists.in_any_list" = "In einer Liste";
 "lists.not_in_any_list" = "In keiner Liste";
 "filter.lists.public" = "In einer öffentlichen Liste";
+"filter.include_assigned.title" = "Mir von anderen zugewiesen";
+"filter.include_assigned.none" = "Datumsfilter beachten";
+"filter.include_assigned.recent" = "Neue immer anzeigen";
+"filter.include_assigned.all" = "Alle immer anzeigen";
 "filter.lists.also_in" = "Auch in %1$@";
 "filter.lists.also_in_unavailable" = "Auch in einer Liste, die du nicht sehen kannst";
 "filtered.assigned_by.me" = "Von mir zugewiesen";

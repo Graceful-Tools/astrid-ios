@@ -33,6 +33,7 @@ class AuthManager: ObservableObject {
     private let coreSession: (@MainActor () -> CoreSession)?
     private let shares: ShareDataManager
     private let notifications: LocalNotificationStore
+    private let forgetPushDevice: @MainActor () async -> Void
 
     /// Everything past `keychainService` defaults to the app's own state, so `shared` behaves as
     /// it always did. A test hands in a scratch keychain service, defaults suite, cookie jar,
@@ -45,7 +46,9 @@ class AuthManager: ObservableObject {
          isConnected: @escaping @MainActor () -> Bool = { NetworkMonitor.shared.isConnected },
          core: (@MainActor () -> CoreSession)? = nil,
          shares: ShareDataManager? = nil,
-         notifications: LocalNotificationStore? = nil) {
+         notifications: LocalNotificationStore? = nil,
+         forgetPushDevice: @escaping @MainActor () async -> Void = { await PushRegistration.shared.signOut() }) {
+        self.forgetPushDevice = forgetPushDevice
         self.shares = shares ?? .shared
         self.notifications = notifications ?? UNUserNotificationCenter.current()
         self.apiClient = apiClient
@@ -661,6 +664,9 @@ class AuthManager: ObservableObject {
         defer { isLoading = false }
 
         AppLog.debug("🚪 [AuthManager] Starting sign-out - clearing ALL user data...")
+
+        // While the session still works: no more pushes here for the person leaving (ADEV-1745).
+        await forgetPushDevice()
 
         do {
             // Call sign out endpoint

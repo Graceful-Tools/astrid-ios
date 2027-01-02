@@ -20,6 +20,7 @@ class NotificationManager {
     /// Request notification permissions from user
     func requestPermission() async throws -> Bool {
         let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        if granted { await PushRegistration.shared.refresh() }
         return granted
     }
 

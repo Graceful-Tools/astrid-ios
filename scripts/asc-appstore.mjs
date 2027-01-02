@@ -13,6 +13,7 @@
 //   node scripts/asc-appstore.mjs versions <ios|mac>              → App Store version states
 //   node scripts/asc-appstore.mjs version-state <ios|mac> <x.y.z> → one version's state, or NOT_FOUND
 //   node scripts/asc-appstore.mjs live    <ios|mac>              → live version, build, commit, phased state
+//   node scripts/asc-appstore.mjs capabilities <bundle id>       → what its App ID may be signed for
 // Credentials, signing and the env-file lookup (ASC_ENV_FILE) live in lib/asc-jwt.mjs.
 import { pick, ascRequest } from './lib/asc-jwt.mjs';
 
@@ -91,6 +92,20 @@ if (process.argv[2] === 'runs') {
         subject,
       ].join('\t'));
     }
+  }
+  process.exit(0);
+}
+
+// What an App ID may be signed for. An entitlement whose capability is off fails the cloud archive, so
+// ask before adding one (ADEV-1745). Read-only.
+if (process.argv[2] === 'capabilities') {
+  const want = process.argv[3] || die('capabilities needs a bundle id');
+  const res = await api(`/v1/bundleIds?filter[identifier]=${encodeURIComponent(want)}&limit=50`);
+  const hits = (res.data ?? []).filter(b => b.attributes.identifier === want);
+  if (!hits.length) console.log('NOT_FOUND');
+  for (const b of hits) {
+    const caps = await api(`/v1/bundleIds/${b.id}/bundleIdCapabilities`);
+    console.log(`${b.attributes.platform}\t${caps.data.map(c => c.attributes.capabilityType).sort().join(' ')}`);
   }
   process.exit(0);
 }

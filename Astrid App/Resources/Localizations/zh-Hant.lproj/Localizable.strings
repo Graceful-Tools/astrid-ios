@@ -473,6 +473,10 @@
 "lists.in_any_list" = "在任何列表中";
 "lists.not_in_any_list" = "不在任何列表中";
 "filter.lists.public" = "在公開清單中";
+"filter.include_assigned.title" = "他人指派給我的";
+"filter.include_assigned.none" = "依照日期篩選";
+"filter.include_assigned.recent" = "一律顯示最近的";
+"filter.include_assigned.all" = "一律顯示全部";
 "filter.lists.also_in" = "同時在%1$@中";
 "filter.lists.also_in_unavailable" = "同時在你無法查看的清單中";
 "filtered.assigned_by.me" = "由我指派";
