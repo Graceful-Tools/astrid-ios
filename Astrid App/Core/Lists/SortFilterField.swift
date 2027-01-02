@@ -17,6 +17,8 @@ nonisolated struct SortFilterField: RawRepresentable, Hashable, Sendable {
     static let filterHiddenStatuses = Self(rawValue: "filterHiddenStatuses")
     static let filterRepeating = Self(rawValue: "filterRepeating")
     static let filterInLists = Self(rawValue: "filterInLists")
+    /// My Tasks' "Assigned to me by others" (ADEV-1744): it adds tasks, so it is not in `onAList`.
+    static let includeAssigned = Self(rawValue: "includeAssigned")
 
     /// The fields `TaskList` has a property for.
     static let onAList: [Self] = [.sortBy, .filterCompletion, .filterAssignee, .filterDueDate, .filterPriority,
@@ -29,6 +31,7 @@ nonisolated struct SortFilterField: RawRepresentable, Hashable, Sendable {
         case .filterCompletion: return "default"
         case .filterInLists: return "dont_filter"
         case .filterHiddenStatuses: return nil
+        case .includeAssigned: return "none"
         default: return "all"
         }
     }
@@ -45,6 +48,7 @@ nonisolated struct SortFilterField: RawRepresentable, Hashable, Sendable {
         case .filterHiddenStatuses: return \.filterHiddenStatuses
         case .filterRepeating: return \.filterRepeating
         case .filterInLists: return \.filterInLists
+        case .includeAssigned: return \.includeAssigned
         default: return nil
         }
     }
@@ -90,6 +94,7 @@ nonisolated extension TaskList {
         var view = TaskList(id: id, name: name)
         for field in SortFilterField.onAList { view[field] = self[field] }
         view.otherFilters = otherFilters
+        view.includeAssigned = includeAssigned
         return view
     }
 }

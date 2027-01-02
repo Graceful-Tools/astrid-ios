@@ -100,6 +100,13 @@ until the existing build closer sees a VALID carrying build. Run `npm run predep
 host, serializing simulator-sensitive work. These checks do not authorize an App Store
 submission or local upload.
 
+**The loop's Claude sign-in** (ADEV-1719). The sign-in `claude auth login` makes ends after some
+weeks, and every scheduled run fails from then on. `claude setup-token`, then
+`npm run fixall:sign-in` in Terminal on that Mac, saves one that lasts a year. The loop gives it to
+the `claude` process only, never to the log or a command line, and says so in the list chat once
+when about a month is left. With none saved, or a file other accounts can read, it uses the Mac's
+own sign-in. Never read, print or move that file from a run.
+
 ## One session per working tree — take the lock first
 
 **Before anything else, including reading the queue:**

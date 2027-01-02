@@ -30,6 +30,8 @@
 #   FIXALL_GB_PER_TASK  free disk a task in the batch needs (default: 15); fewer tasks when short
 #   FIXALL_FREE_GB      free disk to assume instead of asking df (testing only)
 #   CLAUDE_BIN          path to the claude CLI (default: ~/.local/bin/claude)
+#   FIXALL_SIGN_IN_DIR  where the long-lived Claude sign-in is saved (`npm run fixall:sign-in`;
+#                       default: under ~/Library/Application Support/Astrid)
 #   FIXALL_FORCE=1      skip the dirty-tree/branch guard (testing only)
 #   FIXALL_TSX          path to tsx (default: astrid-web's). scripts/test-fixall-loop.sh
 #                       points it at a stub so the test can run this loop for real without
@@ -784,14 +786,33 @@ export ASTRID_FIXALL_STARTED_AT="$RUN_STARTED_AT"
 export ASTRID_FIXALL_SOFT_DEADLINE=$((RUN_STARTED_AT + SOFT_SECONDS))
 export ASTRID_FIXALL_HARD_DEADLINE=$((RUN_STARTED_AT + HARD_SECONDS))
 
+# ADEV-1719: the long-lived sign-in, when one is saved, for this one process. Nothing saved, or a
+# loop tree from before the file existed, is the Mac's own sign-in, as it always was.
+CLAUDE_SIGN_IN=""; CLAUDE_SIGN_IN_NOTE=""
+if [ -r "$REPO/scripts/lib/claude-sign-in.sh" ]; then
+  source "$REPO/scripts/lib/claude-sign-in.sh"
+  if claude_sign_in_load; then
+    DAYS_LEFT=$(claude_sign_in_days_left)
+    if [ "$DAYS_LEFT" -le "$CLAUDE_SIGN_IN_WARN_DAYS" ] && [ ! -e "$CLAUDE_SIGN_IN_DIR/warned" ]; then
+      post_to_list "**The scheduled runs' Claude sign-in ends in about $DAYS_LEFT days.** In Terminal on this Mac, run \`claude setup-token\`, then \`npm run fixall:sign-in\` in the astrid-ios folder."
+      touch "$CLAUDE_SIGN_IN_DIR/warned"
+    fi
+  elif [ -n "$CLAUDE_SIGN_IN_NOTE" ]; then
+    echo "  ⚠️  $CLAUDE_SIGN_IN_NOTE"
+  fi
+fi
+
 echo "→ /fixall ($MODEL, watchdog ${MAX_MINUTES}m, new work until $((SOFT_SECONDS / 60))m${MAX_USD:+, cap \$$MAX_USD})"
 trap interrupt_run INT TERM
-"$CLAUDE" -p "/fixall" \
-  --model "$MODEL" \
-  --permission-mode "${FIXALL_PERMISSION_MODE:-acceptEdits}" \
-  "${SETTINGS_ARGS[@]}" \
-  "${ADD_DIR_ARGS[@]}" \
-  "${BUDGET_ARGS[@]}" > "$RUN_OUT" 2>&1 &
+(
+  [ -z "$CLAUDE_SIGN_IN" ] || export CLAUDE_CODE_OAUTH_TOKEN="$CLAUDE_SIGN_IN"
+  exec "$CLAUDE" -p "/fixall" \
+    --model "$MODEL" \
+    --permission-mode "${FIXALL_PERMISSION_MODE:-acceptEdits}" \
+    "${SETTINGS_ARGS[@]}" \
+    "${ADD_DIR_ARGS[@]}" \
+    "${BUDGET_ARGS[@]}"
+) > "$RUN_OUT" 2>&1 &
 CLAUDE_PID=$!
 if ! printf '%s\n' "$CLAUDE_PID" > "$ACTIVE_RUN/child.pid" \
    || ! ps -p "$CLAUDE_PID" -o lstart= > "$ACTIVE_RUN/child.started"; then

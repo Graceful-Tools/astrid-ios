@@ -514,6 +514,10 @@
 "lists.in_any_list" = "En cualquier lista";
 "lists.not_in_any_list" = "Sin lista";
 "filter.lists.public" = "En una lista pública";
+"filter.include_assigned.title" = "Asignadas a mí por otros";
+"filter.include_assigned.none" = "Seguir el filtro de fecha";
+"filter.include_assigned.recent" = "Mostrar siempre las recientes";
+"filter.include_assigned.all" = "Mostrar siempre todas";
 "filter.lists.also_in" = "También en %1$@";
 "filter.lists.also_in_unavailable" = "También en una lista que no puedes ver";
 "filtered.assigned_by.me" = "Asignadas por mí";

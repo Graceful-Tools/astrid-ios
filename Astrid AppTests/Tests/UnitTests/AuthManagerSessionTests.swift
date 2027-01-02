@@ -138,6 +138,23 @@ final class AuthManagerSessionTests: XCTestCase {
         XCTAssertFalse(auth.isLoading)
     }
 
+    func testTheDeviceIsForgottenWhileTheSessionStillWorks_ADEV1745() async throws {
+        try keychain.saveSessionCookie("session=abc")
+        cacheServerUser()
+        var hadSession = false
+        var requestsBefore = -1
+        let auth = AuthManager(apiClient: AstridAPIClient(session: StubURLProtocol.session()), keychainService: keychain,
+                               defaults: defaults, cookieStorage: cookies, journalFileURL: journalURL,
+                               isConnected: { true }, core: { [unowned self] in self.core },
+                               shares: shares, notifications: notifications, forgetPushDevice: { [keychain] in
+            hadSession = (try? keychain?.getSessionCookie()) != nil
+            requestsBefore = StubURLProtocol.requests.count
+        })
+        try await auth.signOut()
+        XCTAssertTrue(hadSession, "the server takes it from nobody else")
+        XCTAssertEqual(requestsBefore, 0, "before the session is revoked")
+    }
+
     func testSignOutStillClearsLocallyWhenTheServerCannotBeReached_AITD535() async throws {
         StubURLProtocol.respond = { _ in .failure(URLError(.notConnectedToInternet)) }
         try keychain.saveSessionCookie("session=abc")

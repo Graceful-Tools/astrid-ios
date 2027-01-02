@@ -74,6 +74,10 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
     /// hidden column ids, comma-separated, `__inbox__` and `__done__` among them; nil shows all.
     /// The core filters by it, and answers what its picker offers (`ListSortFilterChoices`).
     var filterHiddenStatuses: String?
+    /// My Tasks only (`MyTasksPreferences.asList`): what others assigned to the reader and the date
+    /// filter must not hide (core ADEV-1731, Apple ADEV-1744). It only adds tasks, so it is not a
+    /// filter: Clear leaves it and the "Filtered" line does not name it.
+    var includeAssigned: String?
     /// The filters the server sent that this build has no property for, by name (ADEV-1444), so one
     /// the core adds works here at once. Read and written through `subscript(field:)`.
     var otherFilters: [String: String] = [:]
@@ -115,7 +119,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         case isFavorite, favoriteOrder, isVirtual, virtualListType, sortBy, manualSortOrder
         case showSubtasks, supports, backend, followsDefaultView
         case filterCompletion, filterDueDate, filterAssignee, filterAssignedBy
-        case filterRepeating, filterPriority, filterInLists, filterHiddenStatuses
+        case filterRepeating, filterPriority, filterInLists, filterHiddenStatuses, includeAssigned
         case projectId, listType, statusRole, statusOrder
         case statusDescription, statusCompleted, recentlyCompletedWindow, boardStates
     }
@@ -344,6 +348,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         filterPriority = try c.decodeIfPresent(String.self, forKey: .filterPriority)
         filterInLists = try c.decodeIfPresent(String.self, forKey: .filterInLists)
         filterHiddenStatuses = try c.decodeIfPresent(String.self, forKey: .filterHiddenStatuses)
+        includeAssigned = try? c.decodeIfPresent(String.self, forKey: .includeAssigned)
         projectId = try c.decodeIfPresent(String.self, forKey: .projectId)
         listType = try c.decodeIfPresent(String.self, forKey: .listType)
         statusRole = try c.decodeIfPresent(String.self, forKey: .statusRole)
@@ -431,6 +436,7 @@ nonisolated struct TaskList: Identifiable, Codable, Equatable, Hashable {
         try c.encodeIfPresent(filterPriority, forKey: .filterPriority)
         try c.encodeIfPresent(filterInLists, forKey: .filterInLists)
         try c.encodeIfPresent(filterHiddenStatuses, forKey: .filterHiddenStatuses)
+        try c.encodeIfPresent(includeAssigned, forKey: .includeAssigned)
         try c.encodeIfPresent(projectId, forKey: .projectId)
         try c.encodeIfPresent(listType, forKey: .listType)
         try c.encodeIfPresent(statusRole, forKey: .statusRole)

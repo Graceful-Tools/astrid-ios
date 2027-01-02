@@ -70,7 +70,22 @@ final class AstridAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         if !AppCore.isRunningUnitTests { AppActivityMonitor.shared.start() }
+        if !AppCore.isRunningUnitTests, !UITestSession.isUITesting { PushRegistration.shared.start() }
         return true
+    }
+
+    // Pushes (ADEV-1745): `PushRegistration` decides, this only passes on what the system says.
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        _Concurrency.Task { await PushRegistration.shared.received(token: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        PushRegistration.shared.failed(error)
+    }
+
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        await NotificationsCleared.handle(userInfo: userInfo) ? .newData : .noData
     }
 
     func application(_ application: UIApplication,

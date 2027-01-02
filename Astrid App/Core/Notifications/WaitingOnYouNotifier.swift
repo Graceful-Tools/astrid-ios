@@ -2,9 +2,11 @@
 //  ADEV-793 (web ADEV-792): tell the signed-in person when a task starts waiting on them.
 //
 //  The server writes a bell row and a web push when an agent hands a task back with a question,
-//  or escalates a stalled one (`attentionReason`). The Apple apps register for no remote push, so
-//  this posts a LOCAL notification instead, from the tasks a sync brings in: one per card that
-//  `TaskAttention` says waits on the viewer, the first time it is seen. A tap opens the task.
+//  or escalates a stalled one (`attentionReason`). Where no push reaches this device, this posts a
+//  LOCAL notification instead, from the tasks a sync brings in: one per card that `TaskAttention`
+//  says waits on the viewer, the first time it is seen. Once the server delivers Apple's pushes
+//  here (`PushRegistration`, ADEV-1745), the push is the one alert and nothing is posted. Both
+//  open the task when tapped and come down when it is read or answered.
 //  Shared by iOS and Mac (TaskService publishes on both).
 //
 //  It and the task's bell row are one notification (ADEV-1698): the same words when the server
@@ -17,12 +19,15 @@ import UserNotifications
 final class WaitingOnYouNotifier {
     static let shared = WaitingOnYouNotifier()
 
-    /// `userInfo["type"]` of these notifications; the tap routes on it (`NotificationTapRoute`).
+    /// `userInfo["type"]` of these notifications, and `action` of the server's push for the same
+    /// thing; the tap routes on either (`NotificationTapRoute`).
     nonisolated static let notificationType = "waiting_on_you"
     /// The OS reports a dismissal only for a category that asks for it.
     nonisolated static let category = UNNotificationCategory(
         identifier: "WAITING_ON_YOU", actions: [], intentIdentifiers: [], options: .customDismissAction)
     nonisolated static let defaultsKey = "waitingOnYou.seenKeys"
+    /// How long after its bell row a push can arrive and still be taken for that row's.
+    nonisolated static let pushDelay: TimeInterval = 300
 
     /// A card waiting on the viewer, and why.
     nonisolated struct Item {
@@ -39,12 +44,16 @@ final class WaitingOnYouNotifier {
         let notify: [Item]
         /// The keys of every card waiting now; what the next pass compares against.
         let seen: Set<String>
+        /// The tasks that waited last time and no longer do: answered here or elsewhere.
+        var answered: Set<String> = []
     }
 
     private let defaults: UserDefaults
+    private let push: PushRegistration
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, push: PushRegistration? = nil) {
         self.defaults = defaults
+        self.push = push ?? .shared
     }
 
     // MARK: - Rules (pure)
@@ -62,11 +71,16 @@ final class WaitingOnYouNotifier {
 
     /// What to post now. `seen` nil is the first pass on this device: it records what already
     /// waits without posting, so installing the build does not fire one per old card.
-    static func plan(tasks: [Task], viewerId: String?, seen: Set<String>?) -> Plan {
+    /// `pushed`: the server's push tells them, so nothing is posted here.
+    static func plan(tasks: [Task], viewerId: String?, seen: Set<String>?, pushed: Bool = false) -> Plan {
         let items = waiting(in: tasks, viewerId: viewerId)
         let keys = Set(items.map(\.key))
         guard let seen else { return Plan(notify: [], seen: keys) }
-        return Plan(notify: items.filter { !seen.contains($0.key) }, seen: keys)
+        let waiting = Set(items.map(\.task.id))
+        let waited = Set(seen.compactMap { $0.split(separator: "|").first.map(String.init) })
+        // Only of the tasks at hand: one missing from a partial read has not been answered.
+        let answered = Set(tasks.map(\.id)).intersection(waited).subtracting(waiting)
+        return Plan(notify: pushed ? [] : items.filter { !seen.contains($0.key) }, seen: keys, answered: answered)
     }
 
     /// The server's words when it sent some for this (`row`). Otherwise "Waiting on you", the
@@ -108,13 +122,16 @@ final class WaitingOnYouNotifier {
     }
 
     /// Whether the person has read this on some device: nothing about its task or chat is unread, and
-    /// the inbox has caught up with it. A due reminder never is: it has no row.
-    nonisolated static func isRead(userInfo: [AnyHashable: Any], in inbox: NotificationInbox) -> Bool {
+    /// the inbox has caught up with it. A due reminder never is: it has no row. The server's push does
+    /// not say when the task was handed back, so its own arrival stands in, less `pushDelay`.
+    nonisolated static func isRead(userInfo: [AnyHashable: Any], deliveredAt: Date? = nil,
+                                   in inbox: NotificationInbox) -> Bool {
         guard case .open(let subject) = NotificationTapRoute.route(userInfo: userInfo) else { return false }
         let hasItsRow = switch subject {
         case .task(let id):
-            (userInfo["since"] as? TimeInterval).map {
-                !rows(about: id, since: Date(timeIntervalSince1970: $0), in: inbox).isEmpty
+            ((userInfo["since"] as? TimeInterval).map(Date.init(timeIntervalSince1970:))
+                ?? deliveredAt?.addingTimeInterval(-pushDelay)).map {
+                !rows(about: id, since: $0, in: inbox).isEmpty
             } ?? false
         case .chat:
             (userInfo["messageId"] as? String).map { messageId in
@@ -131,8 +148,11 @@ final class WaitingOnYouNotifier {
         guard let viewerId else { return }
         let storeKey = "\(Self.defaultsKey).\(viewerId)"
         let stored = defaults.stringArray(forKey: storeKey).map(Set.init)
-        let plan = Self.plan(tasks: tasks, viewerId: viewerId, seen: stored)
+        let plan = Self.plan(tasks: tasks, viewerId: viewerId, seen: stored, pushed: push.delivers(to: viewerId))
         if stored != plan.seen { defaults.set(Array(plan.seen).sorted(), forKey: storeKey) }
+        if !plan.answered.isEmpty {
+            await Self.takeDown { Self.isAbout(plan.answered, userInfo: $0.request.content.userInfo) }
+        }
         guard !plan.notify.isEmpty, ReminderSettings.shared.pushEnabled else { return }
 
         let center = UNUserNotificationCenter.current()
@@ -156,11 +176,21 @@ final class WaitingOnYouNotifier {
     /// Take down what was read elsewhere.
     func takeDownRead(in inbox: NotificationInbox) async {
         guard !inbox.notifications.isEmpty else { return }
+        await Self.takeDown {
+            Self.isRead(userInfo: $0.request.content.userInfo, deliveredAt: $0.date, in: inbox)
+        }
+    }
+
+    /// Whether this says one of `taskIds` waits. A due reminder for the same task does not.
+    nonisolated static func isAbout(_ taskIds: Set<String>, userInfo: [AnyHashable: Any]) -> Bool {
+        guard case .open(.task(let id)) = NotificationTapRoute.route(userInfo: userInfo) else { return false }
+        return taskIds.contains(id)
+    }
+
+    static func takeDown(where isDone: (UNNotification) -> Bool) async {
         let center = UNUserNotificationCenter.current()
-        let read = await center.deliveredNotifications().map(\.request)
-            .filter { Self.isRead(userInfo: $0.content.userInfo, in: inbox) }
-            .map(\.identifier)
-        if !read.isEmpty { center.removeDeliveredNotifications(withIdentifiers: read) }
+        let done = await center.deliveredNotifications().filter(isDone).map(\.request.identifier)
+        if !done.isEmpty { center.removeDeliveredNotifications(withIdentifiers: done) }
     }
 }
 
@@ -180,7 +210,10 @@ nonisolated enum NotificationTapRoute: Equatable {
             return .open(.chat(channelId: channelId, listId: userInfo["listId"] as? String))
         }
         guard let taskId = userInfo["taskId"] as? String else { return nil }
-        if userInfo["type"] as? String == WaitingOnYouNotifier.notificationType { return .open(.task(taskId)) }
+        // Ours says so in `type`, the server's push in `action` (ADEV-1745).
+        if [userInfo["type"], userInfo["action"]].contains(where: { $0 as? String == WaitingOnYouNotifier.notificationType }) {
+            return .open(.task(taskId))
+        }
         return .reminder(taskId)
     }
 }

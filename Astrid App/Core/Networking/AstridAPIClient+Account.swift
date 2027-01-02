@@ -21,6 +21,17 @@ extension AstridAPIClient {
         try await request(method: "GET", path: "/api/v1/users/me")
     }
 
+    // MARK: - This device's pushes (ADEV-1745)
+
+    func registerPushDevice(_ device: PushDeviceRequest) async throws -> PushDeviceResponse {
+        try await request(method: "POST", path: "/api/v1/users/me/apns-tokens", body: device)
+    }
+
+    func forgetPushDevice(token: String) async throws {
+        let _: EmptyResponse = try await request(method: "DELETE", path: "/api/v1/users/me/apns-tokens",
+                                                 queryItems: [URLQueryItem(name: "token", value: token)])
+    }
+
     // MARK: - Profiles
 
     func getUserProfile(userId: String) async throws -> UserProfileResponse {
