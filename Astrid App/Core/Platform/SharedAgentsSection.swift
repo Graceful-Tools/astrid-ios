@@ -3,6 +3,7 @@
 //  both settings on iPhone, iPad and Mac; it was written once for each platform, and only for a list.
 //  Who is in, and how a change is made, is the tab's. Somebody's own agent is `YourAgentsSection`'s.
 
+import Combine
 import SwiftUI
 
 /// The agents on offer, read by the tab, because the section draws nothing until they are known.
