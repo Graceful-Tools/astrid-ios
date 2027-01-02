@@ -18,6 +18,7 @@ struct FilteredLineBar: View {
     let onClear: () -> Void
 
     @ThemedPalette private var palette
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: .zero) {
@@ -67,6 +68,16 @@ struct FilteredLineBar: View {
         .background(palette.bgSecondary, in: RoundedRectangle(cornerRadius: Theme.radiusMedium))
         // The buttons reach past the bar, over the rows below it.
         .zIndex(1)
+    }
+
+    /// The word, or its symbol at the largest text sizes, where two words would push Clear off the edge.
+    @ViewBuilder
+    private var hideLabel: some View {
+        if textSize.isAccessibilitySize {
+            Image(systemName: "eye.slash")
+        } else {
+            Text(NSLocalizedString("filtered.hide", comment: "")).fixedSize()
+        }
     }
 }
 

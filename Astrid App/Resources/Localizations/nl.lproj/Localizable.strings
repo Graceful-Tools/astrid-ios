@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "Toegewezen aan %1$@";
 "filtered.clear" = "Wissen";
 "filtered.clear_sentence" = "Filters wissen";
+"filtered.hide" = "Verbergen";
+"filtered.hide_sentence" = "Filterregel verbergen";
 "filtered.completion.all" = "Te doen + alle voltooide";
 "filtered.due.this_month" = "Deze maand verwacht";
 "filtered.due.this_week" = "Deze week verwacht";

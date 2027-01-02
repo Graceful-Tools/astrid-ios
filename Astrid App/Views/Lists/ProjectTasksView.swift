@@ -26,6 +26,7 @@ struct ProjectTasksView: View {
     @StateObject private var listService = ListService.shared
     @StateObject private var taskService = TaskService.shared
     @StateObject private var boardRows = ProjectBoardRowsService.shared
+    @ObservedObject private var filteredLineVisibility = FilteredLineVisibility.shared
     @ThemedPalette private var palette
     @State private var doneSince: DoneSince = .default
     @State private var dropError: String?
@@ -165,9 +166,12 @@ struct ProjectTasksView: View {
     @ViewBuilder
     private var filteredLine: some View {
         let onBoard = viewSegment == .board
-        if let line = FilteredLineRule.project(projectId, view: savedView, onBoard: onBoard,
+        let place = FilteredLineVisibility.Place.project(projectId, view: savedView)
+        if filteredLineVisibility.shows(place),
+           let line = FilteredLineRule.project(projectId, view: savedView, onBoard: onBoard,
                                                lists: listService.lists, projects: projectService.projects) {
-            FilteredLineBar(line: line, onOpen: { showingSortFilters = true }) {
+            FilteredLineBar(line: line, onOpen: { showingSortFilters = true },
+                            onHide: { filteredLineVisibility.hide(place) }) {
                 _Concurrency.Task { await boardRows.clearFilters(projectId: projectId, onBoard: onBoard) }
             }
             .underSurfaceHeader()
@@ -412,6 +416,7 @@ struct ProjectTasksView: View {
     private func refreshFromPull() async {
         await PullToRefresh.run()
         await boardRows.load(projectId: projectId)
+        filteredLineVisibility.peek()
     }
 
     private func chooseMode(_ mode: String) {

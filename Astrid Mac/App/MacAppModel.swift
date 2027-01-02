@@ -189,6 +189,8 @@ final class MacAppModel: ObservableObject {
     /// the three routes cannot drift. Full sync, not quick: quick only pushes the outbox and
     /// fetches nothing, which is a refresh that refreshes nothing.
     @MainActor func refreshNow() {
+        // Before the guard: a sync already running, or no network, hides as many tasks (ADEV-1740).
+        FilteredLineVisibility.shared.peek()
         guard MacRefresh.isEnabled(isOnline: NetworkMonitor.shared.isConnected,
                                    isSyncing: SyncManager.shared.isSyncing) else { return }
         AppActions.perform("Refresh") {

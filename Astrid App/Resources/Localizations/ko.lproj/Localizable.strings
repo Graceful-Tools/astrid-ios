@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "%1$@에게 할당됨";
 "filtered.clear" = "지우기";
 "filtered.clear_sentence" = "필터 지우기";
+"filtered.hide" = "숨기기";
+"filtered.hide_sentence" = "필터 줄 숨기기";
 "filtered.completion.all" = "할 일 + 완료된 모든 작업";
 "filtered.due.this_month" = "이번 달 마감";
 "filtered.due.this_week" = "이번 주 마감";

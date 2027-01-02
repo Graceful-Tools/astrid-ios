@@ -483,6 +483,8 @@
 "filtered.assignee.person" = "指派給 %1$@";
 "filtered.clear" = "清除";
 "filtered.clear_sentence" = "清除篩選";
+"filtered.hide" = "隱藏";
+"filtered.hide_sentence" = "隱藏篩選列";
 "filtered.completion.all" = "待辦 + 全部已完成";
 "filtered.due.this_month" = "本月到期";
 "filtered.due.this_week" = "本週到期";
