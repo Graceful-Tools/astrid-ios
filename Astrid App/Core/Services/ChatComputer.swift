@@ -14,6 +14,8 @@ nonisolated struct ChatComputerStatus: Decodable, Equatable, Sendable {
         /// Nil until one has checked in.
         let lastSeenAt: String?
         let name: String?
+        /// The agent it answers with (`MessagesAgent.harness`). Nil until it has said one (ADEV-1763).
+        var harness: String?
     }
 
     enum State: String, Decodable, Sendable { case waiting, working, offline }

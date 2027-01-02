@@ -339,6 +339,63 @@ final class MessagesOwnComputerTests: DefaultsTestCase {
                        "Create credentials, then run this command on that computer and paste them when it asks.")
     }
 
+    // MARK: - The agent the computer answers with (ADEV-1763)
+
+    private func computer(_ harness: String) throws -> ChatComputerStatus.Computer {
+        let json = #"{"enabled":true,"computer":{"online":true,"lastSeenAt":null,"name":null\#(harness)},"status":null}"#
+        return try JSONDecoder().decode(ChatComputerStatus.self, from: Data(json.utf8)).computer
+    }
+
+    func testThePickerStartsOnTheAgentTheComputerAnswersWith_ADEV1763() throws {
+        let codex = try computer(#","harness":"codex""#)
+        XCTAssertEqual(MessagesAgent.shown(picked: nil, computer: codex).name, "Codex")
+        for other in ["", #","harness":null"#, #","harness":"somebody-new""#] {
+            let unknown = try computer(other)
+            XCTAssertEqual(MessagesAgent.shown(picked: nil, computer: unknown).name, "Claude Code", other)
+            XCTAssertNil(MessagesAgent.all[2].stillAnswers(unknown), "nothing is known to say")
+        }
+        XCTAssertEqual(MessagesAgent.shown(picked: nil, computer: nil).name, "Claude Code")
+    }
+
+    func testPickingAnotherAgentSaysWhichOneStillAnswers_ADEV1763() throws {
+        let codex = try computer(#","harness":"codex""#)
+        let claude = MessagesAgent.all[0]
+        XCTAssertEqual(MessagesAgent.shown(picked: claude, computer: codex), claude)
+        XCTAssertEqual(claude.stillAnswers(codex),
+                       String(format: NSLocalizedString("chat.computer.still_answers", comment: ""), "Codex"))
+        XCTAssertEqual(claude.stillAnswers(codex)?.contains("Codex"), true)
+        XCTAssertNil(claude.stillAnswers(try computer(#","harness":"claude""#)), "gone once they match")
+    }
+
+    /// The server names no computer until "I run it" is saved, so nothing is read before that.
+    func testTheComputerIsReadOnceIRunItIsSaved_ADEV1763() async throws {
+        let service = FakeAgentHubService()
+        service.computerResult = .success(try computer(#","harness":"codex""#))
+        service.updateModeResult = .success(AgentModesResponse(agents: [], modes: ["astrid": .polling], meta: nil))
+        let model = AgentHubModel(service: service, onMessagesMode: { _, _ in })
+        model.modes = ["astrid": .api]
+        XCTAssertFalse(model.canReadMessagesComputer)
+        var whileSaving: Bool?
+        service.onUpdateMode = { _, _ in whileSaving = model.canReadMessagesComputer }
+        await model.selectMessages(.user)
+        XCTAssertEqual(whileSaving, false)
+        XCTAssertTrue(model.canReadMessagesComputer)
+        XCTAssertFalse(model.hasReadMessagesComputer, "the picker waits for the first answer")
+
+        await model.loadMessagesComputer()
+        XCTAssertTrue(model.hasReadMessagesComputer)
+        XCTAssertEqual(MessagesAgent.answering(model.messagesComputer)?.harness, "codex")
+    }
+
+    func testAFailedReadStillShowsThePicker_ADEV1763() async {
+        let service = FakeAgentHubService()
+        service.computerResult = .failure(AstridAPIError.httpError(statusCode: 500, message: "down"))
+        let model = AgentHubModel(service: service, onMessagesMode: { _, _ in })
+        let answered = await model.loadMessagesComputer()
+        XCTAssertFalse(answered)
+        XCTAssertTrue(model.hasReadMessagesComputer)
+    }
+
     func testTheRowIsOfferedOnlyWhenTheServerOffersIt_ADEV1286() async {
         let service = FakeAgentHubService()
         var heard: [AgentExecutionMode?] = []
