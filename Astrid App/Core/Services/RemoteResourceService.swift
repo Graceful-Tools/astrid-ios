@@ -31,6 +31,16 @@ final class RemoteResourceService {
         try await apiClient.updateUserLocale(locale)
     }
 
+    // MARK: - This device's pushes (ADEV-1745)
+
+    func registerPushDevice(_ device: PushDeviceRequest) async throws -> PushDeviceResponse {
+        try await apiClient.registerPushDevice(device)
+    }
+
+    func forgetPushDevice(token: String) async throws {
+        try await apiClient.forgetPushDevice(token: token)
+    }
+
     // MARK: - App version (AITD-383)
 
     func getAppVersion(platform: String) async throws -> AppVersionResponse {

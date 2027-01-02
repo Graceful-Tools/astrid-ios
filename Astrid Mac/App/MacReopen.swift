@@ -27,6 +27,7 @@
 #if os(macOS)
 import SwiftUI
 import AppKit
+import UserNotifications
 
 enum MacReopen {
 
@@ -106,9 +107,32 @@ enum MacReopen {
 }
 
 /// Kept minimal on purpose: an app delegate in a SwiftUI app is a place where behaviour
-/// accumulates quietly. It has two jobs: reopen, and — under UI testing only —
-/// keeping one test's windows from being restored into the next (`MacUITestWindows`).
+/// accumulates quietly. It has three jobs: reopen, passing on what the system says about pushes
+/// (`PushRegistration`), and — under UI testing only — keeping one test's windows from being
+/// restored into the next (`MacUITestWindows`).
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
+
+    /// A tap that launches the app is delivered as launching finishes, so who answers taps is
+    /// named before that, not when the first window appears (ADEV-1745).
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard !MacRuntime.isRunningTests, !MacUITestArgs.isUITesting else { return }
+        MainActor.assumeIsolated {
+            UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+            PushRegistration.shared.start()
+        }
+    }
+
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        _Concurrency.Task { await PushRegistration.shared.received(token: deviceToken) }
+    }
+
+    func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        PushRegistration.shared.failed(error)
+    }
+
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        _Concurrency.Task { await NotificationsCleared.handle(userInfo: userInfo) }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !MacRuntime.isRunningTests else { return }
