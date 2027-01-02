@@ -278,8 +278,8 @@ struct MacRootView: View {
     // MARK: - Projects (AITD-674, web AWTD-1660)
 
     private var projectsOffered: Bool {
-        MacProjectSelection.isOffered(deploymentShips: capabilities.capabilities.product.projectMode,
-                                      flagEnabled: featureFlags.isEnabled(.projectMode))
+        // As ⌘K and project settings ask it; both stores it reads are observed above.
+        ListProjectControl.isOffered
     }
 
     /// What the list menu's items DO here — the sheets and confirmations this view owns. Which

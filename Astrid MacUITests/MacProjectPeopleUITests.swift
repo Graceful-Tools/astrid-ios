@@ -26,11 +26,11 @@ final class MacProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(members.waitForExistence(timeout: 10), "list settings has no Members tab")
         members.click()
 
-        let cathy = text(settings, "Cathy Project")
+        let cathy = person(settings, "Cathy Project")
         let shown = cathy.waitForExistence(timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-people-groups"))
         XCTAssertTrue(shown, "nobody from the project")
-        XCTAssertTrue(text(settings, "Sam Guest").exists, "nobody from the list")
+        XCTAssertTrue(person(settings, "Sam Guest").exists, "nobody from the list")
 
         let email = settings.textFields.firstMatch
         XCTAssertTrue(email.waitForExistence(timeout: 5), "there is nowhere to invite")
@@ -43,7 +43,7 @@ final class MacProjectPeopleUITests: XCTestCase {
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-people-add"))
         settings.buttons["Invite"].firstMatch.click()
 
-        let joined = text(settings, "new@example.com").waitForExistence(timeout: 15)
+        let joined = person(settings, "new@example.com").waitForExistence(timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-people-added"))
         XCTAssertTrue(joined, "the person added to the project is not in its group")
     }
@@ -54,7 +54,9 @@ final class MacProjectPeopleUITests: XCTestCase {
     func testADEV1679_projectSettingsAddsChangesAndRemovesAPerson() throws {
         let app = MacUITestLaunch.makeApp(arguments: ["-uiTestProjectPeople", "-uiTestOffline"])
         app.launch()
-        let project = element(app, "sidebar.project.ui-test-people-project")
+        // A list header reads out as one element, its name joined with its chevron's.
+        let project = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.project.ui-test-people-project'")).firstMatch
         XCTAssertTrue(project.waitForExistence(timeout: 45), "the stand-in project is not in the sidebar")
         project.click()
         let gear = element(app, "projectView.settings")
@@ -63,10 +65,10 @@ final class MacProjectPeopleUITests: XCTestCase {
         let settings = app.popovers.firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "the gear opened nothing")
 
-        let opened = text(settings, "Cathy Project").waitForExistence(timeout: 15)
+        let opened = person(settings, "Cathy Project").waitForExistence(timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-members"))
         XCTAssertTrue(opened, "it does not open on Members")
-        XCTAssertFalse(text(settings, "Sam Guest").exists, "somebody on one list only is not in the project")
+        XCTAssertFalse(person(settings, "Sam Guest").exists, "somebody on one list only is not in the project")
         XCTAssertFalse(text(settings, "From Launch").exists, "one group needs no heading")
 
         let email = settings.textFields.firstMatch
@@ -85,29 +87,22 @@ final class MacProjectPeopleUITests: XCTestCase {
         let admins = settings.staticTexts.matching(NSPredicate(format: "label == 'Admin' OR value == 'Admin'"))
         let before = admins.count
         actions.click()
-        let role = app.menuItems["Launch"].firstMatch
-        XCTAssertTrue(role.waitForExistence(timeout: 5), "the menu has no role to change")
-        role.hover()
-        let admin = role.menuItems["Admin"].firstMatch
-        XCTAssertTrue(admin.waitForExistence(timeout: 5), "Admin is not offered")
-        admin.click()
+        try XCTUnwrap(openMenuItem(app, "Launch"), "the menu has no role to change").hover()
+        try XCTUnwrap(openMenuItem(app, "Admin"), "Admin is not offered").click()
         let changed = expectation(for: NSPredicate { _, _ in admins.count > before }, evaluatedWith: nil)
         wait(for: [changed], timeout: 15)
         add(MacWindowEvidence.attachment(of: settings, name: "mac-project-settings-admin-role"))
 
         actions.click()
-        let remove = app.menuItems["Remove from Launch"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the menu has no removal")
-        remove.click()
+        try XCTUnwrap(openMenuItem(app, "Remove from Launch"), "the menu has no removal").click()
         let confirm = app.buttons["Remove from Launch"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "removing did not ask first")
         confirm.click()
         XCTAssertTrue(actions.waitForNonExistence(timeout: 15), "the person is still in the project")
-        XCTAssertTrue(text(settings, "Cathy Project").exists)
+        XCTAssertTrue(person(settings, "Cathy Project").exists)
 
-        let adminTab = settings.descendants(matching: .any).matching(identifier: "projectSettings.tabs").firstMatch
-            .descendants(matching: .any)
-            .matching(NSPredicate(format: "label == 'Admin' OR title == 'Admin'")).firstMatch
+        let adminTab = settings.buttons.matching(identifier: "projectSettings.tabs")
+            .matching(NSPredicate(format: "label == 'Admin'")).firstMatch
         XCTAssertTrue(adminTab.waitForExistence(timeout: 5), "project settings has no Admin tab")
         adminTab.click()
         XCTAssertTrue(element(app, "projectSettings.edit").waitForExistence(timeout: 10),
@@ -135,6 +130,25 @@ final class MacProjectPeopleUITests: XCTestCase {
         XCTAssertTrue(found, "the project is not found by name")
         box.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(element(app, "projectView.settings").waitForExistence(timeout: 15), "the project did not open")
+    }
+
+    /// Somebody's row. It is a button that opens their profile, read out as "CP, Cathy Project,
+    /// cathy@example.com", so the name is part of its label and not a text of its own (ADEV-1621).
+    @MainActor
+    private func person(_ scope: XCUIElement, _ nameOrEmail: String) -> XCUIElement {
+        scope.buttons.matching(NSPredicate(format: "label CONTAINS %@", nameOrEmail)).firstMatch
+    }
+
+    /// An item of the menu that is open. The menu bar's closed menus hold items too, and the Window
+    /// menu lists the project's window by the same name, with no size until it is opened.
+    @MainActor
+    private func openMenuItem(_ app: XCUIApplication, _ title: String) -> XCUIElement? {
+        let named = app.menuItems.matching(NSPredicate(format: "title == %@", title))
+        let deadline = Date().addingTimeInterval(8)
+        repeat {
+            if let open = named.allElementsBoundByIndex.first(where: { $0.exists && !$0.frame.isEmpty }) { return open }
+        } while Date() < deadline
+        return nil
     }
 
     @MainActor
