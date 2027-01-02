@@ -173,6 +173,9 @@ def entitlements(text):
     text = re.sub(r'\n\s*<string>(applinks|webcredentials):(www\.)?astrid\.cc</string>', '', text)
     if not apple:   # the partner turns Sign in with Apple off; the profile never asks for it
         text = re.sub(r'\n\s*<key>com\.apple\.developer\.applesignin</key>\s*<array>.*?</array>', '', text, flags=re.S)
+    # Push is on for Astrid's App ID only. A variant that asked for it would fail to sign; without
+    # it the app keeps its local alerts (ADEV-1745).
+    text = re.sub(r'\n\s*<key>(com\.apple\.developer\.)?aps-environment</key>\s*<string>[^<]*</string>', '', text)
     return text
 
 for e in ('Whitelabel-iOS.entitlements', 'Whitelabel-Mac.entitlements', 'Whitelabel-Mac-Direct.entitlements',

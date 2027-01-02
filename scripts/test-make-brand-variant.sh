@@ -103,6 +103,7 @@ check "display name and App Group" \
 check "entitlements carry the App Group and keychain group" \
       'grep -q "group.com.acme.tasks" "$V/Whitelabel-iOS.entitlements" && grep -q "group.com.acme.tasks" "$V/Whitelabel-Share.entitlements" &&
        grep -q "(AppIdentifierPrefix)com.acme.shared<" "$V/Whitelabel-iOS.entitlements" && ! grep -rq "gracefultools.whitelabel" "$V"'
+check "no push entitlement: only Astrid's App ID has push on (ADEV-1745)" '! grep -rq "aps-environment" "$V"'
 check "Services item is named for the app" \
       '[[ "$(/usr/libexec/PlistBuddy -c "Print :NSServices:0:NSPortName" "$V/Info-Mac.plist")" == "Acme Tasks" ]]'
 check "permission prompts name the brand" 'grep -q "Acme uses your camera" "$V/Info-iOS.plist"'

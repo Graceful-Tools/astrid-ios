@@ -148,7 +148,7 @@ checklist repeats it, but by then a build has already been spent.
 
   | App ID | Capabilities |
   |---|---|
-  | `<bundleId>` (one id, used by both the iOS and the Mac app) | App Groups (`appGroup`), Associated Domains, plus Sign in with Apple and Push Notifications if the profile keeps them |
+  | `<bundleId>` (one id, used by both the iOS and the Mac app) | App Groups (`appGroup`), Associated Domains, plus Sign in with Apple if the profile keeps it. Not Push Notifications: a variant doesn't ask for push and shows local alerts only (ADEV-1745) |
   | `<bundleId>.Share` (the Share extension) | App Groups |
 
   codesign drops an App Group the App ID lacks without failing. The script catches that
