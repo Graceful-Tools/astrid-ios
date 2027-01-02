@@ -278,8 +278,9 @@ struct MacRootView: View {
     // MARK: - Projects (AITD-674, web AWTD-1660)
 
     private var projectsOffered: Bool {
-        MacProjectSelection.isOffered(deploymentShips: capabilities.capabilities.product.projectMode,
-                                      flagEnabled: featureFlags.isEnabled(.projectMode))
+        // The shared answer, as ⌘K and project settings ask it. `capabilities` and `featureFlags`
+        // are observed above, so the sidebar still redraws when either changes.
+        ListProjectControl.isOffered
     }
 
     /// What the list menu's items DO here — the sheets and confirmations this view owns. Which
