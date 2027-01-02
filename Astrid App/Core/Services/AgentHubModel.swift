@@ -66,6 +66,9 @@ final class AgentHubModel: ObservableObject {
     /// The person's own computer, once asked (ADEV-1286).
     @Published var messagesComputer: ChatComputerStatus.Computer?
 
+    /// The first read has settled, so the agent picker can start on the right one (ADEV-1763).
+    @Published private(set) var hasReadMessagesComputer = false
+
     let rows = AgentRuntimeRow.all
     private let service: AgentHubServicing
     /// Told who answers Messages whenever the server says, so the next send already knows.
@@ -229,12 +232,18 @@ final class AgentHubModel: ObservableObject {
         await setMode(mode, mailbox: Self.messagesMailbox, savingID: Self.messagesMailbox)
     }
 
+    /// The server names a computer only once "I run it" is saved, not while it is being saved.
+    var canReadMessagesComputer: Bool { ownComputerAnswersMessages && savingRowID == nil }
+
     /// Ask whether the computer has checked in. Returns whether the server answered.
     @discardableResult
     func loadMessagesComputer() async -> Bool {
-        guard let computer = try? await service.getMessagesComputer() else { return false }
-        messagesComputer = computer
-        return true
+        let computer = try? await service.getMessagesComputer()
+        // A read the screen gave up on says nothing; the next one decides.
+        guard !_Concurrency.Task.isCancelled else { return false }
+        if let computer { messagesComputer = computer }
+        hasReadMessagesComputer = true
+        return computer != nil
     }
 
     // MARK: Provider keys ("Astrid runs it")

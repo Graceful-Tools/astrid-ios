@@ -967,6 +967,7 @@
 "chat.computer.server_note" = "Responde em segundos. Usa sua chave de API.";
 "chat.computer.step_run" = "Crie as credenciais, execute este comando nesse computador e cole-as quando ele pedir.";
 "chat.computer.step_test" = "Verifique se seu computador está conectado.";
+"chat.computer.still_answers" = "Seu computador ainda responde com %1$@. Para mudar, execute nele o comando abaixo.";
 "chat.computer.waiting" = "Aguardando seu computador…";
 "chat.computer.which_agent" = "Qual agente";
 

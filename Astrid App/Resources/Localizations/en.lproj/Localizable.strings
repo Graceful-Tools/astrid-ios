@@ -975,6 +975,7 @@
 "chat.computer.server_note" = "Replies in seconds. Uses your API key.";
 "chat.computer.step_run" = "Create credentials, then run this command on that computer and paste them when it asks.";
 "chat.computer.step_test" = "Check that your computer is connected.";
+"chat.computer.still_answers" = "Your computer still answers with %1$@. To change that, run the command below on it.";
 "chat.computer.waiting" = "Waiting for your computer…";
 "chat.computer.which_agent" = "Which agent";
 

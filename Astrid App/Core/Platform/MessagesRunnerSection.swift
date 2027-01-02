@@ -35,6 +35,23 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
 
     var id: String { harness }
 
+    /// The agent the computer answers with. Nil when it has not said one, or named one this version
+    /// of the app doesn't know (ADEV-1763).
+    static func answering(_ computer: ChatComputerStatus.Computer?) -> MessagesAgent? {
+        all.first { $0.harness == computer?.harness }
+    }
+
+    /// The picker's choice: the one just picked, else the one that answers, else Claude Code.
+    static func shown(picked: MessagesAgent?, computer: ChatComputerStatus.Computer?) -> MessagesAgent {
+        picked ?? answering(computer) ?? all[0]
+    }
+
+    /// Said while the computer answers with another agent than this one.
+    func stillAnswers(_ computer: ChatComputerStatus.Computer?) -> String? {
+        guard let answering = Self.answering(computer), answering != self else { return nil }
+        return filled("chat.computer.still_answers", with: answering.name)
+    }
+
     /// Answers Messages from the person's computer and starts again at sign-in, as web gives it
     /// (ADEV-1316). It always names the agent: a computer keeps the one it was set up with.
     var command: String {
@@ -59,7 +76,12 @@ nonisolated struct MessagesAgent: Hashable, Identifiable, Sendable {
 struct MessagesRunnerSection: View {
     @ObservedObject var model: AgentHubModel
 
-    @State private var agent = MessagesAgent.all[0]
+    /// Not saved: the command carries it, and that computer says which one it answers with.
+    @State private var picked: MessagesAgent?
+
+    private var agent: MessagesAgent { .shown(picked: picked, computer: model.messagesComputer) }
+    /// Nothing about an agent is drawn until then, so the picker never starts on one and jumps.
+    private var isReading: Bool { model.ownComputerAnswersMessages && !model.hasReadMessagesComputer }
 
     static let choices: [AgentOwnership] = [.user, .astrid]
 
@@ -99,27 +121,39 @@ struct MessagesRunnerSection: View {
                     .disabled(model.savingRowID != nil)
                     .accessibilityIdentifier("agentRow.astrid.ownership")
 
-                    if model.ownComputerAnswersMessages {
-                        // Not saved: the command carries it, and that computer remembers it.
-                        Text(Self.text("which_agent"))
-                        Picker(Self.text("which_agent"), selection: $agent) {
-                            ForEach(MessagesAgent.all) { Text($0.name).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .accessibilityIdentifier("agentRow.astrid.agent")
+                    if isReading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        if model.ownComputerAnswersMessages { agentPicker }
+                        Text(model.ownComputerAnswersMessages ? agent.note : Self.text("server_note"))
+                            .font(Theme.Typography.caption1())
+                            .foregroundStyle(.secondary)
                     }
-
-                    Text(model.ownComputerAnswersMessages ? agent.note : Self.text("server_note"))
-                        .font(Theme.Typography.caption1())
-                        .foregroundStyle(.secondary)
                 }
-                if model.ownComputerAnswersMessages {
+                .task(id: model.canReadMessagesComputer) {
+                    if model.canReadMessagesComputer { await model.loadMessagesComputer() }
+                }
+                if model.ownComputerAnswersMessages, !isReading {
                     OwnComputerSetup(model: model, agent: agent)
                 }
             } header: {
                 Text(Brand.appName)
             }
+        }
+    }
+
+    @ViewBuilder private var agentPicker: some View {
+        Text(Self.text("which_agent"))
+        Picker(Self.text("which_agent"), selection: Binding(get: { agent }, set: { picked = $0 })) {
+            ForEach(MessagesAgent.all) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("agentRow.astrid.agent")
+        if let stillAnswers = agent.stillAnswers(model.messagesComputer) {
+            Text(stillAnswers)
+                .font(Theme.Typography.caption1())
+                .accessibilityIdentifier("agentRow.astrid.stillAnswers")
         }
     }
 
@@ -134,7 +168,6 @@ struct MessagesRunnerSection: View {
 
         var body: some View {
             step(1, agent.installStep)
-                .task { await model.loadMessagesComputer() }
             VStack(alignment: .leading, spacing: Theme.spacing8) {
                 step(2, MessagesRunnerSection.text("step_run"))
                 // The command asks for these. The computer answers as this agent, as on web (ADEV-1315).
